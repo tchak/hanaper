@@ -8,7 +8,8 @@ use laravel::validation::invalid;
 use crate::http::Notice;
 use crate::http::handlers::organizations;
 use crate::mail::InvitedToOrganization;
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, OrganizationPolicy, User};
+use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, User};
+use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
 #[validate(authorize(OrganizationPolicy::update, route("organization")))]

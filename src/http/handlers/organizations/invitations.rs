@@ -2,7 +2,8 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::models::{Organization, OrganizationInvitation, OrganizationPolicy, User};
+use crate::models::{Organization, OrganizationInvitation, User};
+use crate::policies::OrganizationPolicy;
 
 pub async fn destroy(
     user: Authenticated<User>,

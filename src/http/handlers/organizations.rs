@@ -8,7 +8,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, OrganizationPolicy, Team, User};
+use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Team, User};
+use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
 #[validate(authenticated)]

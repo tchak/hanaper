@@ -7,7 +7,8 @@ use laravel::validation::invalid;
 use crate::http::Notice;
 use crate::http::handlers::teams;
 use crate::mail::InvitedToTeam;
-use crate::models::{Organization, Team, TeamInvitation, TeamMembership, TeamPolicy, User};
+use crate::models::{Organization, Team, TeamInvitation, TeamMembership, User};
+use crate::policies::TeamPolicy;
 
 #[laravel::input]
 #[validate(authorize(TeamPolicy::update, route("team")))]

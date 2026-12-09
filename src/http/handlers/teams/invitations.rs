@@ -2,7 +2,8 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::teams;
-use crate::models::{Team, TeamInvitation, TeamPolicy, User};
+use crate::models::{Team, TeamInvitation, User};
+use crate::policies::TeamPolicy;
 
 pub async fn destroy(user: Authenticated<User>, team: Team, invitation: TeamInvitation) -> laravel::Result<Redirect> {
     user.authorize(TeamPolicy::update, &team).await?;

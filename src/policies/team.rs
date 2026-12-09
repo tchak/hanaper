@@ -1,0 +1,30 @@
+use laravel::auth::{Access, policy};
+
+use crate::models::{Team, User};
+
+pub struct TeamPolicy;
+
+#[policy]
+impl TeamPolicy {
+    /// A team is visible to its own members and to the members of its organization.
+    pub async fn view(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(if team.has_member(user).await? || team.is_managed_by(user).await? {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+
+    /// Only the organization's members change a team's details and members.
+    pub async fn update(user: &User, team: &Team) -> laravel::Result<Access> {
+        if team.is_managed_by(user).await? {
+            return Ok(Access::allow());
+        }
+
+        Ok(if team.has_member(user).await? {
+            Access::deny("Only members of the organisation can manage its teams.")
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+}

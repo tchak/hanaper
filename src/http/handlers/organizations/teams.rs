@@ -3,7 +3,8 @@ use laravel::model::create;
 use laravel::prelude::*;
 
 use crate::http::handlers::teams;
-use crate::models::{Organization, OrganizationPolicy, Team, User};
+use crate::models::{Organization, Team, User};
+use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Team)]
 #[validate(authorize(OrganizationPolicy::update, route("organization")))]
