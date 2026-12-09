@@ -23,9 +23,19 @@ msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
 #. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will be closed. You can reopen it later."
+msgstr "{name} will be closed. You can reopen it later."
+
+#. {name} is the repository's name
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "{name} will be deleted. This can't be undone."
 msgstr "{name} will be deleted. This can't be undone."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will be published again."
+msgstr "{name} will be published again."
 
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
@@ -131,6 +141,15 @@ msgstr "Choose a team"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Close"
 msgstr "Close"
+
+#. Button that confirms a published repository should be closed
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close repository"
+msgstr "Close repository"
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close this repository?"
+msgstr "Close this repository?"
 
 #. State of a repository that was published and has since been closed
 #: resources/js/components/RepositoryStateBadge.tsx
@@ -275,6 +294,11 @@ msgstr "No team is assigned to this repository yet."
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
 
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+
 #. Link in the page header to the organisations the user belongs to
 #. Title of the page listing the organisations the user belongs to
 #: resources/js/layouts/AppLayout.tsx
@@ -297,6 +321,15 @@ msgstr "People with a confirmed account join straight away. Anyone else gets an 
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
+
+#. Button that confirms a draft repository should be published
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Publish repository"
+msgstr "Publish repository"
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Publish this repository?"
+msgstr "Publish this repository?"
 
 #. State of a repository that is published and open
 #: resources/js/components/RepositoryStateBadge.tsx
@@ -346,6 +379,15 @@ msgstr "Remove this team?"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Reopen"
 msgstr "Reopen"
+
+#. Button that confirms a closed repository should be published again
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Reopen repository"
+msgstr "Reopen repository"
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Reopen this repository?"
+msgstr "Reopen this repository?"
 
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams

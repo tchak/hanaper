@@ -84,27 +84,64 @@ export default function Show({ repository, organization, teams, available_teams,
           {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
         </div>
         <div className="flex items-center gap-3">
-          {can.publish && (
-            <Form action={`/repositories/${id}/publication`} method="post">
-              {({ processing }) => (
-                <Button type="submit" isPending={processing}>
-                  {state === 'closed' ? (
+          {can.publish &&
+            (state === 'closed' ? (
+              <ConfirmDialog
+                trigger={
+                  <Button>
                     <Trans comment="Button on a closed repository's page that publishes it again">Reopen</Trans>
-                  ) : (
+                  </Button>
+                }
+                title={t`Reopen this repository?`}
+                confirmLabel={t({
+                  comment: 'Button that confirms a closed repository should be published again',
+                  message: 'Reopen repository',
+                })}
+                confirmVariant="primary"
+                action={`/repositories/${id}/publication`}
+                method="post"
+              >
+                <Trans comment="{name} is the repository's name">{name} will be published again.</Trans>
+              </ConfirmDialog>
+            ) : (
+              <ConfirmDialog
+                trigger={
+                  <Button>
                     <Trans comment="Button on a draft repository's page that publishes it">Publish</Trans>
-                  )}
-                </Button>
-              )}
-            </Form>
-          )}
+                  </Button>
+                }
+                title={t`Publish this repository?`}
+                confirmLabel={t({
+                  comment: 'Button that confirms a draft repository should be published',
+                  message: 'Publish repository',
+                })}
+                confirmVariant="primary"
+                action={`/repositories/${id}/publication`}
+                method="post"
+              >
+                <Trans comment="{name} is the repository's name">
+                  Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted.
+                </Trans>
+              </ConfirmDialog>
+            ))}
           {can.close && (
-            <Form action={`/repositories/${id}/closure`} method="post">
-              {({ processing }) => (
-                <Button type="submit" variant="secondary" isPending={processing}>
+            <ConfirmDialog
+              trigger={
+                <Button variant="secondary">
                   <Trans comment="Button on a published repository's page that closes it; a verb">Close</Trans>
                 </Button>
-              )}
-            </Form>
+              }
+              title={t`Close this repository?`}
+              confirmLabel={t({
+                comment: 'Button that confirms a published repository should be closed',
+                message: 'Close repository',
+              })}
+              confirmVariant="primary"
+              action={`/repositories/${id}/closure`}
+              method="post"
+            >
+              <Trans comment="{name} is the repository's name">{name} will be closed. You can reopen it later.</Trans>
+            </ConfirmDialog>
           )}
           {can.update && (
             <Link href={`/repositories/${id}/edit`} variant="secondary">

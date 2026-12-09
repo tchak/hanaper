@@ -2,7 +2,7 @@ import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-components';
 
-import { Button } from './Button';
+import { Button, type ButtonVariant } from './Button';
 import { Form, type FormProps } from './Form';
 
 interface Props extends Pick<FormProps, 'action' | 'method'> {
@@ -12,10 +12,20 @@ interface Props extends Pick<FormProps, 'action' | 'method'> {
   /** What will happen once the request is confirmed. */
   children: ReactNode;
   confirmLabel: string;
+  /** How the confirming button looks. It warns by default, for requests that remove something. */
+  confirmVariant?: ButtonVariant;
 }
 
-/** Asks the user to confirm before sending a request that can't be undone. */
-export function ConfirmDialog({ trigger, title, children, confirmLabel, action, method }: Props) {
+/** Asks the user to confirm before sending a request they shouldn't send by accident. */
+export function ConfirmDialog({
+  trigger,
+  title,
+  children,
+  confirmLabel,
+  confirmVariant = 'danger',
+  action,
+  method,
+}: Props) {
   return (
     <DialogTrigger>
       {trigger}
@@ -32,7 +42,7 @@ export function ConfirmDialog({ trigger, title, children, confirmLabel, action, 
                   <Button slot="close" variant="secondary" autoFocus>
                     <Trans comment="Button that closes a confirmation dialog without doing anything">Cancel</Trans>
                   </Button>
-                  <Button type="submit" variant="danger" isPending={processing}>
+                  <Button type="submit" variant={confirmVariant} isPending={processing}>
                     {confirmLabel}
                   </Button>
                 </>
