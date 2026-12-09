@@ -1,8 +1,8 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 
-use crate::http::handlers::{organizations, registrations, sessions};
-use crate::models::{Organization, OrganizationInvitation};
+use crate::http::handlers::{organizations, registrations, sessions, teams};
+use crate::models::{Organization, OrganizationInvitation, Team, TeamInvitation};
 
 /// Tells someone that an organization is waiting for them to confirm their email address.
 #[derive(Mailable)]
@@ -16,18 +16,21 @@ pub struct InvitedToOrganization {
 
 impl InvitedToOrganization {
     pub fn new(organization: &Organization, registered: bool) -> laravel::Result<Self> {
-        let url = if registered {
-            route!(sessions::create)?
-        } else {
-            route!(registrations::create)?
-        };
-
         Ok(Self {
             organization: organization.name.clone(),
             registered,
-            url,
+            url: account_url(registered)?,
             days: OrganizationInvitation::DAYS_VALID,
         })
+    }
+}
+
+/// Where an invited person goes to get, or get back into, the account their invitation waits for.
+fn account_url(registered: bool) -> laravel::Result<String> {
+    if registered {
+        route!(sessions::create)
+    } else {
+        route!(registrations::create)
     }
 }
 
@@ -43,6 +46,47 @@ impl AddedToOrganization {
         Ok(Self {
             organization: organization.name.clone(),
             url: route!(organizations::show, organization)?,
+        })
+    }
+}
+
+/// Tells someone that a team is waiting for them to confirm their email address.
+#[derive(Mailable)]
+#[mail(subject = "You've been invited to join the {team} team")]
+pub struct InvitedToTeam {
+    pub team: String,
+    pub organization: String,
+    pub registered: bool,
+    pub url: String,
+    pub days: i64,
+}
+
+impl InvitedToTeam {
+    pub fn new(team: &Team, organization: &Organization, registered: bool) -> laravel::Result<Self> {
+        Ok(Self {
+            team: team.name.clone(),
+            organization: organization.name.clone(),
+            registered,
+            url: account_url(registered)?,
+            days: TeamInvitation::DAYS_VALID,
+        })
+    }
+}
+
+#[derive(Mailable)]
+#[mail(subject = "You've been added to the {team} team")]
+pub struct AddedToTeam {
+    pub team: String,
+    pub organization: String,
+    pub url: String,
+}
+
+impl AddedToTeam {
+    pub fn new(team: &Team, organization: &Organization) -> laravel::Result<Self> {
+        Ok(Self {
+            team: team.name.clone(),
+            organization: organization.name.clone(),
+            url: route!(teams::show, team)?,
         })
     }
 }

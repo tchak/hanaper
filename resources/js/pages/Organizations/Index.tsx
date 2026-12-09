@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
+import { EmptyList } from '../../components/List';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Organization {
@@ -32,9 +33,9 @@ export default function Index({ organizations }: Props) {
       </div>
 
       {organizations.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+        <EmptyList>
           <Trans>You are not a member of any organisation yet.</Trans>
-        </p>
+        </EmptyList>
       ) : (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {organizations.map((organization) => (

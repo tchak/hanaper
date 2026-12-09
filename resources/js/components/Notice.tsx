@@ -9,6 +9,7 @@ const notices: Record<string, MessageDescriptor> = {
   verification_link_invalid: msg`That confirmation link is invalid or has expired. Ask for a new one below.`,
   email_verified: msg`Your email address is confirmed.`,
   organization_updated: msg`The organisation has been updated.`,
+  team_updated: msg`The team has been updated.`,
   member_added: msg`The member has been added and told by email.`,
   member_invited: msg`An invitation has been sent. They will join once they confirm their email address.`,
   member_removed: msg`The member has been removed.`,

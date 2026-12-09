@@ -3,7 +3,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{email_verifications, organizations, registrations, sessions, welcome};
+use crate::http::handlers::{email_verifications, organizations, registrations, sessions, teams, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -33,6 +33,15 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
+                .scope_bindings();
+            resource!(organizations::teams::{create, store});
+
+            resource!(teams::{index, show, edit, update});
+            resource!(teams::memberships::{store, destroy})
+                .parameters([("memberships", "team_membership")])
+                .scope_bindings();
+            resource!(teams::invitations::{destroy})
+                .parameters([("invitations", "team_invitation")])
                 .scope_bindings();
         });
     });

@@ -1,0 +1,31 @@
+use laravel::inertia::{self, Page, props};
+use laravel::model::create;
+use laravel::prelude::*;
+
+use crate::http::handlers::teams;
+use crate::models::{Organization, OrganizationPolicy, Team, User};
+
+#[laravel::input(fills = Team)]
+#[validate(authorize(OrganizationPolicy::update, route("organization")))]
+pub struct NewTeam {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(max_length(2000))]
+    pub description: Option<String>,
+}
+
+pub async fn create(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
+    user.authorize(OrganizationPolicy::update, &organization).await?;
+
+    Ok(inertia::render("Teams/Create", props! { organization }))
+}
+
+pub async fn store(organization: Organization, Valid(input): Valid<NewTeam>) -> laravel::Result<Redirect> {
+    let team = create!(Team {
+        organization: &organization,
+        ..input
+    })
+    .await?;
+
+    Ok(redirect!(teams::show, &team))
+}

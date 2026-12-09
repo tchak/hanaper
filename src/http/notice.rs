@@ -9,6 +9,7 @@ pub enum Notice {
     VerificationLinkInvalid,
     EmailVerified,
     OrganizationUpdated,
+    TeamUpdated,
     MemberAdded,
     MemberInvited,
     MemberRemoved,

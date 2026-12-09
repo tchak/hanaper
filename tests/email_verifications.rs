@@ -1,6 +1,6 @@
-use app::http::handlers::{email_verifications, organizations};
-use app::mail::AddedToOrganization;
-use app::models::{Organization, OrganizationInvitation, User};
+use app::http::handlers::{email_verifications, organizations, teams};
+use app::mail::{AddedToOrganization, AddedToTeam};
+use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User};
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
 use laravel::mail;
 use laravel::model::create;
@@ -147,6 +147,52 @@ async fn verifying_an_email_accepts_its_invitations(app: Application) -> laravel
     mail.assert_queued_where::<AddedToOrganization>(|queued| {
         queued.has_to("taylor@example.com") && queued.mailable().organization == "Acme"
     });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn verifying_an_email_accepts_its_team_invitations(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().unverified() { email: "taylor@example.com" }).await?;
+    let rockets = create!(Team::factory() { name: "Rockets" }).await?;
+    let stale = Team::factory().create().await?;
+
+    create!(TeamInvitation::factory() { team: &rockets, email: "taylor@example.com" }).await?;
+    create!(TeamInvitation::factory().expired() { team: &stale, email: "taylor@example.com" }).await?;
+
+    let link = verification_link(&app, &user).await;
+    let mail = mail::fake();
+
+    // Teams are all this user has, so that is where they start.
+    app.get(&link)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(teams::index)?);
+
+    app.assert_database_count("team_memberships", 1).await;
+    app.assert_database_has("team_memberships", json!({ "team_id": rockets.id, "user_id": user.id }))
+        .await;
+    app.assert_database_count("organization_memberships", 0).await;
+
+    app.assert_database_missing("team_invitations", json!({ "team_id": rockets.id }))
+        .await;
+    app.assert_database_has("team_invitations", json!({ "team_id": stale.id }))
+        .await;
+
+    mail.assert_queued_times::<AddedToTeam>(1);
+    mail.assert_queued_where::<AddedToTeam>(|queued| {
+        queued.has_to("taylor@example.com") && queued.mailable().team == "Rockets"
+    });
+
+    let user = user.fresh().await?.expect("the user exists");
+
+    app.get("/teams")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("teams", 1)
+        .equals("teams.0.name", "Rockets");
 
     Ok(())
 }

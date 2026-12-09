@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '../components/Button';
 import { Form } from '../components/Form';
+import { Link } from '../components/Link';
 import { Notice } from '../components/Notice';
 import type { SharedProps } from '../types';
 
@@ -22,7 +23,19 @@ export function AppLayout({ title, children }: Props) {
       <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-3">
-            <span className="font-semibold">{name}</span>
+            <div className="flex items-center gap-6">
+              <span className="font-semibold">{name}</span>
+              <nav className="flex items-center gap-4 text-sm">
+                <Link href="/organizations">
+                  <Trans comment="Link in the page header to the organisations the user belongs to">
+                    Organisations
+                  </Trans>
+                </Link>
+                <Link href="/teams">
+                  <Trans comment="Link in the page header to the teams the user belongs to">Teams</Trans>
+                </Link>
+              </nav>
+            </div>
 
             <div className="flex items-center gap-4">
               <span className="text-sm text-zinc-600 dark:text-zinc-400">{auth.user?.email}</span>

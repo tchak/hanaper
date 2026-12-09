@@ -1,0 +1,109 @@
+pub mod invitations;
+pub mod memberships;
+
+use laravel::inertia::{self, Page, props};
+use laravel::model::update;
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::http::Notice;
+use crate::models::{Organization, Team, TeamInvitation, TeamMembership, TeamPolicy, User};
+
+#[laravel::input(fills = Team)]
+#[validate(authorize(TeamPolicy::update, route("team")))]
+pub struct TeamChanges {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(max_length(2000))]
+    pub description: Option<String>,
+}
+
+pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let teams: Vec<_> = Team::with_member(&user)
+        .with(Team::organization)
+        .order_by(Team::name)
+        .order_by(Team::id)
+        .get()
+        .await?
+        .iter()
+        .map(|team| {
+            json!({
+                "id": team.id,
+                "name": team.name,
+                "description": team.description,
+                "organization": team.organization.name,
+            })
+        })
+        .collect();
+
+    Ok(inertia::render("Teams/Index", props! { teams }))
+}
+
+pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::view, &team).await?;
+
+    let can_update = user.can(TeamPolicy::update, &team).await?;
+    let organization = Organization::find_or_fail(team.organization_id).await?;
+
+    let members: Vec<_> = team
+        .memberships()
+        .with(TeamMembership::user)
+        .order_by(TeamMembership::created_at)
+        .order_by(TeamMembership::id)
+        .get()
+        .await?
+        .iter()
+        .map(|membership| {
+            json!({
+                "id": membership.id,
+                "user_id": membership.user_id,
+                "email": membership.user.email,
+            })
+        })
+        .collect();
+
+    // Who has been invited is for the people who can invite.
+    let invitations: Vec<_> = if can_update {
+        team.invitations()
+            .order_by(TeamInvitation::email)
+            .get()
+            .await?
+            .iter()
+            .map(|invitation| {
+                json!({
+                    "id": invitation.id,
+                    "email": invitation.email,
+                    "expires_at": invitation.expires_at,
+                    "expired": invitation.is_expired(),
+                })
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    Ok(inertia::render(
+        "Teams/Show",
+        props! {
+            team,
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            members,
+            invitations,
+            can => json!({ "update": can_update }),
+        },
+    ))
+}
+
+pub async fn edit(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::update, &team).await?;
+
+    Ok(inertia::render("Teams/Edit", props! { team }))
+}
+
+pub async fn update(mut team: Team, Valid(input): Valid<TeamChanges>) -> laravel::Result<Redirect> {
+    update!(team { ..input }).await?;
+
+    Notice::TeamUpdated.flash()?;
+
+    Ok(redirect!(show, &team))
+}

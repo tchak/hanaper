@@ -3,7 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
-import { OrganizationFields } from '../../components/OrganizationFields';
+import { DetailsFields } from '../../components/DetailsFields';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -32,13 +32,15 @@ export default function Edit({ organization }: Props) {
       >
         {({ processing }) => (
           <>
-            <OrganizationFields organization={organization} />
+            <DetailsFields defaults={organization} />
             <div className="flex items-center gap-3">
               <Button type="submit" isPending={processing}>
-                <Trans comment="Button that saves the new name and description of an organisation">Save</Trans>
+                <Trans comment="Button that saves the new name and description of an organisation or a team">
+                  Save
+                </Trans>
               </Button>
               <Link href={`/organizations/${organization.id}`} variant="secondary">
-                <Trans comment="Link that leaves the organisation edit form without saving">Cancel</Trans>
+                <Trans comment="Link that leaves a form without saving">Cancel</Trans>
               </Link>
             </div>
           </>

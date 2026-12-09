@@ -1,5 +1,5 @@
-use app::http::handlers::{organizations, sessions};
-use app::models::User;
+use app::http::handlers::{organizations, sessions, teams};
+use app::models::{Organization, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -67,6 +67,51 @@ async fn users_can_sign_out(app: Application) -> laravel::Result<()> {
         .await
         .assert_redirect_to(route!(sessions::create)?)
         .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_who_only_belong_to_teams_start_on_their_teams(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    Team::factory().with_member(&user).create().await?;
+
+    app.post("/signin")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(route!(teams::index)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_who_belong_to_an_organization_start_on_their_organizations(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    Organization::factory().with_member(&user).create().await?;
+    Team::factory().with_member(&user).create().await?;
+
+    app.post("/signin")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(route!(organizations::index)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_a_user_was_after_wins_over_their_teams(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    let team = Team::factory().with_member(&user).create().await?;
+    let page = route!(teams::show, &team)?;
+
+    let guest = app.get(&page).await;
+    guest.assert_redirect_to(route!(sessions::create)?);
+
+    app.post("/signin")
+        .with_cookies_from(&guest)
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(&page);
 
     Ok(())
 }

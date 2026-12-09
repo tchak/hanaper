@@ -3,7 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
-import { OrganizationFields } from '../../components/OrganizationFields';
+import { DetailsFields } from '../../components/DetailsFields';
 import { AppLayout } from '../../layouts/AppLayout';
 
 export default function Create() {
@@ -25,7 +25,7 @@ export default function Create() {
       >
         {({ processing }) => (
           <>
-            <OrganizationFields />
+            <DetailsFields />
             <div className="flex items-center gap-3">
               <Button type="submit" isPending={processing}>
                 <Trans context="button" comment="Button that submits the new organisation form">
@@ -33,7 +33,7 @@ export default function Create() {
                 </Trans>
               </Button>
               <Link href="/organizations" variant="secondary">
-                <Trans comment="Link that leaves the new organisation form without saving">Cancel</Trans>
+                <Trans comment="Link that leaves a form without saving">Cancel</Trans>
               </Link>
             </div>
           </>

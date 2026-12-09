@@ -1,5 +1,6 @@
 pub mod invitations;
 pub mod memberships;
+pub mod teams;
 
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
@@ -7,7 +8,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, OrganizationPolicy, User};
+use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, OrganizationPolicy, Team, User};
 
 #[laravel::input(fills = Organization)]
 #[validate(authenticated)]
@@ -91,9 +92,16 @@ pub async fn show(user: Authenticated<User>, organization: Organization) -> lara
         })
         .collect();
 
+    let teams = organization
+        .teams()
+        .order_by(Team::name)
+        .order_by(Team::id)
+        .get()
+        .await?;
+
     Ok(inertia::render(
         "Organizations/Show",
-        props! { organization, members, invitations },
+        props! { organization, members, invitations, teams },
     ))
 }
 

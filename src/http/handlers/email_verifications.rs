@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use laravel::url::InvalidSignature;
 
 use crate::http::Notice;
-use crate::http::handlers::organizations;
-use crate::models::{OrganizationInvitation, User};
+use crate::http::handlers::{organizations, sessions};
+use crate::models::{OrganizationInvitation, TeamInvitation, User};
 
 #[laravel::auth::page(verification_notice)]
 pub async fn create(user: Authenticated<User>) -> Response {
@@ -34,21 +34,24 @@ pub async fn show(verification: EmailVerification<User>) -> laravel::Result<Redi
     let verified = db::transaction(async |_| {
         let user = verification.verify().await?;
 
-        OrganizationInvitation::accept_all(&user).await
+        OrganizationInvitation::accept_all(&user).await?;
+        TeamInvitation::accept_all(&user).await?;
+
+        Ok(user)
     })
     .await;
 
-    if let Err(error) = verified {
-        if error.is::<InvalidSignature>() || error.is::<InvalidVerificationLink>() {
+    let user = match verified {
+        Ok(user) => user,
+        Err(error) if error.is::<InvalidSignature>() || error.is::<InvalidVerificationLink>() => {
             Notice::VerificationLinkInvalid.flash()?;
 
             return Ok(redirect!(create));
         }
-
-        return Err(error);
-    }
+        Err(error) => return Err(error),
+    };
 
     Notice::EmailVerified.flash()?;
 
-    Ok(Redirect::intended(organizations::index, ()))
+    sessions::start(&user).await
 }

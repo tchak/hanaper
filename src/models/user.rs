@@ -5,7 +5,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::OrganizationMembership;
+use crate::models::{Organization, OrganizationMembership, Team};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -22,6 +22,17 @@ pub struct User {
 
     #[has_many]
     pub organization_memberships: HasMany<OrganizationMembership>,
+}
+
+impl User {
+    /// Whether teams are all the user has: at least one of them, and no organization.
+    pub async fn belongs_only_to_teams(&self) -> laravel::Result<bool> {
+        if Organization::with_member(self).exists().await? {
+            return Ok(false);
+        }
+
+        Team::with_member(self).exists().await
+    }
 }
 
 impl From<&User> for Address {

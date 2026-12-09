@@ -1,0 +1,258 @@
+use app::http::handlers::teams;
+use app::mail::{AddedToTeam, InvitedToTeam};
+use app::models::{Organization, Team, TeamInvitation, TeamMembership, User};
+use laravel::mail;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+/// A team named Rockets in an organization named Acme, which `manager` belongs to.
+async fn team_managed_by(manager: &User) -> laravel::Result<Team> {
+    let organization = create!(Organization::factory().with_member(manager) { name: "Acme" }).await?;
+
+    create!(Team::factory() { organization: &organization, name: "Rockets" }).await
+}
+
+fn memberships(team: &Team) -> String {
+    format!("/teams/{}/memberships", team.id)
+}
+
+#[laravel::test]
+async fn verified_users_are_added_straight_away(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", "Taylor@Example.com")])
+        .from(&format!("/teams/{}", team.id))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Teams/Show")
+        .has_count("members", 1)
+        .has_count("invitations", 0)
+        .flash("notice", "member_added");
+
+    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
+        .await;
+    // Joining a team doesn't make someone a member of its organization.
+    app.assert_database_count("organization_memberships", 1).await;
+
+    mail.assert_queued_where::<AddedToTeam>(|queued| {
+        queued.has_to("taylor@example.com")
+            && queued.subject() == "You've been added to the Rockets team"
+            && queued.mailable().organization == "Acme"
+            && queued.mailable().url == route!(teams::show, &team).unwrap()
+    });
+    mail.assert_not_sent::<InvitedToTeam>();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn people_without_an_account_are_invited(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", "Taylor@Example.com")])
+        .from(&format!("/teams/{}", team.id))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("members", 0)
+        .has_count("invitations", 1)
+        .equals("invitations.0.email", "taylor@example.com")
+        .flash("notice", "member_invited");
+
+    let invitation = TeamInvitation::first_where(TeamInvitation::email.eq("taylor@example.com"))
+        .await?
+        .expect("the invitation is created with a lowercased email");
+
+    assert_eq!(invitation.team_id, team.id);
+    assert!(!invitation.is_expired());
+
+    app.travel(8.days());
+    assert!(invitation.is_expired());
+
+    mail.assert_queued_where::<InvitedToTeam>(|queued| {
+        queued.has_to("taylor@example.com")
+            && queued.subject() == "You've been invited to join the Rockets team"
+            && queued
+                .html()
+                .is_some_and(|html| html.contains("/signup") && html.contains("Acme"))
+    });
+    mail.assert_not_sent::<AddedToTeam>();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unverified_users_are_invited_to_sign_in(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+
+    create!(User::factory().unverified() { email: "taylor@example.com" }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", "taylor@example.com")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_count("team_memberships", 0).await;
+    app.assert_database_has(
+        "team_invitations",
+        json!({ "team_id": team.id, "email": "taylor@example.com" }),
+    )
+    .await;
+
+    mail.assert_queued_where::<InvitedToTeam>(|queued| {
+        queued.has_to("taylor@example.com") && queued.html().is_some_and(|html| html.contains("/signin"))
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_cannot_be_added_twice(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    let taylor = User::factory().create().await?;
+
+    create!(TeamMembership::factory() { team: &team, user: &taylor }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", taylor.email.as_str())])
+        .await
+        .assert_invalid(&["email"]);
+
+    app.assert_database_count("team_memberships", 1).await;
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_pending_invitation_cannot_be_sent_twice_but_an_expired_one_is_renewed(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+
+    create!(TeamInvitation::factory() { team: &team, email: "taylor@example.com" }).await?;
+    let expired = create!(TeamInvitation::factory().expired() { team: &team, email: "abigail@example.com" }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", "taylor@example.com")])
+        .await
+        .assert_invalid(&["email"]);
+
+    mail.assert_nothing_sent();
+
+    app.post(memberships(&team))
+        .acting_as(&manager)
+        .form([("email", "abigail@example.com")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_count("team_invitations", 2).await;
+    assert!(!expired.fresh().await?.expect("the invitation is kept").is_expired());
+
+    mail.assert_queued_times::<InvitedToTeam>(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn organization_members_can_remove_team_members(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    let only = create!(TeamMembership::factory() { team: &team }).await?;
+
+    app.delete(format!("{}/{}", memberships(&team), only.id))
+        .acting_as(&manager)
+        .await
+        .assert_redirect_to(route!(teams::show, &team)?);
+
+    // Unlike an organization, a team may be left without members.
+    app.assert_database_count("team_memberships", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn team_members_cannot_manage_members(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let member = User::factory().create().await?;
+    let team = Team::factory().create().await?;
+    let own = create!(TeamMembership::factory() { team: &team, user: &member }).await?;
+    let other = create!(TeamMembership::factory() { team: &team }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&member)
+        .form([("email", "taylor@example.com")])
+        .await
+        .assert_forbidden();
+
+    for membership in [&own, &other] {
+        app.delete(format!("{}/{}", memberships(&team), membership.id))
+            .acting_as(&member)
+            .await
+            .assert_forbidden();
+    }
+
+    app.assert_database_count("team_memberships", 2).await;
+    app.assert_database_count("team_invitations", 0).await;
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn strangers_cannot_manage_members(app: Application) -> laravel::Result<()> {
+    let stranger = User::factory().create().await?;
+    let team = Team::factory().create().await?;
+    let membership = create!(TeamMembership::factory() { team: &team }).await?;
+
+    app.post(memberships(&team))
+        .acting_as(&stranger)
+        .form([("email", stranger.email.as_str())])
+        .await
+        .assert_not_found();
+    app.delete(format!("{}/{}", memberships(&team), membership.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    app.assert_database_count("team_memberships", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_of_another_team_cannot_be_removed_through_this_one(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    let elsewhere = TeamMembership::factory().create().await?;
+
+    app.delete(format!("{}/{}", memberships(&team), elsewhere.id))
+        .acting_as(&manager)
+        .await
+        .assert_not_found();
+
+    app.assert_model_exists(&elsewhere).await;
+
+    Ok(())
+}
