@@ -1,5 +1,5 @@
 use app::http::handlers::{organizations, sessions};
-use app::models::{Organization, User};
+use app::models::{Organization, OrganizationInvitation, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -109,6 +109,112 @@ async fn an_organization_needs_a_name(app: Application) -> laravel::Result<()> {
         .assert_invalid(&["name"]);
 
     app.assert_database_count("organizations", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_see_the_organization_with_its_members_and_invitations(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization =
+        create!(Organization::factory().with_member(&user) { name: "Acme", description: "Anvils and rockets." })
+            .await?;
+
+    create!(OrganizationInvitation::factory() { organization: &organization, email: "abigail@example.com" }).await?;
+    create!(OrganizationInvitation::factory().expired() { organization: &organization, email: "zoe@example.com" })
+        .await?;
+
+    app.get(format!("/organizations/{}", organization.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Show")
+        .equals("organization.name", "Acme")
+        .equals("organization.description", "Anvils and rockets.")
+        .has_count("members", 1)
+        .equals("members.0.email", "taylor@example.com")
+        .equals("members.0.user_id", user.id)
+        .missing("members.0.user")
+        .has_count("invitations", 2)
+        .equals("invitations.0.email", "abigail@example.com")
+        .equals("invitations.0.expired", false)
+        .equals("invitations.1.email", "zoe@example.com")
+        .equals("invitations.1.expired", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn strangers_cannot_see_or_change_an_organization(app: Application) -> laravel::Result<()> {
+    let stranger = User::factory().create().await?;
+    let organization = create!(Organization::factory() { name: "Acme" }).await?;
+    let path = format!("/organizations/{}", organization.id);
+
+    app.get(&path).acting_as(&stranger).await.assert_not_found();
+    app.get(format!("{path}/edit"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.patch(&path)
+        .acting_as(&stranger)
+        .form([("name", "Initech")])
+        .await
+        .assert_not_found();
+
+    app.assert_database_has("organizations", json!({ "name": "Acme" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_can_rename_and_describe_an_organization(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let organization = create!(Organization::factory().with_member(&user) { name: "Acme" }).await?;
+    let path = format!("/organizations/{}", organization.id);
+
+    app.get(format!("{path}/edit"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Edit")
+        .equals("organization.name", "Acme");
+
+    app.patch(&path)
+        .acting_as(&user)
+        .form([
+            ("name", "Acme Corporation"),
+            ("description", "Anvils, rockets and giant magnets."),
+        ])
+        .await
+        .assert_redirect_to(route!(organizations::show, &organization)?);
+
+    app.assert_database_has(
+        "organizations",
+        json!({
+            "id": organization.id,
+            "name": "Acme Corporation",
+            "description": "Anvils, rockets and giant magnets.",
+        }),
+    )
+    .await;
+
+    app.patch(&path)
+        .acting_as(&user)
+        .form([("name", "Acme Corporation"), ("description", "")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_has("organizations", json!({ "id": organization.id, "description": null }))
+        .await;
+
+    app.patch(&path)
+        .acting_as(&user)
+        .form([("name", "")])
+        .await
+        .assert_invalid(&["name"]);
 
     Ok(())
 }

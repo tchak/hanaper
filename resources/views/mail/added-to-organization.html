@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>You're now a member of {{ organization }}</h1>
+    <p>You've been added to {{ organization }} on {{ app_name }}.</p>
+
+    {{ mail.button("Open " ~ organization, url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

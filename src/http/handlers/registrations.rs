@@ -1,10 +1,10 @@
-use laravel::auth::Auth;
+use laravel::auth::{Auth, EmailVerification};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::http::handlers::organizations;
+use crate::http::handlers::email_verifications;
 use crate::models::User;
 
 #[laravel::input]
@@ -21,7 +21,11 @@ pub async fn create() -> Page {
     inertia::render("Registrations/Create", props! {})
 }
 
-pub async fn store(auth: Auth<User>, Valid(input): Valid<Registration>) -> laravel::Result<Redirect> {
+pub async fn store(
+    auth: Auth<User>,
+    verification: EmailVerification<User>,
+    Valid(input): Valid<Registration>,
+) -> laravel::Result<Redirect> {
     let user = create!(User {
         email: &input.email,
         password: &input.password,
@@ -30,5 +34,7 @@ pub async fn store(auth: Auth<User>, Valid(input): Valid<Registration>) -> larav
 
     auth.login(&user).await?;
 
-    Ok(redirect!(organizations::index))
+    verification.send_link(&user).await?;
+
+    Ok(redirect!(email_verifications::create))
 }

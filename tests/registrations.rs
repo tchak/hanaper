@@ -1,5 +1,7 @@
-use app::http::handlers::organizations;
+use app::http::handlers::{email_verifications, organizations};
 use app::models::User;
+use laravel::auth::{MustVerifyEmail, VerificationEmail};
+use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -14,6 +16,8 @@ async fn the_signup_page_renders(app: Application) {
 
 #[laravel::test]
 async fn guests_can_sign_up(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+
     let response = app
         .post("/signup")
         .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
@@ -24,8 +28,11 @@ async fn guests_can_sign_up(app: Application) -> laravel::Result<()> {
         .expect("the user is created with a lowercased email");
 
     response
-        .assert_redirect_to(route!(organizations::index)?)
+        .assert_redirect_to(route!(email_verifications::create)?)
         .assert_authenticated_as(&user);
+
+    assert!(!user.has_verified_email());
+    mail.assert_queued_where::<VerificationEmail>(|queued| queued.has_to("taylor@example.com"));
 
     Ok(())
 }

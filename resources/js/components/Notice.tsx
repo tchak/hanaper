@@ -1,0 +1,34 @@
+import { usePage } from '@inertiajs/react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+
+// Keyed by the `Notice` the server flashes (src/http/notice.rs).
+const notices: Record<string, MessageDescriptor> = {
+  verification_link_sent: msg`We've sent you a new confirmation link.`,
+  verification_link_invalid: msg`That confirmation link is invalid or has expired. Ask for a new one below.`,
+  email_verified: msg`Your email address is confirmed.`,
+  organization_updated: msg`The organisation has been updated.`,
+  member_added: msg`The member has been added and told by email.`,
+  member_invited: msg`An invitation has been sent. They will join once they confirm their email address.`,
+  member_removed: msg`The member has been removed.`,
+  organization_left: msg`You have left the organisation.`,
+  invitation_cancelled: msg`The invitation has been cancelled.`,
+};
+
+/** The confirmation of what the previous request did, if it left one. */
+export function Notice() {
+  const { t } = useLingui();
+  const { notice } = usePage().flash;
+  const message = typeof notice === 'string' ? notices[notice] : undefined;
+
+  return (
+    <div role="status">
+      {message && (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+          {t(message)}
+        </p>
+      )}
+    </div>
+  );
+}

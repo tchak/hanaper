@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '../components/Button';
 import { Form } from '../components/Form';
+import { Notice } from '../components/Notice';
 import type { SharedProps } from '../types';
 
 interface Props {
@@ -36,7 +37,10 @@ export function AppLayout({ title, children }: Props) {
           </div>
         </header>
 
-        <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">{children}</main>
+        <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
+          <Notice />
+          {children}
+        </main>
       </div>
     </>
   );

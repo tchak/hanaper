@@ -7,10 +7,27 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. {email} is the member's address, {name} the organisation's name
+#: resources/js/pages/Organizations/Show.tsx
+msgid "{email} will lose access to {name}."
+msgstr "{email} will lose access to {name}."
+
 #. Form field label, followed by a marker saying the field may be left empty
 #: resources/js/components/TextField.tsx
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
+
+#. Button that submits the form adding a member to the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgctxt "button"
+msgid "Add member"
+msgstr "Add member"
+
+#. Heading above the form that adds a member to the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgctxt "heading"
+msgid "Add member"
+msgstr "Add member"
 
 #. Button that submits the new organisation form
 #. Link above the organisations list that opens the new organisation form
@@ -26,18 +43,45 @@ msgctxt "page title"
 msgid "Add organisation"
 msgstr "Add organisation"
 
+#. Link above an organisation's page that goes back to the list of organisations
+#: resources/js/pages/Organizations/Show.tsx
+msgid "All organisations"
+msgstr "All organisations"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
+
+#: resources/js/components/Notice.tsx
+msgid "An invitation has been sent. They will join once they confirm their email address."
+msgstr "An invitation has been sent. They will join once they confirm their email address."
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "At least 8 characters."
 msgstr "At least 8 characters."
 
+#. Button that closes a confirmation dialog without doing anything
 #. Link that leaves the new organisation form without saving
+#. Link that leaves the organisation edit form without saving
+#: resources/js/components/ConfirmDialog.tsx
 #: resources/js/pages/Organizations/Create.tsx
+#: resources/js/pages/Organizations/Edit.tsx
 msgid "Cancel"
 msgstr "Cancel"
+
+#. Button next to an invitation; withdraws it so it can no longer be used
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Cancel invitation"
+msgstr "Cancel invitation"
+
+#. Accessible name of the Cancel button in the list of invitations; {email} is the invited address
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Cancel the invitation of {email}"
+msgstr "Cancel the invitation of {email}"
+
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "Confirm your email address"
+msgstr "Confirm your email address"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Create your account"
@@ -49,27 +93,73 @@ msgid "Deploy now"
 msgstr "Deploy now"
 
 #. Label of the organisation description field
-#: resources/js/pages/Organizations/Create.tsx
+#: resources/js/components/OrganizationFields.tsx
 msgid "Description"
 msgstr "Description"
 
+#. Link on an organisation's page that opens the form to rename and describe it
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Edit"
+msgstr "Edit"
+
+#. Title of the page where an organisation is renamed and described
+#: resources/js/pages/Organizations/Edit.tsx
+msgid "Edit organisation"
+msgstr "Edit organisation"
+
 #. Label of the email address field on the sign-in form
 #. Label of the email address field on the sign-up form
+#. Label of the field for the email address of the person to add
+#: resources/js/pages/Organizations/Show.tsx
 #: resources/js/pages/Registrations/Create.tsx
 #: resources/js/pages/Sessions/Create.tsx
 msgid "Email"
 msgstr "Email"
 
+#. Status of an invitation that can no longer be used; {date} is when it stopped being valid
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Expired on {date}"
+msgstr "Expired on {date}"
+
+#. Status of an invitation that can still be used; {date} is its last day
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Expires on {date}"
+msgstr "Expires on {date}"
+
 #: resources/js/pages/Welcome.tsx
 msgid "Explore <0>Laravel Rust</0>"
 msgstr "Explore <0>Laravel Rust</0>"
+
+#. Heading above the list of people invited to the organisation who haven't joined yet
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Invitations"
+msgstr "Invitations"
+
+#. Button next to the user's own entry in the list of members; removes them from the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Leave"
+msgstr "Leave"
+
+#. Button that confirms the user wants to leave the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Leave organisation"
+msgstr "Leave organisation"
+
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Leave this organisation?"
+msgstr "Leave this organisation?"
 
 #: resources/js/pages/Welcome.tsx
 msgid "Let's get started"
 msgstr "Let's get started"
 
+#. Heading above the list of people who belong to the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Members"
+msgstr "Members"
+
 #. Label of the organisation name field
-#: resources/js/pages/Organizations/Create.tsx
+#: resources/js/components/OrganizationFields.tsx
 msgid "Name"
 msgstr "Name"
 
@@ -89,9 +179,42 @@ msgstr "Organisations"
 msgid "Password"
 msgstr "Password"
 
+#: resources/js/pages/Organizations/Show.tsx
+msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
+msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
+
 #: resources/js/pages/Welcome.tsx
 msgid "Read the <0>Documentation</0>"
 msgstr "Read the <0>Documentation</0>"
+
+#. Button next to a member in the list of members; removes them from the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#. Accessible name of the Remove button in the list of members; {email} is the member's address
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Remove {email}"
+msgstr "Remove {email}"
+
+#. Button that confirms a member should be removed from the organisation
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Remove member"
+msgstr "Remove member"
+
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Remove this member?"
+msgstr "Remove this member?"
+
+#. Button that saves the new name and description of an organisation
+#: resources/js/pages/Organizations/Edit.tsx
+msgid "Save"
+msgstr "Save"
+
+#. Button that emails the user a new link to confirm their address
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "Send a new link"
+msgstr "Send a new link"
 
 #. Button that submits the sign-in form
 #: resources/js/pages/Sessions/Create.tsx
@@ -115,10 +238,61 @@ msgstr "Sign out"
 msgid "Sign up"
 msgstr "Sign up"
 
+#: resources/js/components/Notice.tsx
+msgid "That confirmation link is invalid or has expired. Ask for a new one below."
+msgstr "That confirmation link is invalid or has expired. Ask for a new one below."
+
+#: resources/js/components/Notice.tsx
+msgid "The invitation has been cancelled."
+msgstr "The invitation has been cancelled."
+
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
+msgstr "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
+
+#: resources/js/components/Notice.tsx
+msgid "The member has been added and told by email."
+msgstr "The member has been added and told by email."
+
+#: resources/js/components/Notice.tsx
+msgid "The member has been removed."
+msgstr "The member has been removed."
+
+#: resources/js/components/Notice.tsx
+msgid "The organisation has been updated."
+msgstr "The organisation has been updated."
+
+#. {email} is the address the user signed up with
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "We've sent a confirmation link to <bold>{email}</bold>. Open it to start using your account."
+msgstr "We've sent a confirmation link to <bold>{email}</bold>. Open it to start using your account."
+
+#: resources/js/components/Notice.tsx
+msgid "We've sent you a new confirmation link."
+msgstr "We've sent you a new confirmation link."
+
 #: resources/js/pages/Welcome.tsx
 msgid "With so many options available to you,<lineBreak/> we suggest you start with the following:"
 msgstr "With so many options available to you,<lineBreak/> we suggest you start with the following:"
 
+#. Badge next to the signed-in user's own entry in the list of members
+#: resources/js/pages/Organizations/Show.tsx
+msgid "You"
+msgstr "You"
+
 #: resources/js/pages/Organizations/Index.tsx
 msgid "You are not a member of any organisation yet."
 msgstr "You are not a member of any organisation yet."
+
+#: resources/js/components/Notice.tsx
+msgid "You have left the organisation."
+msgstr "You have left the organisation."
+
+#. {name} is the organisation's name
+#: resources/js/pages/Organizations/Show.tsx
+msgid "You will lose access to {name}. Another member can add you again."
+msgstr "You will lose access to {name}. Another member can add you again."
+
+#: resources/js/components/Notice.tsx
+msgid "Your email address is confirmed."
+msgstr "Your email address is confirmed."

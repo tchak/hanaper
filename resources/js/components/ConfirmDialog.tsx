@@ -1,0 +1,46 @@
+import { Trans } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
+import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-components';
+
+import { Button } from './Button';
+import { Form, type FormProps } from './Form';
+
+interface Props extends Pick<FormProps, 'action' | 'method'> {
+  /** The button that opens the dialog. */
+  trigger: ReactNode;
+  title: string;
+  /** What will happen once the request is confirmed. */
+  children: ReactNode;
+  confirmLabel: string;
+}
+
+/** Asks the user to confirm before sending a request that can't be undone. */
+export function ConfirmDialog({ trigger, title, children, confirmLabel, action, method }: Props) {
+  return (
+    <DialogTrigger>
+      {trigger}
+      <ModalOverlay className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
+        <Modal className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+          <Dialog role="alertdialog" className="flex flex-col gap-4 outline-none">
+            <Heading slot="title" className="text-lg font-semibold">
+              {title}
+            </Heading>
+            <div className="text-sm text-zinc-600 dark:text-zinc-400">{children}</div>
+            <Form action={action} method={method} className="flex justify-end gap-3">
+              {({ processing }) => (
+                <>
+                  <Button slot="close" variant="secondary" autoFocus>
+                    <Trans comment="Button that closes a confirmation dialog without doing anything">Cancel</Trans>
+                  </Button>
+                  <Button type="submit" variant="danger" isPending={processing}>
+                    {confirmLabel}
+                  </Button>
+                </>
+              )}
+            </Form>
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    </DialogTrigger>
+  );
+}

@@ -1,0 +1,23 @@
+use laravel::inertia;
+use serde::Serialize;
+
+/// A confirmation shown once on the next page. The frontend owns the wording, so it can be localized.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Notice {
+    VerificationLinkSent,
+    VerificationLinkInvalid,
+    EmailVerified,
+    OrganizationUpdated,
+    MemberAdded,
+    MemberInvited,
+    MemberRemoved,
+    OrganizationLeft,
+    InvitationCancelled,
+}
+
+impl Notice {
+    pub fn flash(self) -> laravel::Result<()> {
+        inertia::flash("notice", self)
+    }
+}

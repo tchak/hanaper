@@ -9,6 +9,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `src/http/handlers/` — Request handlers organized by resource.
 - `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
 - `src/models/` — Database models and factories.
+- `src/mail.rs` — Mailables; their templates live in `resources/views/mail/`.
 - `src/config/` — Application configuration structs.
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
@@ -65,6 +66,7 @@ Frontend strings are localized with [Lingui](https://lingui.dev). `en-GB` is the
 
 - Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes, page titles) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
 - Leave brand names, user data and values coming from the server (such as validation errors) unwrapped.
+- To confirm what a request did, flash a `Notice` (`src/http/notice.rs`) rather than a sentence, and give it its wording in `resources/js/components/Notice.tsx`, so the message stays in the catalog.
 - Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a page title and a button.
 - After adding or changing a message, run `npm run i18n:extract` and commit the updated `resources/js/locales/en-GB/messages.po`. CI fails on a stale catalog (`npm run i18n:check`).
 - Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.

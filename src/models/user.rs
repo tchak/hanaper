@@ -1,5 +1,6 @@
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -7,7 +8,7 @@ use laravel::time::Timestamp;
 use crate::models::OrganizationMembership;
 
 #[model]
-#[derive(Authenticatable)]
+#[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
     pub id: Uuid,
     pub email: String,
@@ -21,6 +22,12 @@ pub struct User {
 
     #[has_many]
     pub organization_memberships: HasMany<OrganizationMembership>,
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email)
+    }
 }
 
 #[factory(User)]

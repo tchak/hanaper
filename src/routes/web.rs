@@ -1,8 +1,9 @@
-use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{organizations, registrations, sessions, welcome};
+use crate::http::handlers::{email_verifications, organizations, registrations, sessions, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -17,7 +18,23 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.post("/signout", sessions::destroy);
 
-        resource!(organizations::{index, create, store});
+        route.get("/verify-email", email_verifications::create);
+        route
+            .post("/verify-email", email_verifications::store)
+            .middleware(Throttle::per_minute(6).bucket("verification-resend"));
+        route
+            .get("/verify-email/{id}/{hash}", email_verifications::show)
+            .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        route.middleware(RequireVerifiedEmail).group(|route| {
+            resource!(organizations::{index, create, store, show, edit, update});
+            resource!(organizations::memberships::{store, destroy})
+                .parameters([("memberships", "organization_membership")])
+                .scope_bindings();
+            resource!(organizations::invitations::{destroy})
+                .parameters([("invitations", "organization_invitation")])
+                .scope_bindings();
+        });
     });
 
     route.fallback(async || laravel::abort(404));

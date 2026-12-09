@@ -39,7 +39,9 @@ export default function Index({ organizations }: Props) {
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {organizations.map((organization) => (
             <li key={organization.id} className="flex flex-col gap-1 p-4">
-              <span className="font-medium">{organization.name}</span>
+              <Link href={`/organizations/${organization.id}`} className="self-start">
+                {organization.name}
+              </Link>
               {organization.description && (
                 <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">
                   {organization.description}
