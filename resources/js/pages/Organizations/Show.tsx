@@ -8,6 +8,7 @@ import { type Invitation, Invitations } from '../../components/Invitations';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
 import { RemoveMemberButton } from '../../components/RemoveMemberButton';
+import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
@@ -28,6 +29,7 @@ interface Repository {
   id: string;
   name: string;
   description: string | null;
+  state: RepositoryState;
 }
 
 interface Props {
@@ -112,9 +114,10 @@ export default function Show({ organization, members, invitations, teams, reposi
           <List>
             {repositories.map((repository) => (
               <li key={repository.id} className="flex flex-col gap-1 px-4 py-3">
-                <Link href={`/repositories/${repository.id}`} className="self-start">
-                  {repository.name}
-                </Link>
+                <span className="flex items-baseline gap-2">
+                  <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
+                  <RepositoryStateBadge state={repository.state} />
+                </span>
                 {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
               </li>
             ))}

@@ -29,4 +29,53 @@ impl RepositoryPolicy {
             Access::deny_as_not_found()
         })
     }
+
+    /// Publishes a draft, or reopens a closed repository.
+    pub async fn publish(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        Self::update_when(
+            user,
+            repository,
+            repository.can_be_published(),
+            "This repository is already published.",
+        )
+        .await
+    }
+
+    pub async fn close(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        Self::update_when(
+            user,
+            repository,
+            repository.can_be_closed(),
+            "Only a published repository can be closed.",
+        )
+        .await
+    }
+
+    pub async fn delete(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        Self::update_when(
+            user,
+            repository,
+            repository.can_be_deleted(),
+            "A published repository can't be deleted. Close it first.",
+        )
+        .await
+    }
+}
+
+impl RepositoryPolicy {
+    /// What `update` answers, narrowed to the repositories whose state allows the action.
+    async fn update_when(
+        user: &User,
+        repository: &Repository,
+        allowed: bool,
+        otherwise: &'static str,
+    ) -> laravel::Result<Access> {
+        let access = Self::update(user, repository).await?;
+
+        Ok(if access.allowed() && !allowed {
+            Access::deny(otherwise)
+        } else {
+            access
+        })
+    }
 }

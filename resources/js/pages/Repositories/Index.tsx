@@ -2,12 +2,14 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
+import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Repository {
   id: string;
   name: string;
   description: string | null;
+  state: RepositoryState;
   organization: string;
 }
 
@@ -37,6 +39,7 @@ export default function Index({ repositories }: Props) {
               <span className="flex items-baseline gap-2">
                 <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">{repository.organization}</span>
+                <RepositoryStateBadge state={repository.state} />
               </span>
               {repository.description && (
                 <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{repository.description}</p>

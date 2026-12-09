@@ -27,6 +27,10 @@ msgstr "{label} <0>(optional)</0>"
 msgid "{name} will be deleted. This can't be undone."
 msgstr "{name} will be deleted. This can't be undone."
 
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "A published repository can't be deleted. Close it first."
+msgstr "A published repository can't be deleted. Close it first."
+
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
 msgctxt "button"
@@ -123,6 +127,16 @@ msgstr "Cancel the invitation of {email}"
 msgid "Choose a team"
 msgstr "Choose a team"
 
+#. Button on a published repository's page that closes it; a verb
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close"
+msgstr "Close"
+
+#. State of a repository that was published and has since been closed
+#: resources/js/components/RepositoryStateBadge.tsx
+msgid "Closed"
+msgstr "Closed"
+
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
@@ -161,6 +175,11 @@ msgstr "Deploy now"
 #: resources/js/components/DetailsForm.tsx
 msgid "Description"
 msgstr "Description"
+
+#. State of a repository that has never been published
+#: resources/js/components/RepositoryStateBadge.tsx
+msgid "Draft"
+msgstr "Draft"
 
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
@@ -274,6 +293,16 @@ msgstr "Password"
 msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 
+#. Button on a draft repository's page that publishes it
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Publish"
+msgstr "Publish"
+
+#. State of a repository that is published and open
+#: resources/js/components/RepositoryStateBadge.tsx
+msgid "Published"
+msgstr "Published"
+
 #: resources/js/pages/Welcome.tsx
 msgid "Read the <0>Documentation</0>"
 msgstr "Read the <0>Documentation</0>"
@@ -312,6 +341,11 @@ msgstr "Remove this member?"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Remove this team?"
 msgstr "Remove this team?"
+
+#. Button on a closed repository's page that publishes it again
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Reopen"
+msgstr "Reopen"
 
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
@@ -353,6 +387,16 @@ msgstr "Sign out"
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Sign up"
 msgstr "Sign up"
+
+#. Next to the state of a closed repository; {closedOn} is the day it was last closed
+#: resources/js/pages/Repositories/Show.tsx
+msgid "since {closedOn}"
+msgstr "since {closedOn}"
+
+#. Next to the state of a published repository; {publishedOn} is the day it was last published or reopened
+#: resources/js/pages/Repositories/Show.tsx
+msgid "since {publishedOn}"
+msgstr "since {publishedOn}"
 
 #. Label of the field that picks the team to assign to a repository
 #: resources/js/pages/Repositories/Show.tsx
@@ -400,8 +444,20 @@ msgid "The organisation has been updated."
 msgstr "The organisation has been updated."
 
 #: resources/js/components/Notice.tsx
+msgid "The repository has been closed."
+msgstr "The repository has been closed."
+
+#: resources/js/components/Notice.tsx
 msgid "The repository has been deleted."
 msgstr "The repository has been deleted."
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been published."
+msgstr "The repository has been published."
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been reopened."
+msgstr "The repository has been reopened."
 
 #: resources/js/components/Notice.tsx
 msgid "The repository has been updated."

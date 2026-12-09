@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
+import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
 import { Select, type SelectOption } from '../../components/Select';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -22,6 +23,11 @@ interface Props {
     id: string;
     name: string;
     description: string | null;
+    state: RepositoryState;
+    /** When the repository was last published or reopened. */
+    published_at: string | null;
+    /** When the repository was last closed. */
+    closed_at: string | null;
   };
   organization: {
     id: string;
@@ -31,16 +37,24 @@ interface Props {
   /** The organization's teams that aren't assigned yet. Empty for those who can't assign them. */
   available_teams: SelectOption[];
   /** Members of the organization manage the repository; members of its teams only see it. */
-  can: { update: boolean };
+  can: {
+    update: boolean;
+    /** Publish a draft, or reopen a closed repository. */
+    publish: boolean;
+    close: boolean;
+  };
 }
 
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
 
 export default function Show({ repository, organization, teams, available_teams, can }: Props) {
-  const { t } = useLingui();
-  const { id, name } = repository;
+  const { t, i18n } = useLingui();
+  const { id, name, state } = repository;
   const organizationName = organization.name;
+  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
+  const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
 
   return (
     <AppLayout title={name}>
@@ -54,15 +68,52 @@ export default function Show({ repository, organization, teams, available_teams,
             <span className={muted}>{organizationName}</span>
           )}
           <h1 className="text-2xl font-semibold">{name}</h1>
+          <p className={`${muted} flex items-center gap-2`}>
+            <RepositoryStateBadge state={state} />
+            {state === 'published' && publishedOn && (
+              <Trans comment="Next to the state of a published repository; {publishedOn} is the day it was last published or reopened">
+                since {publishedOn}
+              </Trans>
+            )}
+            {state === 'closed' && closedOn && (
+              <Trans comment="Next to the state of a closed repository; {closedOn} is the day it was last closed">
+                since {closedOn}
+              </Trans>
+            )}
+          </p>
           {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
         </div>
-        {can.update && (
-          <Link href={`/repositories/${id}/edit`} variant="secondary">
-            <Trans comment="Link on the page of an organisation, a team or a repository that opens the form to rename and describe it">
-              Edit
-            </Trans>
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          {can.publish && (
+            <Form action={`/repositories/${id}/publication`} method="post">
+              {({ processing }) => (
+                <Button type="submit" isPending={processing}>
+                  {state === 'closed' ? (
+                    <Trans comment="Button on a closed repository's page that publishes it again">Reopen</Trans>
+                  ) : (
+                    <Trans comment="Button on a draft repository's page that publishes it">Publish</Trans>
+                  )}
+                </Button>
+              )}
+            </Form>
+          )}
+          {can.close && (
+            <Form action={`/repositories/${id}/closure`} method="post">
+              {({ processing }) => (
+                <Button type="submit" variant="secondary" isPending={processing}>
+                  <Trans comment="Button on a published repository's page that closes it; a verb">Close</Trans>
+                </Button>
+              )}
+            </Form>
+          )}
+          {can.update && (
+            <Link href={`/repositories/${id}/edit`} variant="secondary">
+              <Trans comment="Link on the page of an organisation, a team or a repository that opens the form to rename and describe it">
+                Edit
+              </Trans>
+            </Link>
+          )}
+        </div>
       </div>
 
       <Section title={<Trans comment="Heading above the list of teams assigned to a repository">Teams</Trans>}>

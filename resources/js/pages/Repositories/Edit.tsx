@@ -12,9 +12,11 @@ interface Props {
     name: string;
     description: string | null;
   };
+  /** A published repository has to be closed before it can be deleted. */
+  can: { delete: boolean };
 }
 
-export default function Edit({ repository }: Props) {
+export default function Edit({ repository, can }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const title = t({
@@ -42,28 +44,36 @@ export default function Edit({ repository }: Props) {
         }
       >
         <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            <Trans>Deleting a repository removes it for every team it is assigned to.</Trans>
-          </p>
-          <ConfirmDialog
-            trigger={
-              <Button variant="secondary">
-                <Trans context="button" comment="Button that opens the confirmation before a repository is deleted">
-                  Delete repository
-                </Trans>
-              </Button>
-            }
-            title={t`Delete this repository?`}
-            confirmLabel={t({
-              context: 'button',
-              comment: 'Button that confirms a repository should be deleted',
-              message: 'Delete repository',
-            })}
-            action={`/repositories/${id}`}
-            method="delete"
-          >
-            <Trans comment="{name} is the repository's name">{name} will be deleted. This can't be undone.</Trans>
-          </ConfirmDialog>
+          {can.delete ? (
+            <>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <Trans>Deleting a repository removes it for every team it is assigned to.</Trans>
+              </p>
+              <ConfirmDialog
+                trigger={
+                  <Button variant="secondary">
+                    <Trans context="button" comment="Button that opens the confirmation before a repository is deleted">
+                      Delete repository
+                    </Trans>
+                  </Button>
+                }
+                title={t`Delete this repository?`}
+                confirmLabel={t({
+                  context: 'button',
+                  comment: 'Button that confirms a repository should be deleted',
+                  message: 'Delete repository',
+                })}
+                action={`/repositories/${id}`}
+                method="delete"
+              >
+                <Trans comment="{name} is the repository's name">{name} will be deleted. This can't be undone.</Trans>
+              </ConfirmDialog>
+            </>
+          ) : (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <Trans>A published repository can't be deleted. Close it first.</Trans>
+            </p>
+          )}
         </div>
       </Section>
     </AppLayout>

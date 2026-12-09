@@ -49,6 +49,8 @@ pub fn routes(route: &mut Router) {
 
             resource!(repositories::{index, show, edit, update, destroy});
             resource!(repositories::teams::{store, destroy}).scope_bindings();
+            resource!(repositories::publication::{store}).single();
+            resource!(repositories::closure::{store}).single();
         });
     });
 

@@ -1,3 +1,5 @@
+pub mod closure;
+pub mod publication;
 pub mod teams;
 
 use laravel::inertia::{self, Page, props};
@@ -32,6 +34,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "id": repository.id,
                 "name": repository.name,
                 "description": repository.description,
+                "state": repository.state,
                 "organization": repository.organization.name,
             })
         })
@@ -88,7 +91,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
             organization => json!({ "id": organization.id, "name": organization.name }),
             teams,
             available_teams,
-            can => json!({ "update": can_update }),
+            can => json!({
+                "update": can_update,
+                "publish": user.can(RepositoryPolicy::publish, &repository).await?,
+                "close": user.can(RepositoryPolicy::close, &repository).await?,
+            }),
         },
     ))
 }
@@ -96,7 +103,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
 pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
-    Ok(inertia::render("Repositories/Edit", props! { repository }))
+    let can = json!({ "delete": user.can(RepositoryPolicy::delete, &repository).await? });
+
+    Ok(inertia::render("Repositories/Edit", props! { repository, can }))
 }
 
 pub async fn update(mut repository: Repository, Valid(input): Valid<RepositoryChanges>) -> laravel::Result<Redirect> {
@@ -108,7 +117,7 @@ pub async fn update(mut repository: Repository, Valid(input): Valid<RepositoryCh
 }
 
 pub async fn destroy(user: Authenticated<User>, repository: Repository) -> laravel::Result<Redirect> {
-    user.authorize(RepositoryPolicy::update, &repository).await?;
+    user.authorize(RepositoryPolicy::delete, &repository).await?;
 
     let organization_id = repository.organization_id;
 
