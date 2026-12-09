@@ -1,0 +1,71 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
+import { Section } from '../../components/Section';
+import { AppLayout } from '../../layouts/AppLayout';
+
+interface Props {
+  repository: {
+    id: string;
+    name: string;
+    description: string | null;
+  };
+}
+
+export default function Edit({ repository }: Props) {
+  const { t } = useLingui();
+  const { id, name } = repository;
+  const title = t({
+    comment: 'Title of the page where a repository is renamed and described',
+    message: 'Edit repository',
+  });
+
+  return (
+    <AppLayout title={title}>
+      <h1 className="text-2xl font-semibold">{title}</h1>
+
+      <DetailsForm
+        action={`/repositories/${id}`}
+        method="patch"
+        defaults={repository}
+        submitLabel={<SaveLabel />}
+        cancelHref={`/repositories/${id}`}
+      />
+
+      <Section
+        title={
+          <Trans context="heading" comment="Heading above the button that deletes a repository">
+            Delete repository
+          </Trans>
+        }
+      >
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <Trans>Deleting a repository removes it for every team it is assigned to.</Trans>
+          </p>
+          <ConfirmDialog
+            trigger={
+              <Button variant="secondary">
+                <Trans context="button" comment="Button that opens the confirmation before a repository is deleted">
+                  Delete repository
+                </Trans>
+              </Button>
+            }
+            title={t`Delete this repository?`}
+            confirmLabel={t({
+              context: 'button',
+              comment: 'Button that confirms a repository should be deleted',
+              message: 'Delete repository',
+            })}
+            action={`/repositories/${id}`}
+            method="delete"
+          >
+            <Trans comment="{name} is the repository's name">{name} will be deleted. This can't be undone.</Trans>
+          </ConfirmDialog>
+        </div>
+      </Section>
+    </AppLayout>
+  );
+}

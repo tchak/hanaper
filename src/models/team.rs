@@ -1,12 +1,12 @@
 use laravel::db;
 use laravel::mail;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::AddedToTeam;
-use crate::models::{Organization, OrganizationInvitation, User};
+use crate::models::{Organization, OrganizationInvitation, Repository, User};
 
 #[model]
 pub struct Team {
@@ -23,6 +23,8 @@ pub struct Team {
     pub memberships: HasMany<TeamMembership>,
     #[has_many]
     pub invitations: HasMany<TeamInvitation>,
+    #[belongs_to_many]
+    pub repositories: BelongsToMany<Repository>,
 }
 
 impl Team {

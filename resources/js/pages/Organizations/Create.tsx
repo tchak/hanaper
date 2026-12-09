@@ -1,9 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { Button } from '../../components/Button';
-import { Form } from '../../components/Form';
-import { Link } from '../../components/Link';
-import { DetailsFields } from '../../components/DetailsFields';
+import { DetailsForm } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
 export default function Create() {
@@ -18,27 +15,16 @@ export default function Create() {
     <AppLayout title={title}>
       <h1 className="text-2xl font-semibold">{title}</h1>
 
-      <Form
+      <DetailsForm
         action="/organizations"
         method="post"
-        className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        {({ processing }) => (
-          <>
-            <DetailsFields />
-            <div className="flex items-center gap-3">
-              <Button type="submit" isPending={processing}>
-                <Trans context="button" comment="Button that submits the new organisation form">
-                  Add organisation
-                </Trans>
-              </Button>
-              <Link href="/organizations" variant="secondary">
-                <Trans comment="Link that leaves a form without saving">Cancel</Trans>
-              </Link>
-            </div>
-          </>
-        )}
-      </Form>
+        submitLabel={
+          <Trans context="button" comment="Button that submits the new organisation form">
+            Add organisation
+          </Trans>
+        }
+        cancelHref="/organizations"
+      />
     </AppLayout>
   );
 }

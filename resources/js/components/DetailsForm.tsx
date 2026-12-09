@@ -1,0 +1,69 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
+
+import { Button } from './Button';
+import { Form, type FormProps } from './Form';
+import { Link } from './Link';
+import { TextField } from './TextField';
+
+interface Props extends Pick<FormProps, 'action' | 'method'> {
+  /** The current name and description, when editing. */
+  defaults?: { name: string; description: string | null };
+  submitLabel: ReactNode;
+  /** Where the Cancel link goes. */
+  cancelHref: string;
+}
+
+/** The form that names and describes an organization, a team or a repository, to add or to edit it. */
+export function DetailsForm({ action, method, defaults, submitLabel, cancelHref }: Props) {
+  const { t } = useLingui();
+
+  return (
+    <Form
+      action={action}
+      method={method}
+      className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+    >
+      {({ processing }) => (
+        <>
+          <TextField
+            label={t({
+              comment: 'Label of the field for the name of an organisation, a team or a repository',
+              message: 'Name',
+            })}
+            name="name"
+            defaultValue={defaults?.name}
+            isRequired
+            autoFocus
+          />
+          <TextField
+            label={t({
+              comment: 'Label of the field for the description of an organisation, a team or a repository',
+              message: 'Description',
+            })}
+            name="description"
+            defaultValue={defaults?.description ?? undefined}
+            multiline
+          />
+          <div className="flex items-center gap-3">
+            <Button type="submit" isPending={processing}>
+              {submitLabel}
+            </Button>
+            <Link href={cancelHref} variant="secondary">
+              <Trans comment="Link that leaves a form without saving">Cancel</Trans>
+            </Link>
+          </div>
+        </>
+      )}
+    </Form>
+  );
+}
+
+/** The label of the button that saves an edited organization, team or repository. */
+export function SaveLabel() {
+  return (
+    <Trans comment="Button that saves the new name and description of an organisation, a team or a repository">
+      Save
+    </Trans>
+  );
+}

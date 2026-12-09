@@ -6,7 +6,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::AddedToOrganization;
-use crate::models::{Team, User};
+use crate::models::{Repository, Team, User};
 
 #[model]
 pub struct Organization {
@@ -22,6 +22,8 @@ pub struct Organization {
     pub invitations: HasMany<OrganizationInvitation>,
     #[has_many]
     pub teams: HasMany<Team>,
+    #[has_many]
+    pub repositories: HasMany<Repository>,
 }
 
 impl Organization {

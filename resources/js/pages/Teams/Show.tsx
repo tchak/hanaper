@@ -54,7 +54,7 @@ export default function Show({ team, organization, members, invitations, can }: 
         </div>
         {can.update && (
           <Link href={`/teams/${id}/edit`} variant="secondary">
-            <Trans comment="Link on the page of an organisation or a team that opens the form to rename and describe it">
+            <Trans comment="Link on the page of an organisation, a team or a repository that opens the form to rename and describe it">
               Edit
             </Trans>
           </Link>

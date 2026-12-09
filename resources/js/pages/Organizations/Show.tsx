@@ -24,6 +24,12 @@ interface Team {
   description: string | null;
 }
 
+interface Repository {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 interface Props {
   organization: {
     id: string;
@@ -33,11 +39,12 @@ interface Props {
   members: Member[];
   invitations: Invitation[];
   teams: Team[];
+  repositories: Repository[];
 }
 
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 
-export default function Show({ organization, members, invitations, teams }: Props) {
+export default function Show({ organization, members, invitations, teams, repositories }: Props) {
   const { t } = useLingui();
   const { auth } = usePage<SharedProps>().props;
   const { id, name } = organization;
@@ -50,7 +57,7 @@ export default function Show({ organization, members, invitations, teams }: Prop
           {organization.description && <p className={`${muted} whitespace-pre-line`}>{organization.description}</p>}
         </div>
         <Link href={`/organizations/${id}/edit`} variant="secondary">
-          <Trans comment="Link on the page of an organisation or a team that opens the form to rename and describe it">
+          <Trans comment="Link on the page of an organisation, a team or a repository that opens the form to rename and describe it">
             Edit
           </Trans>
         </Link>
@@ -78,6 +85,37 @@ export default function Show({ organization, members, invitations, teams }: Prop
                   {team.name}
                 </Link>
                 {team.description && <p className={`${muted} whitespace-pre-line`}>{team.description}</p>}
+              </li>
+            ))}
+          </List>
+        )}
+      </Section>
+
+      <Section
+        title={<Trans comment="Heading above the list of an organisation's repositories">Repositories</Trans>}
+        action={
+          <Link href={`/organizations/${id}/repositories/create`} variant="secondary">
+            <Trans
+              context="button"
+              comment="Link above an organisation's repositories that opens the new repository form"
+            >
+              Add repository
+            </Trans>
+          </Link>
+        }
+      >
+        {repositories.length === 0 ? (
+          <EmptyList>
+            <Trans>This organisation has no repositories yet.</Trans>
+          </EmptyList>
+        ) : (
+          <List>
+            {repositories.map((repository) => (
+              <li key={repository.id} className="flex flex-col gap-1 px-4 py-3">
+                <Link href={`/repositories/${repository.id}`} className="self-start">
+                  {repository.name}
+                </Link>
+                {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
               </li>
             ))}
           </List>

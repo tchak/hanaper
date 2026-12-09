@@ -34,6 +34,11 @@ export function AppLayout({ title, children }: Props) {
                 <Link href="/teams">
                   <Trans comment="Link in the page header to the teams the user belongs to">Teams</Trans>
                 </Link>
+                <Link href="/repositories">
+                  <Trans comment="Link in the page header to the repositories assigned to the user's teams">
+                    Repositories
+                  </Trans>
+                </Link>
               </nav>
             </div>
 

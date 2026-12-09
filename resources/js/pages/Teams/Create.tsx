@@ -1,9 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { Button } from '../../components/Button';
-import { DetailsFields } from '../../components/DetailsFields';
-import { Form } from '../../components/Form';
-import { Link } from '../../components/Link';
+import { DetailsForm } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -29,27 +26,16 @@ export default function Create({ organization }: Props) {
         </p>
       </div>
 
-      <Form
+      <DetailsForm
         action={`/organizations/${id}/teams`}
         method="post"
-        className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        {({ processing }) => (
-          <>
-            <DetailsFields />
-            <div className="flex items-center gap-3">
-              <Button type="submit" isPending={processing}>
-                <Trans context="button" comment="Button that submits the new team form">
-                  Add team
-                </Trans>
-              </Button>
-              <Link href={`/organizations/${id}`} variant="secondary">
-                <Trans comment="Link that leaves a form without saving">Cancel</Trans>
-              </Link>
-            </div>
-          </>
-        )}
-      </Form>
+        submitLabel={
+          <Trans context="button" comment="Button that submits the new team form">
+            Add team
+          </Trans>
+        }
+        cancelHref={`/organizations/${id}`}
+      />
     </AppLayout>
   );
 }
