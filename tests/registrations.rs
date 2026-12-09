@@ -1,0 +1,69 @@
+use app::http::handlers::organizations;
+use app::models::User;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_signup_page_renders(app: Application) {
+    app.get("/signup")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Registrations/Create");
+}
+
+#[laravel::test]
+async fn guests_can_sign_up(app: Application) -> laravel::Result<()> {
+    let response = app
+        .post("/signup")
+        .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
+        .await;
+
+    let user = User::first_where(User::email.eq("taylor@example.com"))
+        .await?
+        .expect("the user is created with a lowercased email");
+
+    response
+        .assert_redirect_to(route!(organizations::index)?)
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_up_requires_an_unused_email(app: Application) -> laravel::Result<()> {
+    create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    app.post("/signup")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_invalid(&["email"])
+        .assert_guest();
+
+    app.assert_database_count("users", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_up_requires_a_long_enough_password(app: Application) {
+    app.post("/signup")
+        .form([("email", "taylor@example.com"), ("password", "short")])
+        .await
+        .assert_invalid(&["password"])
+        .assert_guest();
+
+    app.assert_database_count("users", 0).await;
+}
+
+#[laravel::test]
+async fn signed_in_users_are_sent_away_from_the_signup_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get("/signup")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(organizations::index)?);
+
+    Ok(())
+}
