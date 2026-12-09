@@ -1,0 +1,124 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-09 23:22+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en-GB\n"
+
+#. Form field label, followed by a marker saying the field may be left empty
+#: resources/js/components/TextField.tsx
+msgid "{label} <0>(optional)</0>"
+msgstr "{label} <0>(optional)</0>"
+
+#. Button that submits the new organisation form
+#. Link above the organisations list that opens the new organisation form
+#: resources/js/pages/Organizations/Create.tsx
+#: resources/js/pages/Organizations/Index.tsx
+msgctxt "button"
+msgid "Add organisation"
+msgstr "Add organisation"
+
+#. Title of the new organisation form page
+#: resources/js/pages/Organizations/Create.tsx
+msgctxt "page title"
+msgid "Add organisation"
+msgstr "Add organisation"
+
+#: resources/js/pages/Registrations/Create.tsx
+msgid "Already have an account? <0>Sign in</0>"
+msgstr "Already have an account? <0>Sign in</0>"
+
+#: resources/js/pages/Registrations/Create.tsx
+msgid "At least 8 characters."
+msgstr "At least 8 characters."
+
+#. Link that leaves the new organisation form without saving
+#: resources/js/pages/Organizations/Create.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: resources/js/pages/Registrations/Create.tsx
+msgid "Create your account"
+msgstr "Create your account"
+
+#. Link on the welcome page to the Laravel Cloud hosting service
+#: resources/js/pages/Welcome.tsx
+msgid "Deploy now"
+msgstr "Deploy now"
+
+#. Label of the organisation description field
+#: resources/js/pages/Organizations/Create.tsx
+msgid "Description"
+msgstr "Description"
+
+#. Label of the email address field on the sign-in form
+#. Label of the email address field on the sign-up form
+#: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Email"
+msgstr "Email"
+
+#: resources/js/pages/Welcome.tsx
+msgid "Explore <0>Laravel Rust</0>"
+msgstr "Explore <0>Laravel Rust</0>"
+
+#: resources/js/pages/Welcome.tsx
+msgid "Let's get started"
+msgstr "Let's get started"
+
+#. Label of the organisation name field
+#: resources/js/pages/Organizations/Create.tsx
+msgid "Name"
+msgstr "Name"
+
+#: resources/js/pages/Sessions/Create.tsx
+msgid "No account yet? <0>Sign up</0>"
+msgstr "No account yet? <0>Sign up</0>"
+
+#. Title of the page listing the organisations the user belongs to
+#: resources/js/pages/Organizations/Index.tsx
+msgid "Organisations"
+msgstr "Organisations"
+
+#. Label of the password field on the sign-in form
+#. Label of the password field on the sign-up form
+#: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Password"
+msgstr "Password"
+
+#: resources/js/pages/Welcome.tsx
+msgid "Read the <0>Documentation</0>"
+msgstr "Read the <0>Documentation</0>"
+
+#. Button that submits the sign-in form
+#: resources/js/pages/Sessions/Create.tsx
+msgctxt "button"
+msgid "Sign in"
+msgstr "Sign in"
+
+#. Title of the sign-in page
+#: resources/js/pages/Sessions/Create.tsx
+msgctxt "page title"
+msgid "Sign in"
+msgstr "Sign in"
+
+#. Button in the page header that ends the user's session
+#: resources/js/layouts/AppLayout.tsx
+msgid "Sign out"
+msgstr "Sign out"
+
+#. Button that submits the sign-up form and creates the account
+#: resources/js/pages/Registrations/Create.tsx
+msgid "Sign up"
+msgstr "Sign up"
+
+#: resources/js/pages/Welcome.tsx
+msgid "With so many options available to you,<lineBreak/> we suggest you start with the following:"
+msgstr "With so many options available to you,<lineBreak/> we suggest you start with the following:"
+
+#: resources/js/pages/Organizations/Index.tsx
+msgid "You are not a member of any organisation yet."
+msgstr "You are not a member of any organisation yet."

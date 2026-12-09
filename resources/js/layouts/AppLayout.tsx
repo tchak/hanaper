@@ -1,4 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
+import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { Button } from '../components/Button';
@@ -27,7 +28,7 @@ export function AppLayout({ title, children }: Props) {
               <Form action="/signout" method="post">
                 {({ processing }) => (
                   <Button type="submit" variant="secondary" isPending={processing}>
-                    Sign out
+                    <Trans comment="Button in the page header that ends the user's session">Sign out</Trans>
                   </Button>
                 )}
               </Form>

@@ -1,4 +1,6 @@
 import { Head } from '@inertiajs/react';
+import { Trans } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
 
 import { RustArtwork } from '../welcome/artwork';
 
@@ -17,41 +19,31 @@ export default function Welcome({ laravelVersion }: Props) {
             <div className="relative z-10 flex-1 rounded-br-lg rounded-bl-lg bg-white p-6 pb-6 text-[13px] leading-[20px] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-tl-lg lg:rounded-br-none lg:px-20 lg:pt-14 lg:pb-10 dark:bg-[#161615] dark:text-[#EDEDEC] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
               <LaravelWordmark className="mb-6 h-[18px] w-auto text-zinc-900 dark:text-[#EDEDEC]" />
 
-              <h1 className="mb-1 font-medium">Let&apos;s get started</h1>
+              <h1 className="mb-1 font-medium">
+                <Trans>Let's get started</Trans>
+              </h1>
               <p className="mb-2 text-[#706f6c] dark:text-[#A1A09A]">
-                With so many options available to you,
-                <br /> we suggest you start with the following:
+                <Trans>
+                  With so many options available to you,
+                  <br /> we suggest you start with the following:
+                </Trans>
               </p>
 
               <ul className="mb-4 flex flex-col lg:mb-6">
                 <li className="relative flex items-center gap-4 py-2 before:absolute before:top-1/2 before:bottom-0 before:left-[0.4rem] before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A]">
                   <TimelineDot />
                   <span>
-                    Read the
-                    <a
-                      href="https://laravel.com/rust/docs"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-1 inline-flex items-center space-x-1 font-medium text-zinc-900 underline underline-offset-4 hover:text-black dark:text-[#EDEDEC] dark:hover:text-white"
-                    >
-                      <span>Documentation</span>
-                      <ArrowIcon />
-                    </a>
+                    <Trans>
+                      Read the <ResourceLink href="https://laravel.com/rust/docs">Documentation</ResourceLink>
+                    </Trans>
                   </span>
                 </li>
                 <li className="relative flex items-center gap-4 py-2 before:absolute before:top-0 before:bottom-1/2 before:left-[0.4rem] before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A]">
                   <TimelineDot />
                   <span>
-                    Explore
-                    <a
-                      href="https://laravel.com/rust"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-1 inline-flex items-center space-x-1 font-medium text-zinc-900 underline underline-offset-4 hover:text-black dark:text-[#EDEDEC] dark:hover:text-white"
-                    >
-                      <span>Laravel Rust</span>
-                      <ArrowIcon />
-                    </a>
+                    <Trans>
+                      Explore <ResourceLink href="https://laravel.com/rust">Laravel Rust</ResourceLink>
+                    </Trans>
                   </span>
                 </li>
               </ul>
@@ -64,7 +56,7 @@ export default function Welcome({ laravelVersion }: Props) {
                     rel="noreferrer"
                     className="inline-block rounded-sm border border-black bg-[#1b1b18] px-5 py-1.5 text-sm leading-normal text-white hover:border-black hover:bg-black dark:border-[#eeeeec] dark:bg-[#eeeeec] dark:text-[#1C1C1A] dark:hover:border-white dark:hover:bg-white"
                   >
-                    Deploy now
+                    <Trans comment="Link on the welcome page to the Laravel Cloud hosting service">Deploy now</Trans>
                   </a>
                 </li>
               </ul>
@@ -81,6 +73,20 @@ export default function Welcome({ laravelVersion }: Props) {
         </div>
       </div>
     </>
+  );
+}
+
+function ResourceLink({ href, children }: { href: string; children?: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center space-x-1 font-medium text-zinc-900 underline underline-offset-4 hover:text-black dark:text-[#EDEDEC] dark:hover:text-white"
+    >
+      <span>{children}</span>
+      <ArrowIcon />
+    </a>
   );
 }
 

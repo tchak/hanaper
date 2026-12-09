@@ -1,3 +1,5 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
 import { Link } from '../../components/Link';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -12,18 +14,26 @@ interface Props {
 }
 
 export default function Index({ organizations }: Props) {
+  const { t } = useLingui();
+  const title = t({
+    comment: 'Title of the page listing the organisations the user belongs to',
+    message: 'Organisations',
+  });
+
   return (
-    <AppLayout title="Organizations">
+    <AppLayout title={title}>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Organizations</h1>
+        <h1 className="text-2xl font-semibold">{title}</h1>
         <Link href="/organizations/create" variant="primary">
-          Add organization
+          <Trans context="button" comment="Link above the organisations list that opens the new organisation form">
+            Add organisation
+          </Trans>
         </Link>
       </div>
 
       {organizations.length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          You are not a member of any organization yet.
+          <Trans>You are not a member of any organisation yet.</Trans>
         </p>
       ) : (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">

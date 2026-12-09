@@ -1,4 +1,5 @@
 import inertia from '@inertiajs/vite';
+import { lingui } from '@lingui/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
@@ -24,6 +25,7 @@ export default defineConfig({
     }),
     inertia(),
     react(),
+    lingui({ macroTransform: true }),
     tailwindcss(),
   ]),
   server: {

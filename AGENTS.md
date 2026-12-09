@@ -14,6 +14,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia React page components.
+- `resources/js/locales/` — Lingui message catalogs (`.po`), one directory per locale.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands
@@ -24,6 +25,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Format Rust: `cargo fmt`
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
+- Extract/check frontend messages: `npm run i18n:extract` / `npm run i18n:check`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
 ## Version Control
@@ -56,6 +58,16 @@ Build every new UI component on top of [React Aria Components](https://react-ari
 - Wrap RAC primitives in application components under `resources/js/components/` and reuse those in pages, rather than importing RAC directly into every page.
 - Style with Tailwind, using RAC's render props and `data-*` state attributes (`data-hovered`, `data-pressed`, `data-focus-visible`, `data-selected`, `data-disabled`…) instead of CSS pseudo-classes.
 - Never guess RAC APIs. Look them up with the `react-aria` MCP server when it is available, or read the Markdown docs directly: append `.md` to any docs page URL (e.g. `https://react-aria.adobe.com/Button.md`); `https://react-aria.adobe.com/llms.txt` lists every page.
+
+## Localization
+
+Frontend strings are localized with [Lingui](https://lingui.dev). `en-GB` is the source locale and the only one for now, so write messages in British English (`organisation`, not `organization`). Code, URLs and identifiers keep their own spelling.
+
+- Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes, page titles) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
+- Leave brand names, user data and values coming from the server (such as validation errors) unwrapped.
+- Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a page title and a button.
+- After adding or changing a message, run `npm run i18n:extract` and commit the updated `resources/js/locales/en-GB/messages.po`. CI fails on a stale catalog (`npm run i18n:check`).
+- Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.
 
 ## Skills
 

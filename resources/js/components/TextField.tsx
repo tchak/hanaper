@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro';
 import {
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
@@ -21,8 +22,13 @@ export function TextField({ label, description, multiline = false, ...props }: T
   return (
     <AriaTextField validationBehavior="aria" {...props} className="flex flex-col gap-1.5">
       <Label className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-        {label}
-        {!props.isRequired && <span className="font-normal text-zinc-500 dark:text-zinc-400"> (optional)</span>}
+        {props.isRequired ? (
+          label
+        ) : (
+          <Trans comment="Form field label, followed by a marker saying the field may be left empty">
+            {label} <span className="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span>
+          </Trans>
+        )}
       </Label>
       {multiline ? <TextArea rows={4} className={control} /> : <Input className={control} />}
       {description && (
