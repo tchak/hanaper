@@ -47,6 +47,16 @@ This repository uses [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) with a Git b
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## UI Components
+
+Build every new UI component on top of [React Aria Components](https://react-aria.adobe.com/) (`react-aria-components`, "RAC") wherever it provides a matching primitive: buttons, links, form fields, checkboxes, selects, comboboxes, menus, dialogs, popovers, tooltips, tabs, tables, date pickers, and so on.
+
+- Do not hand-roll interactive behavior (focus management, keyboard navigation, ARIA attributes, overlays, selection) on bare `<div>`/`<button>` elements, and do not add another headless or styled component library when RAC covers the need.
+- Fall back to plain HTML only for static, non-interactive markup, or when RAC has no suitable primitive. Reach for the lower-level `react-aria` hooks before writing behavior from scratch.
+- Wrap RAC primitives in application components under `resources/js/components/` and reuse those in pages, rather than importing RAC directly into every page.
+- Style with Tailwind, using RAC's render props and `data-*` state attributes (`data-hovered`, `data-pressed`, `data-focus-visible`, `data-selected`, `data-disabled`…) instead of CSS pseudo-classes.
+- Never guess RAC APIs. Look them up with the `react-aria` MCP server when it is available, or read the Markdown docs directly: append `.md` to any docs page URL (e.g. `https://react-aria.adobe.com/Button.md`); `https://react-aria.adobe.com/llms.txt` lists every page.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:
