@@ -174,7 +174,7 @@ async fn a_repository_is_managed_from_its_own_organization(app: Application) -> 
 async fn team_members_review_the_submitted_applications(app: Application) -> laravel::Result<()> {
     let reviewer = User::factory().create().await?;
     let organization = create!(Organization::factory() { name: "Acme" }).await?;
-    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
+    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization, name: "Rockets" }).await?;
     let repository = create!(Repository::factory().published() { organization: &organization, name: "grant" }).await?;
     repository.teams().attach(&team).await?;
 
@@ -187,11 +187,27 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
     Submission::start(&repository, &taylor).await?;
     // Nor is what was submitted to another repository.
     let elsewhere = Repository::factory().published().create().await?;
-    Submission::start(&elsewhere, &taylor).await?.submit(&taylor).await?;
+    let others = elsewhere.teams().query().first_or_fail().await?;
+    Submission::start(&elsewhere, &taylor)
+        .await?
+        .submit(&taylor, &others)
+        .await?;
 
-    first.submit(&taylor).await?;
+    // Nor what was submitted to a team of the repository the reviewer isn't in.
+    let another = repository
+        .teams()
+        .query()
+        .filter(Team::id.ne(team.id))
+        .first_or_fail()
+        .await?;
+    Submission::start(&repository, &jordan)
+        .await?
+        .submit(&jordan, &another)
+        .await?;
+
+    first.submit(&taylor, &team).await?;
     app.travel(1.hour());
-    second.submit(&jordan).await?;
+    second.submit(&jordan, &team).await?;
 
     app.get(review(&repository))
         .acting_as(&reviewer)
@@ -207,6 +223,7 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .has_count("applications", 2)
         .equals("applications.0.id", second.id)
         .equals("applications.0.submitted_by", "jordan@example.com")
+        .equals("applications.0.team", "Rockets")
         .equals("applications.1.id", first.id)
         .equals("applications.1.submitted_by", "taylor@example.com");
 
@@ -224,12 +241,12 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     // Made to the first revision, before the repository is published and gets a second one.
     Submission::start(&repository, &applicant)
         .await?
-        .submit(&applicant)
+        .submit(&applicant, &team)
         .await?;
     repository.publish().await?;
     Submission::start(&repository, &applicant)
         .await?
-        .submit(&applicant)
+        .submit(&applicant, &team)
         .await?;
 
     app.get(review(&repository))

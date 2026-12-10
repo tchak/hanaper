@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Application, Repository, RepositoryRevision, User};
+use crate::models::{Application, Repository, RepositoryRevision, Team, User};
 use crate::policies::ApplicationPolicy;
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -36,10 +36,30 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     user.authorize(ApplicationPolicy::view, &application).await?;
 
     application
-        .load(Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)))
+        .load((
+            Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)),
+            Application::team,
+        ))
         .await?;
 
     let repository = &application.repository_revision.repository;
+    let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
+
+    // The teams the application can be submitted to.
+    let teams: Vec<_> = if can_submit {
+        repository
+            .teams()
+            .query()
+            .order_by(Team::name)
+            .order_by(Team::id)
+            .get()
+            .await?
+            .iter()
+            .map(|team| json!({ "id": team.id, "name": team.name }))
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     Ok(inertia::render(
         "Applications/Show",
@@ -49,6 +69,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "state": application.state,
                 "created_at": application.created_at,
                 "submitted_at": application.submitted_at,
+                "team": application.team.as_ref().map(|team| &team.name),
             }),
             repository => json!({
                 "name": repository.name,
@@ -56,7 +77,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "accepts_applications": repository.accepts_applications(),
             }),
             organization => json!({ "name": repository.organization.name }),
-            can => json!({ "submit": user.can(ApplicationPolicy::submit, &application).await? }),
+            teams,
+            can => json!({ "submit": can_submit }),
         },
     ))
 }

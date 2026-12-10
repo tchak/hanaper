@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Select, type SelectOption } from '../../components/Select';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
     created_at: string;
     /** Null until the application is submitted. */
     submitted_at: string | null;
+    /** The name of the team the application was submitted to, which reviews it. */
+    team: string | null;
   };
   /** The repository the application was made to. */
   repository: {
@@ -23,6 +26,8 @@ interface Props {
   organization: {
     name: string;
   };
+  /** The repository's teams, one of which a draft is submitted to. Empty when it can't be submitted. */
+  teams: SelectOption[];
   can: {
     submit: boolean;
   };
@@ -31,7 +36,7 @@ interface Props {
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
 
-export default function Show({ application, repository, organization, can }: Props) {
+export default function Show({ application, repository, organization, teams, can }: Props) {
   const { t, i18n } = useLingui();
   const { name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -46,7 +51,7 @@ export default function Show({ application, repository, organization, can }: Pro
           <h1 className="text-2xl font-semibold">{name}</h1>
           {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
         </div>
-        {can.submit && (
+        {can.submit && teams.length > 0 && (
           <ConfirmDialog
             trigger={
               <Button>
@@ -63,9 +68,25 @@ export default function Show({ application, repository, organization, can }: Pro
             confirmVariant="primary"
             action={`/applications/${application.id}/submission`}
             method="post"
+            fields={
+              <Select
+                label={t({
+                  comment: 'Label of the field that picks the team an application is submitted to',
+                  message: 'Team',
+                })}
+                placeholder={t({
+                  comment: 'Placeholder of the field that picks the team an application is submitted to',
+                  message: 'Choose a team',
+                })}
+                name="team_id"
+                options={teams}
+                isRequired
+              />
+            }
           >
             <Trans comment="{name} is the name of the repository the application is made to">
-              Your application to {name} will be sent. Once submitted, it can't go back to being a draft.
+              Choose the team that will review your application to {name}. Once submitted, it can't go back to being a
+              draft.
             </Trans>
           </ConfirmDialog>
         )}
@@ -90,7 +111,21 @@ export default function Show({ application, repository, organization, can }: Pro
             <dd>{submittedOn}</dd>
           </>
         )}
+        {application.team && (
+          <>
+            <dt className={muted}>
+              <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
+            </dt>
+            <dd>{application.team}</dd>
+          </>
+        )}
       </dl>
+
+      {can.submit && teams.length === 0 && (
+        <p className={`${card} ${muted}`}>
+          <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
+        </p>
+      )}
 
       {application.state === 'draft' && !repository.accepts_applications && (
         <p className={`${card} ${muted}`}>

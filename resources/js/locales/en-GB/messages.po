@@ -58,6 +58,10 @@ msgstr "A repository that is no longer a draft must keep at least one team with 
 msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
 msgstr "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
 
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "A team that has applications assigned to it can't be removed."
+msgstr "A team that has applications assigned to it can't be removed."
+
 #: resources/js/pages/Teams/Edit.tsx
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
@@ -165,10 +169,17 @@ msgstr "Cancel invitation"
 msgid "Cancel the invitation of {email}"
 msgstr "Cancel the invitation of {email}"
 
+#. Placeholder of the field that picks the team an application is submitted to
 #. Placeholder of the field that picks the team to assign to a repository
+#: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Choose a team"
 msgstr "Choose a team"
+
+#. {name} is the name of the repository the application is made to
+#: resources/js/pages/Applications/Show.tsx
+msgid "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
+msgstr "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
 
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Choose the teams whose members review the applications."
@@ -365,8 +376,8 @@ msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
 
 #: resources/js/pages/Repositories/Show.tsx
-msgid "No application has been submitted yet."
-msgstr "No application has been submitted yet."
+msgid "No application has been submitted to your teams yet."
+msgstr "No application has been submitted to your teams yet."
 
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "No team is assigned to this repository yet."
@@ -598,7 +609,12 @@ msgstr "Submitted by"
 msgid "Submitted on"
 msgstr "Submitted on"
 
+#. Column of the applications table holding the name of the team each application was submitted to
+#. Label next to the name of the team an application was submitted to
+#. Label of the field that picks the team an application is submitted to
 #. Label of the field that picks the team to assign to a repository
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Team"
 msgstr "Team"
@@ -713,6 +729,10 @@ msgstr "The team will belong to {name}. You can add its members once it exists."
 msgid "There is no other team in {organizationName} to assign."
 msgstr "There is no other team in {organizationName} to assign."
 
+#: resources/js/pages/Applications/Show.tsx
+msgid "This application can't be submitted yet: the repository has no team to review it."
+msgstr "This application can't be submitted yet: the repository has no team to review it."
+
 #: resources/js/pages/Organizations/Show.tsx
 msgid "This organisation has no repositories yet."
 msgstr "This organisation has no repositories yet."
@@ -795,11 +815,6 @@ msgstr "Your application has been started."
 #: resources/js/components/Notice.tsx
 msgid "Your application has been submitted."
 msgstr "Your application has been submitted."
-
-#. {name} is the name of the repository the application is made to
-#: resources/js/pages/Applications/Show.tsx
-msgid "Your application to {name} will be sent. Once submitted, it can't go back to being a draft."
-msgstr "Your application to {name} will be sent. Once submitted, it can't go back to being a draft."
 
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."

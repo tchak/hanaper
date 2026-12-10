@@ -15,7 +15,9 @@ interface Team {
   name: string;
   description: string | null;
   members_count: number;
-  /** False for the team a repository that is no longer a draft can't do without. */
+  /** Whether applications to the repository were submitted to the team. */
+  has_applications: boolean;
+  /** False for a team that has applications, and for the one a repository that is no longer a draft can't do without. */
   can_remove: boolean;
 }
 
@@ -119,7 +121,13 @@ export default function Teams({ repository, organization, teams, available_teams
         </List>
       )}
 
-      {teams.some((team) => !team.can_remove) && (
+      {teams.some((team) => team.has_applications) && (
+        <p className={muted}>
+          <Trans>A team that has applications assigned to it can't be removed.</Trans>
+        </p>
+      )}
+
+      {teams.some((team) => !team.can_remove && !team.has_applications) && (
         <p className={muted}>
           <Trans>
             A repository that is no longer a draft must keep at least one team with a member, so the only such team

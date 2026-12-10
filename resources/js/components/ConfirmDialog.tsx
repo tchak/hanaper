@@ -11,6 +11,8 @@ interface Props extends Pick<FormProps, 'action' | 'method'> {
   title: string;
   /** What will happen once the request is confirmed. */
   children: ReactNode;
+  /** Fields the request needs filled in, sent along with it. */
+  fields?: ReactNode;
   confirmLabel: string;
   /** How the confirming button looks. It warns by default, for requests that remove something. */
   confirmVariant?: ButtonVariant;
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   trigger,
   title,
   children,
+  fields,
   confirmLabel,
   confirmVariant = 'danger',
   action,
@@ -36,15 +39,18 @@ export function ConfirmDialog({
               {title}
             </Heading>
             <div className="text-sm text-zinc-600 dark:text-zinc-400">{children}</div>
-            <Form action={action} method={method} className="flex justify-end gap-3">
+            <Form action={action} method={method} className="flex flex-col gap-4">
               {({ processing }) => (
                 <>
-                  <Button slot="close" variant="secondary" autoFocus>
-                    <Trans comment="Button that closes a confirmation dialog without doing anything">Cancel</Trans>
-                  </Button>
-                  <Button type="submit" variant={confirmVariant} isPending={processing}>
-                    {confirmLabel}
-                  </Button>
+                  {fields}
+                  <div className="flex justify-end gap-3">
+                    <Button slot="close" variant="secondary" autoFocus>
+                      <Trans comment="Button that closes a confirmation dialog without doing anything">Cancel</Trans>
+                    </Button>
+                    <Button type="submit" variant={confirmVariant} isPending={processing}>
+                      {confirmLabel}
+                    </Button>
+                  </div>
                 </>
               )}
             </Form>

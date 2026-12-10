@@ -5,7 +5,7 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Repository, RepositoryRevision, User};
+use crate::models::{Repository, RepositoryRevision, Team, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -28,6 +28,7 @@ pub struct Application {
     pub state: ApplicationState,
     pub submitted_at: Option<Timestamp>,
     pub submitted_by_id: Option<Uuid>,
+    pub team_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -37,6 +38,9 @@ pub struct Application {
     /// The owner who submitted the application.
     #[belongs_to]
     pub submitted_by: BelongsTo<Option<User>>,
+    /// The team of the repository the application was submitted to, which reviews it.
+    #[belongs_to]
+    pub team: BelongsTo<Option<Team>>,
     #[has_many]
     pub ownerships: HasMany<ApplicationOwnership>,
 }
@@ -97,11 +101,12 @@ impl Application {
         self.state == ApplicationState::Draft
     }
 
-    /// Submits a draft in the name of the user, who is one of its owners.
-    pub async fn submit(&mut self, user: &User) -> laravel::Result<()> {
+    /// Submits a draft in the name of the user, who is one of its owners, to one of the teams
+    /// assigned to its repository.
+    pub async fn submit(&mut self, user: &User, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Submissions of the same application wait for each other here, so that it keeps the
-            // date and the author of the first one.
+            // date, the author and the team of the first one.
             let current = Application::query()
                 .filter(Application::id.eq(self.id))
                 .lock_for_update()
@@ -112,10 +117,35 @@ impl Application {
                 return Err(laravel::abort_with(409, "This application has already been submitted."));
             }
 
+            // Unassigning the team waits here too, so it can't leave while an application reaches it.
+            let repository = Repository::query()
+                .has_where(
+                    Repository::revisions,
+                    RepositoryRevision::id.eq(self.repository_revision_id),
+                )
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if !repository.accepts_applications() {
+                return Err(laravel::abort_with(
+                    409,
+                    "This repository is closed and no longer accepts applications.",
+                ));
+            }
+
+            if !repository.has_team(team).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "This team is no longer assigned to the repository.",
+                ));
+            }
+
             update!(self {
                 state: ApplicationState::Submitted,
                 submitted_at: laravel::now(),
                 submitted_by: user,
+                team,
             })
             .await?;
 

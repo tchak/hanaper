@@ -11,6 +11,8 @@ interface Application {
   submitted_at: string;
   /** The email address of the owner who submitted the application. */
   submitted_by: string;
+  /** The name of the team the application was submitted to. */
+  team: string;
 }
 
 interface Props {
@@ -24,7 +26,7 @@ interface Props {
     id: string;
     name: string;
   };
-  /** The applications submitted to the repository, the latest first. Drafts are left out. */
+  /** The applications submitted to the user's teams, the latest first. Drafts are left out. */
   applications: Application[];
   /** Members of the repository's teams review its applications; members of its organization manage it. */
   can: {
@@ -81,8 +83,16 @@ export default function Show({ repository, organization, applications, can }: Pr
                 Submitted by
               </Trans>
             </Column>
+            <Column>
+              <Trans comment="Column of the applications table holding the name of the team each application was submitted to">
+                Team
+              </Trans>
+            </Column>
           </TableHeader>
-          <TableBody items={applications} renderEmptyState={() => t`No application has been submitted yet.`}>
+          <TableBody
+            items={applications}
+            renderEmptyState={() => t`No application has been submitted to your teams yet.`}
+          >
             {(application) => (
               <Row>
                 <Cell>
@@ -90,6 +100,7 @@ export default function Show({ repository, organization, applications, can }: Pr
                 </Cell>
                 <Cell>{dates.format(new Date(application.submitted_at))}</Cell>
                 <Cell>{application.submitted_by}</Cell>
+                <Cell>{application.team}</Cell>
               </Row>
             )}
           </TableBody>

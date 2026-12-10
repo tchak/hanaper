@@ -33,13 +33,17 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
     let mut teams = Vec::with_capacity(assigned.len());
 
     for team in &assigned {
+        let has_applications = repository.has_applications_for(team).await?;
+
         teams.push(json!({
             "id": team.id,
             "name": team.name,
             "description": team.description,
             "members_count": team.memberships.count(),
-            // A repository that is no longer a draft keeps a team with members.
-            "can_remove": repository.can_do_without(team).await?,
+            "has_applications": has_applications,
+            // A team keeps its applications, and a repository that is no longer a draft keeps a
+            // team with members.
+            "can_remove": !has_applications && repository.can_do_without(team).await?,
         }));
     }
 
@@ -76,7 +80,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<Assignment>) -> l
         invalid!(team_id => "Choose a team of the repository's organisation.");
     };
 
-    if repository.teams().query().filter(Team::id.eq(team.id)).exists().await? {
+    if repository.has_team(&team).await? {
         invalid!(team_id => "This team is already assigned to the repository.");
     }
 

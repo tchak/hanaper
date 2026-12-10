@@ -122,6 +122,19 @@ impl Repository {
         self.applications().exists().await
     }
 
+    pub async fn has_team(&self, team: &Team) -> laravel::Result<bool> {
+        self.teams().query().filter(Team::id.eq(team.id)).exists().await
+    }
+
+    /// Whether applications to the repository were submitted to the team, which then has to stay
+    /// assigned to it.
+    pub async fn has_applications_for(&self, team: &Team) -> laravel::Result<bool> {
+        self.applications()
+            .filter(Application::team_id.eq(team.id))
+            .exists()
+            .await
+    }
+
     /// The revision new applications are made to: the published one, or the draft until there is one.
     pub async fn active_revision(&self) -> laravel::Result<RepositoryRevision> {
         match self.published_revision().first().await? {
@@ -166,8 +179,8 @@ impl Repository {
         .await
     }
 
-    /// Stops the team from being assigned to the repository, as long as that leaves it the
-    /// reviewers it needs.
+    /// Stops the team from being assigned to the repository, as long as it has none of its
+    /// applications and that leaves the repository the reviewers it needs.
     pub async fn unassign(&self, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = Repository::query()
@@ -175,6 +188,13 @@ impl Repository {
                 .lock_for_update()
                 .first_or_fail()
                 .await?;
+
+            if current.has_applications_for(team).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A team that has applications assigned to it can't be removed from the repository.",
+                ));
+            }
 
             if !current.can_do_without(team).await? {
                 return Err(laravel::abort_with(
