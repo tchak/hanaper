@@ -41,6 +41,13 @@ export function AppLayout({ title, children }: Props) {
               </MenuItem>
               <MenuSeparator />
               <MenuSection title={auth.user?.email ?? ''}>
+                <MenuItem href="/profile">
+                  {t({
+                    comment:
+                      'Item of the header menu leading to the page where users change their password and see the browsers they are signed in from',
+                    message: 'Profile',
+                  })}
+                </MenuItem>
                 <MenuItem onAction={() => router.post('/signout')}>
                   {t({ comment: "Item of the header menu that ends the user's session", message: 'Sign out' })}
                 </MenuItem>

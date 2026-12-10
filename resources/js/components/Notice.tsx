@@ -29,6 +29,9 @@ const notices: Record<string, MessageDescriptor> = {
   member_removed: msg`The member has been removed.`,
   organization_left: msg`You have left the organisation.`,
   invitation_cancelled: msg`The invitation has been cancelled.`,
+  password_changed: msg`Your password has been changed. We've confirmed it by email and signed you out of your other sessions.`,
+  session_ended: msg`That session has been signed out.`,
+  other_sessions_ended: msg`Your other sessions have been signed out.`,
 };
 
 /** The confirmation of what the previous request did, if it left one. */

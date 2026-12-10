@@ -29,6 +29,9 @@ pub enum Notice {
     MemberRemoved,
     OrganizationLeft,
     InvitationCancelled,
+    PasswordChanged,
+    SessionEnded,
+    OtherSessionsEnded,
 }
 
 impl Notice {

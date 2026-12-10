@@ -4,6 +4,7 @@ mod repository;
 mod repository_path;
 mod team;
 mod user;
+mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState};
 pub use organization::{
@@ -14,3 +15,4 @@ pub use repository::{Repository, RepositoryFactory, RepositoryRevision, Reposito
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};
+pub use user_session::{Device, UserSession};

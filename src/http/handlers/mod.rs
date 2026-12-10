@@ -1,6 +1,7 @@
 pub mod applications;
 pub mod email_verifications;
 pub mod organizations;
+pub mod profile;
 pub mod registrations;
 pub mod repositories;
 pub mod sessions;

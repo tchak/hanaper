@@ -90,3 +90,19 @@ impl AddedToTeam {
         })
     }
 }
+
+/// Tells a user their password was changed, in case the change isn't theirs.
+#[derive(Mailable)]
+#[mail(subject = "Your password was changed")]
+pub struct PasswordChanged {
+    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
+    pub changed_at: String,
+}
+
+impl PasswordChanged {
+    pub fn now() -> Self {
+        Self {
+            changed_at: laravel::now().format("%-d %B %Y at %H:%M UTC"),
+        }
+    }
+}

@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    applications, email_verifications, organizations, registrations, repositories, sessions, teams, welcome,
+    applications, email_verifications, organizations, profile, registrations, repositories, sessions, teams, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -27,6 +27,14 @@ pub fn routes(route: &mut Router) {
         route
             .get("/verify-email/{id}/{hash}", email_verifications::show)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        // Open to users who haven't confirmed their email address: it is their account all the same.
+        route.get("/profile", profile::show);
+        route
+            .put("/profile/password", profile::password::update)
+            .middleware(Throttle::per_minute(6).bucket("password-change"));
+        route.delete("/profile/sessions/{session}", profile::sessions::destroy);
+        route.delete("/profile/other-sessions", profile::other_sessions::destroy);
 
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);
