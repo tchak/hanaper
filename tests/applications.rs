@@ -1,0 +1,235 @@
+use app::http::handlers::sessions;
+use app::models::{self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, User};
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+
+fn start(repository: &Repository) -> String {
+    format!("/start/{}", repository.id)
+}
+
+#[laravel::test]
+async fn the_start_page_presents_the_repository(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let repository = create!(Repository::factory() {
+        name: "Research grant",
+        description: "For early-career researchers.",
+    })
+    .await?;
+
+    app.get(start(&repository))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Create")
+        .equals("path", repository.id.to_string())
+        .equals("repository.name", "Research grant")
+        .equals("repository.description", "For early-career researchers.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unknown_start_link_is_not_found(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get("/start/nowhere").acting_as(&user).await.assert_not_found();
+    app.get("/start/01a25d32-f134-7806-80d2-54ecd39bb256")
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+    app.post("/start/nowhere").acting_as(&user).await.assert_not_found();
+
+    app.assert_database_count("applications", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn guests_sign_in_before_starting(app: Application) -> laravel::Result<()> {
+    let repository = Repository::factory().published().create().await?;
+
+    app.get(start(&repository))
+        .await
+        .assert_redirect_to(route!(sessions::create)?);
+    app.post(start(&repository))
+        .await
+        .assert_redirect_to(route!(sessions::create)?);
+
+    app.assert_database_count("applications", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_up_leads_back_to_the_start_page(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let repository = Repository::factory().published().create().await?;
+    let page = route!(app::http::handlers::applications::create, repository.id.to_string())?;
+
+    let guest = app.get(start(&repository)).await;
+
+    app.post("/signup")
+        .with_cookies_from(&guest)
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(&page);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unverified_user_starts_an_application(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("a published repository has a published revision");
+
+    app.post(start(&repository))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Index")
+        .has_count("applications", 1)
+        .flash("notice", "application_started");
+
+    let application = models::Application::with_owner(&user).first_or_fail().await?;
+
+    assert_eq!(application.state, ApplicationState::Draft);
+    assert_eq!(application.repository_revision_id, published.id);
+
+    // The user who starts an application is its first and only owner.
+    let owners = application.ownerships().get().await?;
+
+    assert_eq!(owners.len(), 1);
+    assert_eq!(owners[0].user_id, user.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_application_to_an_unpublished_repository_joins_its_draft_revision(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().create().await?;
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    app.post(start(&repository)).acting_as(&user).await.assert_redirect();
+
+    let application = models::Application::with_owner(&user).first_or_fail().await?;
+
+    assert_eq!(application.repository_revision_id, draft.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_closed_repository_accepts_no_applications(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let closed = Repository::factory().closed().create().await?;
+    let published = Repository::factory().published().create().await?;
+
+    app.get(start(&closed))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Create")
+        .equals("accepts_applications", false);
+
+    app.post(start(&closed)).acting_as(&user).await.assert_conflict();
+
+    app.assert_database_count("applications", 0).await;
+
+    app.get(start(&published))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("accepts_applications", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_can_start_several_applications(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+
+    for _ in 0..2 {
+        app.post(start(&repository)).acting_as(&user).await.assert_redirect();
+    }
+
+    assert_eq!(models::Application::with_owner(&user).count().await?, 2);
+    app.assert_database_count("application_ownerships", 2).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_see_only_the_applications_they_own(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let someone_else = User::factory().create().await?;
+    let organization = create!(Organization::factory() { name: "Science Fund" }).await?;
+    let repository = create!(Repository::factory().published() {
+        organization: &organization,
+        name: "Research grant",
+    })
+    .await?;
+
+    let mine = models::Application::start(&repository, &user).await?;
+    models::Application::start(&repository, &someone_else).await?;
+
+    app.get("/applications")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Index")
+        .has_count("applications", 1)
+        .equals("applications.0.id", mine.id.to_string())
+        .equals("applications.0.state", "draft")
+        .equals("applications.0.repository", "Research grant")
+        .equals("applications.0.organization", "Science Fund");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let mut repository = create!(Repository::factory() { organization: &organization }).await?;
+    let applicant = User::factory().create().await?;
+
+    models::Application::start(&repository, &applicant).await?;
+
+    // Closed, so that only its application stands in the way of deleting it.
+    update!(repository {
+        state: RepositoryState::Closed
+    })
+    .await?;
+
+    app.get(format!("/repositories/{}/edit", repository.id))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_applications", true)
+        .equals("can.delete", false);
+
+    app.delete(format!("/repositories/{}", repository.id))
+        .acting_as(&manager)
+        .await
+        .assert_forbidden();
+
+    app.assert_model_exists(&repository).await;
+    assert_eq!(ApplicationOwnership::query().count().await?, 1);
+
+    Ok(())
+}

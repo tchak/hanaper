@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
-use crate::http::handlers::{organizations, teams};
-use crate::models::User;
+use crate::http::handlers::{applications, organizations, repositories};
+use crate::models::{Organization, Repository, User};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -43,13 +43,16 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> larave
     start(&user).await
 }
 
-/// Sends a user who has just come in to the page they were after, or else to their teams when
-/// that is all they have, and to their organizations otherwise.
+/// Sends a user who has just come in to the page they were after. Without one they start on their
+/// organizations if they have any, else on their repositories if they have any, else on their
+/// applications.
 pub async fn start(user: &User) -> laravel::Result<Redirect> {
-    Ok(if user.belongs_only_to_teams().await? {
-        Redirect::intended(teams::index, ())
-    } else {
+    Ok(if Organization::with_member(user).exists().await? {
         Redirect::intended(organizations::index, ())
+    } else if Repository::with_member(user).exists().await? {
+        Redirect::intended(repositories::index, ())
+    } else {
+        Redirect::intended(applications::index, ())
     })
 }
 

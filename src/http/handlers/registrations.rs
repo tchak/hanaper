@@ -4,7 +4,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::http::handlers::email_verifications;
+use crate::http::Notice;
+use crate::http::handlers::sessions;
 use crate::models::User;
 
 #[laravel::input]
@@ -36,5 +37,7 @@ pub async fn store(
 
     verification.send_link(&user).await?;
 
-    Ok(redirect!(email_verifications::create))
+    Notice::AccountCreated.flash()?;
+
+    sessions::start(&user).await
 }

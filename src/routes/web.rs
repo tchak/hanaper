@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    email_verifications, organizations, registrations, repositories, sessions, teams, welcome,
+    applications, email_verifications, organizations, registrations, repositories, sessions, teams, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -27,6 +27,11 @@ pub fn routes(route: &mut Router) {
         route
             .get("/verify-email/{id}/{hash}", email_verifications::show)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        // Applicants don't have to confirm their email address to apply.
+        route.get("/start/{path}", applications::create);
+        route.post("/start/{path}", applications::store);
+        resource!(applications::{index});
 
         route.middleware(RequireVerifiedEmail).group(|route| {
             resource!(organizations::{index, create, store, show, edit, update});

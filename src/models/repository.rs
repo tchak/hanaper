@@ -1,11 +1,13 @@
 use laravel::db;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, HasOne, IntoCreate, create, factory, model, update};
+use laravel::model::{
+    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, model, update,
+};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Organization, Team, TeamMembership, User};
+use crate::models::{Application, Organization, Team, TeamMembership, User};
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
 /// published as it is closed and reopened.
@@ -43,10 +45,21 @@ pub struct Repository {
     pub draft_revision: HasOne<RepositoryRevision>,
     /// The last revision to have been published. A repository that was never published has none.
     #[has_one(latest_of_many = RepositoryRevision::published_at)]
-    pub active_revision: HasOne<Option<RepositoryRevision>>,
+    pub published_revision: HasOne<Option<RepositoryRevision>>,
+    #[has_many_through(Repository::revisions, RepositoryRevision::applications)]
+    pub applications: HasManyThrough<Application>,
 }
 
 impl Repository {
+    /// Finds the repository a start link leads to. For now its path is its id.
+    pub async fn find_by_path(path: &str) -> laravel::Result<Repository> {
+        let Ok(id) = path.parse::<Uuid>() else {
+            return Err(laravel::abort(404));
+        };
+
+        Repository::find_or_fail(id).await
+    }
+
     /// The repositories assigned to at least one of the user's teams.
     pub fn with_member(user: &User) -> db::Builder<Repository> {
         Repository::query().has_where(
@@ -73,6 +86,23 @@ impl Repository {
 
     pub fn can_be_deleted(&self) -> bool {
         self.state != RepositoryState::Published
+    }
+
+    /// A draft takes applications like a published repository does; a closed one takes none.
+    pub fn accepts_applications(&self) -> bool {
+        self.state != RepositoryState::Closed
+    }
+
+    pub async fn has_applications(&self) -> laravel::Result<bool> {
+        self.applications().exists().await
+    }
+
+    /// The revision new applications are made to: the published one, or the draft until there is one.
+    pub async fn active_revision(&self) -> laravel::Result<RepositoryRevision> {
+        match self.published_revision().first().await? {
+            Some(published) => Ok(published),
+            None => self.draft_revision().first_or_fail().await,
+        }
     }
 
     /// Publishes a draft or reopens a closed repository. Its draft revision becomes the active one,
@@ -174,6 +204,8 @@ pub struct RepositoryRevision {
 
     #[belongs_to]
     pub repository: BelongsTo<Repository>,
+    #[has_many]
+    pub applications: HasMany<Application>,
 }
 
 impl RepositoryRevision {

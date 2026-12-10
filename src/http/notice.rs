@@ -5,6 +5,7 @@ use serde::Serialize;
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Notice {
+    AccountCreated,
     VerificationLinkSent,
     VerificationLinkInvalid,
     EmailVerified,
@@ -15,6 +16,7 @@ pub enum Notice {
     RepositoryReopened,
     RepositoryClosed,
     RepositoryDeleted,
+    ApplicationStarted,
     TeamAssigned,
     TeamUnassigned,
     MemberAdded,

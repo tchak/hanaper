@@ -1,4 +1,4 @@
-use app::http::handlers::{email_verifications, organizations};
+use app::http::handlers::{applications, organizations};
 use app::models::User;
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
 use laravel::mail;
@@ -27,8 +27,9 @@ async fn guests_can_sign_up(app: Application) -> laravel::Result<()> {
         .await?
         .expect("the user is created with a lowercased email");
 
+    // A new user has no repository and no team, so they start on their applications.
     response
-        .assert_redirect_to(route!(email_verifications::create)?)
+        .assert_redirect_to(route!(applications::index)?)
         .assert_authenticated_as(&user);
 
     assert!(!user.has_verified_email());
@@ -61,6 +62,20 @@ async fn signing_up_requires_a_long_enough_password(app: Application) {
         .assert_guest();
 
     app.assert_database_count("users", 0).await;
+}
+
+#[laravel::test]
+async fn signing_up_tells_the_user_to_confirm_their_email(app: Application) {
+    let _mail = mail::fake();
+
+    app.post("/signup")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Index")
+        .flash("notice", "account_created");
 }
 
 #[laravel::test]

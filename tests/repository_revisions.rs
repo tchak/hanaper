@@ -40,7 +40,7 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
     assert_eq!(revisions.len(), 1);
     assert!(revisions[0].is_draft());
     assert_eq!(repository.draft_revision().first_or_fail().await?.id, revisions[0].id);
-    assert!(repository.active_revision().first().await?.is_none());
+    assert!(repository.published_revision().first().await?.is_none());
 
     Ok(())
 }
@@ -57,16 +57,16 @@ async fn publishing_a_repository_publishes_its_draft_revision(app: Application) 
         .assert_redirect();
 
     let repository = fresh(&repository).await?;
-    let active = repository
-        .active_revision()
+    let published = repository
+        .published_revision()
         .first()
         .await?
-        .expect("publishing gives the repository an active revision");
+        .expect("publishing gives the repository a published revision");
     let draft = repository.draft_revision().first_or_fail().await?;
 
-    assert_eq!(active.id, first.id);
+    assert_eq!(published.id, first.id);
     assert!(repository.published_at.is_some());
-    assert_eq!(active.published_at, repository.published_at);
+    assert_eq!(published.published_at, repository.published_at);
     assert_ne!(draft.id, first.id);
     assert!(draft.is_draft());
     assert_eq!(repository.revisions().count().await?, 2);
@@ -79,10 +79,10 @@ async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().published() { organization: &organization }).await?;
     let first = repository
-        .active_revision()
+        .published_revision()
         .first()
         .await?
-        .expect("a published repository has an active revision");
+        .expect("a published repository has a published revision");
     let second = repository.draft_revision().first_or_fail().await?;
 
     app.travel(1.day());
@@ -104,14 +104,14 @@ async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -
         .assert_redirect();
 
     let repository = fresh(&repository).await?;
-    let active = repository
-        .active_revision()
+    let published = repository
+        .published_revision()
         .first()
         .await?
-        .expect("the repository keeps an active revision");
+        .expect("the repository keeps a published revision");
 
-    assert_eq!(active.id, second.id);
-    assert_eq!(active.published_at, repository.published_at);
+    assert_eq!(published.id, second.id);
+    assert_eq!(published.published_at, repository.published_at);
     assert_eq!(
         first.fresh().await?.expect("the revision exists").published_at,
         first.published_at

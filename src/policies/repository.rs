@@ -52,6 +52,17 @@ impl RepositoryPolicy {
     }
 
     pub async fn delete(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        // Checked first: closing a repository doesn't make its applications go away.
+        if repository.has_applications().await? {
+            return Self::update_when(
+                user,
+                repository,
+                false,
+                "A repository that has applications can't be deleted.",
+            )
+            .await;
+        }
+
         Self::update_when(
             user,
             repository,

@@ -1,0 +1,60 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
+import { EmptyList, List } from '../../components/List';
+import { AppLayout } from '../../layouts/AppLayout';
+
+interface Application {
+  id: string;
+  state: ApplicationState;
+  created_at: string;
+  /** The name of the repository the application was made to. */
+  repository: string;
+  organization: string;
+}
+
+interface Props {
+  applications: Application[];
+}
+
+export default function Index({ applications }: Props) {
+  const { t, i18n } = useLingui();
+  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const title = t({
+    comment: 'Title of the page listing what the user has applied for, such as jobs or grants; not software',
+    message: 'Applications',
+  });
+
+  return (
+    <AppLayout title={title}>
+      <h1 className="text-2xl font-semibold">{title}</h1>
+
+      {applications.length === 0 ? (
+        <EmptyList>
+          <Trans>You have not started any application yet.</Trans>
+        </EmptyList>
+      ) : (
+        <List>
+          {applications.map((application) => {
+            const startedOn = dates.format(new Date(application.created_at));
+
+            return (
+              <li key={application.id} className="flex flex-col gap-1 p-4">
+                <span className="flex items-baseline gap-2">
+                  <span className="font-medium">{application.repository}</span>
+                  <span className="text-sm text-zinc-600 dark:text-zinc-400">{application.organization}</span>
+                  <ApplicationStateBadge state={application.state} />
+                </span>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  <Trans comment="Under an application in the user's list; {startedOn} is the day they started it">
+                    Started on {startedOn}
+                  </Trans>
+                </p>
+              </li>
+            );
+          })}
+        </List>
+      )}
+    </AppLayout>
+  );
+}

@@ -104,8 +104,12 @@ pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel:
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
     let can = json!({ "delete": user.can(RepositoryPolicy::delete, &repository).await? });
+    let has_applications = repository.has_applications().await?;
 
-    Ok(inertia::render("Repositories/Edit", props! { repository, can }))
+    Ok(inertia::render(
+        "Repositories/Edit",
+        props! { repository, has_applications, can },
+    ))
 }
 
 pub async fn update(mut repository: Repository, Valid(input): Valid<RepositoryChanges>) -> laravel::Result<Redirect> {

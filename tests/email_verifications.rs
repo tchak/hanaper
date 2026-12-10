@@ -1,4 +1,4 @@
-use app::http::handlers::{email_verifications, organizations, teams};
+use app::http::handlers::{applications, email_verifications, organizations};
 use app::mail::{AddedToOrganization, AddedToTeam};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User};
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
@@ -89,7 +89,7 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to(route!(applications::index)?);
 
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
 
@@ -127,7 +127,11 @@ async fn verifying_an_email_accepts_its_invitations(app: Application) -> laravel
     let link = verification_link(&app, &user).await;
     let mail = mail::fake();
 
-    app.get(&link).acting_as(&user).await.assert_redirect();
+    // Now a member of an organization, the user starts on their organizations.
+    app.get(&link)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(organizations::index)?);
 
     app.assert_database_count("organization_memberships", 1).await;
     app.assert_database_has(
@@ -163,11 +167,11 @@ async fn verifying_an_email_accepts_its_team_invitations(app: Application) -> la
     let link = verification_link(&app, &user).await;
     let mail = mail::fake();
 
-    // Teams are all this user has, so that is where they start.
+    // The team has no repository yet, so the user starts on their applications.
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(teams::index)?);
+        .assert_redirect_to(route!(applications::index)?);
 
     app.assert_database_count("team_memberships", 1).await;
     app.assert_database_has("team_memberships", json!({ "team_id": rockets.id, "user_id": user.id }))

@@ -41,6 +41,10 @@ msgstr "{name} will be published again."
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
 
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "A repository that has applications can't be deleted."
+msgstr "A repository that has applications can't be deleted."
+
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
 msgctxt "button"
@@ -110,6 +114,18 @@ msgstr "Already have an account? <0>Sign in</0>"
 #: resources/js/components/Notice.tsx
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
+
+#. Link in the page header to what the user has applied for, such as jobs or grants; not software
+#. Title of the page listing what the user has applied for, such as jobs or grants; not software
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Applications/Index.tsx
+msgid "Applications"
+msgstr "Applications"
+
+#. State of an application that was examined and accepted
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Approved"
+msgstr "Approved"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "At least 8 characters."
@@ -195,7 +211,14 @@ msgstr "Deploy now"
 msgid "Description"
 msgstr "Description"
 
+#. State of an application that was closed without being approved or rejected
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Dismissed"
+msgstr "Dismissed"
+
 #. State of a repository that has never been published
+#. State of an application its owner has started but not sent yet
+#: resources/js/components/ApplicationStateBadge.tsx
 #: resources/js/components/RepositoryStateBadge.tsx
 msgid "Draft"
 msgstr "Draft"
@@ -340,6 +363,11 @@ msgstr "Published"
 msgid "Read the <0>Documentation</0>"
 msgstr "Read the <0>Documentation</0>"
 
+#. State of an application that was examined and refused
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Rejected"
+msgstr "Rejected"
+
 #. Button next to a member in a list of members; removes them from the organisation or team
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #: resources/js/components/RemoveMemberButton.tsx
@@ -439,6 +467,21 @@ msgstr "since {closedOn}"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
+
+#. Button on a repository's start page that creates a new application to it, as for a job or a grant
+#: resources/js/pages/Applications/Create.tsx
+msgid "Start a new application"
+msgstr "Start a new application"
+
+#. Under an application in the user's list; {startedOn} is the day they started it
+#: resources/js/pages/Applications/Index.tsx
+msgid "Started on {startedOn}"
+msgstr "Started on {startedOn}"
+
+#. State of an application that has been sent and awaits review
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Submitted"
+msgstr "Submitted"
 
 #. Label of the field that picks the team to assign to a repository
 #: resources/js/pages/Repositories/Show.tsx
@@ -540,9 +583,18 @@ msgstr "This organisation has no repositories yet."
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
 
+#: resources/js/pages/Applications/Create.tsx
+msgid "This repository is closed and no longer accepts applications."
+msgstr "This repository is closed and no longer accepts applications."
+
 #: resources/js/pages/Teams/Show.tsx
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
+
+#. State of an application that is being examined
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Under review"
+msgstr "Under review"
 
 #. {email} is the address the user signed up with
 #: resources/js/pages/EmailVerifications/Create.tsx
@@ -576,10 +628,22 @@ msgstr "You are not a member of any team yet."
 msgid "You have left the organisation."
 msgstr "You have left the organisation."
 
+#: resources/js/pages/Applications/Index.tsx
+msgid "You have not started any application yet."
+msgstr "You have not started any application yet."
+
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Show.tsx
 msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
+
+#: resources/js/components/Notice.tsx
+msgid "Your account has been created. We've sent you a link to confirm your email address."
+msgstr "Your account has been created. We've sent you a link to confirm your email address."
+
+#: resources/js/components/Notice.tsx
+msgid "Your application has been started."
+msgstr "Your application has been started."
 
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."

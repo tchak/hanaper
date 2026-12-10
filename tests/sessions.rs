@@ -1,5 +1,5 @@
-use app::http::handlers::{organizations, sessions, teams};
-use app::models::{Organization, Team, User};
+use app::http::handlers::{applications, organizations, repositories, sessions, teams};
+use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -19,7 +19,7 @@ async fn users_can_sign_in(app: Application) -> laravel::Result<()> {
     app.post("/signin")
         .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
         .await
-        .assert_redirect_to(route!(organizations::index)?)
+        .assert_redirect_to(route!(applications::index)?)
         .assert_authenticated_as(&user);
 
     Ok(())
@@ -72,28 +72,49 @@ async fn users_can_sign_out(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn users_who_only_belong_to_teams_start_on_their_teams(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
-    Team::factory().with_member(&user).create().await?;
-
-    app.post("/signin")
-        .form([("email", "taylor@example.com"), ("password", "correct horse")])
-        .await
-        .assert_redirect_to(route!(teams::index)?);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn users_who_belong_to_an_organization_start_on_their_organizations(app: Application) -> laravel::Result<()> {
+async fn members_of_an_organization_start_on_their_organizations(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
     Organization::factory().with_member(&user).create().await?;
-    Team::factory().with_member(&user).create().await?;
+    // Having a repository as well doesn't change where they start.
+    let team = Team::factory().with_member(&user).create().await?;
+    let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+    repository.teams().attach(&team).await?;
 
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
         .await
         .assert_redirect_to(route!(organizations::index)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_with_a_repository_and_no_organization_start_on_their_repositories(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    let team = Team::factory().with_member(&user).create().await?;
+    let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+    repository.teams().attach(&team).await?;
+
+    app.post("/signin")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(route!(repositories::index)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_with_neither_start_on_their_applications(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    // A team with no repository assigned doesn't count.
+    Team::factory().with_member(&user).create().await?;
+
+    app.post("/signin")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect_to(route!(applications::index)?);
 
     Ok(())
 }

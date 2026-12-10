@@ -39,6 +39,11 @@ export function AppLayout({ title, children }: Props) {
                     Repositories
                   </Trans>
                 </Link>
+                <Link href="/applications">
+                  <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
+                    Applications
+                  </Trans>
+                </Link>
               </nav>
             </div>
 

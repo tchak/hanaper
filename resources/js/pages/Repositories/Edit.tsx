@@ -12,11 +12,12 @@ interface Props {
     name: string;
     description: string | null;
   };
-  /** A published repository has to be closed before it can be deleted. */
+  has_applications: boolean;
+  /** A repository can't be deleted while it is published, nor once it has applications. */
   can: { delete: boolean };
 }
 
-export default function Edit({ repository, can }: Props) {
+export default function Edit({ repository, has_applications, can }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const title = t({
@@ -71,7 +72,11 @@ export default function Edit({ repository, can }: Props) {
             </>
           ) : (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              <Trans>A published repository can't be deleted. Close it first.</Trans>
+              {has_applications ? (
+                <Trans>A repository that has applications can't be deleted.</Trans>
+              ) : (
+                <Trans>A published repository can't be deleted. Close it first.</Trans>
+              )}
             </p>
           )}
         </div>

@@ -5,6 +5,7 @@ import { useLingui } from '@lingui/react/macro';
 
 // Keyed by the `Notice` the server flashes (src/http/notice.rs).
 const notices: Record<string, MessageDescriptor> = {
+  account_created: msg`Your account has been created. We've sent you a link to confirm your email address.`,
   verification_link_sent: msg`We've sent you a new confirmation link.`,
   verification_link_invalid: msg`That confirmation link is invalid or has expired. Ask for a new one below.`,
   email_verified: msg`Your email address is confirmed.`,
@@ -15,6 +16,7 @@ const notices: Record<string, MessageDescriptor> = {
   repository_reopened: msg`The repository has been reopened.`,
   repository_closed: msg`The repository has been closed.`,
   repository_deleted: msg`The repository has been deleted.`,
+  application_started: msg`Your application has been started.`,
   team_assigned: msg`The team has been assigned to the repository.`,
   team_unassigned: msg`The team is no longer assigned to the repository.`,
   member_added: msg`The member has been added and told by email.`,
