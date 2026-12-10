@@ -1,5 +1,5 @@
 use laravel::db;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, HasOne, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
@@ -36,6 +36,14 @@ pub struct Repository {
     pub organization: BelongsTo<Organization>,
     #[belongs_to_many]
     pub teams: BelongsToMany<Team>,
+    #[has_many]
+    pub revisions: HasMany<RepositoryRevision>,
+    /// The revision being prepared, which the next publication makes the active one.
+    #[has_one(filter = RepositoryRevision::published_at.is_null())]
+    pub draft_revision: HasOne<RepositoryRevision>,
+    /// The last revision to have been published. A repository that was never published has none.
+    #[has_one(latest_of_many = RepositoryRevision::published_at)]
+    pub active_revision: HasOne<Option<RepositoryRevision>>,
 }
 
 impl Repository {
@@ -67,6 +75,45 @@ impl Repository {
         self.state != RepositoryState::Published
     }
 
+    /// Publishes a draft or reopens a closed repository. Its draft revision becomes the active one,
+    /// dated like the repository, and a new draft takes its place.
+    pub async fn publish(&mut self) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // Publications of the same repository wait for each other here, so two at once can't
+            // publish two revisions.
+            let current = Repository::query()
+                .filter(Repository::id.eq(self.id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if !current.can_be_published() {
+                return Err(laravel::abort_with(409, "This repository is already published."));
+            }
+
+            let published_at: Timestamp = laravel::now().into();
+
+            update!(self {
+                state: RepositoryState::Published,
+                published_at,
+            })
+            .await?;
+
+            self.publish_draft_revision(published_at).await
+        })
+        .await
+    }
+
+    async fn publish_draft_revision(&self, published_at: Timestamp) -> laravel::Result<()> {
+        let mut draft = self.draft_revision().first_or_fail().await?;
+
+        // The draft has to be published before its successor is created: a repository can't have two.
+        update!(draft { published_at }).await?;
+        create!(RepositoryRevision { repository: self }).await?;
+
+        Ok(())
+    }
+
     /// Whether the user belongs to the organization the repository is part of, which is what lets them manage it.
     pub async fn is_managed_by(&self, user: &User) -> laravel::Result<bool> {
         Organization::with_member(user)
@@ -94,6 +141,7 @@ impl RepositoryFactory {
                 .state(RepositoryState::Published)
                 .published_at(laravel::now())
         })
+        .with_published_revision()
     }
 
     pub fn closed(self) -> Self {
@@ -103,5 +151,33 @@ impl RepositoryFactory {
                 .published_at(laravel::now().minus(1.day()))
                 .closed_at(laravel::now())
         })
+        .with_published_revision()
+    }
+
+    fn with_published_revision(self) -> Self {
+        self.after_creating(|repository| async move {
+            let published_at = repository.published_at.expect("the state dates the publication");
+
+            repository.publish_draft_revision(published_at).await
+        })
+    }
+}
+
+/// A revision is a draft until its repository is published, which dates it.
+#[model]
+pub struct RepositoryRevision {
+    pub id: Uuid,
+    pub repository_id: Uuid,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub repository: BelongsTo<Repository>,
+}
+
+impl RepositoryRevision {
+    pub fn is_draft(&self) -> bool {
+        self.published_at.is_none()
     }
 }

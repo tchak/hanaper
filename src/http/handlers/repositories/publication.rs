@@ -1,4 +1,3 @@
-use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::http::Notice;
@@ -12,11 +11,7 @@ pub async fn store(user: Authenticated<User>, mut repository: Repository) -> lar
 
     let reopening = repository.state == RepositoryState::Closed;
 
-    update!(repository {
-        state: RepositoryState::Published,
-        published_at: laravel::now(),
-    })
-    .await?;
+    repository.publish().await?;
 
     if reopening {
         Notice::RepositoryReopened.flash()?;

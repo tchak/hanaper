@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
@@ -22,9 +23,13 @@ pub async fn create(user: Authenticated<User>, organization: Organization) -> la
 }
 
 pub async fn store(organization: Organization, Valid(input): Valid<NewRepository>) -> laravel::Result<Redirect> {
-    let repository = create!(Repository {
-        organization: &organization,
-        ..input
+    // The repository and its draft revision are created together or not at all.
+    let repository = db::transaction(async |_| {
+        create!(Repository {
+            organization: &organization,
+            ..input
+        })
+        .await
     })
     .await?;
 

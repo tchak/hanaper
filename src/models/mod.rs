@@ -7,6 +7,6 @@ pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
     OrganizationMembershipFactory,
 };
-pub use repository::{Repository, RepositoryFactory, RepositoryState};
+pub use repository::{Repository, RepositoryFactory, RepositoryRevision, RepositoryState};
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};
