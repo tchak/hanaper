@@ -1,6 +1,7 @@
 mod application;
 mod organization;
 mod repository;
+mod repository_path;
 mod team;
 mod user;
 
@@ -10,5 +11,6 @@ pub use organization::{
     OrganizationMembershipFactory,
 };
 pub use repository::{Repository, RepositoryFactory, RepositoryRevision, RepositoryState};
+pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};

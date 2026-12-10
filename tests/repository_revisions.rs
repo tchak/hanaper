@@ -36,7 +36,7 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
 
     app.post(format!("/organizations/{}/repositories", organization.id))
         .acting_as(&manager)
-        .form([("name", "engine")])
+        .form([("name", "engine"), ("path", "engine")])
         .await
         .assert_redirect();
 

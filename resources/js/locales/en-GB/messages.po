@@ -42,6 +42,20 @@ msgstr "{name} will be deleted. This can't be undone."
 msgid "{name} will be published again."
 msgstr "{name} will be published again."
 
+#. {slug} is the path being made canonical, {path} the current canonical path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "/start/{slug} will become the canonical path, and /start/{path} an alternative that redirects to it."
+msgstr "/start/{slug} will become the canonical path, and /start/{path} an alternative that redirects to it."
+
+#. {slug} is the path, {name} the repository's name, {organizationName} the organisation's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "/start/{slug} will no longer lead to {name}. The path stays with {organizationName}, whose repositories can add it again."
+msgstr "/start/{slug} will no longer lead to {name}. The path stays with {organizationName}, whose repositories can add it again."
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
+msgstr "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
+
 #: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
@@ -65,6 +79,16 @@ msgstr "A team that has applications assigned to it can't be removed."
 #: resources/js/pages/Teams/Edit.tsx
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
+
+#. Button next to a released path; adds it to the repository being managed as an alternative path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Add"
+msgstr "Add"
+
+#. Accessible name of the Add button next to a released path; {slug} is the path, added to the repository being managed
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Add {slug}"
+msgstr "Add {slug}"
 
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
@@ -91,6 +115,18 @@ msgstr "Add organisation"
 msgctxt "page title"
 msgid "Add organisation"
 msgstr "Add organisation"
+
+#. Button that adds the typed path to a repository as an alternative
+#: resources/js/pages/Repositories/Paths.tsx
+msgctxt "button"
+msgid "Add path"
+msgstr "Add path"
+
+#. Heading above the form that adds an alternative path to a repository
+#: resources/js/pages/Repositories/Paths.tsx
+msgctxt "heading"
+msgid "Add path"
+msgstr "Add path"
 
 #. Button that submits the new repository form
 #. Link above an organisation's repositories that opens the new repository form
@@ -132,9 +168,18 @@ msgstr "Add team"
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
 
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Alternative paths redirect to the canonical one. Any of them can take its place, and be released when the repository no longer needs it."
+msgstr "Alternative paths redirect to the canonical one. Any of them can take its place, and be released when the repository no longer needs it."
+
 #: resources/js/components/Notice.tsx
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Applicants start an application to {name} from a link that ends with one of these paths."
+msgstr "Applicants start an application to {name} from a link that ends with one of these paths."
 
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
@@ -169,12 +214,21 @@ msgstr "Cancel invitation"
 msgid "Cancel the invitation of {email}"
 msgstr "Cancel the invitation of {email}"
 
+#. Marks the main path of a repository, which its other paths redirect to
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Canonical"
+msgstr "Canonical"
+
 #. Placeholder of the field that picks the team an application is submitted to
 #. Placeholder of the field that picks the team to assign to a repository
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Choose a team"
 msgstr "Choose a team"
+
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+msgid "Choose the links applicants start their applications from."
+msgstr "Choose the links applicants start their applications from."
 
 #. {name} is the name of the repository the application is made to
 #: resources/js/pages/Applications/Show.tsx
@@ -265,10 +319,12 @@ msgstr "Description"
 msgid "Dismissed"
 msgstr "Dismissed"
 
+#. Marks the path of a draft repository, which can still be changed
 #. State of a repository that has never been published
 #. State of an application its owner has started but not sent yet
 #: resources/js/components/ApplicationStateBadge.tsx
 #: resources/js/components/RepositoryStateBadge.tsx
+#: resources/js/pages/Repositories/Paths.tsx
 msgid "Draft"
 msgstr "Draft"
 
@@ -347,10 +403,29 @@ msgstr "Leave this organisation?"
 msgid "Let's get started"
 msgstr "Let's get started"
 
+#. Accessible name of the Make canonical button in a repository's list of paths; {slug} is the path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make {slug} canonical"
+msgstr "Make {slug} canonical"
+
+#. Button next to an alternative path of a repository; makes it the path the others redirect to
+#. Button that confirms an alternative path should become the repository's canonical path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make canonical"
+msgstr "Make canonical"
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make this path canonical?"
+msgstr "Make this path canonical?"
+
 #. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Manage"
 msgstr "Manage"
+
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
+msgid "Manage paths"
+msgstr "Manage paths"
 
 #. Heading above the list of people who belong to an organisation or a team
 #. Heading above the list of people who belong to an organisation or a team
@@ -411,6 +486,25 @@ msgstr "Organisations"
 msgid "Password"
 msgstr "Password"
 
+#. Label next to the canonical path of a published repository, on the form that edits the repository
+#. Label of the field for the path of a repository: what the link applicants start from ends with
+#: resources/js/components/PathField.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
+msgid "Path"
+msgstr "Path"
+
+#. Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from
+#. Title of the page listing the paths of a repository: what the links applicants start from end with
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Paths"
+msgstr "Paths"
+
+#. Browser tab title of the page listing the paths of a repository; {name} is the repository's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Paths of {name}"
+msgstr "Paths of {name}"
+
 #: resources/js/components/AddMemberForm.tsx
 msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
@@ -443,6 +537,30 @@ msgstr "Read the <0>Documentation</0>"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Rejected"
 msgstr "Rejected"
+
+#. Button next to an alternative path of a repository; the repository gives the path up, so it no longer leads to it
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release"
+msgstr "Release"
+
+#. Accessible name of the Release button in a repository's list of paths; {slug} is the path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release {slug}"
+msgstr "Release {slug}"
+
+#. Button that confirms a repository should give up one of its alternative paths
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release path"
+msgstr "Release path"
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release this path?"
+msgstr "Release this path?"
+
+#. Heading above the list of paths that the organisation's repositories have given up
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Released paths"
+msgstr "Released paths"
 
 #. Button next to a member in a list of members; removes them from the organisation or team
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
@@ -653,6 +771,10 @@ msgstr "The {name} team will be deleted, along with its pending invitations. Thi
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 
+#: resources/js/components/PathField.tsx
+msgid "The end of the link applicants start from, as in /start/research-grant"
+msgstr "The end of the link applicants start from, as in /start/research-grant"
+
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
 msgstr "The invitation has been cancelled."
@@ -677,6 +799,22 @@ msgstr "The members of these teams review the applications submitted to {name}."
 #: resources/js/components/Notice.tsx
 msgid "The organisation has been updated."
 msgstr "The organisation has been updated."
+
+#: resources/js/components/Notice.tsx
+msgid "The path has been added to the repository."
+msgstr "The path has been added to the repository."
+
+#: resources/js/components/Notice.tsx
+msgid "The path has been released."
+msgstr "The path has been released."
+
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
+msgid "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
+msgstr "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has a new canonical path."
+msgstr "The repository has a new canonical path."
 
 #: resources/js/components/Notice.tsx
 msgid "The repository has been closed."
@@ -729,6 +867,11 @@ msgstr "The team will belong to {name}. You can add its members once it exists."
 msgid "There is no other team in {organizationName} to assign."
 msgstr "There is no other team in {organizationName} to assign."
 
+#. {organizationName} is the organisation's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
+msgstr "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
+
 #: resources/js/pages/Applications/Show.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
 msgstr "This application can't be submitted yet: the repository has no team to review it."
@@ -740,6 +883,15 @@ msgstr "This organisation has no repositories yet."
 #: resources/js/pages/Organizations/Teams.tsx
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
+
+#: resources/js/components/PathField.tsx
+msgid "This path is already taken."
+msgstr "This path is already taken."
+
+#. {value} is the path being typed, which ends the link
+#: resources/js/components/PathField.tsx
+msgid "This path is available. Applicants will start from /start/{value}"
+msgstr "This path is available. Applicants will start from /start/{value}"
 
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "This repository can't be published yet: it needs a team with at least one member to review its applications."
@@ -762,6 +914,10 @@ msgstr "This team has no members yet."
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Under review"
 msgstr "Under review"
+
+#: resources/js/components/PathField.tsx
+msgid "Use lowercase letters and digits, in words separated by single hyphens."
+msgstr "Use lowercase letters and digits, in words separated by single hyphens."
 
 #. {email} is the address the user signed up with
 #: resources/js/pages/EmailVerifications/Create.tsx

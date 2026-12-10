@@ -69,7 +69,7 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
     let response = app
         .post(&path)
         .acting_as(&user)
-        .form([("name", "engine"), ("description", "Goes up.")])
+        .form([("name", "engine"), ("description", "Goes up."), ("path", "engine")])
         .await;
 
     let repository = Repository::first_where(Repository::name.eq("engine"))
@@ -83,9 +83,9 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
 
     app.post(&path)
         .acting_as(&user)
-        .form([("name", "")])
+        .form([("name", ""), ("path", "")])
         .await
-        .assert_invalid(&["name"]);
+        .assert_invalid(&["name", "path"]);
 
     app.assert_database_count("repositories", 1).await;
 
@@ -106,7 +106,7 @@ async fn only_organization_members_create_repositories(app: Application) -> lara
         .assert_not_found();
     app.post(&path)
         .acting_as(&stranger)
-        .form([("name", "engine")])
+        .form([("name", "engine"), ("path", "engine")])
         .await
         .assert_not_found();
 
@@ -365,7 +365,7 @@ async fn organization_members_can_rename_and_describe_a_repository(app: Applicat
 
     app.patch(&path)
         .acting_as(&user)
-        .form([("name", "motor"), ("description", "Goes round.")])
+        .form([("name", "motor"), ("description", "Goes round."), ("path", "motor")])
         .await
         .assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
 

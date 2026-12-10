@@ -1,0 +1,80 @@
+pub mod promotion;
+
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use laravel::validation::invalid;
+use serde_json::json;
+
+use crate::http::Notice;
+use crate::models::{Organization, Repository, RepositoryPath, RepositoryPathState, Slug, User};
+use crate::policies::RepositoryPolicy;
+
+#[laravel::input]
+#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+pub struct NewPath {
+    #[validate(required, Slug)]
+    path: String,
+}
+
+/// The paths that lead to the repository, the form that adds one, and the paths its organization
+/// has released, which the repository can take back.
+pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
+    user.authorize(RepositoryPolicy::update, &repository).await?;
+
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
+
+    let alternatives: Vec<_> = repository
+        .paths()
+        .filter(RepositoryPath::state.eq(RepositoryPathState::Active))
+        .order_by(RepositoryPath::slug)
+        .get()
+        .await?
+        .iter()
+        .map(|path| json!({ "id": path.id, "slug": path.slug }))
+        .collect();
+
+    let released: Vec<_> = organization
+        .paths()
+        .filter(RepositoryPath::state.eq(RepositoryPathState::Released))
+        .order_by(RepositoryPath::slug)
+        .pluck(RepositoryPath::slug)
+        .await?;
+
+    Ok(inertia::render(
+        "Repositories/Paths",
+        props! {
+            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            path => repository.path().await?.slug,
+            alternatives,
+            released,
+        },
+    ))
+}
+
+pub async fn store(repository: Repository, Valid(input): Valid<NewPath>) -> laravel::Result<Redirect> {
+    if !RepositoryPath::is_available(&input.path, repository.organization_id, None).await? {
+        invalid!(path => "This path is already taken.");
+    }
+
+    repository.add_path(&input.path).await?;
+
+    Notice::PathAdded.flash()?;
+
+    Ok(redirect!(index, &repository))
+}
+
+/// Releases the path: the repository no longer has it, and its organization keeps it.
+pub async fn destroy(
+    user: Authenticated<User>,
+    repository: Repository,
+    repository_path: RepositoryPath,
+) -> laravel::Result<Redirect> {
+    user.authorize(RepositoryPolicy::update, &repository).await?;
+
+    repository.release(&repository_path).await?;
+
+    Notice::PathReleased.flash()?;
+
+    Ok(redirect!(index, &repository))
+}

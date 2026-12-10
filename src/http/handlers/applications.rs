@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Application, Repository, RepositoryRevision, Team, User};
+use crate::models::{Application, Repository, RepositoryPath, RepositoryRevision, Team, User};
 use crate::policies::ApplicationPolicy;
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -83,30 +83,38 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     ))
 }
 
-/// The page a repository's start link leads to, from which a user starts an application.
-pub async fn create(Params(path): Params<String>) -> laravel::Result<Page> {
-    let repository = Repository::find_by_path(&path).await?;
+/// The page a repository's start link leads to, from which a user starts an application. An
+/// alternative path leads to the canonical one, and not for good: it may be released later.
+pub async fn create(Params(slug): Params<String>) -> laravel::Result<Response> {
+    let path = RepositoryPath::find_held(&slug).await?;
+    let repository = path.repository.as_ref().expect("a path that is held has a repository");
+
+    if path.is_alternative() {
+        return Ok(redirect!(create, repository.path().await?.slug).into_response());
+    }
 
     Ok(inertia::render(
         "Applications/Create",
         props! {
-            path,
+            path => path.slug,
             accepts_applications => repository.accepts_applications(),
             repository => json!({
                 "name": repository.name,
                 "description": repository.description,
             }),
         },
-    ))
+    )
+    .into_response())
 }
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Params(path): Params<String>,
+    Params(slug): Params<String>,
 ) -> laravel::Result<Redirect> {
-    let repository = Repository::find_by_path(&path).await?;
+    let path = RepositoryPath::find_held(&slug).await?;
+    let repository = path.repository.as_ref().expect("a path that is held has a repository");
 
-    let application = Application::start(&repository, &user).await?;
+    let application = Application::start(repository, &user).await?;
 
     Notice::ApplicationStarted.flash()?;
 

@@ -6,6 +6,7 @@ use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
+/// The start link of a repository the factory made, whose path is its id.
 fn start(repository: &Repository) -> String {
     format!("/start/{}", repository.id)
 }

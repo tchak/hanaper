@@ -163,6 +163,16 @@ export default function Show({ repository, organization, has_reviewers, can }: P
         >
           <Trans>Choose the teams whose members review the applications.</Trans>
         </CardLink>
+        <CardLink
+          href={`/repositories/${id}/paths`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from">
+              Paths
+            </Trans>
+          }
+        >
+          <Trans>Choose the links applicants start their applications from.</Trans>
+        </CardLink>
       </div>
     </AppLayout>
   );

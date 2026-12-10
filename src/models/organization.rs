@@ -6,7 +6,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::AddedToOrganization;
-use crate::models::{Repository, Team, User};
+use crate::models::{Repository, RepositoryPath, Team, User};
 
 #[model]
 pub struct Organization {
@@ -24,6 +24,9 @@ pub struct Organization {
     pub teams: HasMany<Team>,
     #[has_many]
     pub repositories: HasMany<Repository>,
+    /// Every path the organization's repositories have taken, including those they released.
+    #[has_many]
+    pub paths: HasMany<RepositoryPath>,
 }
 
 impl Organization {

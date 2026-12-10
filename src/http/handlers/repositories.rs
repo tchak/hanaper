@@ -1,3 +1,4 @@
+pub mod paths;
 pub mod teams;
 
 use laravel::inertia::{self, Page, props};

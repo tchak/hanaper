@@ -12,10 +12,14 @@ interface Props extends Pick<FormProps, 'action' | 'method'> {
   submitLabel: ReactNode;
   /** Where the Cancel link goes. */
   cancelHref: string;
+  /** Called with the name as it is typed. */
+  onNameChange?: (name: string) => void;
+  /** Fields that only one of them has, shown after the description. */
+  children?: ReactNode;
 }
 
 /** The form that names and describes an organization, a team or a repository, to add or to edit it. */
-export function DetailsForm({ action, method, defaults, submitLabel, cancelHref }: Props) {
+export function DetailsForm({ action, method, defaults, submitLabel, cancelHref, onNameChange, children }: Props) {
   const { t } = useLingui();
 
   return (
@@ -33,6 +37,7 @@ export function DetailsForm({ action, method, defaults, submitLabel, cancelHref 
             })}
             name="name"
             defaultValue={defaults?.name}
+            onChange={onNameChange}
             isRequired
             autoFocus
           />
@@ -45,6 +50,7 @@ export function DetailsForm({ action, method, defaults, submitLabel, cancelHref 
             defaultValue={defaults?.description ?? undefined}
             multiline
           />
+          {children}
           <div className="flex items-center gap-3">
             <Button type="submit" isPending={processing}>
               {submitLabel}

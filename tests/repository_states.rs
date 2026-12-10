@@ -36,7 +36,7 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
 
     app.post(format!("/organizations/{}/repositories", organization.id))
         .acting_as(&manager)
-        .form([("name", "engine")])
+        .form([("name", "engine"), ("path", "engine")])
         .await
         .assert_redirect();
 

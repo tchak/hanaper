@@ -15,10 +15,12 @@ const control =
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | 'children'> {
   label: string;
   description?: string;
+  /** What is wrong with the value as it is being typed, shown while `isInvalid` is set. */
+  errorMessage?: string;
   multiline?: boolean;
 }
 
-export function TextField({ label, description, multiline = false, ...props }: TextFieldProps) {
+export function TextField({ label, description, errorMessage, multiline = false, ...props }: TextFieldProps) {
   return (
     <AriaTextField validationBehavior="aria" {...props} className="flex flex-col gap-1.5">
       <Label className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -36,7 +38,7 @@ export function TextField({ label, description, multiline = false, ...props }: T
           {description}
         </Text>
       )}
-      <FieldError className="text-sm text-red-600 dark:text-red-400" />
+      <FieldError className="text-sm text-red-600 dark:text-red-400">{errorMessage}</FieldError>
     </AriaTextField>
   );
 }

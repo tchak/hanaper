@@ -7,7 +7,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Application, Organization, Team, TeamMembership, User};
+use crate::models::{Application, Organization, RepositoryPath, RepositoryPathState, Team, TeamMembership, User};
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
 /// published as it is closed and reopened.
@@ -48,18 +48,13 @@ pub struct Repository {
     pub published_revision: HasOne<Option<RepositoryRevision>>,
     #[has_many_through(Repository::revisions, RepositoryRevision::applications)]
     pub applications: HasManyThrough<Application>,
+    /// The paths start links reach the repository by: its main one and, once it is published, its
+    /// alternatives.
+    #[has_many]
+    pub paths: HasMany<RepositoryPath>,
 }
 
 impl Repository {
-    /// Finds the repository a start link leads to. For now its path is its id.
-    pub async fn find_by_path(path: &str) -> laravel::Result<Repository> {
-        let Ok(id) = path.parse::<Uuid>() else {
-            return Err(laravel::abort(404));
-        };
-
-        Repository::find_or_fail(id).await
-    }
-
     /// The repositories assigned to at least one of the user's teams.
     pub fn with_member(user: &User) -> db::Builder<Repository> {
         Repository::query().has_where(
@@ -143,17 +138,158 @@ impl Repository {
         }
     }
 
+    /// The path of the repository's start link: its canonical path, or its draft one until it is
+    /// published.
+    pub async fn path(&self) -> laravel::Result<RepositoryPath> {
+        self.paths()
+            .filter(RepositoryPath::state.is_in([RepositoryPathState::Draft, RepositoryPathState::Canonical]))
+            .first_or_fail()
+            .await
+    }
+
+    /// Changes the path of a draft, which no link is expected to lead to yet. The slug it had is
+    /// free again.
+    pub async fn change_draft_path(&self, slug: &str) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.locked().await?;
+
+            let draft = self
+                .paths()
+                .filter(RepositoryPath::state.eq(RepositoryPathState::Draft))
+                .first()
+                .await?;
+
+            let Some(draft) = draft else {
+                return Err(laravel::abort_with(
+                    409,
+                    "The path of a repository that has been published can't be changed. Add another path instead.",
+                ));
+            };
+
+            if draft.slug != slug {
+                draft.delete().await?;
+                RepositoryPath::attach(self, slug, RepositoryPathState::Draft).await?;
+            }
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Adds an alternative path. A draft has none: its only path is changed instead.
+    pub async fn add_path(&self, slug: &str) -> laravel::Result<RepositoryPath> {
+        db::transaction(async |_| {
+            if self.locked().await?.state == RepositoryState::Draft {
+                return Err(laravel::abort_with(
+                    409,
+                    "A draft repository has a single path, which is changed along with its details.",
+                ));
+            }
+
+            RepositoryPath::attach(self, slug, RepositoryPathState::Active).await
+        })
+        .await
+    }
+
+    /// Makes an alternative path the canonical one, which becomes an alternative in its place.
+    pub async fn promote(&self, path: &RepositoryPath) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.locked().await?;
+
+            let mut path = self.alternative(path).await?;
+            let mut canonical = self
+                .paths()
+                .filter(RepositoryPath::state.eq(RepositoryPathState::Canonical))
+                .first_or_fail()
+                .await?;
+
+            // In this order: a repository can't have two canonical paths, even for a moment.
+            update!(canonical {
+                state: RepositoryPathState::Active
+            })
+            .await?;
+            update!(path {
+                state: RepositoryPathState::Canonical
+            })
+            .await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Releases an alternative path. It leads nowhere from then on and stays with the organization,
+    /// whose repositories can take it back.
+    pub async fn release(&self, path: &RepositoryPath) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.locked().await?;
+
+            let mut path = self.alternative(path).await?;
+
+            update!(path {
+                repository_id: None::<Uuid>,
+                state: RepositoryPathState::Released,
+            })
+            .await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// The path as it is now, provided it is still one of the repository's alternatives: its main
+    /// path can be neither promoted nor released.
+    async fn alternative(&self, path: &RepositoryPath) -> laravel::Result<RepositoryPath> {
+        let path = self.paths().filter(RepositoryPath::id.eq(path.id)).first().await?;
+
+        match path {
+            Some(path) if path.is_alternative() => Ok(path),
+            _ => Err(laravel::abort_with(
+                409,
+                "Only an alternative path of the repository can be released or made its canonical path.",
+            )),
+        }
+    }
+
+    /// Deletes the repository. A draft's path goes with it, while the paths of a repository that
+    /// was published stay with the organization, released.
+    pub async fn delete_and_release_paths(self) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            for mut path in self.paths().get().await? {
+                if path.state == RepositoryPathState::Draft {
+                    path.delete().await?;
+                } else {
+                    update!(path {
+                        repository_id: None::<Uuid>,
+                        state: RepositoryPathState::Released,
+                    })
+                    .await?;
+                }
+            }
+
+            self.delete().await
+        })
+        .await
+    }
+
+    /// The repository as it is now, locked until the transaction ends. What changes a repository's
+    /// state, teams or paths waits here for whatever else is changing them.
+    async fn locked(&self) -> laravel::Result<Repository> {
+        Repository::query()
+            .filter(Repository::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
+    }
+
     /// Publishes a draft or reopens a closed repository. Its draft revision becomes the active one,
-    /// dated like the repository, and a new draft takes its place.
+    /// dated like the repository, and a new draft takes its place. A draft's path becomes its
+    /// canonical one.
     pub async fn publish(&mut self) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Publications of the same repository wait for each other here, so two at once can't
             // publish two revisions. So does whatever would take its reviewers away meanwhile.
-            let current = Repository::query()
-                .filter(Repository::id.eq(self.id))
-                .lock_for_update()
-                .first_or_fail()
-                .await?;
+            let current = self.locked().await?;
 
             if !current.can_be_published() {
                 return Err(laravel::abort_with(409, "This repository is already published."));
@@ -174,6 +310,7 @@ impl Repository {
             })
             .await?;
 
+            self.publish_draft_path().await?;
             self.publish_draft_revision(published_at).await
         })
         .await
@@ -183,11 +320,7 @@ impl Repository {
     /// applications and that leaves the repository the reviewers it needs.
     pub async fn unassign(&self, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
-            let current = Repository::query()
-                .filter(Repository::id.eq(self.id))
-                .lock_for_update()
-                .first_or_fail()
-                .await?;
+            let current = self.locked().await?;
 
             if current.has_applications_for(team).await? {
                 return Err(laravel::abort_with(
@@ -208,6 +341,25 @@ impl Repository {
             Ok(())
         })
         .await
+    }
+
+    /// Freezes the draft path as the canonical one. A repository that is being reopened has no
+    /// draft path left.
+    async fn publish_draft_path(&self) -> laravel::Result<()> {
+        let draft = self
+            .paths()
+            .filter(RepositoryPath::state.eq(RepositoryPathState::Draft))
+            .first()
+            .await?;
+
+        if let Some(mut draft) = draft {
+            update!(draft {
+                state: RepositoryPathState::Canonical
+            })
+            .await?;
+        }
+
+        Ok(())
     }
 
     async fn publish_draft_revision(&self, published_at: Timestamp) -> laravel::Result<()> {
@@ -264,6 +416,7 @@ impl RepositoryFactory {
         self.after_creating(|repository| async move {
             let published_at = repository.published_at.expect("the state dates the publication");
 
+            repository.publish_draft_path().await?;
             repository.publish_draft_revision(published_at).await
         })
         .with_reviewers()

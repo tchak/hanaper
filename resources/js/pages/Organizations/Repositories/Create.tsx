@@ -1,6 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
 
 import { DetailsForm } from '../../../components/DetailsForm';
+import { PathField, useSuggestedPath } from '../../../components/PathField';
 import { AppLayout } from '../../../layouts/AppLayout';
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 export default function Create({ organization }: Props) {
   const { t } = useLingui();
   const { id, name } = organization;
+  const [repositoryName, setRepositoryName] = useState('');
+  const [path, setPath] = useSuggestedPath(id, repositoryName);
   const title = t({
     context: 'page title',
     comment: 'Title of the new repository form page',
@@ -39,7 +43,10 @@ export default function Create({ organization }: Props) {
           </Trans>
         }
         cancelHref={`/organizations/${id}`}
-      />
+        onNameChange={setRepositoryName}
+      >
+        <PathField organizationId={id} value={path} onChange={setPath} />
+      </DetailsForm>
     </AppLayout>
   );
 }
