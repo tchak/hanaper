@@ -1,5 +1,5 @@
-import { Form as InertiaForm } from '@inertiajs/react';
-import type { ComponentProps, ReactNode } from 'react';
+import { Form as InertiaForm, type useFormContext } from '@inertiajs/react';
+import { type ComponentProps, type FormEvent, type ReactNode, useRef } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 export interface FormProps extends Omit<ComponentProps<typeof InertiaForm>, 'children' | 'className'> {
@@ -7,10 +7,23 @@ export interface FormProps extends Omit<ComponentProps<typeof InertiaForm>, 'chi
   className?: string;
 }
 
+/** What an Inertia form gives through its ref: its state, and what changes it. */
+type FormRef = NonNullable<ReturnType<typeof useFormContext<Record<string, string>>>>;
+
 /** An Inertia form that hands the server's validation errors to the React Aria fields inside it. */
 export function Form({ children, ...props }: FormProps) {
+  const form = useRef<FormRef>(null);
+
+  // A field's error goes as soon as the field is edited. React Aria would keep it until the field
+  // loses focus, and removing it then moves the submit button from under the click that took the focus.
+  function clearError(event: FormEvent<HTMLFormElement>) {
+    const { name } = event.target as HTMLInputElement;
+
+    if (name && form.current?.errors[name]) form.current.clearErrors(name);
+  }
+
   return (
-    <InertiaForm {...props}>
+    <InertiaForm {...props} ref={form} onInput={clearError}>
       {({ errors, processing }) => (
         <FormValidationContext.Provider value={errors}>
           {typeof children === 'function' ? children({ processing }) : children}
