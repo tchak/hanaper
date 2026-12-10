@@ -97,8 +97,8 @@ async fn an_unverified_user_starts_an_application(app: Application) -> laravel::
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Applications/Index")
-        .has_count("applications", 1)
+        .component("Applications/Show")
+        .equals("application.state", "draft")
         .flash("notice", "application_started");
 
     let application = models::Application::with_owner(&user).first_or_fail().await?;

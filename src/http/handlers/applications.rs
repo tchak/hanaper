@@ -84,9 +84,9 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let repository = Repository::find_by_path(&path).await?;
 
-    Application::start(&repository, &user).await?;
+    let application = Application::start(&repository, &user).await?;
 
     Notice::ApplicationStarted.flash()?;
 
-    Ok(redirect!(index))
+    Ok(redirect!(show, &application))
 }
