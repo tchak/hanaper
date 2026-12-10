@@ -35,13 +35,14 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(RequireVerifiedEmail).group(|route| {
             resource!(organizations::{index, create, store, show, edit, update});
+            resource!(organizations::members::{index});
             resource!(organizations::memberships::{store, destroy})
                 .parameters([("memberships", "organization_membership")])
                 .scope_bindings();
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
-            resource!(organizations::teams::{create, store});
+            resource!(organizations::teams::{index, create, store});
             resource!(organizations::repositories::{create, store});
 
             resource!(teams::{index, show, edit, update});

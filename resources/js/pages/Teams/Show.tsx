@@ -43,7 +43,7 @@ export default function Show({ team, organization, members, invitations, can }: 
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           {can.update ? (
-            <Link href={`/organizations/${organization.id}`} className="self-start text-sm">
+            <Link href={`/organizations/${organization.id}/teams`} className="self-start text-sm">
               {organization.name}
             </Link>
           ) : (

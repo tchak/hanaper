@@ -1,4 +1,5 @@
 pub mod invitations;
+pub mod members;
 pub mod memberships;
 pub mod repositories;
 pub mod teams;
@@ -6,10 +7,9 @@ pub mod teams;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Repository, Team, User};
+use crate::models::{Organization, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
@@ -61,46 +61,6 @@ pub async fn store(
 pub async fn show(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::view, &organization).await?;
 
-    let members: Vec<_> = organization
-        .memberships()
-        .with(OrganizationMembership::user)
-        .order_by(OrganizationMembership::created_at)
-        .order_by(OrganizationMembership::id)
-        .get()
-        .await?
-        .iter()
-        .map(|membership| {
-            json!({
-                "id": membership.id,
-                "user_id": membership.user_id,
-                "email": membership.user.email,
-            })
-        })
-        .collect();
-
-    let invitations: Vec<_> = organization
-        .invitations()
-        .order_by(OrganizationInvitation::email)
-        .get()
-        .await?
-        .iter()
-        .map(|invitation| {
-            json!({
-                "id": invitation.id,
-                "email": invitation.email,
-                "expires_at": invitation.expires_at,
-                "expired": invitation.is_expired(),
-            })
-        })
-        .collect();
-
-    let teams = organization
-        .teams()
-        .order_by(Team::name)
-        .order_by(Team::id)
-        .get()
-        .await?;
-
     let repositories = organization
         .repositories()
         .order_by(Repository::name)
@@ -110,7 +70,7 @@ pub async fn show(user: Authenticated<User>, organization: Organization) -> lara
 
     Ok(inertia::render(
         "Organizations/Show",
-        props! { organization, members, invitations, teams, repositories },
+        props! { organization, repositories },
     ))
 }
 

@@ -16,7 +16,7 @@ async fn members_can_cancel_an_invitation(app: Application) -> laravel::Result<(
     app.delete(path(&organization, &invitation))
         .acting_as(&member)
         .await
-        .assert_redirect_to(route!(organizations::show, &organization)?);
+        .assert_redirect_to(route!(organizations::members::index, &organization)?);
 
     app.assert_model_missing(&invitation).await;
 

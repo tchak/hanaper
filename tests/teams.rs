@@ -227,7 +227,7 @@ async fn organization_members_can_rename_and_describe_a_team(app: Application) -
 }
 
 #[laravel::test]
-async fn an_organization_page_lists_its_teams(app: Application) -> laravel::Result<()> {
+async fn an_organization_lists_its_teams(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
 
@@ -235,11 +235,12 @@ async fn an_organization_page_lists_its_teams(app: Application) -> laravel::Resu
     create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
     Team::factory().create().await?;
 
-    app.get(format!("/organizations/{}", organization.id))
+    app.get(format!("/organizations/{}/teams", organization.id))
         .acting_as(&user)
         .await
         .assert_ok()
         .assert_inertia()
+        .component("Organizations/Teams")
         .has_count("teams", 2)
         .equals("teams.0.name", "Anvils")
         .equals("teams.1.name", "Rockets");

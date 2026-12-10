@@ -23,12 +23,12 @@ async fn verified_users_are_added_straight_away(app: Application) -> laravel::Re
     app.post(memberships(&organization))
         .acting_as(&member)
         .form([("email", "Taylor@Example.com")])
-        .from(&format!("/organizations/{}", organization.id))
+        .from(&format!("/organizations/{}/members", organization.id))
         .follow_redirects()
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Show")
+        .component("Organizations/Members")
         .has_count("members", 2)
         .has_count("invitations", 0)
         .flash("notice", "member_added");
@@ -80,7 +80,7 @@ async fn people_without_an_account_are_invited(app: Application) -> laravel::Res
     app.post(memberships(&organization))
         .acting_as(&member)
         .form([("email", "Taylor@Example.com")])
-        .from(&format!("/organizations/{}", organization.id))
+        .from(&format!("/organizations/{}/members", organization.id))
         .follow_redirects()
         .await
         .assert_ok()
@@ -227,7 +227,7 @@ async fn members_can_remove_other_members(app: Application) -> laravel::Result<(
     app.delete(format!("{}/{}", memberships(&organization), removed.id))
         .acting_as(&member)
         .await
-        .assert_redirect_to(route!(organizations::show, &organization)?);
+        .assert_redirect_to(route!(organizations::members::index, &organization)?);
 
     app.assert_model_missing(&removed).await;
     app.assert_database_count("organization_memberships", 1).await;

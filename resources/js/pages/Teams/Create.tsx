@@ -34,7 +34,7 @@ export default function Create({ organization }: Props) {
             Add team
           </Trans>
         }
-        cancelHref={`/organizations/${id}`}
+        cancelHref={`/organizations/${id}/teams`}
       />
     </AppLayout>
   );

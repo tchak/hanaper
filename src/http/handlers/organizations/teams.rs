@@ -15,6 +15,19 @@ pub struct NewTeam {
     pub description: Option<String>,
 }
 
+pub async fn index(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
+    user.authorize(OrganizationPolicy::view, &organization).await?;
+
+    let teams = organization
+        .teams()
+        .order_by(Team::name)
+        .order_by(Team::id)
+        .get()
+        .await?;
+
+    Ok(inertia::render("Organizations/Teams", props! { organization, teams }))
+}
+
 pub async fn create(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::update, &organization).await?;
 

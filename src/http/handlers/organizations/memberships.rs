@@ -109,5 +109,5 @@ pub async fn destroy(
 
     Notice::MemberRemoved.flash()?;
 
-    Ok(redirect!(organizations::show, &organization))
+    Ok(redirect!(organizations::members::index, &organization))
 }

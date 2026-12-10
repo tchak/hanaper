@@ -114,7 +114,7 @@ async fn an_organization_needs_a_name(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn members_see_the_organization_with_its_members_and_invitations(app: Application) -> laravel::Result<()> {
+async fn members_see_the_members_and_invitations_of_an_organization(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
     let organization =
         create!(Organization::factory().with_member(&user) { name: "Acme", description: "Anvils and rockets." })
@@ -124,6 +124,7 @@ async fn members_see_the_organization_with_its_members_and_invitations(app: Appl
     create!(OrganizationInvitation::factory().expired() { organization: &organization, email: "zoe@example.com" })
         .await?;
 
+    // The organization's main page lists its repositories and leaves its people to another page.
     app.get(format!("/organizations/{}", organization.id))
         .acting_as(&user)
         .await
@@ -132,6 +133,18 @@ async fn members_see_the_organization_with_its_members_and_invitations(app: Appl
         .component("Organizations/Show")
         .equals("organization.name", "Acme")
         .equals("organization.description", "Anvils and rockets.")
+        .has_count("repositories", 0)
+        .missing("members")
+        .missing("invitations")
+        .missing("teams");
+
+    app.get(format!("/organizations/{}/members", organization.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Members")
+        .equals("organization.name", "Acme")
         .has_count("members", 1)
         .equals("members.0.email", "taylor@example.com")
         .equals("members.0.user_id", user.id)
@@ -152,6 +165,14 @@ async fn strangers_cannot_see_or_change_an_organization(app: Application) -> lar
     let path = format!("/organizations/{}", organization.id);
 
     app.get(&path).acting_as(&stranger).await.assert_not_found();
+    app.get(format!("{path}/teams"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.get(format!("{path}/members"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
     app.get(format!("{path}/edit"))
         .acting_as(&stranger)
         .await

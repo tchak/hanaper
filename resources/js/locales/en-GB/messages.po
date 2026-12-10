@@ -8,7 +8,7 @@ msgstr ""
 "Language: en-GB\n"
 
 #. {email} is the member's address, {name} the organisation's name
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 msgid "{email} will lose access to {name}."
 msgstr "{email} will lose access to {name}."
 
@@ -88,7 +88,7 @@ msgstr "Add repository"
 #. Button that assigns the chosen team to a repository
 #. Button that submits the new team form
 #. Link above an organisation's teams that opens the new team form
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Create.tsx
 msgctxt "button"
@@ -226,7 +226,7 @@ msgstr "Draft"
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Edit"
@@ -276,16 +276,16 @@ msgid "Invitations"
 msgstr "Invitations"
 
 #. Button next to the user's own entry in the list of members; removes them from the organisation
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 msgid "Leave"
 msgstr "Leave"
 
 #. Button that confirms the user wants to leave the organisation
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 msgid "Leave organisation"
 msgstr "Leave organisation"
 
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 msgid "Leave this organisation?"
 msgstr "Leave this organisation?"
 
@@ -295,10 +295,17 @@ msgstr "Let's get started"
 
 #. Heading above the list of people who belong to an organisation or a team
 #. Heading above the list of people who belong to an organisation or a team
-#: resources/js/pages/Organizations/Show.tsx
+#. Tab on an organisation's pages that leads to the people who belong to it
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Members.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Members"
 msgstr "Members"
+
+#. Browser tab title of the page listing an organisation's members; {name} is the organisation's name
+#: resources/js/pages/Organizations/Members.tsx
+msgid "Members of {name}"
+msgstr "Members of {name}"
 
 #. Label of the field for the name of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
@@ -321,6 +328,11 @@ msgstr "None of your teams has a repository yet."
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+
+#. Accessible name of the tabs that lead to an organisation's repositories, teams and members
+#: resources/js/layouts/OrganizationLayout.tsx
+msgid "Organisation"
+msgstr "Organisation"
 
 #. Link in the page header to the organisations the user belongs to
 #. Title of the page listing the organisations the user belongs to
@@ -419,8 +431,10 @@ msgstr "Reopen this repository?"
 
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
+#. Tab on an organisation's pages that leads to its repositories
 #. Title of the page listing the repositories assigned to the user's teams
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Show.tsx
 #: resources/js/pages/Repositories/Index.tsx
 msgid "Repositories"
@@ -491,13 +505,20 @@ msgstr "Team"
 #. Heading above the list of an organisation's teams
 #. Heading above the list of teams assigned to a repository
 #. Link in the page header to the teams the user belongs to
+#. Tab on an organisation's pages that leads to its teams
 #. Title of the page listing the teams the user belongs to
 #: resources/js/layouts/AppLayout.tsx
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Index.tsx
 msgid "Teams"
 msgstr "Teams"
+
+#. Browser tab title of the page listing an organisation's teams; {name} is the organisation's name
+#: resources/js/pages/Organizations/Teams.tsx
+msgid "Teams of {name}"
+msgstr "Teams of {name}"
 
 #: resources/js/components/Notice.tsx
 msgid "That confirmation link is invalid or has expired. Ask for a new one below."
@@ -579,7 +600,7 @@ msgstr "There is no other team in {organizationName} to assign."
 msgid "This organisation has no repositories yet."
 msgstr "This organisation has no repositories yet."
 
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Teams.tsx
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
 
@@ -611,7 +632,7 @@ msgstr "With so many options available to you,<lineBreak/> we suggest you start 
 
 #. Badge next to the signed-in user's own entry in a list of members
 #. Badge next to the signed-in user's own entry in a list of members
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "You"
 msgstr "You"
@@ -633,7 +654,7 @@ msgid "You have not started any application yet."
 msgstr "You have not started any application yet."
 
 #. {name} is the organisation's name
-#: resources/js/pages/Organizations/Show.tsx
+#: resources/js/pages/Organizations/Members.tsx
 msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
 

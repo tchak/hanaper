@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 
 use crate::http::Notice;
-use crate::http::handlers::organizations;
+use crate::http::handlers::organizations::members;
 use crate::models::{Organization, OrganizationInvitation, User};
 use crate::policies::OrganizationPolicy;
 
@@ -16,5 +16,5 @@ pub async fn destroy(
 
     Notice::InvitationCancelled.flash()?;
 
-    Ok(redirect!(organizations::show, &organization))
+    Ok(redirect!(members::index, &organization))
 }
