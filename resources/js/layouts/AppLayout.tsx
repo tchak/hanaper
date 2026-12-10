@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function AppLayout({ title, children }: Props) {
-  const { name, auth } = usePage<SharedProps>().props;
+  const { name, auth, navigation } = usePage<SharedProps>().props;
 
   return (
     <>
@@ -31,19 +31,20 @@ export function AppLayout({ title, children }: Props) {
                     Organisations
                   </Trans>
                 </Link>
-                <Link href="/teams">
-                  <Trans comment="Link in the page header to the teams the user belongs to">Teams</Trans>
-                </Link>
-                <Link href="/repositories">
-                  <Trans comment="Link in the page header to the repositories assigned to the user's teams">
-                    Repositories
-                  </Trans>
-                </Link>
-                <Link href="/applications">
-                  <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
-                    Applications
-                  </Trans>
-                </Link>
+                {navigation.repositories && (
+                  <Link href="/repositories">
+                    <Trans comment="Link in the page header to the repositories assigned to the user's teams">
+                      Repositories
+                    </Trans>
+                  </Link>
+                )}
+                {navigation.applications && (
+                  <Link href="/applications">
+                    <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
+                      Applications
+                    </Trans>
+                  </Link>
+                )}
               </nav>
             </div>
 

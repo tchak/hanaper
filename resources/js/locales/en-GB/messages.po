@@ -504,10 +504,8 @@ msgstr "Team"
 
 #. Heading above the list of an organisation's teams
 #. Heading above the list of teams assigned to a repository
-#. Link in the page header to the teams the user belongs to
 #. Tab on an organisation's pages that leads to its teams
 #. Title of the page listing the teams the user belongs to
-#: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Show.tsx

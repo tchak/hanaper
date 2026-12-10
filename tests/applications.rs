@@ -1,5 +1,7 @@
 use app::http::handlers::sessions;
-use app::models::{self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, User};
+use app::models::{
+    self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User,
+};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -196,6 +198,35 @@ async fn users_see_only_the_applications_they_own(app: Application) -> laravel::
         .equals("applications.0.state", "draft")
         .equals("applications.0.repository", "Research grant")
         .equals("applications.0.organization", "Science Fund");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_header_links_to_the_lists_that_have_something_in_them(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let team = Team::factory().with_member(&user).create().await?;
+    let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+
+    // A team alone gives the user no repository yet.
+    app.get("/applications")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("navigation.repositories", false)
+        .equals("navigation.applications", false);
+
+    repository.teams().attach(&team).await?;
+    models::Application::start(&repository, &user).await?;
+
+    app.get("/applications")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("navigation.repositories", true)
+        .equals("navigation.applications", true);
 
     Ok(())
 }
