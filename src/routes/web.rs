@@ -31,7 +31,8 @@ pub fn routes(route: &mut Router) {
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);
         route.post("/start/{path}", applications::store);
-        resource!(applications::{index});
+        resource!(applications::{index, show});
+        resource!(applications::submission::{store}).single();
 
         route.middleware(RequireVerifiedEmail).group(|route| {
             resource!(organizations::{index, create, store, show, edit, update});

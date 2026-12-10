@@ -1,9 +1,12 @@
+pub mod submission;
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
 use crate::models::{Application, Repository, RepositoryRevision, User};
+use crate::policies::ApplicationPolicy;
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let applications: Vec<_> = Application::with_owner(&user)
@@ -27,6 +30,35 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .collect();
 
     Ok(inertia::render("Applications/Index", props! { applications }))
+}
+
+pub async fn show(Authenticated(user): Authenticated<User>, mut application: Application) -> laravel::Result<Page> {
+    user.authorize(ApplicationPolicy::view, &application).await?;
+
+    application
+        .load(Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)))
+        .await?;
+
+    let repository = &application.repository_revision.repository;
+
+    Ok(inertia::render(
+        "Applications/Show",
+        props! {
+            application => json!({
+                "id": application.id,
+                "state": application.state,
+                "created_at": application.created_at,
+                "submitted_at": application.submitted_at,
+            }),
+            repository => json!({
+                "name": repository.name,
+                "description": repository.description,
+                "accepts_applications": repository.accepts_applications(),
+            }),
+            organization => json!({ "name": repository.organization.name }),
+            can => json!({ "submit": user.can(ApplicationPolicy::submit, &application).await? }),
+        },
+    ))
 }
 
 /// The page a repository's start link leads to, from which a user starts an application.

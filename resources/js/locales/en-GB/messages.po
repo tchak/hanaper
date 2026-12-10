@@ -487,15 +487,44 @@ msgstr "since {publishedOn}"
 msgid "Start a new application"
 msgstr "Start a new application"
 
+#. Label next to the day the user started an application
+#: resources/js/pages/Applications/Show.tsx
+msgid "Started on"
+msgstr "Started on"
+
 #. Under an application in the user's list; {startedOn} is the day they started it
 #: resources/js/pages/Applications/Index.tsx
 msgid "Started on {startedOn}"
 msgstr "Started on {startedOn}"
 
+#. Label next to the state of an application, such as Draft or Submitted
+#: resources/js/pages/Applications/Show.tsx
+msgid "State"
+msgstr "State"
+
+#. Button on a draft application's page that sends it, as for a job or a grant
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submit"
+msgstr "Submit"
+
+#. Button that confirms a draft application should be sent
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submit application"
+msgstr "Submit application"
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submit this application?"
+msgstr "Submit this application?"
+
 #. State of an application that has been sent and awaits review
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Submitted"
 msgstr "Submitted"
+
+#. Label next to the day an application was submitted
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submitted on"
+msgstr "Submitted on"
 
 #. Label of the field that picks the team to assign to a repository
 #: resources/js/pages/Repositories/Show.tsx
@@ -603,6 +632,7 @@ msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
 
 #: resources/js/pages/Applications/Create.tsx
+#: resources/js/pages/Applications/Show.tsx
 msgid "This repository is closed and no longer accepts applications."
 msgstr "This repository is closed and no longer accepts applications."
 
@@ -663,6 +693,15 @@ msgstr "Your account has been created. We've sent you a link to confirm your ema
 #: resources/js/components/Notice.tsx
 msgid "Your application has been started."
 msgstr "Your application has been started."
+
+#: resources/js/components/Notice.tsx
+msgid "Your application has been submitted."
+msgstr "Your application has been submitted."
+
+#. {name} is the name of the repository the application is made to
+#: resources/js/pages/Applications/Show.tsx
+msgid "Your application to {name} will be sent. Once submitted, it can't go back to being a draft."
+msgstr "Your application to {name} will be sent. Once submitted, it can't go back to being a draft."
 
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."

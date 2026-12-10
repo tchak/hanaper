@@ -1,5 +1,5 @@
 use laravel::db;
-use laravel::model::{BelongsTo, HasMany, create, model};
+use laravel::model::{BelongsTo, HasMany, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -26,12 +26,17 @@ pub struct Application {
     pub repository_revision_id: Uuid,
     #[default]
     pub state: ApplicationState,
+    pub submitted_at: Option<Timestamp>,
+    pub submitted_by_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     /// The revision of the repository the application answers.
     #[belongs_to]
     pub repository_revision: BelongsTo<RepositoryRevision>,
+    /// The owner who submitted the application.
+    #[belongs_to]
+    pub submitted_by: BelongsTo<Option<User>>,
     #[has_many]
     pub ownerships: HasMany<ApplicationOwnership>,
 }
@@ -68,6 +73,55 @@ impl Application {
 
     pub fn with_owner(user: &User) -> db::Builder<Application> {
         Application::query().has_where(Application::ownerships, ApplicationOwnership::user_id.eq(user.id))
+    }
+
+    pub async fn is_owned_by(&self, user: &User) -> laravel::Result<bool> {
+        self.ownerships()
+            .filter(ApplicationOwnership::user_id.eq(user.id))
+            .exists()
+            .await
+    }
+
+    /// The repository the application was made to.
+    pub async fn repository(&self) -> laravel::Result<Repository> {
+        Repository::query()
+            .has_where(
+                Repository::revisions,
+                RepositoryRevision::id.eq(self.repository_revision_id),
+            )
+            .first_or_fail()
+            .await
+    }
+
+    pub fn can_be_submitted(&self) -> bool {
+        self.state == ApplicationState::Draft
+    }
+
+    /// Submits a draft in the name of the user, who is one of its owners.
+    pub async fn submit(&mut self, user: &User) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // Submissions of the same application wait for each other here, so that it keeps the
+            // date and the author of the first one.
+            let current = Application::query()
+                .filter(Application::id.eq(self.id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if !current.can_be_submitted() {
+                return Err(laravel::abort_with(409, "This application has already been submitted."));
+            }
+
+            update!(self {
+                state: ApplicationState::Submitted,
+                submitted_at: laravel::now(),
+                submitted_by: user,
+            })
+            .await?;
+
+            Ok(())
+        })
+        .await
     }
 }
 

@@ -1,0 +1,34 @@
+use laravel::auth::{Access, policy};
+
+use crate::models::{Application, User};
+
+pub struct ApplicationPolicy;
+
+#[policy]
+impl ApplicationPolicy {
+    /// An application is visible to its owners only.
+    pub async fn view(user: &User, application: &Application) -> laravel::Result<Access> {
+        Ok(if application.is_owned_by(user).await? {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+
+    /// An owner submits a draft, as long as its repository still accepts applications.
+    pub async fn submit(user: &User, application: &Application) -> laravel::Result<Access> {
+        let access = Self::view(user, application).await?;
+
+        if !access.allowed() {
+            return Ok(access);
+        }
+
+        Ok(if !application.can_be_submitted() {
+            Access::deny("This application has already been submitted.")
+        } else if !application.repository().await?.accepts_applications() {
+            Access::deny("This repository is closed and no longer accepts applications.")
+        } else {
+            access
+        })
+    }
+}

@@ -264,3 +264,159 @@ async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> l
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_owner_sees_their_application(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let organization = create!(Organization::factory() { name: "Science Fund" }).await?;
+    let repository = create!(Repository::factory().published() {
+        organization: &organization,
+        name: "Research grant",
+        description: "For early-career researchers.",
+    })
+    .await?;
+    let application = models::Application::start(&repository, &user).await?;
+
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Show")
+        .equals("application.id", application.id.to_string())
+        .equals("application.state", "draft")
+        .equals("application.submitted_at", ())
+        .equals("repository.name", "Research grant")
+        .equals("repository.description", "For early-career researchers.")
+        .equals("repository.accepts_applications", true)
+        .equals("organization.name", "Science Fund")
+        .equals("can.submit", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_application_is_hidden_from_those_who_do_not_own_it(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory().published() { organization: &organization }).await?;
+    let applicant = User::factory().create().await?;
+    let application = models::Application::start(&repository, &applicant).await?;
+    let page = format!("/applications/{}", application.id);
+
+    app.get(&page).await.assert_redirect_to(route!(sessions::create)?);
+    app.get(&page).acting_as(&manager).await.assert_not_found();
+    app.post(format!("{page}/submission"))
+        .acting_as(&manager)
+        .await
+        .assert_not_found();
+
+    assert_eq!(application.fresh().await?.unwrap().state, ApplicationState::Draft);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let application = models::Application::start(&repository, &user).await?;
+
+    app.travel(1.day());
+
+    app.post(format!("/applications/{}/submission", application.id))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Show")
+        .url(&format!("/applications/{}", application.id))
+        .equals("application.state", "submitted")
+        .equals("can.submit", false)
+        .flash("notice", "application_submitted");
+
+    let submitted = application.fresh().await?.unwrap();
+
+    assert_eq!(submitted.state, ApplicationState::Submitted);
+    assert_eq!(submitted.submitted_by_id, Some(user.id));
+    assert!(submitted.submitted_at.unwrap() > submitted.created_at);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_application_is_submitted_only_once(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let mut application = models::Application::start(&repository, &user).await?;
+    let submission = format!("/applications/{}/submission", application.id);
+
+    app.post(&submission).acting_as(&user).await.assert_redirect();
+
+    let first = application.fresh().await?.unwrap().submitted_at;
+
+    app.travel(1.day());
+    app.post(&submission).acting_as(&user).await.assert_forbidden();
+
+    assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
+
+    // Past the policy, as two submissions sent at once would be.
+    assert!(application.submit(&user).await.is_err());
+
+    assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_cannot_be_submitted_to_a_closed_repository(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut repository = Repository::factory().published().create().await?;
+    let application = models::Application::start(&repository, &user).await?;
+
+    update!(repository {
+        state: RepositoryState::Closed,
+        closed_at: laravel::now(),
+    })
+    .await?;
+
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.accepts_applications", false)
+        .equals("can.submit", false);
+
+    app.post(format!("/applications/{}/submission", application.id))
+        .acting_as(&user)
+        .await
+        .assert_forbidden();
+
+    assert_eq!(application.fresh().await?.unwrap().state, ApplicationState::Draft);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_who_submitted_an_application_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let draft = models::Application::start(&repository, &user).await?;
+    let mut submitted = models::Application::start(&repository, &user).await?;
+
+    submitted.submit(&user).await?;
+
+    assert!(user.clone().delete().await.is_err());
+    app.assert_model_exists(&user).await;
+
+    // Nothing ties the user to the platform once the application is gone; a draft never does.
+    submitted.delete().await?;
+    user.clone().delete().await?;
+
+    app.assert_model_missing(&user).await;
+    app.assert_model_exists(&draft).await;
+
+    Ok(())
+}

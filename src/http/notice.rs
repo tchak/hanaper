@@ -17,6 +17,7 @@ pub enum Notice {
     RepositoryClosed,
     RepositoryDeleted,
     ApplicationStarted,
+    ApplicationSubmitted,
     TeamAssigned,
     TeamUnassigned,
     MemberAdded,
