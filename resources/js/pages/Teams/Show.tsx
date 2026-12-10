@@ -28,15 +28,18 @@ interface Props {
   };
   members: Member[];
   invitations: Invitation[];
+  /** Whether a repository relies on the team for its reviews, which keeps its last member from being removed. */
+  must_keep_a_member: boolean;
   /** Members of the organization manage the team; the team's own members only see it. */
   can: { update: boolean };
 }
 
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 
-export default function Show({ team, organization, members, invitations, can }: Props) {
+export default function Show({ team, organization, members, invitations, must_keep_a_member, can }: Props) {
   const { auth } = usePage<SharedProps>().props;
   const { id, name } = team;
+  const keepsLastMember = must_keep_a_member && members.length === 1;
 
   return (
     <AppLayout title={name}>
@@ -86,7 +89,7 @@ export default function Show({ team, organization, members, invitations, can }: 
                     )}
                   </span>
 
-                  {can.update && (
+                  {can.update && !keepsLastMember && (
                     <RemoveMemberButton email={email} action={`/teams/${id}/memberships/${member.id}`}>
                       <Trans comment="{email} is the member's address, {name} the team's name">
                         {email} will no longer be a member of the {name} team.
@@ -97,6 +100,14 @@ export default function Show({ team, organization, members, invitations, can }: 
               );
             })}
           </List>
+        )}
+        {can.update && keepsLastMember && (
+          <p className={muted}>
+            <Trans>
+              A repository that is no longer a draft relies on this team to review its applications, so its last member
+              can't be removed.
+            </Trans>
+          </p>
         )}
       </Section>
 

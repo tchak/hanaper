@@ -72,6 +72,8 @@ pub async fn show(
         props! {
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
+            // Without a team that has a member, a draft can't be published.
+            has_reviewers => repository.has_reviewers().await?,
             can,
         },
     ))

@@ -91,6 +91,8 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
             organization => json!({ "id": organization.id, "name": organization.name }),
             members,
             invitations,
+            // Its last member can't be removed while a repository relies on the team.
+            must_keep_a_member => team.is_relied_on().await?,
             can => json!({ "update": can_update }),
         },
     ))

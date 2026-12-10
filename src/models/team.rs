@@ -39,6 +39,48 @@ impl Team {
             .await
     }
 
+    /// Removes the member, unless they are the last one of a team that a repository relies on.
+    pub async fn remove_member(&self, membership: TeamMembership) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // Whatever decides if these repositories keep their reviewers waits here: publishing
+            // them, unassigning their teams, or removing the members of those teams.
+            Repository::query()
+                .has_where(Repository::teams, Team::id.eq(self.id))
+                .order_by(Repository::id)
+                .lock_for_update()
+                .get()
+                .await?;
+
+            let last = !self
+                .memberships()
+                .filter(TeamMembership::id.ne(membership.id))
+                .exists()
+                .await?;
+
+            if last && self.is_relied_on().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A repository that is no longer a draft relies on this team, which must keep at least one member.",
+                ));
+            }
+
+            membership.delete().await
+        })
+        .await
+    }
+
+    /// Whether the team has to keep a member, because one of its repositories is no longer a
+    /// draft and has no other team with members to review its applications.
+    pub async fn is_relied_on(&self) -> laravel::Result<bool> {
+        for repository in self.repositories().query().get().await? {
+            if !repository.can_do_without(self).await? {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
+
     /// A team can be deleted while nobody belongs to it and no repository is assigned to it.
     pub async fn can_be_deleted(&self) -> laravel::Result<bool> {
         Ok(!self.memberships().exists().await? && !self.repositories().query().exists().await?)

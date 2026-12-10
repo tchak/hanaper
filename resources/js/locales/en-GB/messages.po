@@ -50,6 +50,14 @@ msgstr "A published repository can't be deleted. Close it first."
 msgid "A repository that has applications can't be deleted."
 msgstr "A repository that has applications can't be deleted."
 
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "A repository that is no longer a draft must keep at least one team with a member, so the only such team can't be removed."
+msgstr "A repository that is no longer a draft must keep at least one team with a member, so the only such team can't be removed."
+
+#: resources/js/pages/Teams/Show.tsx
+msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
+msgstr "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
+
 #: resources/js/pages/Teams/Edit.tsx
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
@@ -397,6 +405,7 @@ msgid "People with a confirmed account join straight away. Anyone else gets an i
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 
 #. Button on a draft repository's page that publishes it
+#. Button on a draft repository's page that publishes it
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
@@ -711,6 +720,10 @@ msgstr "This organisation has no repositories yet."
 #: resources/js/pages/Organizations/Teams.tsx
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
+
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+msgid "This repository can't be published yet: it needs a team with at least one member to review its applications."
+msgstr "This repository can't be published yet: it needs a team with at least one member to review its applications."
 
 #: resources/js/pages/Applications/Create.tsx
 #: resources/js/pages/Applications/Show.tsx

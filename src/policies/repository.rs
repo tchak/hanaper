@@ -28,13 +28,18 @@ impl RepositoryPolicy {
         })
     }
 
-    /// Publishes a draft, or reopens a closed repository.
+    /// Publishes a draft, or reopens a closed repository, which takes someone to review its
+    /// applications.
     pub async fn publish(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        if !repository.can_be_published() {
+            return Self::update_when(user, repository, false, "This repository is already published.").await;
+        }
+
         Self::update_when(
             user,
             repository,
-            repository.can_be_published(),
-            "This repository is already published.",
+            repository.has_reviewers().await?,
+            "A repository needs a team with at least one member before it can be published.",
         )
         .await
     }

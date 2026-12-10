@@ -30,17 +30,18 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .get()
         .await?;
 
-    let teams: Vec<_> = assigned
-        .iter()
-        .map(|team| {
-            json!({
-                "id": team.id,
-                "name": team.name,
-                "description": team.description,
-                "members_count": team.memberships.count(),
-            })
-        })
-        .collect();
+    let mut teams = Vec::with_capacity(assigned.len());
+
+    for team in &assigned {
+        teams.push(json!({
+            "id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "members_count": team.memberships.count(),
+            // A repository that is no longer a draft keeps a team with members.
+            "can_remove": repository.can_do_without(team).await?,
+        }));
+    }
 
     let available_teams: Vec<_> = organization
         .teams()
@@ -89,7 +90,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<Assignment>) -> l
 pub async fn destroy(user: Authenticated<User>, repository: Repository, team: Team) -> laravel::Result<Redirect> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
-    repository.teams().detach(&team).await?;
+    repository.unassign(&team).await?;
 
     Notice::TeamUnassigned.flash()?;
 

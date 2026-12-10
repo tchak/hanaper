@@ -88,6 +88,31 @@ impl Repository {
         self.state != RepositoryState::Published
     }
 
+    /// Once it is no longer a draft, a repository always keeps someone to review its
+    /// applications: at least one team with at least one member.
+    pub fn needs_reviewers(&self) -> bool {
+        self.state != RepositoryState::Draft
+    }
+
+    pub async fn has_reviewers(&self) -> laravel::Result<bool> {
+        self.teams().query().has(Team::memberships).exists().await
+    }
+
+    /// Whether the repository could lose the team, or the team its members, and still have the
+    /// reviewers it needs.
+    pub async fn can_do_without(&self, team: &Team) -> laravel::Result<bool> {
+        if !self.needs_reviewers() {
+            return Ok(true);
+        }
+
+        self.teams()
+            .query()
+            .filter(Team::id.ne(team.id))
+            .has(Team::memberships)
+            .exists()
+            .await
+    }
+
     /// A draft takes applications like a published repository does; a closed one takes none.
     pub fn accepts_applications(&self) -> bool {
         self.state != RepositoryState::Closed
@@ -110,7 +135,7 @@ impl Repository {
     pub async fn publish(&mut self) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Publications of the same repository wait for each other here, so two at once can't
-            // publish two revisions.
+            // publish two revisions. So does whatever would take its reviewers away meanwhile.
             let current = Repository::query()
                 .filter(Repository::id.eq(self.id))
                 .lock_for_update()
@@ -119,6 +144,13 @@ impl Repository {
 
             if !current.can_be_published() {
                 return Err(laravel::abort_with(409, "This repository is already published."));
+            }
+
+            if !self.has_reviewers().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A repository needs a team with at least one member before it can be published.",
+                ));
             }
 
             let published_at: Timestamp = laravel::now().into();
@@ -130,6 +162,30 @@ impl Repository {
             .await?;
 
             self.publish_draft_revision(published_at).await
+        })
+        .await
+    }
+
+    /// Stops the team from being assigned to the repository, as long as that leaves it the
+    /// reviewers it needs.
+    pub async fn unassign(&self, team: &Team) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let current = Repository::query()
+                .filter(Repository::id.eq(self.id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if !current.can_do_without(team).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A repository that is no longer a draft must keep at least one team with a member.",
+                ));
+            }
+
+            self.teams().detach(team).await?;
+
+            Ok(())
         })
         .await
     }
@@ -189,6 +245,21 @@ impl RepositoryFactory {
             let published_at = repository.published_at.expect("the state dates the publication");
 
             repository.publish_draft_revision(published_at).await
+        })
+        .with_reviewers()
+    }
+
+    /// Assigns a team that has a member, which a repository needs to leave the draft state.
+    pub fn with_reviewers(self) -> Self {
+        self.after_creating(|repository| async move {
+            let team = create!(Team::factory() {
+                organization_id: repository.organization_id
+            })
+            .await?;
+
+            create!(TeamMembership::factory() { team: &team }).await?;
+
+            repository.teams().attach(&team).await
         })
     }
 }

@@ -56,7 +56,7 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
 #[laravel::test]
 async fn publishing_a_repository_publishes_its_draft_revision(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
     let first = repository.draft_revision().first_or_fail().await?;
 
     app.post(publication(&repository))

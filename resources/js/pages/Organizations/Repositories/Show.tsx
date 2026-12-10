@@ -22,6 +22,8 @@ interface Props {
     id: string;
     name: string;
   };
+  /** Whether one of the repository's teams has a member, which it takes to publish a draft. */
+  has_reviewers: boolean;
   can: {
     /** Publish a draft, or reopen a closed repository. */
     publish: boolean;
@@ -31,7 +33,7 @@ interface Props {
 
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 
-export default function Show({ repository, organization, can }: Props) {
+export default function Show({ repository, organization, has_reviewers, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const path = `/organizations/${organization.id}/repositories/${id}`;
@@ -39,6 +41,7 @@ export default function Show({ repository, organization, can }: Props) {
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
   const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
+  const needsReviewers = state === 'draft' && !has_reviewers;
 
   return (
     <AppLayout title={name}>
@@ -64,6 +67,11 @@ export default function Show({ repository, organization, can }: Props) {
           {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
         </div>
         <div className="flex items-center gap-3">
+          {needsReviewers && (
+            <Button isDisabled>
+              <Trans comment="Button on a draft repository's page that publishes it">Publish</Trans>
+            </Button>
+          )}
           {can.publish &&
             (state === 'closed' ? (
               <ConfirmDialog
@@ -125,6 +133,14 @@ export default function Show({ repository, organization, can }: Props) {
           )}
         </div>
       </div>
+
+      {needsReviewers && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <Trans>
+            This repository can't be published yet: it needs a team with at least one member to review its applications.
+          </Trans>
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <CardLink

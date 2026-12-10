@@ -129,7 +129,9 @@ async fn organization_members_manage_a_repository(app: Application) -> laravel::
         .component("Organizations/Repositories/Show")
         .equals("repository.name", "engine")
         .equals("organization.name", "Acme")
-        .equals("can.publish", true)
+        // Nobody is there yet to review its applications.
+        .equals("has_reviewers", false)
+        .equals("can.publish", false)
         .equals("can.close", false);
 
     Ok(())

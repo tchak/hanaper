@@ -54,7 +54,8 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "draft")
-        .equals("can.publish", true)
+        // Publishing it takes a team with a member first.
+        .equals("can.publish", false)
         .equals("can.close", false);
 
     Ok(())
@@ -63,7 +64,7 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn a_repository_is_published_closed_and_reopened(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
     let page = manage(&repository);
 
     app.post(publication(&repository))

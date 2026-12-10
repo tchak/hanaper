@@ -76,7 +76,7 @@ pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Resul
 pub async fn destroy(user: Authenticated<User>, team: Team, membership: TeamMembership) -> laravel::Result<Redirect> {
     user.authorize(TeamPolicy::update, &team).await?;
 
-    membership.delete().await?;
+    team.remove_member(membership).await?;
 
     Notice::MemberRemoved.flash()?;
 

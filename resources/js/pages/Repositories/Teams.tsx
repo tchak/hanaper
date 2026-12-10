@@ -15,6 +15,8 @@ interface Team {
   name: string;
   description: string | null;
   members_count: number;
+  /** False for the team a repository that is no longer a draft can't do without. */
+  can_remove: boolean;
 }
 
 interface Props {
@@ -81,38 +83,49 @@ export default function Teams({ repository, organization, teams, available_teams
                   {team.description && <span className={`${muted} whitespace-pre-line`}>{team.description}</span>}
                 </span>
 
-                <ConfirmDialog
-                  trigger={
-                    <Button
-                      variant="secondary"
-                      aria-label={t({
-                        comment:
-                          "Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name",
-                        message: `Remove ${teamName}`,
-                      })}
-                    >
-                      <Trans comment="Button next to a team in a repository's list of teams; stops the team from being assigned to the repository">
-                        Remove
-                      </Trans>
-                    </Button>
-                  }
-                  title={t`Remove this team?`}
-                  confirmLabel={t({
-                    comment: 'Button that confirms a team should no longer be assigned to a repository',
-                    message: 'Remove team',
-                  })}
-                  action={`/repositories/${id}/teams/${team.id}`}
-                  method="delete"
-                >
-                  <Trans comment="{teamName} is the team's name, {name} the repository's name">
-                    The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong
-                    to another assigned team.
-                  </Trans>
-                </ConfirmDialog>
+                {team.can_remove && (
+                  <ConfirmDialog
+                    trigger={
+                      <Button
+                        variant="secondary"
+                        aria-label={t({
+                          comment:
+                            "Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name",
+                          message: `Remove ${teamName}`,
+                        })}
+                      >
+                        <Trans comment="Button next to a team in a repository's list of teams; stops the team from being assigned to the repository">
+                          Remove
+                        </Trans>
+                      </Button>
+                    }
+                    title={t`Remove this team?`}
+                    confirmLabel={t({
+                      comment: 'Button that confirms a team should no longer be assigned to a repository',
+                      message: 'Remove team',
+                    })}
+                    action={`/repositories/${id}/teams/${team.id}`}
+                    method="delete"
+                  >
+                    <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                      The {teamName} team will no longer be assigned to {name}. Its members lose access unless they
+                      belong to another assigned team.
+                    </Trans>
+                  </ConfirmDialog>
+                )}
               </ListItem>
             );
           })}
         </List>
+      )}
+
+      {teams.some((team) => !team.can_remove) && (
+        <p className={muted}>
+          <Trans>
+            A repository that is no longer a draft must keep at least one team with a member, so the only such team
+            can't be removed.
+          </Trans>
+        </p>
       )}
 
       <Section
