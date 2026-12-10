@@ -1,11 +1,11 @@
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, HasMany, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Repository, RepositoryRevision, Team, User};
+use crate::models::{Repository, RepositoryRevision, Team, TeamMembership, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -77,6 +77,12 @@ impl Application {
 
     pub fn with_owner(user: &User) -> db::Builder<Application> {
         Application::query().has_where(Application::ownerships, ApplicationOwnership::user_id.eq(user.id))
+    }
+
+    /// What a reviewer gets to see: the applications submitted to one of the user's teams.
+    pub fn submitted_to_team_of(user: &User) -> Condition {
+        Application::submitted_at.is_not_null()
+            & Application::team.exists_where(Team::memberships.exists_where(TeamMembership::user_id.eq(user.id)))
     }
 
     pub async fn is_owned_by(&self, user: &User) -> laravel::Result<bool> {

@@ -47,6 +47,7 @@ async fn users_see_the_repositories_assigned_to_their_teams(app: Application) ->
         .equals("repositories.0.name", "catalogue")
         .equals("repositories.0.description", "Everything we sell.")
         .equals("repositories.0.organization", "Acme")
+        .equals("repositories.0.applications_count", 0)
         .equals("repositories.1.name", "engine");
 
     Ok(())
@@ -222,10 +223,19 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         // The latest submission comes first.
         .has_count("applications", 2)
         .equals("applications.0.id", second.id)
+        .equals("applications.0.state", "submitted")
         .equals("applications.0.submitted_by", "jordan@example.com")
         .equals("applications.0.team", "Rockets")
         .equals("applications.1.id", first.id)
         .equals("applications.1.submitted_by", "taylor@example.com");
+
+    // The list of repositories counts the applications the reviewer finds there.
+    app.get("/repositories")
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .has_count("repositories", 1)
+        .equals("repositories.0.applications_count", 2);
 
     Ok(())
 }

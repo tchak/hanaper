@@ -30,5 +30,9 @@ const colors: Record<ApplicationState, string> = {
 export function ApplicationStateBadge({ state }: { state: ApplicationState }) {
   const { t } = useLingui();
 
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${colors[state]}`}>{t(labels[state])}</span>;
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${colors[state]}`}>
+      {t(labels[state])}
+    </span>
+  );
 }

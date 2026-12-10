@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { ApplicationsCount } from '../../components/ApplicationsCount';
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
@@ -11,6 +12,8 @@ interface Repository {
   description: string | null;
   state: RepositoryState;
   organization: string;
+  /** How many applications were submitted to the user's teams. */
+  applications_count: number;
 }
 
 interface Props {
@@ -40,6 +43,9 @@ export default function Index({ repositories }: Props) {
                 <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">{repository.organization}</span>
                 <RepositoryStateBadge state={repository.state} />
+                <span className="ml-auto">
+                  <ApplicationsCount count={repository.applications_count} />
+                </span>
               </span>
               {repository.description && (
                 <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{repository.description}</p>

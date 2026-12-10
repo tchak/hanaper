@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. Next to a repository's name in the list of repositories a user reviews: how many applications, as for a job or a grant, were submitted to the user's teams
+#: resources/js/components/ApplicationsCount.tsx
+msgid "{count, plural, =0 {No applications} one {# application} other {# applications}}"
+msgstr "{count, plural, =0 {No applications} one {# application} other {# applications}}"
+
 #. Next to a team's name in a list of teams: how many people belong to the team
 #: resources/js/components/MembersCount.tsx
 msgid "{count, plural, =0 {No members} one {# member} other {# members}}"
@@ -683,8 +688,10 @@ msgstr "Started on"
 msgid "Started on {startedOn}"
 msgstr "Started on {startedOn}"
 
+#. Column of the applications table holding how far each application is in its review, such as submitted or approved
 #. Label next to the state of an application, such as Draft or Submitted
 #: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "State"
 msgstr "State"
 

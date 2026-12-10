@@ -5,12 +5,16 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{Application, Organization, Repository, Team, TeamMembership, User};
+use crate::models::{Application, Organization, Repository, User};
 use crate::policies::RepositoryPolicy;
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let repositories: Vec<_> = Repository::with_member(&user)
         .with(Repository::organization)
+        .with_count(
+            Repository::applications
+                .query(|applications| applications.filter(Application::submitted_to_team_of(&user))),
+        )
         .order_by(Repository::name)
         .order_by(Repository::id)
         .get()
@@ -23,6 +27,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "description": repository.description,
                 "state": repository.state,
                 "organization": repository.organization.name,
+                "applications_count": repository.applications.count(),
             })
         })
         .collect();
@@ -39,11 +44,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
 
     let applications: Vec<_> = repository
         .applications()
-        .filter(Application::submitted_at.is_not_null())
-        .has_where(
-            Application::team,
-            Team::memberships.exists_where(TeamMembership::user_id.eq(user.id)),
-        )
+        .filter(Application::submitted_to_team_of(&user))
         .with((Application::submitted_by, Application::team))
         .order_by(Application::submitted_at.desc())
         .order_by(Application::id.desc())
@@ -53,6 +54,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
         .map(|application| {
             json!({
                 "id": application.id,
+                "state": application.state,
                 "submitted_at": application.submitted_at,
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
                 "team": application.team.as_ref().map(|team| &team.name),

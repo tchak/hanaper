@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
@@ -8,6 +9,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 
 interface Application {
   id: string;
+  state: ApplicationState;
   submitted_at: string;
   /** The email address of the owner who submitted the application. */
   submitted_by: string;
@@ -74,6 +76,11 @@ export default function Show({ repository, organization, applications, can }: Pr
               <Trans comment="Column of the applications table holding the identifier of each application">ID</Trans>
             </Column>
             <Column>
+              <Trans comment="Column of the applications table holding how far each application is in its review, such as submitted or approved">
+                State
+              </Trans>
+            </Column>
+            <Column>
               <Trans comment="Column of the applications table holding the date and time each application was submitted">
                 Submitted at
               </Trans>
@@ -97,6 +104,9 @@ export default function Show({ repository, organization, applications, can }: Pr
               <Row>
                 <Cell>
                   <span className="font-mono text-xs">{application.id}</span>
+                </Cell>
+                <Cell>
+                  <ApplicationStateBadge state={application.state} />
                 </Cell>
                 <Cell>{dates.format(new Date(application.submitted_at))}</Cell>
                 <Cell>{application.submitted_by}</Cell>
