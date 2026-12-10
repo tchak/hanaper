@@ -181,7 +181,7 @@ export default function Paths({ repository, organization, path, alternatives, re
               method="post"
               onSuccess={() => setNewPath('')}
               options={{ preserveScroll: true }}
-              className={`${card} flex flex-col gap-4`}
+              className={`${card} flex max-w-2xl flex-col gap-4`}
             >
               {({ processing }) => (
                 <>

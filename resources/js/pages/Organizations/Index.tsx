@@ -44,7 +44,7 @@ export default function Index({ organizations }: Props) {
                 {organization.name}
               </Link>
               {organization.description && (
-                <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">
+                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
                   {organization.description}
                 </p>
               )}

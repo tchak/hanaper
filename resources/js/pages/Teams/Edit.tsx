@@ -40,7 +40,7 @@ export default function Edit({ team, can }: Props) {
           </Trans>
         }
       >
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex max-w-2xl items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
           {can.delete ? (
             <>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">

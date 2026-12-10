@@ -52,7 +52,9 @@ export default function Show({ repository, organization, applications, can }: Pr
             {name}
             <RepositoryStateBadge state={repository.state} />
           </h1>
-          {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
+          {repository.description && (
+            <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
+          )}
         </div>
         {can.update && (
           <Link href={`/organizations/${organization.id}/repositories/${id}`} variant="secondary">

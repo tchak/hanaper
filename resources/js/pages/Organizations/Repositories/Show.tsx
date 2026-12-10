@@ -64,7 +64,9 @@ export default function Show({ repository, organization, has_reviewers, can }: P
               </Trans>
             )}
           </p>
-          {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
+          {repository.description && (
+            <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {needsReviewers && (

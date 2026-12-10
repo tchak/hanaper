@@ -36,7 +36,9 @@ export default function Index({ teams }: Props) {
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">{team.organization}</span>
               </span>
               {team.description && (
-                <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{team.description}</p>
+                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
+                  {team.description}
+                </p>
               )}
             </li>
           ))}

@@ -48,7 +48,9 @@ export default function Index({ repositories }: Props) {
                 </span>
               </span>
               {repository.description && (
-                <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{repository.description}</p>
+                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
+                  {repository.description}
+                </p>
               )}
             </li>
           ))}

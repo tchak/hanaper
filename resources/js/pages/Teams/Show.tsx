@@ -53,7 +53,7 @@ export default function Show({ team, organization, members, invitations, must_ke
             <span className={muted}>{organization.name}</span>
           )}
           <h1 className="text-2xl font-semibold">{name}</h1>
-          {team.description && <p className={`${muted} whitespace-pre-line`}>{team.description}</p>}
+          {team.description && <p className={`${muted} max-w-prose whitespace-pre-line`}>{team.description}</p>}
         </div>
         {can.update && (
           <Link href={`/teams/${id}/edit`} variant="secondary">

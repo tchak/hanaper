@@ -82,7 +82,9 @@ export default function Teams({ repository, organization, teams, available_teams
                     <Link href={`/teams/${team.id}`}>{teamName}</Link>
                     <MembersCount count={team.members_count} />
                   </span>
-                  {team.description && <span className={`${muted} whitespace-pre-line`}>{team.description}</span>}
+                  {team.description && (
+                    <span className={`${muted} max-w-prose whitespace-pre-line`}>{team.description}</span>
+                  )}
                 </span>
 
                 {team.can_remove && (
@@ -144,7 +146,7 @@ export default function Teams({ repository, organization, teams, available_teams
         }
       >
         {available_teams.length === 0 ? (
-          <p className={`${card} ${muted}`}>
+          <p className={`${card} ${muted} max-w-2xl`}>
             <Trans comment="{organizationName} is the organisation's name">
               There is no other team in {organizationName} to assign.
             </Trans>
@@ -155,7 +157,7 @@ export default function Teams({ repository, organization, teams, available_teams
             method="post"
             resetOnSuccess
             options={{ preserveScroll: true }}
-            className={`${card} flex flex-col gap-4`}
+            className={`${card} flex max-w-2xl flex-col gap-4`}
           >
             {({ processing }) => (
               <>

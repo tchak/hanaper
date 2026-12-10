@@ -22,7 +22,9 @@ export default function Create({ path, accepts_applications, repository }: Props
     <AppLayout title={name}>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">{name}</h1>
-        {description && <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{description}</p>}
+        {description && (
+          <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">{description}</p>
+        )}
       </div>
 
       {accepts_applications ? (

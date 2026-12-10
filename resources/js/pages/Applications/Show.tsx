@@ -49,7 +49,9 @@ export default function Show({ application, repository, organization, teams, can
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>
           <h1 className="text-2xl font-semibold">{name}</h1>
-          {repository.description && <p className={`${muted} whitespace-pre-line`}>{repository.description}</p>}
+          {repository.description && (
+            <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
+          )}
         </div>
         {can.submit && teams.length > 0 && (
           <ConfirmDialog
