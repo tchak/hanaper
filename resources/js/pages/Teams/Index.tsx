@@ -31,7 +31,7 @@ export default function Index({ teams }: Props) {
         <List>
           {teams.map((team) => (
             <li key={team.id} className="flex flex-col gap-1 p-4">
-              <span className="flex items-baseline gap-2">
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Link href={`/teams/${team.id}`}>{team.name}</Link>
                 <span className="text-sm text-zinc-600 dark:text-zinc-400">{team.organization}</span>
               </span>

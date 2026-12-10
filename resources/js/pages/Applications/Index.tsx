@@ -41,7 +41,7 @@ export default function Index({ applications }: Props) {
 
             return (
               <li key={application.id} className="flex flex-col gap-1 p-4">
-                <span className="flex items-baseline gap-2">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`/applications/${application.id}`}>{application.repository}</Link>
                   <span className="text-sm text-zinc-600 dark:text-zinc-400">{application.organization}</span>
                   <ApplicationStateBadge state={application.state} />

@@ -446,6 +446,11 @@ msgstr "Members"
 msgid "Members of {name}"
 msgstr "Members of {name}"
 
+#. Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out
+#: resources/js/layouts/AppLayout.tsx
+msgid "Menu"
+msgstr "Menu"
+
 #. Label of the field for the name of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
 msgid "Name"
@@ -477,7 +482,7 @@ msgstr "Once published, {name} can't go back to being a draft, and has to be clo
 msgid "Organisation"
 msgstr "Organisation"
 
-#. Link in the page header to the organisations the user belongs to
+#. Item of the header menu leading to the organisations the user belongs to
 #. Title of the page listing the organisations the user belongs to
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Organizations/Index.tsx
@@ -653,7 +658,7 @@ msgctxt "page title"
 msgid "Sign in"
 msgstr "Sign in"
 
-#. Button in the page header that ends the user's session
+#. Item of the header menu that ends the user's session
 #: resources/js/layouts/AppLayout.tsx
 msgid "Sign out"
 msgstr "Sign out"
@@ -745,10 +750,12 @@ msgid "Team"
 msgstr "Team"
 
 #. Heading above the list of an organisation's teams
+#. Item of the header menu leading to the teams the user belongs to
 #. Tab on an organisation's pages that leads to its teams
 #. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
 #. Title of the page listing the teams assigned to a repository
 #. Title of the page listing the teams the user belongs to
+#: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Organizations/Teams.tsx

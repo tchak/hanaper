@@ -10,7 +10,7 @@ export function List({ children }: { children: ReactNode }) {
 
 /** A row with its content on the left and, when there is one, its action on the right. */
 export function ListItem({ children }: { children: ReactNode }) {
-  return <li className="flex items-center justify-between gap-4 px-4 py-3">{children}</li>;
+  return <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">{children}</li>;
 }
 
 /** What a list shows in its place while it has nothing to list. */

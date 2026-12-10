@@ -42,7 +42,7 @@ export default function Show({ organization, repositories }: Props) {
           <List>
             {repositories.map((repository) => (
               <li key={repository.id} className="flex flex-col gap-1 px-4 py-3">
-                <span className="flex items-baseline gap-2">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`/organizations/${organization.id}/repositories/${repository.id}`}>
                     {repository.name}
                   </Link>

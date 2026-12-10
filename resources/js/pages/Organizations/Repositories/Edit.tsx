@@ -54,7 +54,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
                 Path
               </Trans>
             </span>
-            <span className="flex items-baseline justify-between gap-4">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <code>/start/{currentPath}</code>
               <Link href={`/repositories/${repository.id}/paths`}>
                 <Trans>Manage paths</Trans>
@@ -77,7 +77,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
           </Trans>
         }
       >
-        <div className="flex max-w-2xl items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
           {can.delete ? (
             <>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">

@@ -73,7 +73,7 @@ export default function Paths({ repository, organization, path, alternatives, re
 
       <List>
         <ListItem>
-          <span className="flex items-baseline gap-2 text-sm">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
             <Link href={`/start/${path}`}>/start/{path}</Link>
             <Badge>
               {isDraft ? (

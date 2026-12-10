@@ -78,7 +78,7 @@ export default function Teams({ repository, organization, teams, available_teams
             return (
               <ListItem key={team.id}>
                 <span className="flex flex-col gap-1 text-sm">
-                  <span className="flex items-baseline gap-2">
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <Link href={`/teams/${team.id}`}>{teamName}</Link>
                     <MembersCount count={team.members_count} />
                   </span>

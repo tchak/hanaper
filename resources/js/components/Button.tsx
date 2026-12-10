@@ -3,7 +3,7 @@ import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 const base =
-  'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium outline-offset-2 outline-zinc-900 transition-colors data-disabled:opacity-50 data-focus-visible:outline-2 data-pending:opacity-70 dark:outline-zinc-100';
+  'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium whitespace-nowrap outline-offset-2 outline-zinc-900 transition-colors data-disabled:opacity-50 data-focus-visible:outline-2 data-pending:opacity-70 dark:outline-zinc-100';
 
 const variants: Record<ButtonVariant, string> = {
   primary:

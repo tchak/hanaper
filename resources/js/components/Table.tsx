@@ -48,5 +48,5 @@ export function Row<T extends object>(props: Omit<RowProps<T>, 'className' | 'st
 }
 
 export function Cell(props: Omit<CellProps, 'className' | 'style'>) {
-  return <AriaCell {...props} className={`px-4 py-3 ${focusRing}`} />;
+  return <AriaCell {...props} className={`px-4 py-3 whitespace-nowrap ${focusRing}`} />;
 }
