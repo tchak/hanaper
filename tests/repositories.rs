@@ -1,7 +1,20 @@
-use app::http::handlers::{organizations, repositories};
-use app::models::{Organization, Repository, Team, User};
+use app::http::handlers::organizations;
+use app::models::{Application as Submission, Organization, Repository, Team, TeamMembership, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+/// Where the organization's members manage the repository.
+fn manage(repository: &Repository) -> String {
+    format!(
+        "/organizations/{}/repositories/{}",
+        repository.organization_id, repository.id
+    )
+}
+
+/// Where the members of the repository's teams review its applications.
+fn review(repository: &Repository) -> String {
+    format!("/repositories/{}", repository.id)
+}
 
 #[laravel::test]
 async fn users_see_the_repositories_assigned_to_their_teams(app: Application) -> laravel::Result<()> {
@@ -50,7 +63,7 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Create")
+        .component("Organizations/Repositories/Create")
         .equals("organization.id", organization.id);
 
     let response = app
@@ -63,7 +76,7 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
         .await?
         .expect("the repository is created");
 
-    response.assert_redirect_to(route!(repositories::show, &repository)?);
+    response.assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
 
     assert_eq!(repository.organization_id, organization.id);
     assert_eq!(repository.description.as_deref(), Some("Goes up."));
@@ -103,7 +116,7 @@ async fn only_organization_members_create_repositories(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn organization_members_see_a_repository_and_can_manage_it(app: Application) -> laravel::Result<()> {
+async fn organization_members_manage_a_repository(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
     let organization = create!(Organization::factory().with_member(&manager) { name: "Acme" }).await?;
     let rockets = create!(Team::factory() { organization: &organization, name: "Rockets" }).await?;
@@ -113,18 +126,16 @@ async fn organization_members_see_a_repository_and_can_manage_it(app: Applicatio
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
     repository.teams().attach(&rockets).await?;
 
-    app.get(format!("/repositories/{}", repository.id))
+    app.get(manage(&repository))
         .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Show")
+        .component("Organizations/Repositories/Show")
         .equals("repository.name", "engine")
         .equals("organization.name", "Acme")
-        .equals("can.update", true)
         .has_count("teams", 1)
         .equals("teams.0.name", "Rockets")
-        .equals("teams.0.can_view", true)
         // Only the organization's other teams can still be assigned.
         .has_count("available_teams", 1)
         .equals("available_teams.0.id", anvils.id)
@@ -134,46 +145,163 @@ async fn organization_members_see_a_repository_and_can_manage_it(app: Applicatio
 }
 
 #[laravel::test]
-async fn team_members_see_a_repository_but_cannot_manage_it(app: Application) -> laravel::Result<()> {
-    let member = User::factory().create().await?;
-    let organization = Organization::factory().create().await?;
-    let rockets =
-        create!(Team::factory().with_member(&member) { organization: &organization, name: "Rockets" }).await?;
-    let anvils = create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
-    create!(Team::factory() { organization: &organization }).await?;
-
+async fn a_repository_is_managed_from_its_own_organization(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let elsewhere = Organization::factory().with_member(&manager).create().await?;
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    repository.teams().attach([&rockets, &anvils]).await?;
+    let path = format!("/organizations/{}/repositories/{}", elsewhere.id, repository.id);
 
-    let path = format!("/repositories/{}", repository.id);
+    app.get(&path).acting_as(&manager).await.assert_not_found();
+    app.get(format!("{path}/edit"))
+        .acting_as(&manager)
+        .await
+        .assert_not_found();
+    app.patch(&path)
+        .acting_as(&manager)
+        .form([("name", "motor")])
+        .await
+        .assert_not_found();
+    app.post(format!("{path}/publication"))
+        .acting_as(&manager)
+        .await
+        .assert_not_found();
+    app.delete(&path).acting_as(&manager).await.assert_not_found();
 
-    app.get(&path)
-        .acting_as(&member)
+    app.assert_database_has(
+        "repositories",
+        json!({ "id": repository.id, "name": "engine", "state": "draft" }),
+    )
+    .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn team_members_review_the_submitted_applications(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let organization = create!(Organization::factory() { name: "Acme" }).await?;
+    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
+    let repository = create!(Repository::factory().published() { organization: &organization, name: "grant" }).await?;
+    repository.teams().attach(&team).await?;
+
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let jordan = create!(User::factory() { email: "jordan@example.com" }).await?;
+
+    let mut first = Submission::start(&repository, &taylor).await?;
+    let mut second = Submission::start(&repository, &jordan).await?;
+    // A draft isn't the reviewers' business yet.
+    Submission::start(&repository, &taylor).await?;
+    // Nor is what was submitted to another repository.
+    let elsewhere = Repository::factory().published().create().await?;
+    Submission::start(&elsewhere, &taylor).await?.submit(&taylor).await?;
+
+    first.submit(&taylor).await?;
+    app.travel(1.hour());
+    second.submit(&jordan).await?;
+
+    app.get(review(&repository))
+        .acting_as(&reviewer)
         .await
         .assert_ok()
         .assert_inertia()
         .component("Repositories/Show")
+        .equals("repository.name", "grant")
+        .equals("repository.state", "published")
+        .equals("organization.name", "Acme")
         .equals("can.update", false)
-        .has_count("teams", 2)
-        .equals("teams.0.name", "Anvils")
-        .equals("teams.0.can_view", false)
-        .equals("teams.1.name", "Rockets")
-        .equals("teams.1.can_view", true)
-        .has_count("available_teams", 0);
+        // The latest submission comes first.
+        .has_count("applications", 2)
+        .equals("applications.0.id", second.id)
+        .equals("applications.0.submitted_by", "jordan@example.com")
+        .equals("applications.1.id", first.id)
+        .equals("applications.1.submitted_by", "taylor@example.com");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let applicant = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let mut repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+    repository.teams().attach(&team).await?;
+
+    // Made to the first revision, before the repository is published and gets a second one.
+    Submission::start(&repository, &applicant)
+        .await?
+        .submit(&applicant)
+        .await?;
+    repository.publish().await?;
+    Submission::start(&repository, &applicant)
+        .await?
+        .submit(&applicant)
+        .await?;
+
+    app.get(review(&repository))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("applications", 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn team_members_cannot_manage_a_repository(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let organization = Organization::factory().create().await?;
+    let team = create!(Team::factory().with_member(&member) { organization: &organization }).await?;
+    let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
+    repository.teams().attach(&team).await?;
+
+    let path = manage(&repository);
+
+    app.get(&path).acting_as(&member).await.assert_not_found();
     app.get(format!("{path}/edit"))
         .acting_as(&member)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.patch(&path)
         .acting_as(&member)
         .form([("name", "motor")])
         .await
-        .assert_forbidden();
-    app.delete(&path).acting_as(&member).await.assert_forbidden();
+        .assert_not_found();
+    app.delete(&path).acting_as(&member).await.assert_not_found();
 
     app.assert_database_has("repositories", json!({ "id": repository.id, "name": "engine" }))
         .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn organization_members_review_only_through_a_team(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    repository.teams().attach(&team).await?;
+
+    app.get(review(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_forbidden();
+
+    create!(TeamMembership {
+        team: &team,
+        user: &manager
+    })
+    .await?;
+
+    app.get(review(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can.update", true);
 
     Ok(())
 }
@@ -186,8 +314,12 @@ async fn others_cannot_see_or_change_a_repository(app: Application) -> laravel::
     create!(Team::factory().with_member(&stranger) { organization: &organization }).await?;
 
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    let path = format!("/repositories/{}", repository.id);
+    let path = manage(&repository);
 
+    app.get(review(&repository))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
     app.get(&path).acting_as(&stranger).await.assert_not_found();
     app.get(format!("{path}/edit"))
         .acting_as(&stranger)
@@ -211,21 +343,21 @@ async fn organization_members_can_rename_and_describe_a_repository(app: Applicat
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    let path = format!("/repositories/{}", repository.id);
+    let path = manage(&repository);
 
     app.get(format!("{path}/edit"))
         .acting_as(&user)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Edit")
+        .component("Organizations/Repositories/Edit")
         .equals("repository.name", "engine");
 
     app.patch(&path)
         .acting_as(&user)
         .form([("name", "motor"), ("description", "Goes round.")])
         .await
-        .assert_redirect_to(route!(repositories::show, &repository)?);
+        .assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
 
     app.assert_database_has(
         "repositories",
@@ -250,7 +382,7 @@ async fn organization_members_can_delete_a_repository(app: Application) -> larav
     let repository = create!(Repository::factory() { organization: &organization }).await?;
     repository.teams().attach(&team).await?;
 
-    app.delete(format!("/repositories/{}", repository.id))
+    app.delete(manage(&repository))
         .acting_as(&user)
         .await
         .assert_redirect_to(route!(organizations::show, &organization)?);

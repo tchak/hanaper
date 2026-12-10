@@ -1,14 +1,15 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { Button } from '../../components/Button';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
-import { Section } from '../../components/Section';
-import { AppLayout } from '../../layouts/AppLayout';
+import { Button } from '../../../components/Button';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { DetailsForm, SaveLabel } from '../../../components/DetailsForm';
+import { Section } from '../../../components/Section';
+import { AppLayout } from '../../../layouts/AppLayout';
 
 interface Props {
   repository: {
     id: string;
+    organization_id: string;
     name: string;
     description: string | null;
   };
@@ -19,7 +20,8 @@ interface Props {
 
 export default function Edit({ repository, has_applications, can }: Props) {
   const { t } = useLingui();
-  const { id, name } = repository;
+  const { name } = repository;
+  const path = `/organizations/${repository.organization_id}/repositories/${repository.id}`;
   const title = t({
     comment: 'Title of the page where a repository is renamed and described',
     message: 'Edit repository',
@@ -29,13 +31,7 @@ export default function Edit({ repository, has_applications, can }: Props) {
     <AppLayout title={title}>
       <h1 className="text-2xl font-semibold">{title}</h1>
 
-      <DetailsForm
-        action={`/repositories/${id}`}
-        method="patch"
-        defaults={repository}
-        submitLabel={<SaveLabel />}
-        cancelHref={`/repositories/${id}`}
-      />
+      <DetailsForm action={path} method="patch" defaults={repository} submitLabel={<SaveLabel />} cancelHref={path} />
 
       <Section
         title={
@@ -64,7 +60,7 @@ export default function Edit({ repository, has_applications, can }: Props) {
                   comment: 'Button that confirms a repository should be deleted',
                   message: 'Delete repository',
                 })}
-                action={`/repositories/${id}`}
+                action={path}
                 method="delete"
               >
                 <Trans comment="{name} is the repository's name">{name} will be deleted. This can't be undone.</Trans>

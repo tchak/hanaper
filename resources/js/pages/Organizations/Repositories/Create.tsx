@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { DetailsForm } from '../../components/DetailsForm';
-import { AppLayout } from '../../layouts/AppLayout';
+import { DetailsForm } from '../../../components/DetailsForm';
+import { AppLayout } from '../../../layouts/AppLayout';
 
 interface Props {
   organization: {

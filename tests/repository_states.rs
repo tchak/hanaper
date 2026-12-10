@@ -14,12 +14,20 @@ async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
     Ok(repository.fresh().await?.expect("the repository exists"))
 }
 
+/// Where the organization's members manage the repository.
+fn manage(repository: &Repository) -> String {
+    format!(
+        "/organizations/{}/repositories/{}",
+        repository.organization_id, repository.id
+    )
+}
+
 fn publication(repository: &Repository) -> String {
-    format!("/repositories/{}/publication", repository.id)
+    format!("{}/publication", manage(repository))
 }
 
 fn closure(repository: &Repository) -> String {
-    format!("/repositories/{}/closure", repository.id)
+    format!("{}/closure", manage(repository))
 }
 
 #[laravel::test]
@@ -40,7 +48,7 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
     assert_eq!(repository.published_at, None);
     assert_eq!(repository.closed_at, None);
 
-    app.get(format!("/repositories/{}", repository.id))
+    app.get(manage(&repository))
         .acting_as(&manager)
         .await
         .assert_ok()
@@ -56,7 +64,7 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
 async fn a_repository_is_published_closed_and_reopened(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory() { organization: &organization }).await?;
-    let page = format!("/repositories/{}", repository.id);
+    let page = manage(&repository);
 
     app.post(publication(&repository))
         .acting_as(&manager)
@@ -150,14 +158,15 @@ async fn only_organization_members_change_the_state(app: Application) -> laravel
     draft.teams().attach(&team).await?;
     published.teams().attach(&team).await?;
 
+    // Reviewing a repository's applications isn't managing it.
     app.post(publication(&draft))
         .acting_as(&member)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post(closure(&published))
         .acting_as(&member)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.post(publication(&draft))
         .acting_as(&stranger)
@@ -168,14 +177,7 @@ async fn only_organization_members_change_the_state(app: Application) -> laravel
         .await
         .assert_not_found();
 
-    app.get(format!("/repositories/{}", draft.id))
-        .acting_as(&member)
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .equals("repository.state", "draft")
-        .equals("can.publish", false)
-        .equals("can.close", false);
+    app.get(manage(&draft)).acting_as(&member).await.assert_not_found();
 
     assert_eq!(fresh(&draft).await?.state, RepositoryState::Draft);
     assert_eq!(fresh(&published).await?.state, RepositoryState::Published);
@@ -191,7 +193,7 @@ async fn a_published_repository_cannot_be_deleted(app: Application) -> laravel::
     let closed = create!(Repository::factory().closed() { organization: &organization }).await?;
 
     for (repository, deletable) in [(&draft, true), (&published, false), (&closed, true)] {
-        app.get(format!("/repositories/{}/edit", repository.id))
+        app.get(format!("{}/edit", manage(repository)))
             .acting_as(&manager)
             .await
             .assert_ok()
@@ -199,7 +201,7 @@ async fn a_published_repository_cannot_be_deleted(app: Application) -> laravel::
             .equals("can.delete", deletable);
     }
 
-    app.delete(format!("/repositories/{}", published.id))
+    app.delete(manage(&published))
         .acting_as(&manager)
         .await
         .assert_forbidden();
@@ -207,7 +209,7 @@ async fn a_published_repository_cannot_be_deleted(app: Application) -> laravel::
     app.assert_model_exists(&published).await;
 
     for repository in [&draft, &closed] {
-        app.delete(format!("/repositories/{}", repository.id))
+        app.delete(manage(repository))
             .acting_as(&manager)
             .await
             .assert_redirect();

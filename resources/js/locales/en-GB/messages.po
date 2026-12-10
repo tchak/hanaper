@@ -23,25 +23,25 @@ msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
 #. {name} is the repository's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "{name} will be closed. You can reopen it later."
 msgstr "{name} will be closed. You can reopen it later."
 
 #. {name} is the repository's name
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "{name} will be deleted. This can't be undone."
 msgstr "{name} will be deleted. This can't be undone."
 
 #. {name} is the repository's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "{name} will be published again."
 msgstr "{name} will be published again."
 
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
 
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "A repository that has applications can't be deleted."
 msgstr "A repository that has applications can't be deleted."
 
@@ -73,14 +73,14 @@ msgstr "Add organisation"
 
 #. Button that submits the new repository form
 #. Link above an organisation's repositories that opens the new repository form
+#: resources/js/pages/Organizations/Repositories/Create.tsx
 #: resources/js/pages/Organizations/Show.tsx
-#: resources/js/pages/Repositories/Create.tsx
 msgctxt "button"
 msgid "Add repository"
 msgstr "Add repository"
 
 #. Title of the new repository form page
-#: resources/js/pages/Repositories/Create.tsx
+#: resources/js/pages/Organizations/Repositories/Create.tsx
 msgctxt "page title"
 msgid "Add repository"
 msgstr "Add repository"
@@ -88,15 +88,15 @@ msgstr "Add repository"
 #. Button that assigns the chosen team to a repository
 #. Button that submits the new team form
 #. Link above an organisation's teams that opens the new team form
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Organizations/Teams.tsx
-#: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Create.tsx
 msgctxt "button"
 msgid "Add team"
 msgstr "Add team"
 
 #. Heading above the form that assigns a team to a repository
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgctxt "heading"
 msgid "Add team"
 msgstr "Add team"
@@ -149,21 +149,21 @@ msgid "Cancel the invitation of {email}"
 msgstr "Cancel the invitation of {email}"
 
 #. Placeholder of the field that picks the team to assign to a repository
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Choose a team"
 msgstr "Choose a team"
 
 #. Button on a published repository's page that closes it; a verb
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Close"
 msgstr "Close"
 
 #. Button that confirms a published repository should be closed
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Close repository"
 msgstr "Close repository"
 
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Close this repository?"
 msgstr "Close this repository?"
 
@@ -182,22 +182,22 @@ msgstr "Create your account"
 
 #. Button that confirms a repository should be deleted
 #. Button that opens the confirmation before a repository is deleted
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgctxt "button"
 msgid "Delete repository"
 msgstr "Delete repository"
 
 #. Heading above the button that deletes a repository
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgctxt "heading"
 msgid "Delete repository"
 msgstr "Delete repository"
 
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "Delete this repository?"
 msgstr "Delete this repository?"
 
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "Deleting a repository removes it for every team it is assigned to."
 msgstr "Deleting a repository removes it for every team it is assigned to."
 
@@ -227,7 +227,7 @@ msgstr "Draft"
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #: resources/js/layouts/OrganizationLayout.tsx
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -238,7 +238,7 @@ msgid "Edit organisation"
 msgstr "Edit organisation"
 
 #. Title of the page where a repository is renamed and described
-#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "Edit repository"
 msgstr "Edit repository"
 
@@ -270,6 +270,11 @@ msgstr "Expires on {date}"
 msgid "Explore <0>Laravel Rust</0>"
 msgstr "Explore <0>Laravel Rust</0>"
 
+#. Column of the applications table holding the identifier of each application
+#: resources/js/pages/Repositories/Show.tsx
+msgid "ID"
+msgstr "ID"
+
 #. Heading above the list of people invited to an organisation or a team who haven't joined yet
 #: resources/js/components/Invitations.tsx
 msgid "Invitations"
@@ -292,6 +297,11 @@ msgstr "Leave this organisation?"
 #: resources/js/pages/Welcome.tsx
 msgid "Let's get started"
 msgstr "Let's get started"
+
+#. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Manage"
+msgstr "Manage"
 
 #. Heading above the list of people who belong to an organisation or a team
 #. Heading above the list of people who belong to an organisation or a team
@@ -317,6 +327,10 @@ msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
 
 #: resources/js/pages/Repositories/Show.tsx
+msgid "No application has been submitted yet."
+msgstr "No application has been submitted yet."
+
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
 
@@ -325,7 +339,7 @@ msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
 
 #. {name} is the repository's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 
@@ -353,16 +367,16 @@ msgid "People with a confirmed account join straight away. Anyone else gets an i
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 
 #. Button on a draft repository's page that publishes it
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
 
 #. Button that confirms a draft repository should be published
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Publish repository"
 msgstr "Publish repository"
 
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Publish this repository?"
 msgstr "Publish this repository?"
 
@@ -383,7 +397,7 @@ msgstr "Rejected"
 #. Button next to a member in a list of members; removes them from the organisation or team
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #: resources/js/components/RemoveMemberButton.tsx
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Remove"
 msgstr "Remove"
 
@@ -393,7 +407,7 @@ msgid "Remove {email}"
 msgstr "Remove {email}"
 
 #. Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Remove {teamName}"
 msgstr "Remove {teamName}"
 
@@ -403,7 +417,7 @@ msgid "Remove member"
 msgstr "Remove member"
 
 #. Button that confirms a team should no longer be assigned to a repository
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Remove team"
 msgstr "Remove team"
 
@@ -411,21 +425,21 @@ msgstr "Remove team"
 msgid "Remove this member?"
 msgstr "Remove this member?"
 
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Remove this team?"
 msgstr "Remove this team?"
 
 #. Button on a closed repository's page that publishes it again
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Reopen"
 msgstr "Reopen"
 
 #. Button that confirms a closed repository should be published again
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Reopen repository"
 msgstr "Reopen repository"
 
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Reopen this repository?"
 msgstr "Reopen this repository?"
 
@@ -473,12 +487,12 @@ msgid "Sign up"
 msgstr "Sign up"
 
 #. Next to the state of a closed repository; {closedOn} is the day it was last closed
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "since {closedOn}"
 msgstr "since {closedOn}"
 
 #. Next to the state of a published repository; {publishedOn} is the day it was last published or reopened
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
 
@@ -521,13 +535,28 @@ msgstr "Submit this application?"
 msgid "Submitted"
 msgstr "Submitted"
 
+#. Heading above the table of the applications, as for a job or a grant, that were submitted to a repository
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Submitted applications"
+msgstr "Submitted applications"
+
+#. Column of the applications table holding the date and time each application was submitted
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Submitted at"
+msgstr "Submitted at"
+
+#. Column of the applications table holding the email address of the user who submitted each application
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Submitted by"
+msgstr "Submitted by"
+
 #. Label next to the day an application was submitted
 #: resources/js/pages/Applications/Show.tsx
 msgid "Submitted on"
 msgstr "Submitted on"
 
 #. Label of the field that picks the team to assign to a repository
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Team"
 msgstr "Team"
 
@@ -536,8 +565,8 @@ msgstr "Team"
 #. Tab on an organisation's pages that leads to its teams
 #. Title of the page listing the teams the user belongs to
 #: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Organizations/Teams.tsx
-#: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Index.tsx
 msgid "Teams"
 msgstr "Teams"
@@ -552,7 +581,7 @@ msgid "That confirmation link is invalid or has expired. Ask for a new one below
 msgstr "That confirmation link is invalid or has expired. Ask for a new one below."
 
 #. {teamName} is the team's name, {name} the repository's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 
@@ -597,7 +626,7 @@ msgid "The repository has been updated."
 msgstr "The repository has been updated."
 
 #. {name} is the organisation's name
-#: resources/js/pages/Repositories/Create.tsx
+#: resources/js/pages/Organizations/Repositories/Create.tsx
 msgid "The repository will belong to {name}. You can assign teams to it once it exists."
 msgstr "The repository will belong to {name}. You can assign teams to it once it exists."
 
@@ -619,7 +648,7 @@ msgid "The team will belong to {name}. You can add its members once it exists."
 msgstr "The team will belong to {name}. You can add its members once it exists."
 
 #. {organizationName} is the organisation's name
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "There is no other team in {organizationName} to assign."
 msgstr "There is no other team in {organizationName} to assign."
 

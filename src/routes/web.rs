@@ -44,7 +44,14 @@ pub fn routes(route: &mut Router) {
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
             resource!(organizations::teams::{index, create, store});
-            resource!(organizations::repositories::{create, store});
+            resource!(organizations::repositories::{create, store, show, edit, update, destroy}).scope_bindings();
+            resource!(organizations::repositories::teams::{store, destroy}).scope_bindings();
+            resource!(organizations::repositories::publication::{store})
+                .single()
+                .scope_bindings();
+            resource!(organizations::repositories::closure::{store})
+                .single()
+                .scope_bindings();
 
             resource!(teams::{index, show, edit, update});
             resource!(teams::memberships::{store, destroy})
@@ -54,10 +61,7 @@ pub fn routes(route: &mut Router) {
                 .parameters([("invitations", "team_invitation")])
                 .scope_bindings();
 
-            resource!(repositories::{index, show, edit, update, destroy});
-            resource!(repositories::teams::{store, destroy}).scope_bindings();
-            resource!(repositories::publication::{store}).single();
-            resource!(repositories::closure::{store}).single();
+            resource!(repositories::{index, show});
         });
     });
 

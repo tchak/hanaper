@@ -246,7 +246,9 @@ async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> l
     })
     .await?;
 
-    app.get(format!("/repositories/{}/edit", repository.id))
+    let page = format!("/organizations/{}/repositories/{}", organization.id, repository.id);
+
+    app.get(format!("{page}/edit"))
         .acting_as(&manager)
         .await
         .assert_ok()
@@ -254,10 +256,7 @@ async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> l
         .equals("has_applications", true)
         .equals("can.delete", false);
 
-    app.delete(format!("/repositories/{}", repository.id))
-        .acting_as(&manager)
-        .await
-        .assert_forbidden();
+    app.delete(&page).acting_as(&manager).await.assert_forbidden();
 
     app.assert_model_exists(&repository).await;
     assert_eq!(ApplicationOwnership::query().count().await?, 1);

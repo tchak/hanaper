@@ -1,4 +1,4 @@
-use app::http::handlers::repositories;
+use app::http::handlers::organizations;
 use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -22,8 +22,16 @@ async fn fixture() -> laravel::Result<Fixture> {
     })
 }
 
+/// Where the organization's members manage the repository.
+fn manage(repository: &Repository) -> String {
+    format!(
+        "/organizations/{}/repositories/{}",
+        repository.organization_id, repository.id
+    )
+}
+
 fn teams(repository: &Repository) -> String {
-    format!("/repositories/{}/teams", repository.id)
+    format!("{}/teams", manage(repository))
 }
 
 async fn assigned(repository: &Repository) -> laravel::Result<usize> {
@@ -43,12 +51,12 @@ async fn organization_members_assign_teams_to_a_repository(app: Application) -> 
     app.post(teams(&repository))
         .acting_as(&manager)
         .form([("team_id", rockets.id.to_string())])
-        .from(&format!("/repositories/{}", repository.id))
+        .from(&manage(&repository))
         .follow_redirects()
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Show")
+        .component("Organizations/Repositories/Show")
         .has_count("teams", 1)
         .equals("teams.0.name", "Rockets")
         .has_count("available_teams", 1)
@@ -136,7 +144,7 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
     app.delete(format!("{}/{}", teams(&repository), team.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(repositories::show, &repository)?);
+        .assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
 
     assert_eq!(assigned(&repository).await?, 0);
     app.assert_model_exists(&team).await;
@@ -181,11 +189,11 @@ async fn team_members_and_strangers_cannot_change_the_teams(app: Application) ->
         .acting_as(&member)
         .form([("team_id", other.id.to_string())])
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.delete(format!("{}/{}", teams(&repository), team.id))
         .acting_as(&member)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.post(teams(&repository))
         .acting_as(&stranger)

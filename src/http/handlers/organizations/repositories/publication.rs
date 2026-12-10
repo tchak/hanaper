@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 
 use crate::http::Notice;
-use crate::http::handlers::repositories;
+use crate::http::handlers::organizations::repositories;
 use crate::models::{Repository, RepositoryState, User};
 use crate::policies::RepositoryPolicy;
 
@@ -19,5 +19,5 @@ pub async fn store(user: Authenticated<User>, mut repository: Repository) -> lar
         Notice::RepositoryPublished.flash()?;
     }
 
-    Ok(redirect!(repositories::show, &repository))
+    Ok(redirect!(repositories::show, repository.organization_id, &repository))
 }

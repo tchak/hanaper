@@ -3,7 +3,7 @@ use laravel::str::Uuid;
 use laravel::validation::invalid;
 
 use crate::http::Notice;
-use crate::http::handlers::repositories;
+use crate::http::handlers::organizations::repositories;
 use crate::models::{Repository, Team, User};
 use crate::policies::RepositoryPolicy;
 
@@ -43,5 +43,5 @@ pub async fn destroy(user: Authenticated<User>, repository: Repository, team: Te
 
     Notice::TeamUnassigned.flash()?;
 
-    Ok(redirect!(repositories::show, &repository))
+    Ok(redirect!(repositories::show, repository.organization_id, &repository))
 }

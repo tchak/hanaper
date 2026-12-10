@@ -14,12 +14,20 @@ async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
     Ok(repository.fresh().await?.expect("the repository exists"))
 }
 
+/// Where the organization's members manage the repository.
+fn manage(repository: &Repository) -> String {
+    format!(
+        "/organizations/{}/repositories/{}",
+        repository.organization_id, repository.id
+    )
+}
+
 fn publication(repository: &Repository) -> String {
-    format!("/repositories/{}/publication", repository.id)
+    format!("{}/publication", manage(repository))
 }
 
 fn closure(repository: &Repository) -> String {
-    format!("/repositories/{}/closure", repository.id)
+    format!("{}/closure", manage(repository))
 }
 
 #[laravel::test]
@@ -141,7 +149,7 @@ async fn deleting_a_repository_deletes_its_revisions(app: Application) -> larave
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().closed() { organization: &organization }).await?;
 
-    app.delete(format!("/repositories/{}", repository.id))
+    app.delete(manage(&repository))
         .acting_as(&manager)
         .await
         .assert_redirect();
