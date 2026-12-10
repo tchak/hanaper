@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
+import { MembersCount } from '../../components/MembersCount';
 import { Section } from '../../components/Section';
 import { type Organization, OrganizationLayout } from '../../layouts/OrganizationLayout';
 
@@ -9,6 +10,7 @@ interface Team {
   id: string;
   name: string;
   description: string | null;
+  members_count: number;
 }
 
 interface Props {
@@ -47,9 +49,10 @@ export default function Teams({ organization, teams }: Props) {
           <List>
             {teams.map((team) => (
               <li key={team.id} className="flex flex-col gap-1 px-4 py-3">
-                <Link href={`/teams/${team.id}`} className="self-start">
-                  {team.name}
-                </Link>
+                <span className="flex items-baseline gap-2">
+                  <Link href={`/teams/${team.id}`}>{team.name}</Link>
+                  <MembersCount count={team.members_count} />
+                </span>
                 {team.description && (
                   <p className="text-sm whitespace-pre-line text-zinc-600 dark:text-zinc-400">{team.description}</p>
                 )}

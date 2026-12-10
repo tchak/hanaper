@@ -11,6 +11,7 @@ const notices: Record<string, MessageDescriptor> = {
   email_verified: msg`Your email address is confirmed.`,
   organization_updated: msg`The organisation has been updated.`,
   team_updated: msg`The team has been updated.`,
+  team_deleted: msg`The team has been deleted.`,
   repository_updated: msg`The repository has been updated.`,
   repository_published: msg`The repository has been published.`,
   repository_reopened: msg`The repository has been reopened.`,

@@ -11,6 +11,7 @@ pub enum Notice {
     EmailVerified,
     OrganizationUpdated,
     TeamUpdated,
+    TeamDeleted,
     RepositoryUpdated,
     RepositoryPublished,
     RepositoryReopened,

@@ -1,6 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use serde_json::json;
 
 use crate::http::handlers::teams;
 use crate::models::{Organization, Team, User};
@@ -18,12 +19,23 @@ pub struct NewTeam {
 pub async fn index(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::view, &organization).await?;
 
-    let teams = organization
+    let teams: Vec<_> = organization
         .teams()
+        .with_count(Team::memberships)
         .order_by(Team::name)
         .order_by(Team::id)
         .get()
-        .await?;
+        .await?
+        .iter()
+        .map(|team| {
+            json!({
+                "id": team.id,
+                "name": team.name,
+                "description": team.description,
+                "members_count": team.memberships.count(),
+            })
+        })
+        .collect();
 
     Ok(inertia::render("Organizations/Teams", props! { organization, teams }))
 }

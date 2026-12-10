@@ -1,4 +1,4 @@
-use app::http::handlers::organizations;
+use app::http::handlers::repositories;
 use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -22,20 +22,50 @@ async fn fixture() -> laravel::Result<Fixture> {
     })
 }
 
-/// Where the organization's members manage the repository.
-fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
-}
-
 fn teams(repository: &Repository) -> String {
-    format!("{}/teams", manage(repository))
+    format!("/repositories/{}/teams", repository.id)
 }
 
 async fn assigned(repository: &Repository) -> laravel::Result<usize> {
     Ok(repository.teams().query().count().await? as usize)
+}
+
+#[laravel::test]
+async fn organization_members_see_the_teams_of_a_repository(app: Application) -> laravel::Result<()> {
+    let Fixture {
+        manager,
+        organization,
+        repository,
+    } = fixture().await?;
+    let member = User::factory().create().await?;
+    let rockets =
+        create!(Team::factory().with_member(&member).with_member(&manager) { organization: &organization, name: "Rockets" })
+            .await?;
+    let anvils = create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
+    let magnets = create!(Team::factory() { organization: &organization, name: "Magnets" }).await?;
+    Team::factory().create().await?;
+
+    repository.teams().attach([&rockets, &anvils]).await?;
+
+    app.get(teams(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Teams")
+        .equals("repository.id", repository.id)
+        .equals("organization.id", organization.id)
+        .has_count("teams", 2)
+        .equals("teams.0.name", "Anvils")
+        .equals("teams.0.members_count", 0)
+        .equals("teams.1.name", "Rockets")
+        .equals("teams.1.members_count", 2)
+        // Only the organization's other teams can still be assigned.
+        .has_count("available_teams", 1)
+        .equals("available_teams.0.id", magnets.id)
+        .equals("available_teams.0.name", "Magnets");
+
+    Ok(())
 }
 
 #[laravel::test]
@@ -51,12 +81,11 @@ async fn organization_members_assign_teams_to_a_repository(app: Application) -> 
     app.post(teams(&repository))
         .acting_as(&manager)
         .form([("team_id", rockets.id.to_string())])
-        .from(&manage(&repository))
         .follow_redirects()
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Repositories/Show")
+        .component("Repositories/Teams")
         .has_count("teams", 1)
         .equals("teams.0.name", "Rockets")
         .has_count("available_teams", 1)
@@ -144,7 +173,7 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
     app.delete(format!("{}/{}", teams(&repository), team.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
+        .assert_redirect_to(route!(repositories::teams::index, &repository)?);
 
     assert_eq!(assigned(&repository).await?, 0);
     app.assert_model_exists(&team).await;
@@ -185,6 +214,8 @@ async fn team_members_and_strangers_cannot_change_the_teams(app: Application) ->
     let other = create!(Team::factory() { organization: &organization }).await?;
     repository.teams().attach(&team).await?;
 
+    // Reviewing a repository's applications isn't choosing who reviews them.
+    app.get(teams(&repository)).acting_as(&member).await.assert_not_found();
     app.post(teams(&repository))
         .acting_as(&member)
         .form([("team_id", other.id.to_string())])
@@ -195,6 +226,10 @@ async fn team_members_and_strangers_cannot_change_the_teams(app: Application) ->
         .await
         .assert_not_found();
 
+    app.get(teams(&repository))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
     app.post(teams(&repository))
         .acting_as(&stranger)
         .form([("team_id", other.id.to_string())])

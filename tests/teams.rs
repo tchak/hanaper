@@ -1,5 +1,5 @@
-use app::http::handlers::teams;
-use app::models::{Organization, Team, TeamInvitation, User};
+use app::http::handlers::{organizations, teams};
+use app::models::{Organization, Repository, Team, TeamInvitation, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -231,7 +231,7 @@ async fn an_organization_lists_its_teams(app: Application) -> laravel::Result<()
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
 
-    create!(Team::factory() { organization: &organization, name: "Rockets" }).await?;
+    create!(Team::factory().with_member(&user) { organization: &organization, name: "Rockets" }).await?;
     create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
     Team::factory().create().await?;
 
@@ -243,7 +243,99 @@ async fn an_organization_lists_its_teams(app: Application) -> laravel::Result<()
         .component("Organizations/Teams")
         .has_count("teams", 2)
         .equals("teams.0.name", "Anvils")
-        .equals("teams.1.name", "Rockets");
+        .equals("teams.0.members_count", 0)
+        .equals("teams.1.name", "Rockets")
+        .equals("teams.1.members_count", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn organization_members_delete_a_team_nobody_uses(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+    // Someone invited hasn't joined yet.
+    create!(TeamInvitation {
+        team: &team,
+        email: "taylor@example.com",
+        expires_at: TeamInvitation::expiry(),
+    })
+    .await?;
+
+    app.get(format!("/teams/{}/edit", team.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can.delete", true);
+
+    app.delete(format!("/teams/{}", team.id))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Teams")
+        .url(&format!("/organizations/{}/teams", organization.id))
+        .has_count("teams", 0)
+        .flash("notice", "team_deleted");
+
+    app.assert_model_missing(&team).await;
+    app.assert_database_count("team_invitations", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_team_with_members_or_repositories_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
+    let staffed = create!(Team::factory().with_member(&user) { organization: &organization }).await?;
+    let assigned = create!(Team::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    repository.teams().attach(&assigned).await?;
+
+    for team in [&staffed, &assigned] {
+        app.get(format!("/teams/{}/edit", team.id))
+            .acting_as(&user)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("can.delete", false);
+
+        app.delete(format!("/teams/{}", team.id))
+            .acting_as(&user)
+            .await
+            .assert_forbidden();
+
+        app.assert_model_exists(team).await;
+    }
+
+    // Once nothing depends on the team any more, it can go.
+    repository.teams().detach(&assigned).await?;
+
+    app.delete(format!("/teams/{}", assigned.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(organizations::teams::index, &organization)?);
+
+    app.assert_model_missing(&assigned).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_organization_members_delete_a_team(app: Application) -> laravel::Result<()> {
+    let stranger = User::factory().create().await?;
+    let team = Team::factory().create().await?;
+
+    app.delete(format!("/teams/{}", team.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    app.assert_model_exists(&team).await;
 
     Ok(())
 }

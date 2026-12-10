@@ -1,3 +1,5 @@
+pub mod teams;
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;

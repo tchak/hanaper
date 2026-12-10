@@ -27,4 +27,14 @@ impl TeamPolicy {
             Access::deny_as_not_found()
         })
     }
+
+    pub async fn delete(user: &User, team: &Team) -> laravel::Result<Access> {
+        let access = Self::update(user, team).await?;
+
+        Ok(if access.allowed() && !team.can_be_deleted().await? {
+            Access::deny("A team that has members or repositories can't be deleted.")
+        } else {
+            access
+        })
+    }
 }

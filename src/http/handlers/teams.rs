@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
+use crate::http::handlers::organizations;
 use crate::models::{Organization, Team, TeamInvitation, TeamMembership, User};
 use crate::policies::TeamPolicy;
 
@@ -98,7 +99,9 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
 pub async fn edit(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
     user.authorize(TeamPolicy::update, &team).await?;
 
-    Ok(inertia::render("Teams/Edit", props! { team }))
+    let can = json!({ "delete": user.can(TeamPolicy::delete, &team).await? });
+
+    Ok(inertia::render("Teams/Edit", props! { team, can }))
 }
 
 pub async fn update(mut team: Team, Valid(input): Valid<TeamChanges>) -> laravel::Result<Redirect> {
@@ -107,4 +110,16 @@ pub async fn update(mut team: Team, Valid(input): Valid<TeamChanges>) -> laravel
     Notice::TeamUpdated.flash()?;
 
     Ok(redirect!(show, &team))
+}
+
+pub async fn destroy(user: Authenticated<User>, team: Team) -> laravel::Result<Redirect> {
+    user.authorize(TeamPolicy::delete, &team).await?;
+
+    let organization_id = team.organization_id;
+
+    team.delete().await?;
+
+    Notice::TeamDeleted.flash()?;
+
+    Ok(redirect!(organizations::teams::index, organization_id))
 }

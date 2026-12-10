@@ -39,6 +39,11 @@ impl Team {
             .await
     }
 
+    /// A team can be deleted while nobody belongs to it and no repository is assigned to it.
+    pub async fn can_be_deleted(&self) -> laravel::Result<bool> {
+        Ok(!self.memberships().exists().await? && !self.repositories().query().exists().await?)
+    }
+
     /// Whether the user belongs to the organization the team is part of, which is what lets them manage it.
     pub async fn is_managed_by(&self, user: &User) -> laravel::Result<bool> {
         Organization::with_member(user)

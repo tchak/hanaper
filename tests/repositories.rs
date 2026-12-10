@@ -119,12 +119,7 @@ async fn only_organization_members_create_repositories(app: Application) -> lara
 async fn organization_members_manage_a_repository(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
     let organization = create!(Organization::factory().with_member(&manager) { name: "Acme" }).await?;
-    let rockets = create!(Team::factory() { organization: &organization, name: "Rockets" }).await?;
-    let anvils = create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
-    Team::factory().create().await?;
-
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    repository.teams().attach(&rockets).await?;
 
     app.get(manage(&repository))
         .acting_as(&manager)
@@ -134,12 +129,8 @@ async fn organization_members_manage_a_repository(app: Application) -> laravel::
         .component("Organizations/Repositories/Show")
         .equals("repository.name", "engine")
         .equals("organization.name", "Acme")
-        .has_count("teams", 1)
-        .equals("teams.0.name", "Rockets")
-        // Only the organization's other teams can still be assigned.
-        .has_count("available_teams", 1)
-        .equals("available_teams.0.id", anvils.id)
-        .equals("available_teams.0.name", "Anvils");
+        .equals("can.publish", true)
+        .equals("can.close", false);
 
     Ok(())
 }

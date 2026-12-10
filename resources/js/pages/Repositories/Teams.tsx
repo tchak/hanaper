@@ -1,0 +1,166 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Form } from '../../components/Form';
+import { Link } from '../../components/Link';
+import { EmptyList, List, ListItem } from '../../components/List';
+import { MembersCount } from '../../components/MembersCount';
+import { Section } from '../../components/Section';
+import { Select, type SelectOption } from '../../components/Select';
+import { AppLayout } from '../../layouts/AppLayout';
+
+interface Team {
+  id: string;
+  name: string;
+  description: string | null;
+  members_count: number;
+}
+
+interface Props {
+  repository: {
+    id: string;
+    name: string;
+  };
+  organization: {
+    id: string;
+    name: string;
+  };
+  /** The teams assigned to the repository. */
+  teams: Team[];
+  /** The organization's teams that aren't assigned yet. */
+  available_teams: SelectOption[];
+}
+
+const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
+const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
+
+export default function Teams({ repository, organization, teams, available_teams }: Props) {
+  const { t } = useLingui();
+  const { id, name } = repository;
+  const organizationName = organization.name;
+
+  return (
+    <AppLayout
+      title={t({
+        comment:
+          "Browser tab title of the page listing the teams assigned to a repository; {name} is the repository's name",
+        message: `Teams of ${name}`,
+      })}
+    >
+      <div className="flex flex-col gap-2">
+        <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
+          {name}
+        </Link>
+        <h1 className="text-2xl font-semibold">
+          <Trans comment="Title of the page listing the teams assigned to a repository">Teams</Trans>
+        </h1>
+        <p className={muted}>
+          <Trans comment="{name} is the repository's name">
+            The members of these teams review the applications submitted to {name}.
+          </Trans>
+        </p>
+      </div>
+
+      {teams.length === 0 ? (
+        <EmptyList>
+          <Trans>No team is assigned to this repository yet.</Trans>
+        </EmptyList>
+      ) : (
+        <List>
+          {teams.map((team) => {
+            const teamName = team.name;
+
+            return (
+              <ListItem key={team.id}>
+                <span className="flex flex-col gap-1 text-sm">
+                  <span className="flex items-baseline gap-2">
+                    <Link href={`/teams/${team.id}`}>{teamName}</Link>
+                    <MembersCount count={team.members_count} />
+                  </span>
+                  {team.description && <span className={`${muted} whitespace-pre-line`}>{team.description}</span>}
+                </span>
+
+                <ConfirmDialog
+                  trigger={
+                    <Button
+                      variant="secondary"
+                      aria-label={t({
+                        comment:
+                          "Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name",
+                        message: `Remove ${teamName}`,
+                      })}
+                    >
+                      <Trans comment="Button next to a team in a repository's list of teams; stops the team from being assigned to the repository">
+                        Remove
+                      </Trans>
+                    </Button>
+                  }
+                  title={t`Remove this team?`}
+                  confirmLabel={t({
+                    comment: 'Button that confirms a team should no longer be assigned to a repository',
+                    message: 'Remove team',
+                  })}
+                  action={`/repositories/${id}/teams/${team.id}`}
+                  method="delete"
+                >
+                  <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                    The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong
+                    to another assigned team.
+                  </Trans>
+                </ConfirmDialog>
+              </ListItem>
+            );
+          })}
+        </List>
+      )}
+
+      <Section
+        title={
+          <Trans context="heading" comment="Heading above the form that assigns a team to a repository">
+            Add team
+          </Trans>
+        }
+      >
+        {available_teams.length === 0 ? (
+          <p className={`${card} ${muted}`}>
+            <Trans comment="{organizationName} is the organisation's name">
+              There is no other team in {organizationName} to assign.
+            </Trans>
+          </p>
+        ) : (
+          <Form
+            action={`/repositories/${id}/teams`}
+            method="post"
+            resetOnSuccess
+            options={{ preserveScroll: true }}
+            className={`${card} flex flex-col gap-4`}
+          >
+            {({ processing }) => (
+              <>
+                <Select
+                  label={t({
+                    comment: 'Label of the field that picks the team to assign to a repository',
+                    message: 'Team',
+                  })}
+                  placeholder={t({
+                    comment: 'Placeholder of the field that picks the team to assign to a repository',
+                    message: 'Choose a team',
+                  })}
+                  name="team_id"
+                  options={available_teams}
+                  isRequired
+                />
+                <Button type="submit" isPending={processing} className="self-start">
+                  <Trans context="button" comment="Button that assigns the chosen team to a repository">
+                    Add team
+                  </Trans>
+                </Button>
+              </>
+            )}
+          </Form>
+        )}
+      </Section>
+    </AppLayout>
+  );
+}

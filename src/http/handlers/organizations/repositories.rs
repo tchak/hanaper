@@ -1,6 +1,5 @@
 pub mod closure;
 pub mod publication;
-pub mod teams;
 
 use laravel::db;
 use laravel::inertia::{self, Page, props};
@@ -10,7 +9,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::models::{Organization, Repository, Team, User};
+use crate::models::{Organization, Repository, User};
 use crate::policies::{OrganizationPolicy, RepositoryPolicy};
 
 #[laravel::input(fills = Repository)]
@@ -63,25 +62,6 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
-    let teams = repository
-        .teams()
-        .query()
-        .order_by(Team::name)
-        .order_by(Team::id)
-        .get()
-        .await?;
-
-    let available_teams: Vec<_> = organization
-        .teams()
-        .filter(Team::id.is_not_in(teams.iter().map(|team| team.id)))
-        .order_by(Team::name)
-        .order_by(Team::id)
-        .get()
-        .await?
-        .iter()
-        .map(|team| json!({ "id": team.id, "name": team.name }))
-        .collect();
-
     let can = json!({
         "publish": user.can(RepositoryPolicy::publish, &repository).await?,
         "close": user.can(RepositoryPolicy::close, &repository).await?,
@@ -92,8 +72,6 @@ pub async fn show(
         props! {
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
-            teams,
-            available_teams,
             can,
         },
     ))
