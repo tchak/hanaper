@@ -33,6 +33,9 @@ pub async fn store(
 ) -> laravel::Result<Json<Value>> {
     let refused = || laravel::abort_with(422, "The passkey couldn't be added. Try again.");
 
+    // What `options::show` started stays in the session, where it mustn't outlast the password.
+    password_confirmation::require(&session)?;
+
     let registration: PasskeyRegistration = session.pull(REGISTRATION).ok_or_else(refused)?;
     let response: RegisterPublicKeyCredential = serde_json::from_value(input.credential).map_err(|_| refused())?;
     let credential = Passkey::relying_party()?

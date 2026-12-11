@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { AddPasskeyForm } from '../../components/AddPasskeyForm';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
 import { List, ListItem } from '../../components/List';
 import { Section } from '../../components/Section';
@@ -192,7 +193,13 @@ export default function Show({ emails, passkeys, sessions }: Props) {
           </List>
         )}
 
-        <AddPasskeyForm />
+        {emails.some((email) => email.primary && email.confirmed) ? (
+          <AddPasskeyForm />
+        ) : (
+          <p className={muted}>
+            <Trans>Confirm your primary email address before adding a passkey.</Trans>
+          </p>
+        )}
       </Section>
 
       <Section
@@ -356,19 +363,48 @@ function EmailAddresses({ emails }: { emails: Email[] }) {
                 </EmailAction>
               )}
               {confirmed && !primary && (
-                <EmailAction
+                <ConfirmDialog
+                  trigger={
+                    <Button
+                      variant="secondary"
+                      aria-label={t({
+                        comment:
+                          'Accessible name of the button that makes an email address the one the user signs in with; {email} is that address',
+                        message: `Make ${email} your primary address`,
+                      })}
+                    >
+                      <Trans comment="Button next to a confirmed email address; makes it the one the user signs in with and is written to">
+                        Make primary
+                      </Trans>
+                    </Button>
+                  }
+                  title={t`Change your primary address?`}
+                  confirmLabel={t({
+                    comment: 'Button that confirms an email address should become the one the user signs in with',
+                    message: 'Make primary',
+                  })}
+                  confirmVariant="primary"
                   action={`/profile/emails/${id}/promotion`}
                   method="post"
-                  label={t({
-                    comment:
-                      'Accessible name of the button that makes an email address the one the user signs in with; {email} is that address',
-                    message: `Make ${email} your primary address`,
-                  })}
+                  fields={
+                    <TextField
+                      label={t({
+                        comment:
+                          'Label of the field for the password the user has now, on the form that changes their primary email address',
+                        message: 'Current password',
+                      })}
+                      name="current_password"
+                      type="password"
+                      autoComplete="current-password"
+                      isRequired
+                    />
+                  }
                 >
-                  <Trans comment="Button next to a confirmed email address; makes it the one the user signs in with and is written to">
-                    Make primary
+                  <Trans comment="{email} is the email address that is about to become the user's primary one">
+                    You will sign in with {email}, and it is where we will send password reset links. Enter your
+                    password to confirm it is you.
                   </Trans>
-                </EmailAction>
+                </ConfirmDialog>
               )}
               {!primary && (
                 <EmailAction

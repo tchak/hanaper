@@ -18,10 +18,17 @@ pub async fn store(session: Session, Valid(_): Valid<PasswordConfirmation>) -> R
     Redirect::back()
 }
 
-pub fn is_recent(session: &Session) -> bool {
-    session
+/// Refuses a session whose user hasn't given their password in the last few minutes.
+pub fn require(session: &Session) -> laravel::Result<()> {
+    let recent = session
         .get::<i64>(CONFIRMED_AT)
-        .is_some_and(|confirmed_at| laravel::now().timestamp().as_second() - confirmed_at <= MINUTES_VALID * 60)
+        .is_some_and(|confirmed_at| laravel::now().timestamp().as_second() - confirmed_at <= MINUTES_VALID * 60);
+
+    if recent {
+        Ok(())
+    } else {
+        Err(laravel::abort_with(403, "Confirm your password first."))
+    }
 }
 
 /// A confirmation serves once.

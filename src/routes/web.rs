@@ -69,16 +69,24 @@ pub fn routes(route: &mut Router) {
                 profile::emails::verification::show,
             )
             .middleware(Throttle::per_minute(6).bucket("email-confirmation"));
-        route.post(
-            "/profile/emails/{user_email}/promotion",
-            profile::emails::promotion::store,
-        );
+        route
+            .post(
+                "/profile/emails/{user_email}/promotion",
+                profile::emails::promotion::store,
+            )
+            .middleware(Throttle::per_minute(6).bucket("email-promotion"));
         route
             .post("/profile/password-confirmation", profile::password_confirmation::store)
             .middleware(Throttle::per_minute(6).bucket("password-confirmation"));
-        route.get("/profile/passkeys/options", profile::passkeys::options::show);
-        route.post("/profile/passkeys", profile::passkeys::store);
         route.delete("/profile/passkeys/{passkey}", profile::passkeys::destroy);
+
+        // A passkey outlives a password reset, so it isn't for an account whose address anyone
+        // could have signed up with: resetting the password has to give that address's owner the
+        // account to themselves.
+        route.middleware(RequireVerifiedEmail).group(|route| {
+            route.get("/profile/passkeys/options", profile::passkeys::options::show);
+            route.post("/profile/passkeys", profile::passkeys::store);
+        });
 
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);

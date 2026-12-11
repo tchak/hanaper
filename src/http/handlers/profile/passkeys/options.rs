@@ -9,9 +9,7 @@ use crate::models::{Passkey, User};
 /// What the browser needs to ask an authenticator for a new passkey. Only for a user who has just
 /// given their password: someone who got hold of a session mustn't be able to add a way in.
 pub async fn show(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Json<Value>> {
-    if !password_confirmation::is_recent(&session) {
-        return Err(laravel::abort_with(403, "Confirm your password to add a passkey."));
-    }
+    password_confirmation::require(&session)?;
 
     // An authenticator that already holds one of the user's passkeys isn't asked for another.
     let existing = user

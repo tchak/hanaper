@@ -146,6 +146,7 @@ async fn guests_are_sent_to_sign_in(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn adding_a_passkey_takes_the_password(app: Application) -> laravel::Result<()> {
+    let mut authenticator = Authenticator::new();
     let user = User::factory().create().await?;
     let session = sign_in(&app, &user).await;
 
@@ -166,23 +167,56 @@ async fn adding_a_passkey_takes_the_password(app: Application) -> laravel::Resul
         .assert_forbidden();
 
     let confirmed = confirm_password(&app, &session).await;
+    let options = app.get("/profile/passkeys/options").with_cookies_from(&confirmed).await;
 
-    app.get("/profile/passkeys/options")
-        .with_cookies_from(&confirmed)
-        .await
+    options
         .assert_ok()
         .assert_json_path("options.rp.id", "localhost")
         .assert_json_path("options.user.name", user.email.as_str())
         .assert_json_path("options.authenticatorSelection.residentKey", "required")
         .assert_json_path("options.authenticatorSelection.userVerification", "required");
 
-    // The password is good for a few minutes only.
+    // The password is good for a few minutes only: to ask for options, and to answer them.
     app.travel(6.minutes());
 
     app.get("/profile/passkeys/options")
-        .with_cookies_from(&confirmed)
+        .with_cookies_from(&options)
         .await
         .assert_forbidden();
+
+    let late = authenticator.create(options.json()["options"].clone());
+
+    app.post("/profile/passkeys")
+        .with_cookies_from(&options)
+        .json(json!({ "name": "MacBook", "credential": late }))
+        .await
+        .assert_forbidden();
+
+    app.assert_database_count("passkeys", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn adding_a_passkey_takes_a_confirmed_address(app: Application) -> laravel::Result<()> {
+    // Anyone can sign up with an address that isn't theirs. Its owner takes the account back by
+    // resetting the password, which a passkey added meanwhile would outlive.
+    let user = User::factory().unverified().create().await?;
+    let session = sign_in(&app, &user).await;
+    let confirmed = confirm_password(&app, &session).await;
+
+    app.get("/profile/passkeys/options")
+        .with_cookies_from(&confirmed)
+        .header("accept", "application/json")
+        .await
+        .assert_forbidden();
+    app.post("/profile/passkeys")
+        .with_cookies_from(&confirmed)
+        .json(json!({ "name": "MacBook", "credential": {} }))
+        .await
+        .assert_forbidden();
+
+    app.assert_database_count("passkeys", 0).await;
 
     Ok(())
 }
@@ -271,7 +305,7 @@ async fn a_passkey_is_only_kept_when_it_answers_the_options_it_was_given(app: Ap
     // Nor without a name, nor from a session that never asked for options.
     let third = app.get("/profile/passkeys/options").with_cookies_from(&confirmed).await;
     let fresh = authenticator.create(third.json()["options"].clone());
-    let elsewhere = sign_in(&app, &user).await;
+    let elsewhere = confirm_password(&app, &sign_in(&app, &user).await).await;
 
     app.post("/profile/passkeys")
         .with_cookies_from(&third)

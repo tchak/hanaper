@@ -282,6 +282,10 @@ msgctxt "heading"
 msgid "Change password"
 msgstr "Change password"
 
+#: resources/js/pages/Profile/Show.tsx
+msgid "Change your primary address?"
+msgstr "Change your primary address?"
+
 #. Title of the page a password reset link leads to, where the user types their new password
 #: resources/js/pages/PasswordResets/Create.tsx
 msgctxt "page title"
@@ -331,6 +335,10 @@ msgstr "Closed"
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
 
+#: resources/js/pages/Profile/Show.tsx
+msgid "Confirm your primary email address before adding a passkey."
+msgstr "Confirm your primary email address before adding a passkey."
+
 #. Badge next to an email address whose owner has opened the confirmation link sent to it
 #: resources/js/pages/Profile/Show.tsx
 msgid "Confirmed"
@@ -342,6 +350,7 @@ msgstr "Create your account"
 
 #. Label of the field for the password the user has now, on the form that adds a passkey
 #. Label of the field for the password the user has now, on the form that changes it
+#. Label of the field for the password the user has now, on the form that changes their primary email address
 #: resources/js/components/AddPasskeyForm.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "Current password"
@@ -538,6 +547,7 @@ msgid "Make canonical"
 msgstr "Make canonical"
 
 #. Button next to a confirmed email address; makes it the one the user signs in with and is written to
+#. Button that confirms an email address should become the one the user signs in with
 #: resources/js/pages/Profile/Show.tsx
 msgid "Make primary"
 msgstr "Make primary"
@@ -1267,6 +1277,11 @@ msgstr "You have not started any application yet."
 #: resources/js/pages/Organizations/Members.tsx
 msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
+
+#. {email} is the email address that is about to become the user's primary one
+#: resources/js/pages/Profile/Show.tsx
+msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
+msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 
 #: resources/js/components/Notice.tsx
 msgid "Your account has been created. We've sent you a link to confirm your email address."
