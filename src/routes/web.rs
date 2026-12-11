@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
@@ -90,7 +91,11 @@ pub fn routes(route: &mut Router) {
 
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);
-        route.post("/start/{path}", applications::store);
+        route.post("/start/{path}", applications::store).middleware(
+            Throttle::per_minute(6)
+                .and(Limit::per_day(100))
+                .bucket("application-start"),
+        );
         resource!(applications::{index, show});
         resource!(applications::submission::{store}).single();
 

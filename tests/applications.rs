@@ -24,7 +24,7 @@ async fn reviewers(repository: &Repository) -> laravel::Result<Team> {
 #[laravel::test]
 async fn the_start_page_presents_the_repository(app: Application) -> laravel::Result<()> {
     let user = User::factory().unverified().create().await?;
-    let repository = create!(Repository::factory() {
+    let repository = create!(Repository::factory().published() {
         name: "Research grant",
         description: "For early-career researchers.",
     })
@@ -129,7 +129,8 @@ async fn an_unverified_user_starts_an_application(app: Application) -> laravel::
 #[laravel::test]
 async fn an_application_to_an_unpublished_repository_joins_its_draft_revision(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let repository = Repository::factory().create().await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
     let draft = repository.draft_revision().first_or_fail().await?;
 
     app.post(start(&repository)).acting_as(&user).await.assert_redirect();
@@ -137,6 +138,74 @@ async fn an_application_to_an_unpublished_repository_joins_its_draft_revision(ap
     let application = models::Application::with_owner(&user).first_or_fail().await?;
 
     assert_eq!(application.repository_revision_id, draft.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_takes_applications_from_its_own_people_only(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let reviewer = User::factory().create().await?;
+    let bystander = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let mut repository = create!(Repository::factory() { organization: &organization }).await?;
+
+    let reviewers = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
+    repository.teams().attach(&reviewers).await?;
+    // A team of the organization that isn't assigned to the repository.
+    create!(Team::factory().with_member(&bystander) { organization: &organization }).await?;
+
+    // To anyone else, the draft isn't there yet.
+    for outsider in [&bystander, &stranger] {
+        app.get(start(&repository)).acting_as(outsider).await.assert_not_found();
+        app.post(start(&repository))
+            .acting_as(outsider)
+            .await
+            .assert_not_found();
+    }
+
+    app.assert_database_count("applications", 0).await;
+
+    // The members of its organization and of its teams try it out.
+    for insider in [&manager, &reviewer] {
+        app.get(start(&repository)).acting_as(insider).await.assert_ok();
+        app.post(start(&repository)).acting_as(insider).await.assert_redirect();
+    }
+
+    app.assert_database_count("applications", 2).await;
+
+    // Published, the repository is for everyone.
+    repository.publish().await?;
+
+    app.get(start(&repository)).acting_as(&stranger).await.assert_ok();
+    app.post(start(&repository))
+        .acting_as(&stranger)
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn starting_applications_is_throttled(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+
+    for _ in 0..6 {
+        app.post(start(&repository)).acting_as(&user).await.assert_redirect();
+    }
+
+    app.post(start(&repository))
+        .acting_as(&user)
+        .await
+        .assert_too_many_requests();
+
+    assert_eq!(models::Application::with_owner(&user).count().await?, 6);
+
+    // The limit is each user's own.
+    app.post(start(&repository)).acting_as(&other).await.assert_redirect();
 
     Ok(())
 }
@@ -525,8 +594,9 @@ async fn an_application_is_submitted_to_a_team_of_its_repository(app: Applicatio
 #[laravel::test]
 async fn an_application_waits_for_its_repository_to_have_a_team(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
     // A draft takes applications before any team is assigned to it.
-    let repository = Repository::factory().create().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
     let application = models::Application::start(&repository, &user).await?;
 
     app.get(format!("/applications/{}", application.id))

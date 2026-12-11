@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::models::{Application, Repository, RepositoryPath, RepositoryRevision, Team, User};
-use crate::policies::ApplicationPolicy;
+use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
 const PER_PAGE: u64 = 25;
 
@@ -86,9 +86,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
 
 /// The page a repository's start link leads to, from which a user starts an application. An
 /// alternative path leads to the canonical one, and not for good: it may be released later.
-pub async fn create(Params(slug): Params<String>) -> laravel::Result<Response> {
+pub async fn create(user: Authenticated<User>, Params(slug): Params<String>) -> laravel::Result<Response> {
     let path = RepositoryPath::find_held(&slug).await?;
     let repository = path.repository.as_ref().expect("a path that is held has a repository");
+
+    user.authorize(RepositoryPolicy::apply, repository).await?;
 
     if path.is_alternative() {
         return Ok(redirect!(create, repository.path().await?.slug).into_response());
@@ -114,6 +116,8 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let path = RepositoryPath::find_held(&slug).await?;
     let repository = path.repository.as_ref().expect("a path that is held has a repository");
+
+    user.authorize(RepositoryPolicy::apply, repository).await?;
 
     let application = Application::start(repository, &user).await?;
 

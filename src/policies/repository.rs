@@ -1,6 +1,6 @@
 use laravel::auth::{Access, policy};
 
-use crate::models::{Repository, User};
+use crate::models::{Repository, RepositoryState, User};
 use crate::policies::manages;
 
 pub struct RepositoryPolicy;
@@ -18,6 +18,22 @@ impl RepositoryPolicy {
         } else {
             Access::deny_as_not_found()
         })
+    }
+
+    /// Anyone applies to a repository that has been published. A draft is for its own people to
+    /// try out: the members of its organization and of its teams. To anyone else, it isn't there yet.
+    pub async fn apply(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        if repository.state != RepositoryState::Draft {
+            return Ok(Access::allow());
+        }
+
+        Ok(
+            if manages(user.id, repository.organization_id).await? || repository.has_member(user).await? {
+                Access::allow()
+            } else {
+                Access::deny_as_not_found()
+            },
+        )
     }
 
     /// Only the organization's members manage a repository: its details, its state and its teams.
