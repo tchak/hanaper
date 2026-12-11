@@ -1,7 +1,7 @@
 use app::models::Schema;
 use app::models::schema::{
-    Children, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId, Position,
-    SchemaError,
+    Audience, Children, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId,
+    Position, SchemaError,
 };
 use serde_json::json;
 
@@ -9,8 +9,20 @@ fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
         label: label.to_owned(),
         description: None,
+        audience: Audience::Everyone,
         kind,
     }
+}
+
+fn for_reviewers(attributes: NodeAttributes) -> NodeAttributes {
+    NodeAttributes {
+        audience: Audience::Reviewers,
+        ..attributes
+    }
+}
+
+fn audience_of(schema: &Schema, id: &NodeId) -> Audience {
+    schema.node(id).expect("the node exists").attributes.audience
 }
 
 fn section(label: &str) -> NodeAttributes {
@@ -204,7 +216,7 @@ fn updating_a_node_replaces_its_attributes() -> Result<(), SchemaError> {
             },
         )
     };
-    schema.update_node(&id, attributes.clone())?;
+    schema.update_node(&id, attributes.clone(), None)?;
 
     assert_eq!(schema.node(&id).map(|node| &node.attributes), Some(&attributes));
 
@@ -234,7 +246,7 @@ fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
     assert_eq!(option.label, "Not married");
     assert_eq!(option.value.as_deref(), Some("single"));
 
-    schema.update_node(&id, spaced(" Today. "))?;
+    schema.update_node(&id, spaced(" Today. "), None)?;
     let node = schema.node(&id).expect("the node exists");
 
     assert_eq!(node.attributes.description.as_deref(), Some("Today."));
@@ -248,7 +260,7 @@ fn updating_a_node_cannot_change_its_type() -> Result<(), SchemaError> {
     let id = schema.add_node(text("Age"), first())?;
 
     assert_eq!(
-        schema.update_node(&id, integer("Age", None, None)),
+        schema.update_node(&id, integer("Age", None, None), None),
         Err(SchemaError::TypeChange)
     );
 
@@ -308,7 +320,7 @@ fn new_options_are_given_ids_and_the_others_keep_theirs() -> Result<(), SchemaEr
         label: "Wed".to_owned(),
         ..married.clone()
     };
-    schema.update_node(&id, choice("Status", vec![wed.clone(), new_option("Widowed")]))?;
+    schema.update_node(&id, choice("Status", vec![wed.clone(), new_option("Widowed")]), None)?;
     let [first_option, widowed] = options_of(&schema, &id).try_into().expect("two options");
 
     assert_eq!(first_option, wed);
@@ -329,7 +341,7 @@ fn an_option_only_comes_with_an_id_the_node_gave_it() -> Result<(), SchemaError>
         Err(SchemaError::UnknownOption(single.id.clone()))
     );
     assert_eq!(
-        schema.update_node(&status, choice("Status", vec![single.clone(), single.clone()])),
+        schema.update_node(&status, choice("Status", vec![single.clone(), single.clone()]), None),
         Err(SchemaError::DuplicateOption(single.id))
     );
 
@@ -508,6 +520,77 @@ fn a_repetition_holds_no_repetition() -> Result<(), SchemaError> {
         schema.add_node(repetition("Teachers"), first_in(&school)),
         Err(SchemaError::NestedRepetition)
     );
+
+    Ok(())
+}
+
+#[test]
+fn what_a_node_for_the_reviewers_holds_is_for_them_too() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let rating = schema.add_node(for_reviewers(text("Rating")), first_in(&identity))?;
+    let review = schema.add_node(for_reviewers(section("Review")), first())?;
+    let verdict = schema.add_node(text("Verdict"), first_in(&review))?;
+
+    assert_eq!(audience_of(&schema, &identity), Audience::Everyone);
+    assert_eq!(audience_of(&schema, &name), Audience::Everyone);
+    assert_eq!(audience_of(&schema, &rating), Audience::Reviewers);
+    assert_eq!(audience_of(&schema, &verdict), Audience::Reviewers);
+
+    schema.update_node(&verdict, text("Verdict"), None)?;
+    assert_eq!(audience_of(&schema, &verdict), Audience::Reviewers);
+
+    schema.move_node(&name, first_in(&review))?;
+    assert_eq!(audience_of(&schema, &name), Audience::Reviewers);
+
+    schema.update_node(&identity, for_reviewers(section("Identity")), None)?;
+    schema.update_node(&identity, section("Identity"), None)?;
+    assert_eq!(audience_of(&schema, &identity), Audience::Everyone);
+    assert_eq!(audience_of(&schema, &rating), Audience::Reviewers);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_for_the_reviewers_stays_theirs_out_of_what_held_it() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let review = schema.add_node(for_reviewers(section("Review")), first())?;
+    let verdict = schema.add_node(text("Verdict"), first_in(&review))?;
+    let notes = schema.add_node(text("Notes"), after_in(&review, &verdict))?;
+
+    schema.move_node(&verdict, first())?;
+    schema.remove_node(&review, Children::Lift)?;
+
+    assert_eq!(outline(schema.nodes()), "Verdict Notes");
+    assert_eq!(audience_of(&schema, &verdict), Audience::Reviewers);
+    assert_eq!(audience_of(&schema, &notes), Audience::Reviewers);
+
+    schema.update_node(&verdict, text("Verdict"), None)?;
+    assert_eq!(audience_of(&schema, &verdict), Audience::Everyone);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_published_for_the_reviewers_is_not_opened_to_everyone() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let rating = published.add_node(for_reviewers(text("Rating")), first())?;
+    let name = published.add_node(text("Name"), first())?;
+
+    let mut draft = published.clone();
+
+    assert_eq!(
+        draft.update_node(&rating, text("Rating"), Some(&published)),
+        Err(SchemaError::AudienceWidened)
+    );
+    draft.update_node(&rating, for_reviewers(text("Score")), Some(&published))?;
+
+    draft.update_node(&name, for_reviewers(text("Name")), Some(&published))?;
+    draft.update_node(&name, text("Name"), Some(&published))?;
+    assert_eq!(audience_of(&draft, &name), Audience::Everyone);
 
     Ok(())
 }
@@ -737,6 +820,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                     "type": "notice",
                     "label": "Before you start",
                     "description": "Answer for the whole household.",
+                    "audience": "everyone",
                     "level": "warning",
                     "children": [],
                 },
@@ -745,12 +829,14 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                     "type": "section",
                     "label": "Identity",
                     "description": null,
+                    "audience": "everyone",
                     "children": [
                         {
                             "id": "z2574",
                             "type": "choice",
                             "label": "Status",
                             "description": null,
+                            "audience": "everyone",
                             "required": true,
                             "options": {
                                 "source": "inline",

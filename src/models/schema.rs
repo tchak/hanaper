@@ -33,8 +33,22 @@ pub struct NodeAttributes {
     pub label: String,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default)]
+    pub audience: Audience,
     #[serde(flatten)]
     pub kind: NodeKind,
+}
+
+/// Who a node is for. What a node for the reviewers holds is for them too, wherever it goes
+/// from there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Audience {
+    /// The applicant and the reviewers.
+    #[default]
+    Everyone,
+    /// The reviewers only.
+    Reviewers,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -152,6 +166,8 @@ pub enum SchemaError {
     NotEmpty,
     #[error("A node that has been published can't become this type.")]
     RetypeNotAllowed,
+    #[error("A node that has been published for the reviewers only can't be opened to everyone.")]
+    AudienceWidened,
     #[error("A node needs a label.")]
     BlankLabel,
     #[error("A maximum length has to be at least 1.")]
@@ -212,13 +228,24 @@ impl Schema {
         })
     }
 
-    /// Replaces the node's attributes. Its type stays: see `retype_node`.
-    pub fn update_node(&mut self, id: &NodeId, mut attributes: NodeAttributes) -> Result<(), SchemaError> {
+    /// Replaces the node's attributes. Its type stays: see `retype_node`. A node the published
+    /// schema keeps to the reviewers stays theirs.
+    pub fn update_node(
+        &mut self,
+        id: &NodeId,
+        mut attributes: NodeAttributes,
+        published: Option<&Schema>,
+    ) -> Result<(), SchemaError> {
         self.edit(|schema| {
             let node = schema.find(id)?;
 
             if !node.attributes.kind.is_same_type(&attributes.kind) {
                 return Err(SchemaError::TypeChange);
+            }
+
+            let published = published.and_then(|published| published.node(id));
+            if published.is_some_and(|published| published.attributes.audience.is_narrower_than(attributes.audience)) {
+                return Err(SchemaError::AudienceWidened);
             }
 
             let options = node.option_ids();
@@ -305,6 +332,7 @@ impl Schema {
         let mut edited = self.clone();
         let outcome = change(&mut edited)?;
 
+        narrow(&mut edited.nodes, Audience::Everyone);
         check(&edited.nodes, 0, false)?;
         *self = edited;
 
@@ -423,6 +451,12 @@ impl Node {
             } => items.iter().map(|item| item.id.clone()).collect(),
             _ => Vec::new(),
         }
+    }
+}
+
+impl Audience {
+    fn is_narrower_than(self, other: Audience) -> bool {
+        self == Audience::Reviewers && other == Audience::Everyone
     }
 }
 
@@ -571,6 +605,17 @@ fn check(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), SchemaEr
     }
 
     Ok(())
+}
+
+/// Keeps to the reviewers what a node for the reviewers holds.
+fn narrow(nodes: &mut [Node], audience: Audience) {
+    for node in nodes {
+        if audience == Audience::Reviewers {
+            node.attributes.audience = audience;
+        }
+
+        narrow(&mut node.children, node.attributes.audience);
+    }
 }
 
 fn check_bounds<T: PartialOrd>(
