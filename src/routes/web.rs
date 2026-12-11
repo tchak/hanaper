@@ -14,9 +14,16 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/signup", registrations::create);
-        route.post("/signup", registrations::store);
+        // Each sign-up hashes a password and writes to an address nobody has confirmed, so an
+        // address can only ask for so many.
+        route
+            .post("/signup", registrations::store)
+            .middleware(Throttle::per_minute(6).and(Limit::per_hour(60)).bucket("signup"));
         route.get("/signin", sessions::create);
-        route.post("/signin", sessions::store);
+        // Whatever the accounts tried: `sessions::store` limits the failures of each one itself.
+        route
+            .post("/signin", sessions::store)
+            .middleware(Throttle::per_minute(30).bucket("signin"));
         route
             .get("/signin/passkey/options", sessions::passkeys::options::show)
             .middleware(Throttle::per_minute(30).bucket("passkey-signin-options"));

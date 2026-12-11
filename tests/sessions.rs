@@ -136,3 +136,56 @@ async fn the_page_a_user_was_after_wins_over_their_teams(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn failed_signins_add_up_over_an_hour(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { password: "correct horse" }).await?;
+    let sign_in = |password: &'static str| {
+        app.post("/signin")
+            .form([("email", user.email.as_str()), ("password", password)])
+    };
+
+    // Waiting out the minute gives five more tries, but only so many times.
+    for _ in 0..4 {
+        for _ in 0..5 {
+            sign_in("wrong horse").await.assert_invalid(&["email"]);
+        }
+
+        app.travel(1.minute());
+    }
+
+    // The hour gives a try back every three minutes: one, by now.
+    sign_in("wrong horse").await.assert_invalid(&["email"]);
+    app.travel(1.minute());
+
+    sign_in("correct horse").await.assert_too_many_requests().assert_guest();
+
+    app.travel(1.hour());
+
+    sign_in("correct horse").await.assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signins_from_an_address_are_throttled_whatever_the_account(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { password: "correct horse" }).await?;
+
+    for number in 0..30 {
+        app.post("/signin")
+            .form([
+                ("email", format!("nobody{number}@example.com")),
+                ("password", "wrong horse".to_owned()),
+            ])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    app.post("/signin")
+        .form([("email", user.email.as_str()), ("password", "correct horse")])
+        .await
+        .assert_too_many_requests()
+        .assert_guest();
+
+    Ok(())
+}

@@ -89,3 +89,21 @@ async fn signed_in_users_are_sent_away_from_the_signup_page(app: Application) ->
 
     Ok(())
 }
+
+#[laravel::test]
+async fn signing_up_is_throttled(app: Application) {
+    let sign_up = |number: usize| {
+        app.post("/signup").form([
+            ("email", format!("taylor{number}@example.com")),
+            ("password", "correct horse battery".to_owned()),
+        ])
+    };
+
+    for number in 0..6 {
+        sign_up(number).await.assert_redirect();
+    }
+
+    sign_up(6).await.assert_too_many_requests();
+
+    app.assert_database_count("users", 6).await;
+}

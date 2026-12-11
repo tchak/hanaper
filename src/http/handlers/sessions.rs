@@ -26,21 +26,32 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> laravel::Result<Redirect> {
-    let limit = Limit::per_minute(5);
-    let key = format!("signin:{}|{}", input.email, input.request().ip());
+    // What an address is allowed to get wrong about an account: a few passwords in a row, and not
+    // many more by trying again every minute.
+    let who = format!("{}|{}", input.email, input.request().ip());
+    let failures = [
+        (format!("signin:{who}"), Limit::per_minute(5)),
+        (format!("signin-hourly:{who}"), Limit::per_hour(20)),
+    ];
 
-    rate_limit::check(&key, limit).await??;
+    for (key, limit) in &failures {
+        rate_limit::check(key, *limit).await??;
+    }
 
     let user = match auth.attempt(&input.email, &input.password).await {
         Ok(user) => user,
         Err(error) => {
-            rate_limit::hit(&key, limit).await?;
+            for (key, limit) in &failures {
+                rate_limit::hit(key, *limit).await?;
+            }
 
             return Err(error);
         }
     };
 
-    rate_limit::clear(&key).await?;
+    for (key, _) in &failures {
+        rate_limit::clear(key).await?;
+    }
 
     start(&user).await
 }
