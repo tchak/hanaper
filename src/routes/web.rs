@@ -35,6 +35,26 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(6).bucket("password-change"));
         route.delete("/profile/sessions/{session}", profile::sessions::destroy);
         route.delete("/profile/other-sessions", profile::other_sessions::destroy);
+        route
+            .post("/profile/emails", profile::emails::store)
+            .middleware(Throttle::per_minute(6).bucket("email-add"));
+        route.delete("/profile/emails/{user_email}", profile::emails::destroy);
+        route
+            .post(
+                "/profile/emails/{user_email}/verification",
+                profile::emails::verification::store,
+            )
+            .middleware(Throttle::per_minute(6).bucket("email-confirmation-resend"));
+        route
+            .get(
+                "/profile/emails/{user_email}/verification",
+                profile::emails::verification::show,
+            )
+            .middleware(Throttle::per_minute(6).bucket("email-confirmation"));
+        route.post(
+            "/profile/emails/{user_email}/promotion",
+            profile::emails::promotion::store,
+        );
 
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);

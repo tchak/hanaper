@@ -105,6 +105,11 @@ msgstr "Add"
 msgid "Add {slug}"
 msgstr "Add {slug}"
 
+#. Button that adds the email address typed in the field to the user's account
+#: resources/js/pages/Profile/Show.tsx
+msgid "Add address"
+msgstr "Add address"
+
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
 msgctxt "button"
@@ -293,6 +298,11 @@ msgstr "Closed"
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
 
+#. Badge next to an email address whose owner has opened the confirmation link sent to it
+#: resources/js/pages/Profile/Show.tsx
+msgid "Confirmed"
+msgstr "Confirmed"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Create your account"
 msgstr "Create your account"
@@ -397,6 +407,11 @@ msgstr "Edit team"
 msgid "Email"
 msgstr "Email"
 
+#. Heading above the list of a user's email addresses
+#: resources/js/pages/Profile/Show.tsx
+msgid "Email addresses"
+msgstr "Email addresses"
+
 #. Status of an invitation that can no longer be used; {date} is when it stopped being valid
 #: resources/js/components/Invitations.tsx
 msgid "Expired on {date}"
@@ -444,6 +459,11 @@ msgstr "Leave this organisation?"
 msgid "Let's get started"
 msgstr "Let's get started"
 
+#. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
+#: resources/js/pages/Profile/Show.tsx
+msgid "Make {email} your primary address"
+msgstr "Make {email} your primary address"
+
 #. Accessible name of the Make canonical button in a repository's list of paths; {slug} is the path
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make {slug} canonical"
@@ -454,6 +474,11 @@ msgstr "Make {slug} canonical"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make canonical"
 msgstr "Make canonical"
+
+#. Button next to a confirmed email address; makes it the one the user signs in with and is written to
+#: resources/js/pages/Profile/Show.tsx
+msgid "Make primary"
+msgstr "Make primary"
 
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make this path canonical?"
@@ -491,6 +516,11 @@ msgstr "Menu"
 #: resources/js/components/DetailsForm.tsx
 msgid "Name"
 msgstr "Name"
+
+#. Label of the field for an email address the user adds to their account
+#: resources/js/pages/Profile/Show.tsx
+msgid "New email address"
+msgstr "New email address"
 
 #. Label of the field for the password the user wants from now on
 #: resources/js/pages/Profile/Show.tsx
@@ -560,8 +590,13 @@ msgstr "Paths of {name}"
 msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 
-#. Item of the header menu leading to the page where users change their password and see the browsers they are signed in from
-#. Title of the page where users change their password and see the browsers they are signed in from
+#. Badge next to the email address a user signs in with and is written to, in the list of their addresses
+#: resources/js/pages/Profile/Show.tsx
+msgid "Primary"
+msgstr "Primary"
+
+#. Item of the header menu leading to the page where users manage their email addresses, their password and their sessions
+#. Title of the page where users manage their email addresses, their password and their sessions
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "Profile"
@@ -622,13 +657,17 @@ msgstr "Released paths"
 
 #. Button next to a member in a list of members; removes them from the organisation or team
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
+#. Button next to an email address that isn't the primary one; removes it from the user's account
 #: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/pages/Profile/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove"
 msgstr "Remove"
 
 #. Accessible name of the Remove button in a list of members; {email} is the member's address
+#. Accessible name of the button that removes an email address from the user's account; {email} is that address
 #: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/pages/Profile/Show.tsx
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
@@ -683,6 +722,16 @@ msgstr "Reopen this repository?"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "Repositories"
 msgstr "Repositories"
+
+#. Button next to an unconfirmed email address; sends the confirmation link to it again
+#: resources/js/pages/Profile/Show.tsx
+msgid "Resend confirmation"
+msgstr "Resend confirmation"
+
+#. Accessible name of the button that sends the confirmation link again; {email} is the address it is sent to
+#: resources/js/pages/Profile/Show.tsx
+msgid "Resend the confirmation link to {email}"
+msgstr "Resend the confirmation link to {email}"
 
 #. Button that saves the new name and description of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
@@ -849,6 +898,14 @@ msgstr "The {name} team will be deleted, along with its pending invitations. Thi
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 
+#: resources/js/components/Notice.tsx
+msgid "The address has been added. We've sent it a link for you to confirm it."
+msgstr "The address has been added. We've sent it a link for you to confirm it."
+
+#: resources/js/components/Notice.tsx
+msgid "The address has been removed."
+msgstr "The address has been removed."
+
 #: resources/js/pages/Profile/Show.tsx
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
 msgstr "The browsers you are signed in from. A session ends by itself once it is no longer used."
@@ -997,6 +1054,11 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
 
+#. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
+#: resources/js/pages/Profile/Show.tsx
+msgid "Unconfirmed"
+msgstr "Unconfirmed"
+
 #. State of an application that is being examined
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Under review"
@@ -1009,6 +1071,10 @@ msgstr "Unknown browser"
 #: resources/js/components/PathField.tsx
 msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
+
+#: resources/js/pages/Profile/Show.tsx
+msgid "We'll send a link to this address for you to confirm it."
+msgstr "We'll send a link to this address for you to confirm it."
 
 #. {email} is the address the user signed up with
 #: resources/js/pages/EmailVerifications/Create.tsx
@@ -1074,3 +1140,11 @@ msgstr "Your other sessions have been signed out."
 #: resources/js/components/Notice.tsx
 msgid "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
 msgstr "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
+
+#: resources/js/pages/Profile/Show.tsx
+msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
+msgstr "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
+
+#: resources/js/components/Notice.tsx
+msgid "Your primary email address has been changed. We've told the previous one by email."
+msgstr "Your primary email address has been changed. We've told the previous one by email."

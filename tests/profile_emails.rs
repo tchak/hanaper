@@ -1,0 +1,562 @@
+use app::http::handlers::profile;
+use app::mail::{AddedToOrganization, AddedToTeam, ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
+use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User, UserEmail};
+use laravel::auth::{MustVerifyEmail, VerificationEmail};
+use laravel::mail;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+/// Another address of the user's, confirmed or not.
+async fn address(user: &User, email: &str, confirmed: bool) -> laravel::Result<UserEmail> {
+    create!(UserEmail {
+        user,
+        email,
+        verified_at: confirmed.then(|| laravel::now().timestamp()),
+    })
+    .await
+}
+
+fn path(email: &UserEmail) -> String {
+    format!("/profile/emails/{}", email.id)
+}
+
+/// The link sent to an address for its user to confirm it.
+async fn confirmation_link(app: &Application, user: &User, email: &UserEmail) -> String {
+    let mail = mail::fake();
+
+    app.post(format!("{}/verification", path(email)))
+        .acting_as(user)
+        .await
+        .assert_redirect_to(route!(profile::show).unwrap());
+
+    mail.queued::<ConfirmEmailAddress>()[0].mailable().url.clone()
+}
+
+async fn is_confirmed(email: &UserEmail) -> laravel::Result<bool> {
+    Ok(email.fresh().await?.expect("the address exists").is_confirmed())
+}
+
+#[laravel::test]
+async fn guests_are_sent_to_sign_in(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let email = address(&user, "taylor@work.example", false).await?;
+
+    app.post("/profile/emails").await.assert_redirect_to("/signin");
+    app.delete(path(&email)).await.assert_redirect_to("/signin");
+    app.post(format!("{}/verification", path(&email)))
+        .await
+        .assert_redirect_to("/signin");
+    app.get(format!("{}/verification", path(&email)))
+        .await
+        .assert_redirect_to("/signin");
+    app.post(format!("{}/promotion", path(&email)))
+        .await
+        .assert_redirect_to("/signin");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_start_with_the_address_they_signed_up_with(app: Application) -> laravel::Result<()> {
+    app.post("/signup")
+        .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect();
+
+    let user = User::first_where(User::email.eq("taylor@example.com"))
+        .await?
+        .expect("the user is created");
+
+    app.get("/profile")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("emails", 1)
+        .equals("emails.0.email", "taylor@example.com")
+        .equals("emails.0.primary", true)
+        .equals("emails.0.confirmed", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_profile_lists_the_primary_address_first(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let stranger = User::factory().create().await?;
+
+    app.travel(-2.hours());
+    let work = address(&user, "taylor@work.example", true).await?;
+    app.travel(1.hour());
+    address(&user, "taylor@club.example", false).await?;
+    address(&stranger, "abigail@work.example", true).await?;
+
+    app.get("/profile")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .has_count("emails", 3)
+        .equals("emails.0.email", "taylor@example.com")
+        .equals("emails.0.primary", true)
+        .equals("emails.0.confirmed", true)
+        .equals("emails.1.id", work.id)
+        .equals("emails.1.email", "taylor@work.example")
+        .equals("emails.1.primary", false)
+        .equals("emails.1.confirmed", true)
+        .equals("emails.2.email", "taylor@club.example")
+        .equals("emails.2.confirmed", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_add_an_address(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let stranger = User::factory().create().await?;
+
+    address(&stranger, "abigail@work.example", false).await?;
+
+    for taken in ["not-an-address", "", "taylor@example.com", "Abigail@Work.Example"] {
+        app.post("/profile/emails")
+            .acting_as(&user)
+            .form([("email", taken)])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    mail.assert_nothing_sent();
+
+    app.post("/profile/emails")
+        .acting_as(&user)
+        .form([("email", "Taylor@Work.Example")])
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .has_count("emails", 2)
+        .equals("emails.1.email", "taylor@work.example")
+        .equals("emails.1.primary", false)
+        .equals("emails.1.confirmed", false)
+        .flash("notice", "email_added");
+
+    // The link goes to the address that was added, not to the one the user is known by.
+    mail.assert_queued_where::<ConfirmEmailAddress>(|queued| {
+        queued.has_to("taylor@work.example")
+            && queued.subject() == "Confirm your email address"
+            && queued.mailable().email == "taylor@work.example"
+            && queued.html().is_some_and(|html| html.contains("60 minutes"))
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_holds_a_limited_number_of_addresses(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    for n in 1..UserEmail::MAX_PER_USER {
+        address(&user, &format!("taylor-{n}@example.com"), false).await?;
+    }
+
+    app.post("/profile/emails")
+        .acting_as(&user)
+        .form([("email", "one-too-many@example.com")])
+        .await
+        .assert_invalid(&["email"]);
+
+    app.assert_database_missing("user_emails", json!({ "email": "one-too-many@example.com" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_confirm_an_address_with_the_link_sent_to_it(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let email = address(&user, "taylor@work.example", false).await?;
+    let link = confirmation_link(&app, &user, &email).await;
+
+    app.get(&link)
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .equals("emails.1.confirmed", true)
+        .flash("notice", "email_verified");
+
+    // Opening the link again changes nothing.
+    app.get(&link)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(profile::show)?);
+
+    assert!(is_confirmed(&email).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn confirming_the_primary_address_confirms_the_account(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().unverified() { email: "taylor@example.com" }).await?;
+    let primary = UserEmail::first_where(UserEmail::email.eq("taylor@example.com"))
+        .await?
+        .expect("the user has a primary address");
+    let link = confirmation_link(&app, &user, &primary).await;
+
+    app.get(&link)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(profile::show)?);
+
+    assert!(is_confirmed(&primary).await?);
+    assert!(user.fresh().await?.expect("the user exists").has_verified_email());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_link_that_is_not_good_any_more_confirms_nothing(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let email = address(&user, "taylor@work.example", false).await?;
+    let link = confirmation_link(&app, &user, &email).await;
+
+    // Without its signature, with one that was changed, and for somebody else.
+    let unsigned = format!("{}/verification", path(&email));
+    let tampered = format!("{link}0");
+
+    for (link, visitor) in [(&unsigned, &user), (&tampered, &user), (&link, &stranger)] {
+        app.get(link)
+            .acting_as(visitor)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Profile/Show")
+            .flash("notice", "verification_link_invalid");
+    }
+
+    app.travel(61.minutes());
+
+    app.get(&link)
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "verification_link_invalid");
+
+    assert!(!is_confirmed(&email).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_ask_for_the_link_again(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let pending = address(&user, "taylor@work.example", false).await?;
+    let confirmed = address(&user, "taylor@club.example", true).await?;
+
+    app.post(format!("{}/verification", path(&pending)))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .flash("notice", "verification_link_sent");
+
+    mail.assert_queued_where::<ConfirmEmailAddress>(|queued| queued.has_to("taylor@work.example"));
+    assert_eq!(mail.queued::<ConfirmEmailAddress>().len(), 1);
+
+    // Not for an address that is confirmed already, nor for somebody else's.
+    app.post(format!("{}/verification", path(&confirmed)))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(profile::show)?);
+    app.post(format!("{}/verification", path(&pending)))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    assert_eq!(mail.queued::<ConfirmEmailAddress>().len(), 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_make_a_confirmed_address_their_primary_one(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let stranger = User::factory().create().await?;
+    let pending = address(&user, "taylor@club.example", false).await?;
+    let work = address(&user, "taylor@work.example", true).await?;
+
+    // Not one that isn't confirmed, nor somebody else's.
+    app.post(format!("{}/promotion", path(&pending)))
+        .acting_as(&user)
+        .await
+        .assert_conflict();
+    app.post(format!("{}/promotion", path(&work)))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    assert_eq!(
+        user.fresh().await?.expect("the user exists").email,
+        "taylor@example.com"
+    );
+    mail.assert_nothing_sent();
+
+    app.post(format!("{}/promotion", path(&work)))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .flash("notice", "primary_email_changed");
+
+    app.get("/profile")
+        .acting_as(&user.fresh().await?.expect("the user exists"))
+        .await
+        .assert_inertia()
+        .has_count("emails", 3)
+        .equals("emails.0.email", "taylor@work.example")
+        .equals("emails.0.primary", true)
+        .equals("emails.1.email", "taylor@example.com")
+        .equals("emails.1.primary", false)
+        .equals("emails.1.confirmed", true)
+        .equals("auth.user.email", "taylor@work.example");
+
+    // The address that was replaced is told, in case the change isn't the user's.
+    mail.assert_queued_where::<PrimaryEmailChanged>(|queued| {
+        queued.has_to("taylor@example.com")
+            && queued.subject() == "Your primary email address was changed"
+            && queued.html().is_some_and(|html| html.contains("taylor@work.example"))
+    });
+
+    // The primary address is the one to sign in with.
+    app.post("/signin")
+        .form([("email", "taylor@example.com"), ("password", "password")])
+        .await
+        .assert_invalid(&["email"]);
+    app.post("/signin")
+        .form([("email", "taylor@work.example"), ("password", "password")])
+        .await
+        .assert_redirect()
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_who_mistyped_their_address_replaces_it(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().unverified() { email: "tailor@example.com" }).await?;
+    let email = address(&user, "taylor@example.com", false).await?;
+    let link = confirmation_link(&app, &user, &email).await;
+
+    app.get(&link).acting_as(&user).await.assert_redirect();
+
+    // Confirming another address doesn't confirm the one the account goes by.
+    let user = user.fresh().await?.expect("the user exists");
+    assert!(!user.has_verified_email());
+
+    app.post(format!("{}/promotion", path(&email)))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(profile::show)?);
+
+    let user = user.fresh().await?.expect("the user exists");
+    assert_eq!(user.email, "taylor@example.com");
+    assert!(user.has_verified_email());
+
+    let mistyped = UserEmail::first_where(UserEmail::email.eq("tailor@example.com"))
+        .await?
+        .expect("the first address is kept");
+
+    app.delete(path(&mistyped))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("emails", 1)
+        .flash("notice", "email_removed");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_remove_an_address_that_is_not_their_primary_one(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let stranger = User::factory().create().await?;
+    let work = address(&user, "taylor@work.example", true).await?;
+    let primary = UserEmail::first_where(UserEmail::email.eq("taylor@example.com"))
+        .await?
+        .expect("the user has a primary address");
+
+    app.delete(path(&primary)).acting_as(&user).await.assert_forbidden();
+    app.delete(path(&work)).acting_as(&stranger).await.assert_not_found();
+
+    app.assert_database_count("user_emails", 3).await;
+
+    app.delete(path(&work))
+        .acting_as(&user)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Profile/Show")
+        .has_count("emails", 1)
+        .flash("notice", "email_removed");
+
+    app.assert_database_missing("user_emails", json!({ "email": "taylor@work.example" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nobody_signs_up_with_an_address_of_another_account(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    address(&user, "taylor@work.example", false).await?;
+
+    app.post("/signup")
+        .form([("email", "Taylor@Work.Example"), ("password", "correct horse")])
+        .await
+        .assert_invalid(&["email"]);
+
+    app.assert_database_count("users", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn confirming_the_signup_address_confirms_the_primary_address(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = create!(User::factory().unverified() { email: "taylor@example.com" }).await?;
+
+    app.post("/verify-email").acting_as(&user).await.assert_redirect();
+
+    let link = mail.queued::<VerificationEmail>()[0].mailable().url.clone();
+
+    app.get(&link).acting_as(&user).await.assert_redirect();
+
+    app.get("/profile")
+        .acting_as(&user.fresh().await?.expect("the user exists"))
+        .await
+        .assert_inertia()
+        .has_count("emails", 1)
+        .equals("emails.0.primary", true)
+        .equals("emails.0.confirmed", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn people_are_added_by_any_address_they_have_confirmed(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let member = User::factory().create().await?;
+    let organization = create!(Organization::factory().with_member(&member) { name: "Acme" }).await?;
+    let team = create!(Team::factory() { organization: &organization, name: "Reviewers" }).await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    address(&taylor, "taylor@work.example", true).await?;
+    address(&taylor, "taylor@club.example", false).await?;
+
+    app.post(format!("/organizations/{}/memberships", organization.id))
+        .acting_as(&member)
+        .form([("email", "taylor@work.example")])
+        .await
+        .assert_redirect();
+    app.post(format!("/teams/{}/memberships", team.id))
+        .acting_as(&member)
+        .form([("email", "taylor@work.example")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_has(
+        "organization_memberships",
+        json!({ "organization_id": organization.id, "user_id": taylor.id }),
+    )
+    .await;
+    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
+        .await;
+
+    // They are told at the address their account goes by.
+    mail.assert_queued_where::<AddedToOrganization>(|queued| queued.has_to("taylor@example.com"));
+    mail.assert_queued_where::<AddedToTeam>(|queued| queued.has_to("taylor@example.com"));
+
+    // By whichever address they are looked up, they are a member already.
+    for known in ["taylor@example.com", "taylor@work.example", "taylor@club.example"] {
+        app.post(format!("/organizations/{}/memberships", organization.id))
+            .acting_as(&member)
+            .form([("email", known)])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    mail.assert_not_sent::<InvitedToOrganization>();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn confirming_an_address_accepts_the_invitations_sent_to_it(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let acme = create!(Organization::factory().with_member(&member) { name: "Acme" }).await?;
+    let other = Organization::factory().create().await?;
+    let team = create!(Team::factory() { organization: &acme, name: "Reviewers" }).await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let work = address(&taylor, "taylor@work.example", false).await?;
+
+    address(&taylor, "taylor@club.example", false).await?;
+
+    // An address that isn't confirmed is invited, like one nobody has.
+    app.post(format!("/organizations/{}/memberships", acme.id))
+        .acting_as(&member)
+        .form([("email", "taylor@work.example")])
+        .await
+        .assert_redirect();
+
+    create!(TeamInvitation::factory() { team: &team, email: "taylor@work.example" }).await?;
+    create!(OrganizationInvitation::factory() { organization: &other, email: "taylor@club.example" }).await?;
+
+    app.assert_database_count("organization_invitations", 2).await;
+    app.assert_database_missing("organization_memberships", json!({ "user_id": taylor.id }))
+        .await;
+
+    let link = confirmation_link(&app, &taylor, &work).await;
+    let mail = mail::fake();
+
+    app.get(&link).acting_as(&taylor).await.assert_redirect();
+
+    app.assert_database_has(
+        "organization_memberships",
+        json!({ "organization_id": acme.id, "user_id": taylor.id }),
+    )
+    .await;
+    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
+        .await;
+
+    // The invitation sent to the address that isn't confirmed keeps waiting.
+    app.assert_database_missing("organization_memberships", json!({ "organization_id": other.id }))
+        .await;
+    app.assert_database_count("organization_invitations", 1).await;
+    app.assert_database_count("team_invitations", 0).await;
+
+    mail.assert_queued_where::<AddedToOrganization>(|queued| queued.has_to("taylor@example.com"));
+    mail.assert_queued_where::<AddedToTeam>(|queued| queued.has_to("taylor@example.com"));
+
+    Ok(())
+}

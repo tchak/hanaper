@@ -1,0 +1,60 @@
+use laravel::db;
+use laravel::model::{BelongsTo, model, update};
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+
+use crate::models::{OrganizationInvitation, TeamInvitation, User};
+
+/// One of the addresses a user can be reached at. The primary one is the address copied to
+/// `users.email`, which signing in and the mail sent to the user go by.
+#[model]
+pub struct UserEmail {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub email: String,
+    pub verified_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+}
+
+impl UserEmail {
+    pub const MAX_PER_USER: u64 = 10;
+    pub const MINUTES_TO_CONFIRM: i64 = 60;
+
+    pub fn is_confirmed(&self) -> bool {
+        self.verified_at.is_some()
+    }
+
+    pub fn is_primary_of(&self, user: &User) -> bool {
+        self.user_id == user.id && self.email == user.email
+    }
+
+    /// Records that the user reads the mail sent to this address, and makes them a member of
+    /// whatever invited them through it. Confirming twice changes nothing.
+    pub async fn confirm(&mut self, user: &mut User) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            if !self.is_confirmed() {
+                update!(self {
+                    verified_at: laravel::now()
+                })
+                .await?;
+            }
+
+            if self.is_primary_of(user) && user.email_verified_at.is_none() {
+                update!(user {
+                    email_verified_at: self.verified_at
+                })
+                .await?;
+            }
+
+            OrganizationInvitation::accept_all(user).await?;
+            TeamInvitation::accept_all(user).await?;
+
+            Ok(())
+        })
+        .await
+    }
+}

@@ -5,7 +5,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::OrganizationMembership;
+use crate::models::{OrganizationMembership, UserEmail};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -22,6 +22,33 @@ pub struct User {
 
     #[has_many]
     pub organization_memberships: HasMany<OrganizationMembership>,
+    /// Every address of the account. `email` is the copy of the primary one.
+    #[has_many]
+    pub emails: HasMany<UserEmail>,
+}
+
+impl User {
+    /// The account an address belongs to, with what is known of that address.
+    pub async fn with_address(address: &str) -> laravel::Result<Option<(User, UserEmail)>> {
+        let Some(email) = UserEmail::first_where(UserEmail::email.eq(address)).await? else {
+            return Ok(None);
+        };
+        let user = User::find_or_fail(email.user_id).await?;
+
+        Ok(Some((user, email)))
+    }
+
+    /// The addresses of the account, confirmed or not.
+    pub async fn addresses(&self) -> laravel::Result<Vec<String>> {
+        self.emails().pluck(UserEmail::email).await
+    }
+
+    pub async fn confirmed_addresses(&self) -> laravel::Result<Vec<String>> {
+        self.emails()
+            .filter(UserEmail::verified_at.is_not_null())
+            .pluck(UserEmail::email)
+            .await
+    }
 }
 
 impl From<&User> for Address {

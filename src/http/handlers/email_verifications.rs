@@ -6,7 +6,7 @@ use laravel::url::InvalidSignature;
 
 use crate::http::Notice;
 use crate::http::handlers::{organizations, sessions};
-use crate::models::{OrganizationInvitation, TeamInvitation, User};
+use crate::models::{User, UserEmail};
 
 #[laravel::auth::page(verification_notice)]
 pub async fn create(user: Authenticated<User>) -> Response {
@@ -32,10 +32,12 @@ pub async fn store(user: Authenticated<User>, verification: EmailVerification<Us
 #[laravel::auth::page(verify_email)]
 pub async fn show(verification: EmailVerification<User>) -> laravel::Result<Redirect> {
     let verified = db::transaction(async |_| {
-        let user = verification.verify().await?;
+        let mut user = verification.verify().await?;
 
-        OrganizationInvitation::accept_all(&user).await?;
-        TeamInvitation::accept_all(&user).await?;
+        // The link is for the user's primary address, which has a row of its own to keep in step.
+        if let Some(mut email) = user.emails().filter(UserEmail::email.eq(&user.email)).first().await? {
+            email.confirm(&mut user).await?;
+        }
 
         Ok(user)
     })

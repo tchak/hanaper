@@ -32,6 +32,9 @@ pub enum Notice {
     PasswordChanged,
     SessionEnded,
     OtherSessionsEnded,
+    EmailAdded,
+    EmailRemoved,
+    PrimaryEmailChanged,
 }
 
 impl Notice {

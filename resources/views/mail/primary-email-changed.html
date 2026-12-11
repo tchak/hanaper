@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your primary email address was changed</h1>
+    <p>The primary email address of your {{ app_name }} account is now {{ email }}. It is the address you sign in with, and the one we write to from now on.</p>
+    <p>If you made this change, there is nothing else to do.</p>
+    <p>If you didn't, someone else may be using your account: get in touch with the people who run {{ app_name }}.</p>
+{% endblock %}

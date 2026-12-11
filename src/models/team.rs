@@ -100,7 +100,7 @@ impl Team {
             let membership = create!(TeamMembership { team: self, user }).await?;
 
             self.invitations()
-                .filter(TeamInvitation::email.eq(&user.email))
+                .filter(TeamInvitation::email.is_in(user.addresses().await?))
                 .delete()
                 .await?;
 
@@ -152,11 +152,12 @@ impl TeamInvitation {
         self.expires_at.is_past()
     }
 
-    /// Turns every invitation sent to the user's address that hasn't expired into a membership.
+    /// Turns every invitation that hasn't expired, and was sent to an address the user has confirmed,
+    /// into a membership.
     pub async fn accept_all(user: &User) -> laravel::Result<()> {
         let invitations = TeamInvitation::query()
             .with(TeamInvitation::team)
-            .filter(TeamInvitation::email.eq(&user.email))
+            .filter(TeamInvitation::email.is_in(user.confirmed_addresses().await?))
             .filter(TeamInvitation::expires_at.is_future())
             .get()
             .await?;

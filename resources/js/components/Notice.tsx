@@ -32,6 +32,9 @@ const notices: Record<string, MessageDescriptor> = {
   password_changed: msg`Your password has been changed. We've confirmed it by email and signed you out of your other sessions.`,
   session_ended: msg`That session has been signed out.`,
   other_sessions_ended: msg`Your other sessions have been signed out.`,
+  email_added: msg`The address has been added. We've sent it a link for you to confirm it.`,
+  email_removed: msg`The address has been removed.`,
+  primary_email_changed: msg`Your primary email address has been changed. We've told the previous one by email.`,
 };
 
 /** The confirmation of what the previous request did, if it left one. */

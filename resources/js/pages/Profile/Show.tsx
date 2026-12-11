@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
 
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
@@ -8,6 +9,15 @@ import { Section } from '../../components/Section';
 import { TextField } from '../../components/TextField';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
+
+interface Email {
+  id: string;
+  email: string;
+  /** The address the user signs in with and is written to. */
+  primary: boolean;
+  /** Whether the user has opened the link sent to the address. */
+  confirmed: boolean;
+}
 
 interface Session {
   /** Names the session in place of its ID, which stays on the server. */
@@ -26,6 +36,8 @@ interface Session {
 }
 
 interface Props {
+  /** The user's addresses: the primary one first, then the others in the order they were added. */
+  emails: Email[];
   /** The browsers the user is signed in from: the one being used first, then the most recently used. */
   sessions: Session[];
 }
@@ -33,12 +45,12 @@ interface Props {
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
 
-export default function Show({ sessions }: Props) {
+export default function Show({ emails, sessions }: Props) {
   const { t, i18n } = useLingui();
   const { auth } = usePage<SharedProps>().props;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
   const title = t({
-    comment: 'Title of the page where users change their password and see the browsers they are signed in from',
+    comment: 'Title of the page where users manage their email addresses, their password and their sessions',
     message: 'Profile',
   });
 
@@ -59,6 +71,8 @@ export default function Show({ sessions }: Props) {
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p className={muted}>{auth.user?.email}</p>
       </div>
+
+      <EmailAddresses emails={emails} />
 
       <Section
         title={
@@ -210,5 +224,153 @@ function DeviceIcon({ mobile }: { mobile: boolean }) {
         )}
       </svg>
     </span>
+  );
+}
+
+const badge = 'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap';
+
+function EmailAddresses({ emails }: { emails: Email[] }) {
+  const { t } = useLingui();
+
+  return (
+    <Section title={<Trans comment="Heading above the list of a user's email addresses">Email addresses</Trans>}>
+      <p className={`${muted} max-w-prose`}>
+        <Trans>
+          Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed
+          before it can become your primary one.
+        </Trans>
+      </p>
+
+      <List>
+        {emails.map(({ id, email, primary, confirmed }) => (
+          <ListItem key={id}>
+            <span className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium break-all">{email}</span>
+              {primary && (
+                <span className={`${badge} bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300`}>
+                  <Trans comment="Badge next to the email address a user signs in with and is written to, in the list of their addresses">
+                    Primary
+                  </Trans>
+                </span>
+              )}
+              {confirmed ? (
+                <span className={`${badge} bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200`}>
+                  <Trans comment="Badge next to an email address whose owner has opened the confirmation link sent to it">
+                    Confirmed
+                  </Trans>
+                </span>
+              ) : (
+                <span className={`${badge} bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200`}>
+                  <Trans comment="Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet">
+                    Unconfirmed
+                  </Trans>
+                </span>
+              )}
+            </span>
+
+            <span className="flex flex-wrap gap-2">
+              {!confirmed && (
+                <EmailAction
+                  action={`/profile/emails/${id}/verification`}
+                  method="post"
+                  label={t({
+                    comment:
+                      'Accessible name of the button that sends the confirmation link again; {email} is the address it is sent to',
+                    message: `Resend the confirmation link to ${email}`,
+                  })}
+                >
+                  <Trans comment="Button next to an unconfirmed email address; sends the confirmation link to it again">
+                    Resend confirmation
+                  </Trans>
+                </EmailAction>
+              )}
+              {confirmed && !primary && (
+                <EmailAction
+                  action={`/profile/emails/${id}/promotion`}
+                  method="post"
+                  label={t({
+                    comment:
+                      'Accessible name of the button that makes an email address the one the user signs in with; {email} is that address',
+                    message: `Make ${email} your primary address`,
+                  })}
+                >
+                  <Trans comment="Button next to a confirmed email address; makes it the one the user signs in with and is written to">
+                    Make primary
+                  </Trans>
+                </EmailAction>
+              )}
+              {!primary && (
+                <EmailAction
+                  action={`/profile/emails/${id}`}
+                  method="delete"
+                  label={t({
+                    comment:
+                      "Accessible name of the button that removes an email address from the user's account; {email} is that address",
+                    message: `Remove ${email}`,
+                  })}
+                >
+                  <Trans comment="Button next to an email address that isn't the primary one; removes it from the user's account">
+                    Remove
+                  </Trans>
+                </EmailAction>
+              )}
+            </span>
+          </ListItem>
+        ))}
+      </List>
+
+      <Form
+        action="/profile/emails"
+        method="post"
+        resetOnSuccess
+        options={{ preserveScroll: true }}
+        className={`${card} flex max-w-2xl flex-col gap-4`}
+      >
+        {({ processing }) => (
+          <>
+            <TextField
+              label={t({
+                comment: 'Label of the field for an email address the user adds to their account',
+                message: 'New email address',
+              })}
+              description={t`We'll send a link to this address for you to confirm it.`}
+              name="email"
+              type="email"
+              autoComplete="email"
+              isRequired
+            />
+            <Button type="submit" isPending={processing} className="self-start">
+              <Trans comment="Button that adds the email address typed in the field to the user's account">
+                Add address
+              </Trans>
+            </Button>
+          </>
+        )}
+      </Form>
+    </Section>
+  );
+}
+
+/** One of the buttons next to an address. Each is a request of its own. */
+function EmailAction({
+  action,
+  method,
+  label,
+  children,
+}: {
+  action: string;
+  method: 'post' | 'delete';
+  /** Says which address the button acts on, which its text doesn't. */
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Form action={action} method={method} options={{ preserveScroll: true }}>
+      {({ processing }) => (
+        <Button type="submit" variant="secondary" isPending={processing} aria-label={label}>
+          {children}
+        </Button>
+      )}
+    </Form>
   );
 }

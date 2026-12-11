@@ -44,7 +44,7 @@ export function AppLayout({ title, children }: Props) {
                 <MenuItem href="/profile">
                   {t({
                     comment:
-                      'Item of the header menu leading to the page where users change their password and see the browsers they are signed in from',
+                      'Item of the header menu leading to the page where users manage their email addresses, their password and their sessions',
                     message: 'Profile',
                   })}
                 </MenuItem>

@@ -1,4 +1,5 @@
 use laravel::auth::{Auth, EmailVerification};
+use laravel::db;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
@@ -6,13 +7,13 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::sessions;
-use crate::models::User;
+use crate::models::{User, UserEmail};
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct Registration {
     #[transform(lowercase)]
-    #[validate(required, email, max_length(255), unique(User::email))]
+    #[validate(required, email, max_length(255), unique(UserEmail::email))]
     email: String,
     #[validate(required, password)]
     password: Password,
@@ -27,9 +28,13 @@ pub async fn store(
     verification: EmailVerification<User>,
     Valid(input): Valid<Registration>,
 ) -> laravel::Result<Redirect> {
-    let user = create!(User {
-        email: &input.email,
-        password: &input.password,
+    // The user's first address is created along with them: both or neither.
+    let user = db::transaction(async |_| {
+        create!(User {
+            email: &input.email,
+            password: &input.password,
+        })
+        .await
     })
     .await?;
 

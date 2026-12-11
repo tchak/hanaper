@@ -1,4 +1,3 @@
-use laravel::auth::MustVerifyEmail;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -20,14 +19,14 @@ pub struct NewMember {
 
 /// Adds the person straight away when their address is confirmed, and invites them otherwise.
 pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
-    let user = User::first_where(User::email.eq(&input.email)).await?;
+    let user = User::with_address(&input.email).await?;
 
-    if let Some(user) = &user {
+    if let Some((user, email)) = &user {
         if team.has_member(user).await? {
             invalid!(email => "This person is already a member of the team.");
         }
 
-        if user.has_verified_email() {
+        if email.is_confirmed() {
             team.add_member(user).await?;
 
             Notice::MemberAdded.flash()?;

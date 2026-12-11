@@ -1,8 +1,8 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 
-use crate::http::handlers::{organizations, registrations, sessions, teams};
-use crate::models::{Organization, OrganizationInvitation, Team, TeamInvitation};
+use crate::http::handlers::{organizations, profile, registrations, sessions, teams};
+use crate::models::{Organization, OrganizationInvitation, Team, TeamInvitation, UserEmail};
 
 /// Tells someone that an organization is waiting for them to confirm their email address.
 #[derive(Mailable)]
@@ -103,6 +103,45 @@ impl PasswordChanged {
     pub fn now() -> Self {
         Self {
             changed_at: laravel::now().format("%-d %B %Y at %H:%M UTC"),
+        }
+    }
+}
+
+/// Asks whoever reads an address added to an account to confirm that it is theirs.
+#[derive(Mailable)]
+#[mail(subject = "Confirm your email address")]
+pub struct ConfirmEmailAddress {
+    pub email: String,
+    pub url: String,
+    pub minutes: i64,
+}
+
+impl ConfirmEmailAddress {
+    pub fn new(email: &UserEmail) -> laravel::Result<Self> {
+        Ok(Self {
+            email: email.email.clone(),
+            url: laravel::url::temporary_signed_route(
+                profile::emails::verification::show,
+                UserEmail::MINUTES_TO_CONFIRM.minutes(),
+                email,
+            )?,
+            minutes: UserEmail::MINUTES_TO_CONFIRM,
+        })
+    }
+}
+
+/// Tells the address that was a user's primary one which address replaced it, in case the change
+/// isn't theirs.
+#[derive(Mailable)]
+#[mail(subject = "Your primary email address was changed")]
+pub struct PrimaryEmailChanged {
+    pub email: String,
+}
+
+impl PrimaryEmailChanged {
+    pub fn new(email: &UserEmail) -> Self {
+        Self {
+            email: email.email.clone(),
         }
     }
 }
