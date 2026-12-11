@@ -44,7 +44,7 @@ export function Invitations({ invitations, action }: Props) {
             <ListItem key={invitation.id}>
               <span className="flex flex-col gap-0.5 text-sm">
                 {email}
-                <span className="text-zinc-600 dark:text-zinc-400">
+                <span className="text-fg-muted">
                   {invitation.expired ? (
                     <Trans comment="Status of an invitation that can no longer be used; {date} is when it stopped being valid">
                       Expired on {date}

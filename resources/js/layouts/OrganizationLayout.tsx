@@ -32,9 +32,7 @@ export function OrganizationLayout({ organization, current, title, children }: P
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-semibold">{name}</h1>
-          {description && (
-            <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">{description}</p>
-          )}
+          {description && <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{description}</p>}
         </div>
         <Link href={`/organizations/${id}/edit`} variant="secondary">
           <Trans comment="Link on the page of an organisation, a team or a repository that opens the form to rename and describe it">
@@ -48,7 +46,7 @@ export function OrganizationLayout({ organization, current, title, children }: P
           comment: "Accessible name of the tabs that lead to an organisation's repositories, teams and members",
           message: 'Organisation',
         })}
-        className="flex gap-6 border-b border-zinc-200 dark:border-zinc-800"
+        className="flex gap-6 border-b border-line"
       >
         <Link href={`/organizations/${id}`} variant="tab" aria-current={currentPage('repositories')}>
           <Trans comment="Tab on an organisation's pages that leads to its repositories">Repositories</Trans>

@@ -36,7 +36,7 @@ export function PasskeySignIn() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex items-center gap-3 text-xs text-zinc-500 uppercase before:h-px before:flex-1 before:bg-zinc-200 after:h-px after:flex-1 after:bg-zinc-200 dark:text-zinc-400 dark:before:bg-zinc-800 dark:after:bg-zinc-800">
+      <p className="flex items-center gap-3 text-xs text-fg-subtle uppercase before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
         <Trans comment="Separator between the password sign-in form and the button to sign in with a passkey instead">
           or
         </Trans>
@@ -47,7 +47,7 @@ export function PasskeySignIn() {
         </Trans>
       </Button>
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-error">
           {error}
         </p>
       )}

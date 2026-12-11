@@ -14,7 +14,7 @@ export function CardLink({ href, title, children }: Props) {
   return (
     <Link href={href} variant="card">
       <span className="font-semibold">{title}</span>
-      <span className="text-sm font-normal text-zinc-600 dark:text-zinc-400">{children}</span>
+      <span className="text-sm font-normal text-fg-muted">{children}</span>
     </Link>
   );
 }

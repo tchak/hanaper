@@ -36,7 +36,7 @@ interface Props {
   };
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
+const muted = 'text-sm text-fg-muted';
 
 export default function Show({ repository, organization, applications, can }: Props) {
   const { t, i18n } = useLingui();

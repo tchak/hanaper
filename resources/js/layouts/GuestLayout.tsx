@@ -14,17 +14,15 @@ export function GuestLayout({ title, children, footer }: Props) {
     <>
       <Head title={title} />
 
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6">
         <main className="flex w-full max-w-sm flex-col gap-6">
-          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">{title}</h1>
+          <h1 className="text-2xl font-semibold text-fg">{title}</h1>
 
           <Notice />
 
-          <div className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-            {children}
-          </div>
+          <div className="flex flex-col gap-4 rounded-box border border-line bg-surface p-6">{children}</div>
 
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{footer}</p>
+          <p className="text-sm text-fg-muted">{footer}</p>
         </main>
       </div>
     </>

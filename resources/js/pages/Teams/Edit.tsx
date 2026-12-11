@@ -40,10 +40,10 @@ export default function Edit({ team, can }: Props) {
           </Trans>
         }
       >
-        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-box border border-line bg-surface p-6">
           {can.delete ? (
             <>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm text-fg-muted">
                 <Trans>This team has no members and no repositories, so it can be deleted.</Trans>
               </p>
               <ConfirmDialog
@@ -69,7 +69,7 @@ export default function Edit({ team, can }: Props) {
               </ConfirmDialog>
             </>
           ) : (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-fg-muted">
               <Trans>A team that has members or repositories can't be deleted.</Trans>
             </p>
           )}

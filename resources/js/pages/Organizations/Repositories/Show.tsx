@@ -31,7 +31,7 @@ interface Props {
   };
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
+const muted = 'text-sm text-fg-muted';
 
 export default function Show({ repository, organization, has_reviewers, can }: Props) {
   const { t, i18n } = useLingui();
@@ -137,7 +137,7 @@ export default function Show({ repository, organization, has_reviewers, can }: P
       </div>
 
       {needsReviewers && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
           <Trans>
             This repository can't be published yet: it needs a team with at least one member to review its applications.
           </Trans>

@@ -6,9 +6,108 @@
 @source not '../../storage';
 @source not '../../target';
 
+/*
+ * Components are styled with the semantic tokens below (`bg-surface`, `text-fg-muted`, `rounded-box`…), never with
+ * palette colours, so that a theme only has to redefine these variables, and dark mode is a set of overrides here
+ * rather than a `dark:` class on every element.
+ */
 @theme {
   --font-sans:
     'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
     'Noto Color Emoji';
   --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+
+  /* Backgrounds: the page, the boxes on it, and quiet fills (neutral badges, hovered items). */
+  --color-canvas: var(--color-zinc-50);
+  --color-surface: var(--color-white);
+  --color-subtle: var(--color-zinc-100);
+  --color-subtle-strong: var(--color-zinc-200);
+
+  /* Borders: between and around boxes, around controls, and around a hovered card. */
+  --color-line: var(--color-zinc-200);
+  --color-line-strong: var(--color-zinc-300);
+  --color-line-hover: var(--color-zinc-400);
+
+  /* Text. */
+  --color-fg: var(--color-zinc-900);
+  --color-fg-muted: var(--color-zinc-600);
+  --color-fg-subtle: var(--color-zinc-500);
+  --color-link: var(--color-zinc-900);
+  --color-link-hover: var(--color-black);
+  --color-focus: var(--color-zinc-900);
+
+  /* The main action, and what sits on it. */
+  --color-primary: var(--color-zinc-900);
+  --color-primary-hover: var(--color-zinc-700);
+  --color-primary-pressed: var(--color-zinc-800);
+  --color-primary-fg: var(--color-white);
+
+  /* A destructive action, and validation errors. */
+  --color-danger: var(--color-red-600);
+  --color-danger-hover: var(--color-red-500);
+  --color-danger-pressed: var(--color-red-700);
+  --color-danger-fg: var(--color-white);
+  --color-error: var(--color-red-600);
+
+  /* Tones for badges and callouts: a soft fill, the text on it, and its border. */
+  --color-info-soft: var(--color-sky-100);
+  --color-info-soft-fg: var(--color-sky-800);
+  --color-info-line: var(--color-sky-200);
+  --color-success-soft: var(--color-emerald-100);
+  --color-success-soft-fg: var(--color-emerald-800);
+  --color-success-line: var(--color-emerald-200);
+  --color-warning-soft: var(--color-amber-100);
+  --color-warning-soft-fg: var(--color-amber-800);
+  --color-warning-line: var(--color-amber-200);
+  --color-danger-soft: var(--color-red-100);
+  --color-danger-soft-fg: var(--color-red-800);
+  --color-danger-line: var(--color-red-200);
+
+  /* Corners of boxes (cards, lists, tables, dialogs), of controls (buttons, fields, menus), and of badges. */
+  --radius-box: var(--radius-lg);
+  --radius-control: var(--radius-md);
+  --radius-badge: calc(infinity * 1px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: var(--color-zinc-950);
+    --color-surface: var(--color-zinc-900);
+    --color-subtle: var(--color-zinc-800);
+    --color-subtle-strong: var(--color-zinc-700);
+
+    --color-line: var(--color-zinc-800);
+    --color-line-strong: var(--color-zinc-700);
+    --color-line-hover: var(--color-zinc-600);
+
+    --color-fg: var(--color-zinc-100);
+    --color-fg-muted: var(--color-zinc-400);
+    --color-fg-subtle: var(--color-zinc-400);
+    --color-link: var(--color-zinc-100);
+    --color-link-hover: var(--color-white);
+    --color-focus: var(--color-zinc-100);
+
+    --color-primary: var(--color-zinc-100);
+    --color-primary-hover: var(--color-white);
+    --color-primary-pressed: var(--color-zinc-200);
+    --color-primary-fg: var(--color-zinc-900);
+
+    --color-danger: var(--color-red-500);
+    --color-danger-hover: var(--color-red-400);
+    --color-danger-pressed: var(--color-red-600);
+    --color-error: var(--color-red-400);
+
+    --color-info-soft: var(--color-sky-950);
+    --color-info-soft-fg: var(--color-sky-200);
+    --color-info-line: var(--color-sky-900);
+    --color-success-soft: var(--color-emerald-950);
+    --color-success-soft-fg: var(--color-emerald-200);
+    --color-success-line: var(--color-emerald-900);
+    --color-warning-soft: var(--color-amber-950);
+    --color-warning-soft-fg: var(--color-amber-200);
+    --color-warning-line: var(--color-amber-900);
+    --color-danger-soft: var(--color-red-950);
+    --color-danger-soft-fg: var(--color-red-200);
+    --color-danger-line: var(--color-red-900);
+  }
 }

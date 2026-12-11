@@ -26,7 +26,7 @@ export function DetailsForm({ action, method, defaults, submitLabel, cancelHref,
     <Form
       action={action}
       method={method}
-      className="flex max-w-2xl flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex max-w-2xl flex-col gap-4 rounded-box border border-line bg-surface p-6"
     >
       {({ processing }) => (
         <>

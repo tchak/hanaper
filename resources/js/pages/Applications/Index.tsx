@@ -43,10 +43,10 @@ export default function Index({ applications }: Props) {
               <li key={application.id} className="flex flex-col gap-1 p-4">
                 <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`/applications/${application.id}`}>{application.repository}</Link>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">{application.organization}</span>
+                  <span className="text-sm text-fg-muted">{application.organization}</span>
                   <ApplicationStateBadge state={application.state} />
                 </span>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="text-sm text-fg-muted">
                   <Trans comment="Under an application in the user's list; {startedOn} is the day they started it">
                     Started on {startedOn}
                   </Trans>

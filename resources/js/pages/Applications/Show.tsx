@@ -33,8 +33,8 @@ interface Props {
   };
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
-const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
+const muted = 'text-sm text-fg-muted';
+const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Show({ application, repository, organization, teams, can }: Props) {
   const { t, i18n } = useLingui();

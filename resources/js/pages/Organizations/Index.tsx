@@ -37,16 +37,14 @@ export default function Index({ organizations }: Props) {
           <Trans>You are not a member of any organisation yet.</Trans>
         </EmptyList>
       ) : (
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+        <ul className="divide-y divide-line rounded-box border border-line bg-surface">
           {organizations.map((organization) => (
             <li key={organization.id} className="flex flex-col gap-1 p-4">
               <Link href={`/organizations/${organization.id}`} className="self-start">
                 {organization.name}
               </Link>
               {organization.description && (
-                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
-                  {organization.description}
-                </p>
+                <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{organization.description}</p>
               )}
             </li>
           ))}

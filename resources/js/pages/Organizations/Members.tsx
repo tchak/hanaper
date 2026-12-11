@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { AddMemberForm } from '../../components/AddMemberForm';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { type Invitation, Invitations } from '../../components/Invitations';
@@ -53,9 +54,9 @@ export default function Members({ organization, members, invitations }: Props) {
                 <span className="flex items-center gap-2 text-sm">
                   {email}
                   {isSelf && (
-                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                    <Badge>
                       <Trans comment="Badge next to the signed-in user's own entry in a list of members">You</Trans>
-                    </span>
+                    </Badge>
                   )}
                 </span>
 

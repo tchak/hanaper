@@ -19,7 +19,7 @@ export default function Create({ organization }: Props) {
     <AppLayout title={title}>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-fg-muted">
           <Trans comment="{name} is the organisation's name">
             The team will belong to {name}. You can add its members once it exists.
           </Trans>

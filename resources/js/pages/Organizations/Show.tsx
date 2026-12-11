@@ -49,9 +49,7 @@ export default function Show({ organization, repositories }: Props) {
                   <RepositoryStateBadge state={repository.state} />
                 </span>
                 {repository.description && (
-                  <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
-                    {repository.description}
-                  </p>
+                  <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{repository.description}</p>
                 )}
               </li>
             ))}

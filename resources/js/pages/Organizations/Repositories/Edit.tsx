@@ -49,7 +49,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
           />
         ) : (
           <div className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
+            <span className="font-medium text-fg">
               <Trans comment="Label next to the canonical path of a published repository, on the form that edits the repository">
                 Path
               </Trans>
@@ -60,7 +60,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
                 <Trans>Manage paths</Trans>
               </Link>
             </span>
-            <span className="text-zinc-500 dark:text-zinc-400">
+            <span className="text-fg-subtle">
               <Trans>
                 The path of a repository that has been published can't be edited. Add another path and make it the
                 canonical one instead.
@@ -77,10 +77,10 @@ export default function Edit({ repository, path: currentPath, has_applications, 
           </Trans>
         }
       >
-        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-box border border-line bg-surface p-6">
           {can.delete ? (
             <>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm text-fg-muted">
                 <Trans>Deleting a repository removes it for every team it is assigned to.</Trans>
               </p>
               <ConfirmDialog
@@ -104,7 +104,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
               </ConfirmDialog>
             </>
           ) : (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-fg-muted">
               {has_applications ? (
                 <Trans>A repository that has applications can't be deleted.</Trans>
               ) : (

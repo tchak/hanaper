@@ -16,13 +16,13 @@ export default function Create() {
     <AppLayout title={title}>
       <h1 className="text-2xl font-semibold">{title}</h1>
 
-      <div className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-col gap-4 rounded-box border border-line bg-surface p-6">
         <p className="text-sm">
           <Trans comment="{email} is the address the user signed up with">
             We've sent a confirmation link to <strong>{email}</strong>. Open it to start using your account.
           </Trans>
         </p>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-fg-muted">
           <Trans>The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one.</Trans>
         </p>
 

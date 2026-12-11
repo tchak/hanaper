@@ -28,7 +28,7 @@ export function AddPasskeyForm() {
 
   if (!isSupported) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-fg-muted">
         <Trans>This browser can't create passkeys.</Trans>
       </p>
     );
@@ -57,7 +57,7 @@ export function AddPasskeyForm() {
       onFinish={() => setPassword('')}
       options={{ preserveScroll: true }}
       onSuccess={() => register(name.trim())}
-      className="flex max-w-2xl flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex max-w-2xl flex-col gap-4 rounded-box border border-line bg-surface p-6"
     >
       {({ processing }) => (
         <>
@@ -87,7 +87,7 @@ export function AddPasskeyForm() {
             isRequired
           />
           {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-error">
               {error}
             </p>
           )}

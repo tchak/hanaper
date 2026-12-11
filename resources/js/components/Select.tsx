@@ -23,20 +23,20 @@ export interface SelectProps extends Omit<AriaSelectProps<SelectOption>, 'classN
 export function Select({ label, options, ...props }: SelectProps) {
   return (
     <AriaSelect validationBehavior="aria" {...props} className="group flex flex-col gap-1.5">
-      <Label className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{label}</Label>
-      <Button className="flex items-center justify-between gap-4 rounded-md border border-zinc-300 bg-white px-3 py-2 text-left text-sm text-zinc-900 outline-offset-0 outline-zinc-900 group-data-invalid:border-red-600 data-focus-visible:outline-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:outline-zinc-100 dark:group-data-invalid:border-red-400">
-        <SelectValue className="data-placeholder:text-zinc-500 dark:data-placeholder:text-zinc-400" />
+      <Label className="text-sm font-medium text-fg">{label}</Label>
+      <Button className="flex items-center justify-between gap-4 rounded-control border border-line-strong bg-surface px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
+        <SelectValue className="data-placeholder:text-fg-subtle" />
         <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
           <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </Button>
-      <FieldError className="text-sm text-red-600 dark:text-red-400" />
-      <Popover className="min-w-(--trigger-width) rounded-md border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+      <FieldError className="text-sm text-error" />
+      <Popover className="min-w-(--trigger-width) rounded-control border border-line bg-surface p-1 shadow-lg">
         <ListBox items={options} className="max-h-60 overflow-auto outline-none">
           {(option) => (
             <ListBoxItem
               id={option.id}
-              className="cursor-default rounded px-3 py-1.5 text-sm text-zinc-900 outline-none data-focused:bg-zinc-100 data-selected:font-medium dark:text-zinc-100 dark:data-focused:bg-zinc-800"
+              className="cursor-default rounded px-3 py-1.5 text-sm text-fg outline-none data-focused:bg-subtle data-selected:font-medium"
             >
               {option.name}
             </ListBoxItem>

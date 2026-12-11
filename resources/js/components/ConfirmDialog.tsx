@@ -33,12 +33,12 @@ export function ConfirmDialog({
     <DialogTrigger>
       {trigger}
       <ModalOverlay className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
-        <Modal className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+        <Modal className="w-full max-w-md rounded-box border border-line bg-surface p-6 text-fg shadow-xl">
           <Dialog role="alertdialog" className="flex flex-col gap-4 outline-none">
             <Heading slot="title" className="text-lg font-semibold">
               {title}
             </Heading>
-            <div className="text-sm text-zinc-600 dark:text-zinc-400">{children}</div>
+            <div className="text-sm text-fg-muted">{children}</div>
             <Form action={action} method={method} className="flex flex-col gap-4">
               {({ processing }) => (
                 <>

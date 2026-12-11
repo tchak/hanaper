@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { AddPasskeyForm } from '../../components/AddPasskeyForm';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { List, ListItem } from '../../components/List';
@@ -53,8 +54,8 @@ interface Props {
   sessions: Session[];
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
-const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
+const muted = 'text-sm text-fg-muted';
+const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Show({ emails, passkeys, sessions }: Props) {
   const { t, i18n } = useLingui();
@@ -228,11 +229,11 @@ export default function Show({ emails, passkeys, sessions }: Props) {
                       <span className="flex flex-wrap items-center gap-2 font-medium">
                         {name}
                         {session.current && (
-                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-normal text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                          <Badge>
                             <Trans comment="Badge next to the session the user is reading the page from, in the list of their active sessions">
                               This session
                             </Trans>
-                          </span>
+                          </Badge>
                         )}
                       </span>
                       <span className={muted}>
@@ -281,7 +282,7 @@ export default function Show({ emails, passkeys, sessions }: Props) {
 /** A screen for a computer, a handset for a phone or a tablet. */
 function DeviceIcon({ mobile }: { mobile: boolean }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-subtle text-fg-muted">
       <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-[1.5]">
         {mobile ? (
           <path
@@ -298,8 +299,6 @@ function DeviceIcon({ mobile }: { mobile: boolean }) {
     </span>
   );
 }
-
-const badge = 'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap';
 
 function EmailAddresses({ emails }: { emails: Email[] }) {
   const { t } = useLingui();
@@ -319,24 +318,24 @@ function EmailAddresses({ emails }: { emails: Email[] }) {
             <span className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium break-all">{email}</span>
               {primary && (
-                <span className={`${badge} bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300`}>
+                <Badge>
                   <Trans comment="Badge next to the email address a user signs in with and is written to, in the list of their addresses">
                     Primary
                   </Trans>
-                </span>
+                </Badge>
               )}
               {confirmed ? (
-                <span className={`${badge} bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200`}>
+                <Badge tone="success">
                   <Trans comment="Badge next to an email address whose owner has opened the confirmation link sent to it">
                     Confirmed
                   </Trans>
-                </span>
+                </Badge>
               ) : (
-                <span className={`${badge} bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200`}>
+                <Badge tone="warning">
                   <Trans comment="Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet">
                     Unconfirmed
                   </Trans>
-                </span>
+                </Badge>
               )}
             </span>
 

@@ -22,7 +22,7 @@ export default function Create() {
         </Trans>
       }
     >
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-fg-muted">
         <Trans>Enter the email address you sign in with, and we'll send you a link to choose a new password.</Trans>
       </p>
 

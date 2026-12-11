@@ -41,16 +41,14 @@ export default function Index({ repositories }: Props) {
             <li key={repository.id} className="flex flex-col gap-1 p-4">
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">{repository.organization}</span>
+                <span className="text-sm text-fg-muted">{repository.organization}</span>
                 <RepositoryStateBadge state={repository.state} />
                 <span className="ml-auto">
                   <ApplicationsCount count={repository.applications_count} />
                 </span>
               </span>
               {repository.description && (
-                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
-                  {repository.description}
-                </p>
+                <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{repository.description}</p>
               )}
             </li>
           ))}

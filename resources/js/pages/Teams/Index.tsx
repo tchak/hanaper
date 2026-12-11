@@ -33,12 +33,10 @@ export default function Index({ teams }: Props) {
             <li key={team.id} className="flex flex-col gap-1 p-4">
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Link href={`/teams/${team.id}`}>{team.name}</Link>
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">{team.organization}</span>
+                <span className="text-sm text-fg-muted">{team.organization}</span>
               </span>
               {team.description && (
-                <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">
-                  {team.description}
-                </p>
+                <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{team.description}</p>
               )}
             </li>
           ))}

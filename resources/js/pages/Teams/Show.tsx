@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Trans } from '@lingui/react/macro';
 
 import { AddMemberForm } from '../../components/AddMemberForm';
+import { Badge } from '../../components/Badge';
 import { type Invitation, Invitations } from '../../components/Invitations';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
@@ -34,7 +35,7 @@ interface Props {
   can: { update: boolean };
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
+const muted = 'text-sm text-fg-muted';
 
 export default function Show({ team, organization, members, invitations, must_keep_a_member, can }: Props) {
   const { auth } = usePage<SharedProps>().props;
@@ -83,9 +84,9 @@ export default function Show({ team, organization, members, invitations, must_ke
                   <span className="flex items-center gap-2 text-sm">
                     {email}
                     {member.user_id === auth.user?.id && (
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                      <Badge>
                         <Trans comment="Badge next to the signed-in user's own entry in a list of members">You</Trans>
-                      </span>
+                      </Badge>
                     )}
                   </span>
 

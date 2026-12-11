@@ -3,7 +3,7 @@ import { Plural } from '@lingui/react/macro';
 /** How many applications a repository holds for its reviewer, shown next to its name in a list of repositories. */
 export function ApplicationsCount({ count }: { count: number }) {
   return (
-    <span className="text-sm text-zinc-600 dark:text-zinc-400">
+    <span className="text-sm text-fg-muted">
       <Plural
         value={count}
         _0="No applications"

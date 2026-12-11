@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
@@ -29,16 +30,8 @@ interface Props {
   released: string[];
 }
 
-const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
-const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
-
-function Badge({ children }: { children: ReactNode }) {
-  return (
-    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-      {children}
-    </span>
-  );
-}
+const muted = 'text-sm text-fg-muted';
+const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Paths({ repository, organization, path, alternatives, released }: Props) {
   const { t } = useLingui();

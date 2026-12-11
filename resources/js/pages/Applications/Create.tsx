@@ -22,9 +22,7 @@ export default function Create({ path, accepts_applications, repository }: Props
     <AppLayout title={name}>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">{name}</h1>
-        {description && (
-          <p className="text-sm max-w-prose whitespace-pre-line text-zinc-600 dark:text-zinc-400">{description}</p>
-        )}
+        {description && <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{description}</p>}
       </div>
 
       {accepts_applications ? (
@@ -38,7 +36,7 @@ export default function Create({ path, accepts_applications, repository }: Props
           )}
         </Form>
       ) : (
-        <p className="rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <p className="rounded-box border border-line bg-surface p-6 text-sm text-fg-muted">
           <Trans>This repository is closed and no longer accepts applications.</Trans>
         </p>
       )}

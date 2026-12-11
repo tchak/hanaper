@@ -20,8 +20,8 @@ export function AppLayout({ title, children }: Props) {
     <>
       <Head title={title} />
 
-      <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="min-h-screen bg-canvas text-fg">
+        <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 lg:px-8">
             <Menu
               label={t({
