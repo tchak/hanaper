@@ -12,17 +12,17 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     let other = UserSession::query()
         .filter(UserSession::of(&user))
-        .get()
+        .pluck(UserSession::id)
         .await?
         .into_iter()
-        .find(|other| other.key() == key)
+        .find(|id| UserSession::key_of(id) == key)
         .ok_or_else(|| laravel::abort_with(404, "This session has already ended."))?;
 
-    if other.id == session.id() {
+    if other == session.id() {
         return Err(laravel::abort_with(409, "Sign out to end the session you are using."));
     }
 
-    other.delete().await?;
+    UserSession::query().filter(UserSession::id.eq(other)).delete().await?;
 
     Notice::SessionEnded.flash()?;
 

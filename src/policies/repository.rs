@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 
 use crate::models::{Repository, User};
+use crate::policies::manages;
 
 pub struct RepositoryPolicy;
 
@@ -12,7 +13,7 @@ impl RepositoryPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(if repository.is_managed_by(user).await? {
+        Ok(if manages(user.id, repository.organization_id).await? {
             Access::deny("Only members of the teams assigned to this repository can review its applications.")
         } else {
             Access::deny_as_not_found()
@@ -21,7 +22,7 @@ impl RepositoryPolicy {
 
     /// Only the organization's members manage a repository: its details, its state and its teams.
     pub async fn update(user: &User, repository: &Repository) -> laravel::Result<Access> {
-        Ok(if repository.is_managed_by(user).await? {
+        Ok(if manages(user.id, repository.organization_id).await? {
             Access::allow()
         } else {
             Access::deny_as_not_found()

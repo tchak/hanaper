@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, create, model, update};
 use laravel::prelude::*;
 use laravel::str::{Str, Uuid};
@@ -44,6 +44,8 @@ pub struct RepositoryPath {
 impl RepositoryPath {
     pub const MAX_LENGTH: usize = 100;
 
+    const SUGGESTION_BATCH: usize = 20;
+
     /// Lowercase letters and digits, in words separated by single hyphens.
     pub fn is_slug(value: &str) -> bool {
         value.len() <= Self::MAX_LENGTH
@@ -72,9 +74,7 @@ impl RepositoryPath {
 
         Ok(match path {
             None => Self::is_slug(slug),
-            Some(path) => {
-                path.can_be_taken_by(organization_id) || holder.is_some_and(|holder| path.is_draft_of(holder))
-            }
+            Some(path) => path.is_released_by(organization_id) || holder.is_some_and(|holder| path.is_draft_of(holder)),
         })
     }
 
@@ -87,24 +87,28 @@ impl RepositoryPath {
         let base = base.trim_matches('-');
         let base = if Self::is_slug(base) { base } else { "repository" };
 
-        let taken: HashSet<String> = RepositoryPath::query()
-            .filter(RepositoryPath::slug.starts_with(base))
-            .get()
-            .await?
-            .into_iter()
-            .filter(|path| !path.can_be_taken_by(organization_id))
-            .map(|path| path.slug)
-            .collect();
+        let mut candidates = (1..).map(|number| match number {
+            1 => base.to_owned(),
+            _ => format!("{base}-{number}"),
+        });
 
-        let suggestion = (1..)
-            .map(|number| match number {
-                1 => base.to_owned(),
-                _ => format!("{base}-{number}"),
-            })
-            .find(|candidate| !taken.contains(candidate))
-            .expect("there are more numbers than paths");
+        // Looked up by name, a few at a time: every slug that starts like the base would be a
+        // large share of the table for a short one.
+        loop {
+            let batch: Vec<String> = candidates.by_ref().take(Self::SUGGESTION_BATCH).collect();
 
-        Ok(suggestion)
+            let taken: HashSet<String> = RepositoryPath::query()
+                .filter(RepositoryPath::slug.is_in(batch.iter().cloned()))
+                .filter(!Self::can_be_taken_by(organization_id))
+                .pluck(RepositoryPath::slug)
+                .await?
+                .into_iter()
+                .collect();
+
+            if let Some(suggestion) = batch.into_iter().find(|candidate| !taken.contains(candidate)) {
+                return Ok(suggestion);
+            }
+        }
     }
 
     /// Gives the slug to the repository, in the given state. A path its organization released is
@@ -145,8 +149,13 @@ impl RepositoryPath {
         self.state == RepositoryPathState::Active
     }
 
-    fn can_be_taken_by(&self, organization_id: Uuid) -> bool {
+    fn is_released_by(&self, organization_id: Uuid) -> bool {
         self.state == RepositoryPathState::Released && self.organization_id == organization_id
+    }
+
+    /// The paths a repository of the organization can take: those the organization released.
+    fn can_be_taken_by(organization_id: Uuid) -> Condition {
+        RepositoryPath::state.eq(RepositoryPathState::Released) & RepositoryPath::organization_id.eq(organization_id)
     }
 
     fn is_draft_of(&self, repository: &Repository) -> bool {

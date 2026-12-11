@@ -72,26 +72,12 @@ impl Team {
     /// Whether the team has to keep a member, because one of its repositories is no longer a
     /// draft and has no other team with members to review its applications.
     pub async fn is_relied_on(&self) -> laravel::Result<bool> {
-        for repository in self.repositories().query().get().await? {
-            if !repository.can_do_without(self).await? {
-                return Ok(true);
-            }
-        }
-
-        Ok(false)
+        Repository::relying_on(self).exists().await
     }
 
     /// A team can be deleted while nobody belongs to it and no repository is assigned to it.
     pub async fn can_be_deleted(&self) -> laravel::Result<bool> {
         Ok(!self.memberships().exists().await? && !self.repositories().query().exists().await?)
-    }
-
-    /// Whether the user belongs to the organization the team is part of, which is what lets them manage it.
-    pub async fn is_managed_by(&self, user: &User) -> laravel::Result<bool> {
-        Organization::with_member(user)
-            .filter(Organization::id.eq(self.organization_id))
-            .exists()
-            .await
     }
 
     /// Makes the user a member, tells them by email, and drops the invitation that led here, if any.

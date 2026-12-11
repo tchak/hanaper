@@ -5,7 +5,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Organization, Repository, Team, User};
+use crate::models::{Application, Organization, Repository, Team, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
@@ -30,22 +30,37 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .get()
         .await?;
 
-    let mut teams = Vec::with_capacity(assigned.len());
+    let with_applications: Vec<Option<Uuid>> = repository
+        .applications()
+        .filter(Application::team_id.is_not_null())
+        .distinct()
+        .pluck(Application::team_id)
+        .await?;
 
-    for team in &assigned {
-        let has_applications = repository.has_applications_for(team).await?;
+    // What `Repository::can_do_without` asks, answered from the teams already loaded.
+    let has_other_reviewers = |team: &Team| {
+        assigned
+            .iter()
+            .any(|other| other.id != team.id && other.memberships.count() > 0)
+    };
 
-        teams.push(json!({
-            "id": team.id,
-            "name": team.name,
-            "description": team.description,
-            "members_count": team.memberships.count(),
-            "has_applications": has_applications,
-            // A team keeps its applications, and a repository that is no longer a draft keeps a
-            // team with members.
-            "can_remove": !has_applications && repository.can_do_without(team).await?,
-        }));
-    }
+    let teams: Vec<_> = assigned
+        .iter()
+        .map(|team| {
+            let has_applications = with_applications.contains(&Some(team.id));
+
+            json!({
+                "id": team.id,
+                "name": team.name,
+                "description": team.description,
+                "members_count": team.memberships.count(),
+                "has_applications": has_applications,
+                // A team keeps its applications, and a repository that is no longer a draft keeps a
+                // team with members.
+                "can_remove": !has_applications && (!repository.needs_reviewers() || has_other_reviewers(team)),
+            })
+        })
+        .collect();
 
     let available_teams: Vec<_> = organization
         .teams()

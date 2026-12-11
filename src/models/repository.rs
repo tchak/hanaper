@@ -108,6 +108,14 @@ impl Repository {
             .await
     }
 
+    /// The team's repositories that can't do without it: see `can_do_without`.
+    pub fn relying_on(team: &Team) -> db::Builder<Repository> {
+        Repository::query()
+            .has_where(Repository::teams, Team::id.eq(team.id))
+            .filter(Repository::state.ne(RepositoryState::Draft))
+            .doesnt_have_where(Repository::teams, Team::id.ne(team.id) & Team::memberships.exists())
+    }
+
     /// A draft takes applications like a published repository does; a closed one takes none.
     pub fn accepts_applications(&self) -> bool {
         self.state != RepositoryState::Closed
@@ -370,14 +378,6 @@ impl Repository {
         create!(RepositoryRevision { repository: self }).await?;
 
         Ok(())
-    }
-
-    /// Whether the user belongs to the organization the repository is part of, which is what lets them manage it.
-    pub async fn is_managed_by(&self, user: &User) -> laravel::Result<bool> {
-        Organization::with_member(user)
-            .filter(Organization::id.eq(self.organization_id))
-            .exists()
-            .await
     }
 }
 

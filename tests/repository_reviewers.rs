@@ -205,6 +205,15 @@ async fn the_last_member_of_a_team_a_repository_relies_on_stays(app: Application
 
     app.assert_model_exists(&last).await;
 
+    // A team nobody belongs to takes nothing over.
+    repository.teams().attach(&team_of(&organization, 0).await?).await?;
+
+    app.get(format!("/teams/{}", reviewers.id))
+        .acting_as(&manager)
+        .await
+        .assert_inertia()
+        .equals("must_keep_a_member", true);
+
     // Another team with members takes over the reviews.
     let others = team_of(&organization, 1).await?;
     repository.teams().attach(&others).await?;
@@ -228,6 +237,28 @@ async fn the_last_member_of_a_team_a_repository_relies_on_stays(app: Application
         .acting_as(&manager)
         .await
         .assert_conflict();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_relies_on_no_team(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let reviewers = team_of(&organization, 1).await?;
+    repository.teams().attach(&reviewers).await?;
+
+    app.get(format!("/teams/{}", reviewers.id))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("must_keep_a_member", false);
+
+    app.delete(membership(&only_membership(&reviewers).await?))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
     Ok(())
 }

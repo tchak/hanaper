@@ -204,6 +204,50 @@ async fn a_path_is_suggested_from_the_name(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
+async fn a_suggestion_is_the_first_path_the_organization_can_take(app: Application) -> laravel::Result<()> {
+    let Fixture { manager, organization } = fixture().await?;
+    let suggestion = format!("/organizations/{}/path-suggestion?name=Grant", organization.id);
+
+    // However many numbers are taken, by repositories of any organization.
+    for number in 1..=25 {
+        let slug = match number {
+            1 => "grant".to_owned(),
+            _ => format!("grant-{number}"),
+        };
+
+        Repository::factory().create().await?.change_draft_path(&slug).await?;
+    }
+
+    app.get(&suggestion)
+        .acting_as(&manager)
+        .await
+        .assert_json(json!({ "slug": "grant-26" }));
+
+    // A path the organization released is one it can take back.
+    let published = create!(Repository::factory().published() { organization: &organization }).await?;
+    let alternative = published.add_path("grant-26").await?;
+    published.release(&alternative).await?;
+
+    app.get(&suggestion)
+        .acting_as(&manager)
+        .await
+        .assert_json(json!({ "slug": "grant-26" }));
+
+    // One another organization released isn't.
+    let elsewhere = Repository::factory().published().create().await?;
+    let alternative = elsewhere.add_path("grant-27").await?;
+    published.add_path("grant-26").await?;
+    elsewhere.release(&alternative).await?;
+
+    app.get(&suggestion)
+        .acting_as(&manager)
+        .await
+        .assert_json(json!({ "slug": "grant-28" }));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_path_of_a_draft_is_changed_with_its_details(app: Application) -> laravel::Result<()> {
     let Fixture { manager, organization } = fixture().await?;
     let repository = create!(Repository::factory() { organization: &organization, name: "Grant" }).await?;

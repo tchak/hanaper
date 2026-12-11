@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 
 use crate::models::{Organization, User};
+use crate::policies::manages;
 
 pub struct OrganizationPolicy;
 
@@ -17,7 +18,7 @@ impl OrganizationPolicy {
 
 impl OrganizationPolicy {
     async fn members_only(user: &User, organization: &Organization) -> laravel::Result<Access> {
-        Ok(if organization.has_member(user).await? {
+        Ok(if manages(user.id, organization.id).await? {
             Access::allow()
         } else {
             Access::deny_as_not_found()
