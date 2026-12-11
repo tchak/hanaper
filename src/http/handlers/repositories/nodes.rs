@@ -1,0 +1,217 @@
+pub mod position;
+
+use laravel::prelude::*;
+use laravel::validation::{InvalidInput, invalid};
+use serde::{Deserialize, Serialize};
+
+use crate::http::Notice;
+use crate::http::handlers::repositories::schema;
+use crate::models::schema::{
+    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId, Position,
+    SchemaError,
+};
+use crate::models::{Repository, User};
+use crate::policies::RepositoryPolicy;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeType {
+    Section,
+    Repetition,
+    Notice,
+    Text,
+    Integer,
+    Float,
+    Boolean,
+    Choice,
+}
+
+/// A node as its form sends it: what every node has, and what its type takes of the rest.
+#[laravel::input]
+#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+pub struct NodeInput {
+    /// Where a new node goes.
+    parent: Option<NodeId>,
+    after: Option<NodeId>,
+    #[validate(required, max_length(200))]
+    label: String,
+    #[validate(max_length(2000))]
+    description: Option<String>,
+    kind: NodeType,
+    required: Option<bool>,
+    #[validate(min_value(1))]
+    max_length: Option<u32>,
+    min: Option<f64>,
+    max: Option<f64>,
+    level: Option<NoticeLevel>,
+    options: Option<Vec<OptionInput>>,
+}
+
+#[laravel::input]
+pub struct OptionInput {
+    /// Left out for a new option.
+    id: Option<OptionId>,
+    #[validate(required, max_length(200))]
+    label: String,
+    #[validate(max_length(200))]
+    value: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct NodeParams {
+    node: NodeId,
+}
+
+#[laravel::query]
+pub struct Removal {
+    /// What becomes of the nodes the removed one holds.
+    children: Option<Children>,
+}
+
+pub async fn store(repository: Repository, Valid(input): Valid<NodeInput>) -> laravel::Result<Redirect> {
+    let (attributes, position) = input.into_node()?;
+
+    repository
+        .edit_schema(|schema, _| schema.add_node(attributes, position))
+        .await
+        .map_err(for_the_form)?;
+
+    Notice::NodeAdded.flash()?;
+
+    Ok(redirect!(schema::show, &repository))
+}
+
+pub async fn update(
+    repository: Repository,
+    Params(params): Params<NodeParams>,
+    Valid(input): Valid<NodeInput>,
+) -> laravel::Result<Redirect> {
+    let (attributes, _) = input.into_node()?;
+
+    repository
+        .edit_schema(|schema, published| schema.update_node(&params.node, attributes, published))
+        .await
+        .map_err(for_the_form)?;
+
+    Notice::NodeUpdated.flash()?;
+
+    Ok(redirect!(schema::show, &repository))
+}
+
+pub async fn destroy(
+    user: Authenticated<User>,
+    repository: Repository,
+    Params(params): Params<NodeParams>,
+    Query(removal): Query<Removal>,
+) -> laravel::Result<Redirect> {
+    user.authorize(RepositoryPolicy::update, &repository).await?;
+
+    let children = removal.children.unwrap_or_default();
+
+    repository
+        .edit_schema(|schema, _| schema.remove_node(&params.node, children))
+        .await?;
+
+    Notice::NodeRemoved.flash()?;
+
+    Ok(redirect!(schema::show, &repository))
+}
+
+impl NodeInput {
+    fn into_node(self) -> laravel::Result<(NodeAttributes, Position)> {
+        let required = self.required.unwrap_or(false);
+
+        let kind = match self.kind {
+            NodeType::Section => NodeKind::Section,
+            NodeType::Repetition => NodeKind::Repetition,
+            NodeType::Notice => NodeKind::Notice {
+                level: self.level.unwrap_or_default(),
+            },
+            NodeType::Text => NodeKind::Text {
+                required,
+                max_length: self.max_length,
+            },
+            NodeType::Integer => NodeKind::Integer {
+                required,
+                min: whole("min", self.min)?,
+                max: whole("max", self.max)?,
+            },
+            NodeType::Float => NodeKind::Float {
+                required,
+                min: self.min,
+                max: self.max,
+            },
+            NodeType::Boolean => NodeKind::Boolean { required },
+            NodeType::Choice => NodeKind::Choice {
+                required,
+                options: ChoiceOptions::Inline {
+                    items: self
+                        .options
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(OptionInput::into_option)
+                        .collect(),
+                },
+            },
+        };
+
+        let attributes = NodeAttributes {
+            label: self.label,
+            description: self.description,
+            audience: Audience::Everyone,
+            kind,
+        };
+        let position = Position {
+            parent: self.parent,
+            after: self.after,
+        };
+
+        Ok((attributes, position))
+    }
+}
+
+impl OptionInput {
+    fn into_option(self) -> ChoiceOption {
+        ChoiceOption {
+            id: self.id.unwrap_or_default(),
+            label: self.label,
+            value: self.value,
+        }
+    }
+}
+
+/// The bound of an integer, which the form sends as any number.
+fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
+    let Some(bound) = bound else {
+        return Ok(None);
+    };
+
+    if bound.fract() != 0.0 || bound.abs() > NodeKind::MAX_SAFE_INTEGER as f64 {
+        invalid!(field.to_owned() => "This has to be a whole number, of 15 digits at most.");
+    }
+
+    Ok(Some(bound as i64))
+}
+
+/// What the schema refuses of a node's attributes goes back to the form, under the field to
+/// correct. Anything else it refuses is left as it is.
+fn for_the_form(error: laravel::Error) -> laravel::Error {
+    let field = match error.downcast_ref::<SchemaError>() {
+        Some(SchemaError::BlankLabel) => "label",
+        Some(SchemaError::ZeroMaxLength) => "max_length",
+        Some(SchemaError::MinAboveMax | SchemaError::BoundOutOfRange) => "min",
+        Some(
+            SchemaError::BlankOptionLabel
+            | SchemaError::DuplicateOptionLabel(_)
+            | SchemaError::BlankOptionValue
+            | SchemaError::DuplicateOptionValue(_)
+            | SchemaError::TooManyOptions,
+        ) => "options",
+        _ => return error,
+    };
+
+    let mut errors = InvalidInput::new();
+    errors.add(field, error.to_string());
+
+    errors.into()
+}

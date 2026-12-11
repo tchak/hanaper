@@ -1,4 +1,6 @@
+pub mod nodes;
 pub mod paths;
+pub mod schema;
 pub mod teams;
 
 use laravel::inertia::{self, Page, props};

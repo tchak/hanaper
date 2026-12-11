@@ -5,6 +5,7 @@ use std::mem;
 use laravel::db;
 use laravel::errors::Status;
 use laravel::str::Uuid;
+use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
@@ -86,9 +87,10 @@ pub enum NodeKind {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum NoticeLevel {
+    #[default]
     Info,
     Warning,
 }
@@ -115,12 +117,12 @@ pub struct ChoiceOption {
 
 /// Names a node within its repository: the same node keeps its id from revision to revision and
 /// in a duplicate of the repository.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
 #[serde(transparent)]
 pub struct NodeId(String);
 
 /// Names an option of a choice, the way a `NodeId` names a node.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
 #[serde(transparent)]
 pub struct OptionId(String);
 
@@ -133,7 +135,7 @@ pub struct Position {
 }
 
 /// What becomes of the nodes a section or a repetition holds when it is removed or retyped.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Children {
     /// The node has to be empty.
@@ -511,7 +513,7 @@ impl NodeAttributes {
 
 impl NodeKind {
     /// The largest integer a browser's numbers hold exactly, which the bounds go through.
-    const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+    pub const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
     fn trim(&mut self) {
         let NodeKind::Choice {

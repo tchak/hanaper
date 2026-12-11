@@ -1,0 +1,29 @@
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::models::{Organization, Repository, Schema, User};
+use crate::policies::RepositoryPolicy;
+
+/// Where the organization's members edit the form the repository asks for: the schema of its
+/// draft revision, with the nodes for the reviewers, which its managers get to see.
+pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
+    user.authorize(RepositoryPolicy::update, &repository).await?;
+
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    Ok(inertia::render(
+        "Repositories/Schema",
+        props! {
+            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            nodes => draft.schema.nodes(),
+            limits => json!({
+                "section_depth": Schema::MAX_SECTION_DEPTH,
+                "repeated_section_depth": Schema::MAX_REPEATED_SECTION_DEPTH,
+                "inline_options": Schema::MAX_INLINE_OPTIONS,
+            }),
+        },
+    ))
+}

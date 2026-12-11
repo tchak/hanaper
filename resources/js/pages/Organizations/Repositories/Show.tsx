@@ -156,6 +156,16 @@ export default function Show({ repository, organization, has_reviewers, can }: P
           <Trans>Rename the repository, change its description or delete it.</Trans>
         </CardLink>
         <CardLink
+          href={`/repositories/${id}/schema`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built">
+              Form
+            </Trans>
+          }
+        >
+          <Trans>Build the form applicants fill in.</Trans>
+        </CardLink>
+        <CardLink
           href={`/repositories/${id}/teams`}
           title={
             <Trans comment="Title of a card on the page where a repository is managed; leads to the teams assigned to the repository">

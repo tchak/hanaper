@@ -1,0 +1,387 @@
+use app::http::handlers::repositories::schema;
+use app::models::schema::{ChoiceOptions, Node, NodeId, NodeKind};
+use app::models::{Organization, Repository, User};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Fixture {
+    manager: User,
+    repository: Repository,
+}
+
+/// A draft repository of an organization that `manager` belongs to.
+async fn fixture() -> laravel::Result<Fixture> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+
+    Ok(Fixture { manager, repository })
+}
+
+fn nodes(repository: &Repository) -> String {
+    format!("/repositories/{}/nodes", repository.id)
+}
+
+fn node(repository: &Repository, id: &NodeId) -> String {
+    format!("{}/{id}", nodes(repository))
+}
+
+fn position(repository: &Repository, id: &NodeId) -> String {
+    format!("{}/position", node(repository, id))
+}
+
+async fn schema_of(repository: &Repository) -> laravel::Result<Vec<Node>> {
+    Ok(repository
+        .draft_revision()
+        .first_or_fail()
+        .await?
+        .schema
+        .nodes()
+        .to_vec())
+}
+
+/// The labels of the nodes in order, each followed by what it holds: `Identity[Name Age] Notes`.
+fn outline(nodes: &[Node]) -> String {
+    let labels: Vec<String> = nodes
+        .iter()
+        .map(|node| match node.children.is_empty() {
+            true => node.attributes.label.clone(),
+            false => format!("{}[{}]", node.attributes.label, outline(&node.children)),
+        })
+        .collect();
+
+    labels.join(" ")
+}
+
+/// Adds a node through the application and gives its id: the node of that label.
+async fn add(app: &Application, fixture: &Fixture, node: serde_json::Value) -> laravel::Result<NodeId> {
+    let label = node["label"].as_str().expect("the node has a label").to_owned();
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(node)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    fn find(nodes: &[Node], label: &str) -> Option<NodeId> {
+        nodes.iter().find_map(|node| match node.attributes.label == label {
+            true => Some(node.id.clone()),
+            false => find(&node.children, label),
+        })
+    }
+
+    Ok(find(&schema_of(&fixture.repository).await?, &label).expect("the node was added"))
+}
+
+#[laravel::test]
+async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let identity = add(&app, &fixture, json!({ "kind": "section", "label": "Identity" })).await?;
+    add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Name", "required": true, "parent": identity }),
+    )
+    .await?;
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Schema")
+        .equals("repository.id", fixture.repository.id)
+        .has_count("nodes", 1)
+        .equals("nodes.0.type", "section")
+        .equals("nodes.0.label", "Identity")
+        .equals("nodes.0.children.0.type", "text")
+        .equals("nodes.0.children.0.required", true)
+        .equals("limits.section_depth", 3);
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "boolean", "label": "Consent" }))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Schema")
+        .has_count("nodes", 2)
+        .equals("nodes.0.label", "Consent")
+        .flash("notice", "node_added");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_schema_is_for_the_managers_of_the_repository(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let stranger = User::factory().create().await?;
+    let name = add(&app, &fixture, json!({ "kind": "text", "label": "Name" })).await?;
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.post(nodes(&fixture.repository))
+        .acting_as(&stranger)
+        .json(json!({ "kind": "text", "label": "Age" }))
+        .await
+        .assert_not_found();
+    app.put(node(&fixture.repository, &name))
+        .acting_as(&stranger)
+        .json(json!({ "kind": "text", "label": "Alias" }))
+        .await
+        .assert_not_found();
+    app.put(position(&fixture.repository, &name))
+        .acting_as(&stranger)
+        .json(json!({}))
+        .await
+        .assert_not_found();
+    app.delete(node(&fixture.repository, &name))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Name");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_is_added_where_it_is_asked_for(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    let identity = add(&app, &fixture, json!({ "kind": "section", "label": "Identity" })).await?;
+    let name = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Name", "parent": identity }),
+    )
+    .await?;
+    add(
+        &app,
+        &fixture,
+        json!({ "kind": "integer", "label": "Age", "min": 0, "max": 150, "parent": identity, "after": name }),
+    )
+    .await?;
+    add(
+        &app,
+        &fixture,
+        json!({ "kind": "notice", "label": "Welcome", "level": "warning" }),
+    )
+    .await?;
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert_eq!(outline(&schema), "Welcome Identity[Name Age]");
+    assert_eq!(
+        schema[1].children[1].attributes.kind,
+        NodeKind::Integer {
+            required: false,
+            min: Some(0),
+            max: Some(150),
+        }
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let invalid = [
+        (json!({ "kind": "text", "label": " " }), "label"),
+        (json!({ "kind": "sheet", "label": "Name" }), "kind"),
+        (
+            json!({ "kind": "text", "label": "Name", "max_length": 0 }),
+            "max_length",
+        ),
+        (json!({ "kind": "integer", "label": "Age", "min": 1.5 }), "min"),
+        (json!({ "kind": "integer", "label": "Age", "max": 1e20 }), "max"),
+        (json!({ "kind": "float", "label": "Ratio", "min": 2, "max": 1 }), "min"),
+        (
+            json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }, { "label": "Single" }] }),
+            "options",
+        ),
+        (
+            json!({ "kind": "choice", "label": "Status", "options": [{ "label": "" }] }),
+            "options.0.label",
+        ),
+    ];
+
+    for (node, field) in invalid {
+        app.post(nodes(&fixture.repository))
+            .acting_as(&fixture.manager)
+            .json(node)
+            .await
+            .assert_invalid(&[field]);
+    }
+
+    assert_eq!(schema_of(&fixture.repository).await?, []);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let status = add(
+        &app,
+        &fixture,
+        json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }, { "label": "Married" }] }),
+    )
+    .await?;
+    let [single, _] = options_of(&schema_of(&fixture.repository).await?[0]);
+
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Marital status",
+            "description": "As of today.",
+            "required": true,
+            "options": [{ "id": single.0, "label": "Not married", "value": "single" }, { "label": "Widowed" }],
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = schema_of(&fixture.repository).await?;
+    let [not_married, widowed] = options_of(&schema[0]);
+
+    assert_eq!(schema[0].id, status);
+    assert_eq!(schema[0].attributes.label, "Marital status");
+    assert_eq!(schema[0].attributes.description.as_deref(), Some("As of today."));
+    assert_eq!(
+        not_married,
+        (single.0.clone(), "Not married".to_owned(), Some("single".to_owned()))
+    );
+    assert_eq!(widowed.1, "Widowed");
+    assert_ne!(widowed.0, single.0);
+
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Marital status" }))
+        .await
+        .assert_conflict();
+
+    Ok(())
+}
+
+/// The inline options of a choice, as `(id, label, value)`.
+fn options_of<const N: usize>(node: &Node) -> [(String, String, Option<String>); N] {
+    let NodeKind::Choice {
+        options: ChoiceOptions::Inline { items },
+        ..
+    } = &node.attributes.kind
+    else {
+        panic!("expected a choice with inline options");
+    };
+
+    let options: Vec<_> = items
+        .iter()
+        .map(|item| (item.id.as_str().to_owned(), item.label.clone(), item.value.clone()))
+        .collect();
+
+    options.try_into().expect("the choice has that many options")
+}
+
+#[laravel::test]
+async fn a_node_moves_to_where_it_is_sent(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    let name = add(&app, &fixture, json!({ "kind": "text", "label": "Name" })).await?;
+    let age = add(&app, &fixture, json!({ "kind": "text", "label": "Age", "after": name })).await?;
+    let children = add(
+        &app,
+        &fixture,
+        json!({ "kind": "repetition", "label": "Children", "after": age }),
+    )
+    .await?;
+
+    app.put(position(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .json(json!({}))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Age Name Children");
+
+    app.put(position(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .json(json!({ "after": name }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Name Age Children");
+
+    app.put(position(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .json(json!({ "parent": children }))
+        .await
+        .assert_conflict();
+
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Name Age Children");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_a_node_takes_a_say_on_what_it_holds(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    let identity = add(&app, &fixture, json!({ "kind": "section", "label": "Identity" })).await?;
+    let name = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Name", "parent": identity }),
+    )
+    .await?;
+    let contact = add(
+        &app,
+        &fixture,
+        json!({ "kind": "section", "label": "Contact", "after": identity }),
+    )
+    .await?;
+    add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Email", "parent": contact }),
+    )
+    .await?;
+
+    app.delete(node(&fixture.repository, &identity))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_conflict();
+
+    assert_eq!(
+        outline(&schema_of(&fixture.repository).await?),
+        "Identity[Name] Contact[Email]"
+    );
+
+    app.delete(format!("{}?children=lift", node(&fixture.repository, &identity)))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+    app.delete(format!("{}?children=remove", node(&fixture.repository, &contact)))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Name");
+
+    app.delete(node(&fixture.repository, &name))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect();
+    app.delete(node(&fixture.repository, &name))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_not_found();
+
+    assert_eq!(schema_of(&fixture.repository).await?, []);
+
+    Ok(())
+}

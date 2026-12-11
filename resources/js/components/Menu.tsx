@@ -12,24 +12,33 @@ import {
   Separator,
 } from 'react-aria-components';
 
-interface MenuProps {
-  /** Names the button for assistive technology: it only shows an icon. */
-  label: string;
-  children: ReactNode;
-}
+type MenuProps = { children: ReactNode } & (
+  | {
+      /** Names the button for assistive technology: it only shows the three lines of a menu. */
+      label: string;
+      trigger?: undefined;
+    }
+  | {
+      /** The button that opens the menu, in place of the one with three lines. */
+      trigger: ReactNode;
+      label?: undefined;
+    }
+);
 
 /** A button that opens a list of links and actions. */
-export function Menu({ label, children }: MenuProps) {
+export function Menu({ label, trigger, children }: MenuProps) {
   return (
     <MenuTrigger>
-      <Button
-        aria-label={label}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-secondary-line text-secondary-fg outline-offset-2 outline-focus transition-colors data-focus-visible:outline-2 data-hovered:bg-subtle data-pressed:bg-subtle-strong"
-      >
-        <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
-          <path d="M2 4h12M2 8h12M2 12h12" strokeLinecap="round" />
-        </svg>
-      </Button>
+      {trigger ?? (
+        <Button
+          aria-label={label}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-secondary-line text-secondary-fg outline-offset-2 outline-focus transition-colors data-focus-visible:outline-2 data-hovered:bg-subtle data-pressed:bg-subtle-strong"
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
+            <path d="M2 4h12M2 8h12M2 12h12" strokeLinecap="round" />
+          </svg>
+        </Button>
+      )}
       <Popover
         placement="bottom start"
         className="min-w-48 rounded-control border border-line bg-surface p-1 shadow-lg"

@@ -1,0 +1,102 @@
+import { router } from '@inertiajs/react';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
+
+import { Link } from '../../components/Link';
+import type { RepositoryState } from '../../components/RepositoryStateBadge';
+import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
+import { NodeList } from '../../components/schema/NodeList';
+import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
+import { type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
+import { AppLayout } from '../../layouts/AppLayout';
+
+interface Props {
+  repository: {
+    id: string;
+    name: string;
+    state: RepositoryState;
+  };
+  organization: {
+    id: string;
+    name: string;
+  };
+  /** The schema of the repository's draft revision. */
+  nodes: SchemaNode[];
+  limits: SchemaLimits;
+}
+
+const muted = 'text-sm text-fg-muted';
+
+export default function Schema({ repository, organization, nodes, limits }: Props) {
+  const { t } = useLingui();
+  const { id, name } = repository;
+  const [target, setTarget] = useState<DrawerTarget | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [isBusy, setBusy] = useState(false);
+
+  const editor: SchemaEditor = {
+    repositoryId: id,
+    limits,
+    isBusy,
+    isFolded: (node) => folded.has(node.id),
+    setFolded: (node, isFolded) => {
+      const next = new Set(folded);
+
+      if (isFolded) next.add(node.id);
+      else next.delete(node.id);
+
+      setFolded(next);
+    },
+    add: (type, parent, after) => setTarget({ mode: 'add', type, parent, after }),
+    edit: (node) => setTarget({ mode: 'edit', node }),
+    move: (node, parent, after) =>
+      router.put(
+        `/repositories/${id}/nodes/${node.id}/position`,
+        { parent, after },
+        { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
+      ),
+  };
+
+  return (
+    <AppLayout
+      title={t({
+        comment:
+          "Browser tab title of the page where the form of a repository is built; {name} is the repository's name",
+        message: `Form of ${name}`,
+      })}
+    >
+      <div className="flex flex-col gap-2">
+        <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
+          {name}
+        </Link>
+        <h1 className="text-2xl font-heading">
+          <Trans comment="Title of the page where the form applicants fill in for a repository is built">Form</Trans>
+        </h1>
+        <p className={muted}>
+          {repository.state === 'draft' ? (
+            <Trans comment="{name} is the repository's name">
+              What applicants to {name} are asked to fill in, once it is published.
+            </Trans>
+          ) : (
+            <Trans comment="{name} is the repository's name">
+              The changes made here are kept as a draft: applicants to {name} still fill in the form that was published.
+            </Trans>
+          )}
+        </p>
+      </div>
+
+      <SchemaEditorContext.Provider value={editor}>
+        <div className="flex max-w-3xl flex-col gap-2">
+          {nodes.length === 0 && (
+            <p className={muted}>
+              <Trans>The form is empty. Add its first element.</Trans>
+            </p>
+          )}
+          <NodeList nodes={nodes} parent={null} place={top} />
+        </div>
+      </SchemaEditorContext.Provider>
+
+      <NodeDrawer repositoryId={id} limits={limits} target={target} onClose={() => setTarget(null)} />
+    </AppLayout>
+  );
+}

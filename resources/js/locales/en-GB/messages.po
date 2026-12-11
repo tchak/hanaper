@@ -32,10 +32,32 @@ msgstr "{email} will lose access to {name}."
 msgid "{email} will no longer be a member of the {name} team."
 msgstr "{email} will no longer be a member of the {name} team."
 
+#. On a folded section of a form: how many elements the section holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
+msgstr "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
+
+#. {label} is the section of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{held, plural, one {{label} holds # element.} other {{label} holds # elements.}}"
+msgstr "{held, plural, one {{label} holds # element.} other {{label} holds # elements.}}"
+
+#. {label} is the repetition of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
+msgstr "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
+
 #. Form field label, followed by a marker saying the field may be left empty
+#. Form field label, followed by a marker saying the field may be left empty
+#: resources/js/components/NumberField.tsx
 #: resources/js/components/TextField.tsx
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
+
+#. {label} is the element of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{label} will be removed from the form."
+msgstr "{label} will be removed from the form."
 
 #. {name} is the repository's name
 #: resources/js/pages/Organizations/Repositories/Show.tsx
@@ -118,6 +140,16 @@ msgstr "Add {slug}"
 msgid "Add address"
 msgstr "Add address"
 
+#. Accessible name of the button on an element of a form that adds a new element right before it; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add an element before {label}"
+msgstr "Add an element before {label}"
+
+#. Button under the elements of a form, or of one of its sections, that adds an element after them
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add element"
+msgstr "Add element"
+
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
 msgctxt "button"
@@ -129,6 +161,11 @@ msgstr "Add member"
 msgctxt "heading"
 msgid "Add member"
 msgstr "Add member"
+
+#. Button that adds an option to the list applicants pick from in a choice field
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Add option"
+msgstr "Add option"
 
 #. Button that submits the new organisation form
 #. Link above the organisations list that opens the new organisation form
@@ -219,6 +256,11 @@ msgstr "Alternative paths redirect to the canonical one. Any of them can take it
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
 
+#. Checkbox in the properties of a field of a form: applicants have to fill the field in
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Applicants have to fill it in"
+msgstr "Applicants have to fill it in"
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Applicants start an application to {name} from a link that ends with one of these paths."
@@ -248,10 +290,16 @@ msgstr "At least 8 characters. Changing your password signs you out of your othe
 msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+msgid "Build the form applicants fill in."
+msgstr "Build the form applicants fill in."
+
 #. Button that closes a confirmation dialog without doing anything
+#. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -285,6 +333,16 @@ msgstr "Change password"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Change your primary address?"
 msgstr "Change your primary address?"
+
+#. Type of form element: a field that is ticked or not
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Checkbox"
+msgstr "Checkbox"
+
+#. Type of form element: a field that takes one of a list of options
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Choice"
+msgstr "Choice"
 
 #. Title of the page a password reset link leads to, where the user types their new password
 #: resources/js/pages/PasswordResets/Create.tsx
@@ -344,6 +402,11 @@ msgstr "Confirm your primary email address before adding a passkey."
 msgid "Confirmed"
 msgstr "Confirmed"
 
+#. Heading in the menu that adds an element to a form, above the elements that only show something
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Content"
+msgstr "Content"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Create your account"
 msgstr "Create your account"
@@ -355,6 +418,11 @@ msgstr "Create your account"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Current password"
 msgstr "Current password"
+
+#. Type of form element: a field that takes a number that can have decimals
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Decimal number"
+msgstr "Decimal number"
 
 #. Button that confirms a repository should be deleted
 #. Button that opens the confirmation before a repository is deleted
@@ -400,7 +468,9 @@ msgid "Deploy now"
 msgstr "Deploy now"
 
 #. Label of the field for the description of an organisation, a team or a repository
+#. Label of the field for the text that explains an element of a form to applicants
 #: resources/js/components/DetailsForm.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
 msgid "Description"
 msgstr "Description"
 
@@ -482,6 +552,16 @@ msgstr "Expires on {date}"
 msgid "Explore <0>Laravel Rust</0>"
 msgstr "Explore <0>Laravel Rust</0>"
 
+#. Heading in the menu that adds an element to a form, above the elements applicants fill in
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Fields"
+msgstr "Fields"
+
+#. Accessible name of the button on a section of a form that hides what it holds; {label} is the section
+#: resources/js/components/schema/NodeList.tsx
+msgid "Fold {label}"
+msgstr "Fold {label}"
+
 #. Link on the sign-in page to the page where users ask for a link to choose a new password
 #: resources/js/pages/Sessions/Create.tsx
 msgid "Forgot your password?"
@@ -493,6 +573,23 @@ msgctxt "page title"
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
+#. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
+#. Title of the page where the form applicants fill in for a repository is built
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "Form"
+msgstr "Form"
+
+#. Browser tab title of the page where the form of a repository is built; {name} is the repository's name
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "Form of {name}"
+msgstr "Form of {name}"
+
+#. Tab of the properties every element of a form has: its label and its description
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "General"
+msgstr "General"
+
 #. Column of the applications table holding the identifier of each application
 #: resources/js/pages/Repositories/Show.tsx
 msgid "ID"
@@ -502,10 +599,26 @@ msgstr "ID"
 msgid "If an account signs in with that address, we've sent it a link to choose a new password."
 msgstr "If an account signs in with that address, we've sent it a link to choose a new password."
 
+#. Level of a notice of a form that explains something
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Information"
+msgstr "Information"
+
 #. Heading above the list of people invited to an organisation or a team who haven't joined yet
 #: resources/js/components/Invitations.tsx
 msgid "Invitations"
 msgstr "Invitations"
+
+#. Choice when removing a section of a form: its elements stay in the form, where the section was
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Keep it in the form"
+msgstr "Keep it in the form"
+
+#. Label of the field for the label of an element of a form
+#. Label of the field for what applicants read for an option of a choice field
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Label"
+msgstr "Label"
 
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/pages/Profile/Show.tsx
@@ -529,6 +642,11 @@ msgstr "Leave this organisation?"
 #: resources/js/pages/Welcome.tsx
 msgid "Let's get started"
 msgstr "Let's get started"
+
+#. Label of the field that says whether a notice of a form explains or warns
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Level"
+msgstr "Level"
 
 #. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
 #: resources/js/pages/Profile/Show.tsx
@@ -565,6 +683,16 @@ msgstr "Manage"
 msgid "Manage paths"
 msgstr "Manage paths"
 
+#. Label of the field for the largest number a field of a form takes
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Maximum"
+msgstr "Maximum"
+
+#. Label of the field for how many characters a text field of a form takes at most
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Maximum length"
+msgstr "Maximum length"
+
 #. Heading above the list of people who belong to an organisation or a team
 #. Heading above the list of people who belong to an organisation or a team
 #. Tab on an organisation's pages that leads to the people who belong to it
@@ -584,10 +712,40 @@ msgstr "Members of {name}"
 msgid "Menu"
 msgstr "Menu"
 
+#. Label of the field for the smallest number a field of a form takes
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Minimum"
+msgstr "Minimum"
+
+#. Accessible name of the button on an element of a form that moves it after the next one; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Move {label} down"
+msgstr "Move {label} down"
+
+#. Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Move {label} up"
+msgstr "Move {label} up"
+
+#. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Move option {position} down"
+msgstr "Move option {position} down"
+
+#. Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Move option {position} up"
+msgstr "Move option {position} up"
+
 #. Label of the field for the name of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
 msgid "Name"
 msgstr "Name"
+
+#. Title of the panel where the properties of a new element of a form are filled in
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "New element"
+msgstr "New element"
 
 #. Label of the field for an email address the user adds to their account
 #: resources/js/pages/Profile/Show.tsx
@@ -622,10 +780,20 @@ msgstr "No team is assigned to this repository yet."
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
 
+#. Type of form element: an explanation or a warning shown in the form, with nothing to fill in
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Notice"
+msgstr "Notice"
+
 #. {name} is the repository's name
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+
+#. Heading above the list of options applicants pick from in a choice field of a form
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Options"
+msgstr "Options"
 
 #. Separator between the password sign-in form and the button to sign in with a passkey instead
 #: resources/js/components/PasskeySignIn.tsx
@@ -711,6 +879,17 @@ msgstr "Primary"
 msgid "Profile"
 msgstr "Profile"
 
+#. Accessible name of the tabs that split the properties of an element of a form
+#. Title of the panel where the properties of an element of a form are changed
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Properties"
+msgstr "Properties"
+
+#. Accessible name of the button on an element of a form that opens its properties; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Properties of {label}"
+msgstr "Properties of {label}"
+
 #. Button on a draft repository's page that publishes it
 #. Button on a draft repository's page that publishes it
 #: resources/js/pages/Organizations/Repositories/Show.tsx
@@ -788,15 +967,35 @@ msgstr "Remove"
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
+#. Accessible name of the button on an element of a form that removes it; {label} is the element
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove {label}"
+msgstr "Remove {label}"
+
 #. Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove {teamName}"
 msgstr "Remove {teamName}"
 
+#. Button that confirms an element should be removed from a form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove element"
+msgstr "Remove element"
+
+#. Choice when removing a section of a form: its elements are removed with it
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove it too"
+msgstr "Remove it too"
+
 #. Button that confirms a member should be removed from an organisation or a team
 #: resources/js/components/RemoveMemberButton.tsx
 msgid "Remove member"
 msgstr "Remove member"
+
+#. Accessible name of the button that removes an option of a choice field; {position} is its place in the list
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Remove option {position}"
+msgstr "Remove option {position}"
 
 #. Button that confirms a team should no longer be assigned to a repository
 #: resources/js/pages/Repositories/Teams.tsx
@@ -807,6 +1006,10 @@ msgstr "Remove team"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Remove the passkey {name}"
 msgstr "Remove the passkey {name}"
+
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove this element?"
+msgstr "Remove this element?"
 
 #: resources/js/components/RemoveMemberButton.tsx
 msgid "Remove this member?"
@@ -834,6 +1037,11 @@ msgstr "Reopen repository"
 msgid "Reopen this repository?"
 msgstr "Reopen this repository?"
 
+#. Type of form element: a block of elements the applicant fills in as many times as needed, such as once for each child
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Repetition"
+msgstr "Repetition"
+
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
 #. Tab on an organisation's pages that leads to its repositories
@@ -844,6 +1052,11 @@ msgstr "Reopen this repository?"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "Repositories"
 msgstr "Repositories"
+
+#. Marks a field of a form that applicants have to fill in
+#: resources/js/components/schema/NodeList.tsx
+msgid "Required"
+msgstr "Required"
 
 #. Button next to an unconfirmed email address; sends the confirmation link to it again
 #: resources/js/pages/Profile/Show.tsx
@@ -861,9 +1074,16 @@ msgid "Reset password"
 msgstr "Reset password"
 
 #. Button that saves the new name and description of an organisation, a team or a repository
+#. Button that saves the properties of an element of a form
 #: resources/js/components/DetailsForm.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
 msgid "Save"
 msgstr "Save"
+
+#. Type of form element: a titled group of other elements
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Section"
+msgstr "Section"
 
 #. Button that emails the user a new link to confirm their address
 #: resources/js/pages/EmailVerifications/Create.tsx
@@ -954,6 +1174,11 @@ msgstr "Started on {startedOn}"
 msgid "State"
 msgstr "State"
 
+#. Heading in the menu that adds an element to a form, above the elements that group others
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Structure"
+msgstr "Structure"
+
 #. Button on a draft application's page that sends it, as for a job or a grant
 #: resources/js/pages/Applications/Show.tsx
 msgid "Submit"
@@ -1025,6 +1250,11 @@ msgstr "Teams"
 msgid "Teams of {name}"
 msgstr "Teams of {name}"
 
+#. Type of form element: a field that takes text
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Text"
+msgstr "Text"
+
 #: resources/js/components/Notice.tsx
 msgid "That confirmation link is invalid or has expired. Ask for a new one below."
 msgstr "That confirmation link is invalid or has expired. Ask for a new one below."
@@ -1059,9 +1289,34 @@ msgstr "The address has been removed."
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
 msgstr "The browsers you are signed in from. A session ends by itself once it is no longer used."
 
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
+msgstr "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been added to the form."
+msgstr "The element has been added to the form."
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been moved."
+msgstr "The element has been moved."
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been removed from the form."
+msgstr "The element has been removed from the form."
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been updated."
+msgstr "The element has been updated."
+
 #: resources/js/components/PathField.tsx
 msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
+
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "The form is empty. Add its first element."
+msgstr "The form is empty. Add its first element."
 
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
@@ -1241,6 +1496,11 @@ msgstr "Unconfirmed"
 msgid "Under review"
 msgstr "Under review"
 
+#. Accessible name of the button on a folded section of a form that shows what it holds; {label} is the section
+#: resources/js/components/schema/NodeList.tsx
+msgid "Unfold {label}"
+msgstr "Unfold {label}"
+
 #: resources/js/pages/Profile/Show.tsx
 msgid "Unknown browser"
 msgstr "Unknown browser"
@@ -1248,6 +1508,18 @@ msgstr "Unknown browser"
 #: resources/js/components/PathField.tsx
 msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
+
+#. Label of the field for what an option of a choice field is known by outside the form, such as a code
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Value"
+msgstr "Value"
+
+#. Level of a notice of a form that warns of something
+#. Marks a notice of a form that warns, rather than explains
+#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/NodeList.tsx
+msgid "Warning"
+msgstr "Warning"
 
 #: resources/js/components/PasskeySignIn.tsx
 msgid "We don't know this passkey. It may have been removed from your account."
@@ -1265,6 +1537,21 @@ msgstr "We've sent a confirmation link to <bold>{email}</bold>. Open it to start
 #: resources/js/components/Notice.tsx
 msgid "We've sent you a new confirmation link."
 msgstr "We've sent you a new confirmation link."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "What applicants to {name} are asked to fill in, once it is published."
+msgstr "What applicants to {name} are asked to fill in, once it is published."
+
+#. Label of the choice, when removing a section of a form, of what becomes of the elements in the section
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "What it holds"
+msgstr "What it holds"
+
+#. Type of form element: a field that takes a number without decimals
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Whole number"
+msgstr "Whole number"
 
 #: resources/js/pages/Welcome.tsx
 msgid "With so many options available to you,<lineBreak/> we suggest you start with the following:"

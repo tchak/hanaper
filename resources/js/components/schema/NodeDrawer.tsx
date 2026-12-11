@@ -1,0 +1,378 @@
+import { useForm } from '@inertiajs/react';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { FormValidationContext } from 'react-aria-components';
+
+import { Button } from '../Button';
+import { Checkbox } from '../Checkbox';
+import { Drawer } from '../Drawer';
+import { IconButton } from '../IconButton';
+import { NumberField } from '../NumberField';
+import { Select } from '../Select';
+import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
+import { TextField } from '../TextField';
+import { nodeTypes } from './nodeTypes';
+import type { NodeType, SchemaLimits, SchemaNode } from './types';
+
+/** The node whose properties are open: one to add at a place, or one of the schema. */
+export type DrawerTarget =
+  | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
+  | { mode: 'edit'; node: SchemaNode };
+
+interface OptionRow {
+  /** Tells the rows apart while they are edited: a new option has no id yet. */
+  key: number;
+  id: string | null;
+  label: string;
+  value: string;
+}
+
+interface NodeFormData {
+  label: string;
+  description: string;
+  required: boolean;
+  max_length: number | null;
+  min: number | null;
+  max: number | null;
+  level: 'info' | 'warning';
+  options: OptionRow[];
+}
+
+interface Props {
+  repositoryId: string;
+  limits: SchemaLimits;
+  /** None while the drawer is closed. */
+  target: DrawerTarget | null;
+  onClose: () => void;
+}
+
+/** The drawer that holds the properties of a node. Nothing is saved until its form is submitted. */
+export function NodeDrawer({ repositoryId, limits, target, onClose }: Props) {
+  return (
+    <Drawer
+      isOpen={target !== null}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+      title={
+        target?.mode === 'add' ? (
+          <Trans comment="Title of the panel where the properties of a new element of a form are filled in">
+            New element
+          </Trans>
+        ) : (
+          <Trans comment="Title of the panel where the properties of an element of a form are changed">
+            Properties
+          </Trans>
+        )
+      }
+    >
+      {target && <NodeForm repositoryId={repositoryId} limits={limits} target={target} onClose={onClose} />}
+    </Drawer>
+  );
+}
+
+const withoutDecimals = { maximumFractionDigits: 0 };
+
+function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: DrawerTarget }) {
+  const { t } = useLingui();
+  const type = target.mode === 'add' ? target.type : target.node.type;
+  const { icon: Icon, name } = nodeTypes[type];
+  const hasTypeProperties = type !== 'section' && type !== 'repetition';
+
+  const form = useForm<NodeFormData>(initialData(target));
+  const [tab, setTab] = useState('general');
+  const { data, errors } = form;
+
+  function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
+    form.setData((current) => ({ ...current, [field]: value }));
+    form.clearErrors(field);
+  }
+
+  function setOptions(options: OptionRow[]) {
+    form.setData('options', options);
+    form.clearErrors();
+  }
+
+  function setOption(index: number, changes: Partial<OptionRow>) {
+    setOptions(data.options.map((option, at) => (at === index ? { ...option, ...changes } : option)));
+  }
+
+  function swapOptions(index: number, other: number) {
+    const options = [...data.options];
+    [options[index], options[other]] = [options[other], options[index]];
+    setOptions(options);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+
+    const options = {
+      preserveScroll: true,
+      onSuccess: onClose,
+      // Shows the tab that holds the first field to correct.
+      onError: (failures: Record<string, string>) =>
+        setTab(Object.keys(failures).some((field) => generalFields.includes(field)) ? 'general' : 'type'),
+    };
+
+    form.transform((values) => ({
+      kind: type,
+      ...(target.mode === 'add' ? { parent: target.parent, after: target.after } : {}),
+      label: values.label,
+      description: values.description,
+      required: values.required,
+      max_length: values.max_length,
+      min: values.min,
+      max: values.max,
+      level: values.level,
+      options: values.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
+    }));
+
+    if (target.mode === 'add') form.post(`/repositories/${repositoryId}/nodes`, options);
+    else form.put(`/repositories/${repositoryId}/nodes/${target.node.id}`, options);
+  }
+
+  const general = (
+    <>
+      <TextField
+        name="label"
+        label={t({ comment: 'Label of the field for the label of an element of a form', message: 'Label' })}
+        value={data.label}
+        onChange={(value) => set('label', value)}
+        isRequired
+        autoFocus
+      />
+      <TextField
+        name="description"
+        label={t({
+          comment: 'Label of the field for the text that explains an element of a form to applicants',
+          message: 'Description',
+        })}
+        value={data.description}
+        onChange={(value) => set('description', value)}
+        multiline
+      />
+    </>
+  );
+
+  const required = (
+    <Checkbox isSelected={data.required} onChange={(isSelected) => set('required', isSelected)}>
+      <Trans comment="Checkbox in the properties of a field of a form: applicants have to fill the field in">
+        Applicants have to fill it in
+      </Trans>
+    </Checkbox>
+  );
+
+  const bounds = (formatOptions?: Intl.NumberFormatOptions) => (
+    <>
+      <NumberField
+        name="min"
+        label={t({ comment: 'Label of the field for the smallest number a field of a form takes', message: 'Minimum' })}
+        value={data.min}
+        onChange={(value) => set('min', value)}
+        formatOptions={formatOptions}
+      />
+      <NumberField
+        name="max"
+        label={t({ comment: 'Label of the field for the largest number a field of a form takes', message: 'Maximum' })}
+        value={data.max}
+        onChange={(value) => set('max', value)}
+        formatOptions={formatOptions}
+      />
+    </>
+  );
+
+  return (
+    <FormValidationContext.Provider value={errors}>
+      <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
+        <p className="flex items-center gap-2 text-sm text-fg-muted">
+          <Icon className="size-4" />
+          {t(name)}
+          {target.mode === 'edit' && <code className="text-xs text-fg-subtle">{target.node.id}</code>}
+        </p>
+
+        {hasTypeProperties ? (
+          <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
+            <TabList
+              label={t({
+                comment: 'Accessible name of the tabs that split the properties of an element of a form',
+                message: 'Properties',
+              })}
+            >
+              <Tab id="general" isInvalid={Object.keys(errors).some((field) => generalFields.includes(field))}>
+                <Trans comment="Tab of the properties every element of a form has: its label and its description">
+                  General
+                </Trans>
+              </Tab>
+              <Tab id="type" isInvalid={Object.keys(errors).some((field) => !generalFields.includes(field))}>
+                {t(name)}
+              </Tab>
+            </TabList>
+            <TabPanel id="general">{general}</TabPanel>
+            <TabPanel id="type">
+              {type === 'notice' && (
+                <Select
+                  label={t({
+                    comment: 'Label of the field that says whether a notice of a form explains or warns',
+                    message: 'Level',
+                  })}
+                  selectedKey={data.level}
+                  onSelectionChange={(key) => set('level', key === 'warning' ? 'warning' : 'info')}
+                  options={[
+                    {
+                      id: 'info',
+                      name: t({
+                        comment: 'Level of a notice of a form that explains something',
+                        message: 'Information',
+                      }),
+                    },
+                    {
+                      id: 'warning',
+                      name: t({ comment: 'Level of a notice of a form that warns of something', message: 'Warning' }),
+                    },
+                  ]}
+                />
+              )}
+              {type !== 'notice' && required}
+              {type === 'text' && (
+                <NumberField
+                  name="max_length"
+                  label={t({
+                    comment: 'Label of the field for how many characters a text field of a form takes at most',
+                    message: 'Maximum length',
+                  })}
+                  value={data.max_length}
+                  onChange={(value) => set('max_length', value)}
+                  minValue={1}
+                  formatOptions={withoutDecimals}
+                />
+              )}
+              {type === 'integer' && bounds(withoutDecimals)}
+              {type === 'float' && bounds()}
+              {type === 'choice' && (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="mb-3 text-sm font-medium text-fg">
+                    <Trans comment="Heading above the list of options applicants pick from in a choice field of a form">
+                      Options
+                    </Trans>
+                  </legend>
+                  {errors.options && <p className="text-sm text-error">{errors.options}</p>}
+                  {data.options.map((option, index) => {
+                    const position = index + 1;
+
+                    return (
+                      <div key={option.key} className="flex flex-col gap-2 rounded-box border border-line p-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <TextField
+                            name={`options.${index}.label`}
+                            label={t({
+                              comment: 'Label of the field for what applicants read for an option of a choice field',
+                              message: 'Label',
+                            })}
+                            value={option.label}
+                            onChange={(label) => setOption(index, { label })}
+                            isRequired
+                          />
+                          <TextField
+                            name={`options.${index}.value`}
+                            label={t({
+                              comment:
+                                'Label of the field for what an option of a choice field is known by outside the form, such as a code',
+                              message: 'Value',
+                            })}
+                            value={option.value}
+                            onChange={(value) => setOption(index, { value })}
+                          />
+                        </div>
+                        <div className="flex justify-end gap-1">
+                          <IconButton
+                            isDisabled={index === 0}
+                            onPress={() => swapOptions(index, index - 1)}
+                            label={t({
+                              comment:
+                                'Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list',
+                              message: `Move option ${position} up`,
+                            })}
+                          >
+                            <ArrowUp className="size-4" />
+                          </IconButton>
+                          <IconButton
+                            isDisabled={index === data.options.length - 1}
+                            onPress={() => swapOptions(index, index + 1)}
+                            label={t({
+                              comment:
+                                'Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list',
+                              message: `Move option ${position} down`,
+                            })}
+                          >
+                            <ArrowDown className="size-4" />
+                          </IconButton>
+                          <IconButton
+                            onPress={() => setOptions(data.options.filter((_, at) => at !== index))}
+                            label={t({
+                              comment:
+                                'Accessible name of the button that removes an option of a choice field; {position} is its place in the list',
+                              message: `Remove option ${position}`,
+                            })}
+                          >
+                            <Trash2 className="size-4" />
+                          </IconButton>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    variant="secondary"
+                    className="self-start"
+                    isDisabled={data.options.length >= limits.inline_options}
+                    onPress={() =>
+                      setOptions([...data.options, { key: nextKey(data.options), id: null, label: '', value: '' }])
+                    }
+                  >
+                    <Trans comment="Button that adds an option to the list applicants pick from in a choice field">
+                      Add option
+                    </Trans>
+                  </Button>
+                </fieldset>
+              )}
+            </TabPanel>
+          </Tabs>
+        ) : (
+          general
+        )}
+
+        <div className="mt-auto flex justify-end gap-3 pt-4">
+          <Button variant="secondary" onPress={onClose}>
+            <Trans comment="Button that closes the properties of an element of a form without saving them">
+              Cancel
+            </Trans>
+          </Button>
+          <Button type="submit" isPending={form.processing}>
+            <Trans comment="Button that saves the properties of an element of a form">Save</Trans>
+          </Button>
+        </div>
+      </form>
+    </FormValidationContext.Provider>
+  );
+}
+
+/** The fields of the tab every node has. Any other field is in the tab of the node's type. */
+const generalFields = ['label', 'description'];
+
+function initialData(target: DrawerTarget): NodeFormData {
+  const node = target.mode === 'edit' ? target.node : null;
+  const options = node?.options?.source === 'inline' ? node.options.items : [];
+
+  return {
+    label: node?.label ?? '',
+    description: node?.description ?? '',
+    required: node?.required ?? false,
+    max_length: node?.max_length ?? null,
+    min: node?.min ?? null,
+    max: node?.max ?? null,
+    level: node?.level ?? 'info',
+    options: options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })),
+  };
+}
+
+function nextKey(options: OptionRow[]): number {
+  return Math.max(-1, ...options.map((option) => option.key)) + 1;
+}
