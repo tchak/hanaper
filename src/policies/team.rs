@@ -1,6 +1,6 @@
 use laravel::auth::{Access, policy};
 
-use crate::models::{Team, User};
+use crate::models::{Invites, Team, User};
 use crate::policies::manages;
 
 pub struct TeamPolicy;

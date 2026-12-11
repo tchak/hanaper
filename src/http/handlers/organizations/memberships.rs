@@ -1,13 +1,10 @@
 use laravel::db;
-use laravel::mail;
-use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::mail::InvitedToOrganization;
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, User};
+use crate::models::{Invites, Organization, OrganizationMembership, User, Welcome};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
@@ -20,53 +17,16 @@ pub struct NewMember {
 
 /// Adds the person straight away when their address is confirmed, and invites them otherwise.
 pub async fn store(organization: Organization, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
-    let user = User::with_address(&input.email).await?;
-
-    if let Some((user, email)) = &user {
-        if organization.has_member(user).await? {
+    match organization.welcome(&input.email).await? {
+        Welcome::AlreadyMember => {
             invalid!(email => "This person is already a member of the organisation.");
         }
-
-        if email.is_confirmed() {
-            organization.add_member(user).await?;
-
-            Notice::MemberAdded.flash()?;
-
-            return Ok(Redirect::back());
-        }
-    }
-
-    let invitation = organization
-        .invitations()
-        .filter(OrganizationInvitation::email.eq(&input.email))
-        .first()
-        .await?;
-
-    match invitation {
-        Some(invitation) if !invitation.is_expired() => {
+        Welcome::AlreadyInvited => {
             invalid!(email => "This person has already been invited.");
         }
-        Some(mut invitation) => {
-            update!(invitation {
-                expires_at: OrganizationInvitation::expiry()
-            })
-            .await?;
-        }
-        None => {
-            create!(OrganizationInvitation {
-                organization: &organization,
-                email: &input.email,
-                expires_at: OrganizationInvitation::expiry(),
-            })
-            .await?;
-        }
+        Welcome::Added => Notice::MemberAdded.flash()?,
+        Welcome::Invited => Notice::MemberInvited.flash()?,
     }
-
-    mail::to(&input.email)
-        .queue(InvitedToOrganization::new(&organization, user.is_some())?)
-        .await?;
-
-    Notice::MemberInvited.flash()?;
 
     Ok(Redirect::back())
 }

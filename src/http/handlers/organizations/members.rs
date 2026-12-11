@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, User};
+use crate::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User};
 use crate::policies::OrganizationPolicy;
 
 pub async fn index(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {

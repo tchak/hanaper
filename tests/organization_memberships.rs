@@ -1,6 +1,6 @@
 use app::http::handlers::organizations;
 use app::mail::{AddedToOrganization, InvitedToOrganization};
-use app::models::{Organization, OrganizationInvitation, OrganizationMembership, User};
+use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;

@@ -2,7 +2,7 @@ use laravel::mail::Mailable;
 use laravel::prelude::*;
 
 use crate::http::handlers::{organizations, password_reset_links, profile, registrations, sessions, teams};
-use crate::models::{Organization, OrganizationInvitation, Passkey, Team, TeamInvitation, UserEmail};
+use crate::models::{Organization, Passkey, Team, UserEmail, invitation};
 
 /// Tells someone that an organization is waiting for them to confirm their email address.
 #[derive(Mailable)]
@@ -20,7 +20,7 @@ impl InvitedToOrganization {
             organization: organization.name.clone(),
             registered,
             url: account_url(registered)?,
-            days: OrganizationInvitation::DAYS_VALID,
+            days: invitation::DAYS_VALID,
         })
     }
 }
@@ -68,7 +68,7 @@ impl InvitedToTeam {
             organization: organization.name.clone(),
             registered,
             url: account_url(registered)?,
-            days: TeamInvitation::DAYS_VALID,
+            days: invitation::DAYS_VALID,
         })
     }
 }

@@ -1,12 +1,12 @@
 use laravel::db;
 use laravel::mail;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
-use crate::mail::AddedToOrganization;
-use crate::models::{Repository, RepositoryPath, Team, User};
+use crate::mail::{AddedToOrganization, InvitedToOrganization};
+use crate::models::{Invitation, Invites, Repository, RepositoryPath, Team, User, invitation};
 
 #[model]
 pub struct Organization {
@@ -33,33 +33,54 @@ impl Organization {
     pub fn with_member(user: &User) -> db::Builder<Organization> {
         Organization::query().has_where(Organization::memberships, OrganizationMembership::user_id.eq(user.id))
     }
+}
 
-    pub async fn has_member(&self, user: &User) -> laravel::Result<bool> {
+impl Invites for Organization {
+    type Invitation = OrganizationInvitation;
+
+    async fn has_member(&self, user: &User) -> laravel::Result<bool> {
         self.memberships()
             .filter(OrganizationMembership::user_id.eq(user.id))
             .exists()
             .await
     }
 
-    /// Makes the user a member, tells them by email, and drops the invitation that led here, if any.
-    pub async fn add_member(&self, user: &User) -> laravel::Result<OrganizationMembership> {
-        db::transaction(async |_| {
-            let membership = create!(OrganizationMembership {
-                organization: self,
-                user,
-            })
+    async fn enrol(&self, user: &User) -> laravel::Result<()> {
+        create!(OrganizationMembership {
+            organization: self,
+            user,
+        })
+        .await?;
+
+        mail::to(user).queue(AddedToOrganization::new(self)?).await?;
+
+        Ok(())
+    }
+
+    async fn invite(&self, email: &str) -> laravel::Result<()> {
+        create!(OrganizationInvitation {
+            organization: self,
+            email,
+            expires_at: invitation::expiry(),
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn send_invitation(&self, email: &str, registered: bool) -> laravel::Result<()> {
+        mail::to(email)
+            .queue(InvitedToOrganization::new(self, registered)?)
             .await?;
 
-            self.invitations()
-                .filter(OrganizationInvitation::email.is_in(user.addresses().await?))
-                .delete()
-                .await?;
+        Ok(())
+    }
 
-            mail::to(user).queue(AddedToOrganization::new(self)?).await?;
-
-            Ok(membership)
-        })
-        .await
+    async fn invitations_to(&self, addresses: &[String]) -> laravel::Result<Vec<OrganizationInvitation>> {
+        self.invitations()
+            .filter(OrganizationInvitation::email.is_in(addresses.iter().cloned()))
+            .get()
+            .await
     }
 }
 
@@ -90,36 +111,35 @@ pub struct OrganizationInvitation {
     pub organization: BelongsTo<Organization>,
 }
 
-impl OrganizationInvitation {
-    pub const DAYS_VALID: i64 = 7;
+impl Invitation for OrganizationInvitation {
+    type To = Organization;
 
-    pub fn expiry() -> Timestamp {
-        laravel::now().plus(Self::DAYS_VALID.days()).timestamp()
+    fn to(&self) -> &Organization {
+        &self.organization
     }
 
-    pub fn is_expired(&self) -> bool {
-        self.expires_at.is_past()
+    fn expires_at(&self) -> Timestamp {
+        self.expires_at
     }
 
-    /// Turns every invitation that hasn't expired, and was sent to an address the user has confirmed,
-    /// into a membership.
-    pub async fn accept_all(user: &User) -> laravel::Result<()> {
-        let invitations = OrganizationInvitation::query()
+    async fn renew(mut self) -> laravel::Result<()> {
+        update!(self {
+            expires_at: invitation::expiry()
+        })
+        .await
+    }
+
+    async fn withdraw(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+
+    async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>> {
+        OrganizationInvitation::query()
             .with(OrganizationInvitation::organization)
-            .filter(OrganizationInvitation::email.is_in(user.confirmed_addresses().await?))
+            .filter(OrganizationInvitation::email.is_in(addresses))
             .filter(OrganizationInvitation::expires_at.is_future())
             .get()
-            .await?;
-
-        for invitation in invitations {
-            if invitation.organization.has_member(user).await? {
-                invitation.delete().await?;
-            } else {
-                invitation.organization.add_member(user).await?;
-            }
-        }
-
-        Ok(())
+            .await
     }
 }
 
@@ -162,7 +182,7 @@ impl OrganizationInvitationFactory {
         create!(OrganizationInvitation {
             organization: Organization::factory(),
             email: fake.unique().email(),
-            expires_at: OrganizationInvitation::expiry(),
+            expires_at: invitation::expiry(),
         })
     }
 

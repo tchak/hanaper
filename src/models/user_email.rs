@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, model, update};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{OrganizationInvitation, TeamInvitation, User};
+use crate::models::{Invitation, OrganizationInvitation, TeamInvitation, User};
 
 /// One of the addresses a user can be reached at. The primary one is the address copied to
 /// `users.email`, which signing in and the mail sent to the user go by: see `User::promote`.

@@ -1,5 +1,5 @@
 use app::http::handlers::{applications, organizations, repositories};
-use app::models::{Organization, Repository, RepositoryPath, RepositoryPathState, User};
+use app::models::{Invites, Organization, Repository, RepositoryPath, RepositoryPathState, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;

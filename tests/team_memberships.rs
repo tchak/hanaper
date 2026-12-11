@@ -1,6 +1,6 @@
 use app::http::handlers::teams;
 use app::mail::{AddedToTeam, InvitedToTeam};
-use app::models::{Organization, Team, TeamInvitation, TeamMembership, User};
+use app::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;

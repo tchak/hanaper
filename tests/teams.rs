@@ -1,5 +1,5 @@
 use app::http::handlers::{organizations, teams};
-use app::models::{Organization, Repository, Team, TeamInvitation, User};
+use app::models::{Organization, Repository, Team, TeamInvitation, User, invitation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -259,7 +259,7 @@ async fn organization_members_delete_a_team_nobody_uses(app: Application) -> lar
     create!(TeamInvitation {
         team: &team,
         email: "taylor@example.com",
-        expires_at: TeamInvitation::expiry(),
+        expires_at: invitation::expiry(),
     })
     .await?;
 

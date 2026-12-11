@@ -1,4 +1,5 @@
 mod application;
+pub mod invitation;
 mod organization;
 mod passkey;
 mod repository;
@@ -9,6 +10,7 @@ mod user_email;
 mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState};
+pub use invitation::{Invitation, Invites, Welcome};
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
     OrganizationMembershipFactory,

@@ -1,12 +1,12 @@
 use laravel::db;
 use laravel::mail;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
-use crate::mail::AddedToTeam;
-use crate::models::{Organization, OrganizationInvitation, Repository, User};
+use crate::mail::{AddedToTeam, InvitedToTeam};
+use crate::models::{Invitation, Invites, Organization, Repository, User, invitation};
 
 #[model]
 pub struct Team {
@@ -30,13 +30,6 @@ pub struct Team {
 impl Team {
     pub fn with_member(user: &User) -> db::Builder<Team> {
         Team::query().has_where(Team::memberships, TeamMembership::user_id.eq(user.id))
-    }
-
-    pub async fn has_member(&self, user: &User) -> laravel::Result<bool> {
-        self.memberships()
-            .filter(TeamMembership::user_id.eq(user.id))
-            .exists()
-            .await
     }
 
     /// Removes the member, unless they are the last one of a team that a repository relies on.
@@ -79,24 +72,54 @@ impl Team {
     pub async fn can_be_deleted(&self) -> laravel::Result<bool> {
         Ok(!self.memberships().exists().await? && !self.repositories().query().exists().await?)
     }
+}
 
-    /// Makes the user a member, tells them by email, and drops the invitation that led here, if any.
-    pub async fn add_member(&self, user: &User) -> laravel::Result<TeamMembership> {
-        db::transaction(async |_| {
-            let membership = create!(TeamMembership { team: self, user }).await?;
+impl Invites for Team {
+    type Invitation = TeamInvitation;
 
-            self.invitations()
-                .filter(TeamInvitation::email.is_in(user.addresses().await?))
-                .delete()
-                .await?;
+    async fn has_member(&self, user: &User) -> laravel::Result<bool> {
+        self.memberships()
+            .filter(TeamMembership::user_id.eq(user.id))
+            .exists()
+            .await
+    }
 
-            let organization = Organization::find_or_fail(self.organization_id).await?;
+    async fn enrol(&self, user: &User) -> laravel::Result<()> {
+        create!(TeamMembership { team: self, user }).await?;
 
-            mail::to(user).queue(AddedToTeam::new(self, &organization)?).await?;
+        let organization = Organization::find_or_fail(self.organization_id).await?;
 
-            Ok(membership)
+        mail::to(user).queue(AddedToTeam::new(self, &organization)?).await?;
+
+        Ok(())
+    }
+
+    async fn invite(&self, email: &str) -> laravel::Result<()> {
+        create!(TeamInvitation {
+            team: self,
+            email,
+            expires_at: invitation::expiry(),
         })
-        .await
+        .await?;
+
+        Ok(())
+    }
+
+    async fn send_invitation(&self, email: &str, registered: bool) -> laravel::Result<()> {
+        let organization = Organization::find_or_fail(self.organization_id).await?;
+
+        mail::to(email)
+            .queue(InvitedToTeam::new(self, &organization, registered)?)
+            .await?;
+
+        Ok(())
+    }
+
+    async fn invitations_to(&self, addresses: &[String]) -> laravel::Result<Vec<TeamInvitation>> {
+        self.invitations()
+            .filter(TeamInvitation::email.is_in(addresses.iter().cloned()))
+            .get()
+            .await
     }
 }
 
@@ -127,36 +150,35 @@ pub struct TeamInvitation {
     pub team: BelongsTo<Team>,
 }
 
-impl TeamInvitation {
-    pub const DAYS_VALID: i64 = OrganizationInvitation::DAYS_VALID;
+impl Invitation for TeamInvitation {
+    type To = Team;
 
-    pub fn expiry() -> Timestamp {
-        laravel::now().plus(Self::DAYS_VALID.days()).timestamp()
+    fn to(&self) -> &Team {
+        &self.team
     }
 
-    pub fn is_expired(&self) -> bool {
-        self.expires_at.is_past()
+    fn expires_at(&self) -> Timestamp {
+        self.expires_at
     }
 
-    /// Turns every invitation that hasn't expired, and was sent to an address the user has confirmed,
-    /// into a membership.
-    pub async fn accept_all(user: &User) -> laravel::Result<()> {
-        let invitations = TeamInvitation::query()
+    async fn renew(mut self) -> laravel::Result<()> {
+        update!(self {
+            expires_at: invitation::expiry()
+        })
+        .await
+    }
+
+    async fn withdraw(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+
+    async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>> {
+        TeamInvitation::query()
             .with(TeamInvitation::team)
-            .filter(TeamInvitation::email.is_in(user.confirmed_addresses().await?))
+            .filter(TeamInvitation::email.is_in(addresses))
             .filter(TeamInvitation::expires_at.is_future())
             .get()
-            .await?;
-
-        for invitation in invitations {
-            if invitation.team.has_member(user).await? {
-                invitation.delete().await?;
-            } else {
-                invitation.team.add_member(user).await?;
-            }
-        }
-
-        Ok(())
+            .await
     }
 }
 
@@ -200,7 +222,7 @@ impl TeamInvitationFactory {
         create!(TeamInvitation {
             team: Team::factory(),
             email: fake.unique().email(),
-            expires_at: TeamInvitation::expiry(),
+            expires_at: invitation::expiry(),
         })
     }
 

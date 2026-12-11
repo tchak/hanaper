@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::models::{Organization, Team, TeamInvitation, TeamMembership, User};
+use crate::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use crate::policies::TeamPolicy;
 
 #[laravel::input(fills = Team)]

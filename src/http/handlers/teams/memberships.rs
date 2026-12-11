@@ -1,12 +1,9 @@
-use laravel::mail;
-use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::Notice;
 use crate::http::handlers::teams;
-use crate::mail::InvitedToTeam;
-use crate::models::{Organization, Team, TeamInvitation, TeamMembership, User};
+use crate::models::{Invites, Team, TeamMembership, User, Welcome};
 use crate::policies::TeamPolicy;
 
 #[laravel::input]
@@ -19,55 +16,16 @@ pub struct NewMember {
 
 /// Adds the person straight away when their address is confirmed, and invites them otherwise.
 pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
-    let user = User::with_address(&input.email).await?;
-
-    if let Some((user, email)) = &user {
-        if team.has_member(user).await? {
+    match team.welcome(&input.email).await? {
+        Welcome::AlreadyMember => {
             invalid!(email => "This person is already a member of the team.");
         }
-
-        if email.is_confirmed() {
-            team.add_member(user).await?;
-
-            Notice::MemberAdded.flash()?;
-
-            return Ok(Redirect::back());
-        }
-    }
-
-    let invitation = team
-        .invitations()
-        .filter(TeamInvitation::email.eq(&input.email))
-        .first()
-        .await?;
-
-    match invitation {
-        Some(invitation) if !invitation.is_expired() => {
+        Welcome::AlreadyInvited => {
             invalid!(email => "This person has already been invited.");
         }
-        Some(mut invitation) => {
-            update!(invitation {
-                expires_at: TeamInvitation::expiry()
-            })
-            .await?;
-        }
-        None => {
-            create!(TeamInvitation {
-                team: &team,
-                email: &input.email,
-                expires_at: TeamInvitation::expiry(),
-            })
-            .await?;
-        }
+        Welcome::Added => Notice::MemberAdded.flash()?,
+        Welcome::Invited => Notice::MemberInvited.flash()?,
     }
-
-    let organization = Organization::find_or_fail(team.organization_id).await?;
-
-    mail::to(&input.email)
-        .queue(InvitedToTeam::new(&team, &organization, user.is_some())?)
-        .await?;
-
-    Notice::MemberInvited.flash()?;
 
     Ok(Redirect::back())
 }
