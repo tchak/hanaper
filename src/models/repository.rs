@@ -156,7 +156,7 @@ impl Repository {
     }
 
     /// Changes the path of a draft, which no link is expected to lead to yet. The slug it had is
-    /// free again.
+    /// free again, unless it is a path the organization had released: that one is released again.
     pub async fn change_draft_path(&self, slug: &str) -> laravel::Result<()> {
         db::transaction(async |_| {
             self.locked().await?;
@@ -175,7 +175,7 @@ impl Repository {
             };
 
             if draft.slug != slug {
-                draft.delete().await?;
+                draft.let_go().await?;
                 RepositoryPath::attach(self, slug, RepositoryPathState::Draft).await?;
             }
 
@@ -232,15 +232,7 @@ impl Repository {
         db::transaction(async |_| {
             self.locked().await?;
 
-            let mut path = self.alternative(path).await?;
-
-            update!(path {
-                repository_id: None::<Uuid>,
-                state: RepositoryPathState::Released,
-            })
-            .await?;
-
-            Ok(())
+            self.alternative(path).await?.let_go().await
         })
         .await
     }
@@ -259,20 +251,12 @@ impl Repository {
         }
     }
 
-    /// Deletes the repository. A draft's path goes with it, while the paths of a repository that
-    /// was published stay with the organization, released.
+    /// Deletes the repository. The paths that were published stay with the organization,
+    /// released, while a draft's path that never was goes with it.
     pub async fn delete_and_release_paths(self) -> laravel::Result<()> {
         db::transaction(async |_| {
-            for mut path in self.paths().get().await? {
-                if path.state == RepositoryPathState::Draft {
-                    path.delete().await?;
-                } else {
-                    update!(path {
-                        repository_id: None::<Uuid>,
-                        state: RepositoryPathState::Released,
-                    })
-                    .await?;
-                }
+            for path in self.paths().get().await? {
+                path.let_go().await?;
             }
 
             self.delete().await
@@ -362,7 +346,8 @@ impl Repository {
 
         if let Some(mut draft) = draft {
             update!(draft {
-                state: RepositoryPathState::Canonical
+                state: RepositoryPathState::Canonical,
+                published: true,
             })
             .await?;
         }

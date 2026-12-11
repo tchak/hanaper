@@ -528,6 +528,59 @@ async fn a_draft_can_take_a_released_path(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
+async fn a_released_path_a_draft_took_back_stays_with_the_organization(app: Application) -> laravel::Result<()> {
+    let Fixture { manager, organization } = fixture().await?;
+    let published = create!(Repository::factory().published() { organization: &organization }).await?;
+    let alternative = published.add_path("research-grant").await?;
+    published.release(&alternative).await?;
+
+    let rival = User::factory().create().await?;
+    let elsewhere = Organization::factory().with_member(&rival).create().await?;
+    let stays_released = async || -> laravel::Result<()> {
+        let path = RepositoryPath::find_or_fail(alternative.id).await?;
+
+        assert_eq!(path.state, RepositoryPathState::Released);
+        assert_eq!(path.organization_id, organization.id);
+
+        // Links may still lead to it: no other organization gets it.
+        app.post(format!("/organizations/{}/repositories", elsewhere.id))
+            .acting_as(&rival)
+            .form([("name", "Phish"), ("path", "research-grant")])
+            .await
+            .assert_invalid(&["path"]);
+
+        Ok(())
+    };
+
+    // A draft takes the path back, then is given another: the path isn't deleted as the draft's
+    // own would be.
+    let draft = create!(Repository::factory() { organization: &organization }).await?;
+    draft.change_draft_path("research-grant").await?;
+
+    app.put(manage(&draft))
+        .acting_as(&manager)
+        .form([("name", "Grant"), ("path", "travel-grant")])
+        .await
+        .assert_redirect();
+
+    stays_released().await?;
+
+    // Nor is it when the draft that holds it is deleted.
+    draft.change_draft_path("research-grant").await?;
+
+    app.delete(manage(&draft)).acting_as(&manager).await.assert_redirect();
+
+    app.assert_model_missing(&draft).await;
+    stays_released().await?;
+
+    // The path the draft had in between was its own, and is anyone's again.
+    app.assert_database_missing("repository_paths", json!({ "slug": "travel-grant" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_deleted_repository_leaves_its_published_paths_to_the_organization(app: Application) -> laravel::Result<()> {
     let Fixture { manager, organization } = fixture().await?;
 

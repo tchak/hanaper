@@ -22,8 +22,9 @@ pub enum RepositoryPathState {
     Released,
 }
 
-/// What a start link ends with. A slug is unique across the application and never leaves the
-/// organization that first took it, so a link never ends up leading to someone else's repository.
+/// What a start link ends with. A slug is unique across the application. Once a published
+/// repository has held it, it never leaves the organization, so a link never ends up leading to
+/// someone else's repository.
 #[model]
 pub struct RepositoryPath {
     pub id: Uuid,
@@ -32,6 +33,10 @@ pub struct RepositoryPath {
     pub repository_id: Option<Uuid>,
     pub slug: String,
     pub state: RepositoryPathState,
+    /// Whether a published repository has held the path, which then stays with its organization.
+    /// It can be a draft's again: one that took back a path the organization released.
+    #[default]
+    pub published: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -130,6 +135,7 @@ impl RepositoryPath {
                     repository,
                     slug,
                     state,
+                    published: state != RepositoryPathState::Draft,
                 })
                 .await
             }
@@ -142,6 +148,21 @@ impl RepositoryPath {
                 error
             }
         })
+    }
+
+    /// Takes the path from its repository. One that a published repository has held stays with
+    /// the organization, released: it leads nowhere and only its repositories can take it back.
+    /// A draft's path that was never published is deleted, and its slug is free again.
+    pub async fn let_go(mut self) -> laravel::Result<()> {
+        if !self.published {
+            return self.delete().await;
+        }
+
+        update!(self {
+            repository_id: None::<Uuid>,
+            state: RepositoryPathState::Released,
+        })
+        .await
     }
 
     /// An alternative path: one that leads to the repository's canonical path.
