@@ -1,0 +1,772 @@
+use app::models::Schema;
+use app::models::schema::{
+    Children, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId, Position,
+    SchemaError,
+};
+use serde_json::json;
+
+fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        kind,
+    }
+}
+
+fn section(label: &str) -> NodeAttributes {
+    labelled(label, NodeKind::Section)
+}
+
+fn repetition(label: &str) -> NodeAttributes {
+    labelled(label, NodeKind::Repetition)
+}
+
+fn text(label: &str) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+fn integer(label: &str, min: Option<i64>, max: Option<i64>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Integer {
+            required: false,
+            min,
+            max,
+        },
+    )
+}
+
+fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Choice {
+            required: false,
+            options: ChoiceOptions::Inline { items },
+        },
+    )
+}
+
+fn new_option(label: &str) -> ChoiceOption {
+    ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: None,
+    }
+}
+
+fn first() -> Position {
+    Position::default()
+}
+
+fn first_in(parent: &NodeId) -> Position {
+    Position {
+        parent: Some(parent.clone()),
+        after: None,
+    }
+}
+
+fn after(sibling: &NodeId) -> Position {
+    Position {
+        parent: None,
+        after: Some(sibling.clone()),
+    }
+}
+
+fn after_in(parent: &NodeId, sibling: &NodeId) -> Position {
+    Position {
+        parent: Some(parent.clone()),
+        after: Some(sibling.clone()),
+    }
+}
+
+/// The labels of the nodes in order, each followed by what it holds: `Identity[Name Age] Notes`.
+fn outline(nodes: &[Node]) -> String {
+    let labels: Vec<String> = nodes
+        .iter()
+        .map(|node| match node.children.is_empty() {
+            true => node.attributes.label.clone(),
+            false => format!("{}[{}]", node.attributes.label, outline(&node.children)),
+        })
+        .collect();
+
+    labels.join(" ")
+}
+
+fn options_of(schema: &Schema, id: &NodeId) -> Vec<ChoiceOption> {
+    match &schema.node(id).expect("the node exists").attributes.kind {
+        NodeKind::Choice {
+            options: ChoiceOptions::Inline { items },
+            ..
+        } => items.clone(),
+        kind => panic!("expected a choice with inline options, got {kind:?}"),
+    }
+}
+
+#[test]
+fn ids_look_alike_and_follow_a_fixed_order() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let ids = [
+        schema.add_node(text("One"), first())?,
+        schema.add_node(text("Two"), first())?,
+        schema.add_node(text("Three"), first())?,
+    ];
+
+    assert_eq!(ids.each_ref().map(NodeId::as_str), ["jqbms", "z2574", "qdzvh"]);
+
+    Ok(())
+}
+
+#[test]
+fn the_id_of_a_removed_node_is_not_handed_out_again() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let removed = schema.add_node(text("Name"), first())?;
+    schema.remove_node(&removed, Children::Restrict)?;
+
+    assert_ne!(schema.add_node(text("Name"), first())?, removed);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_added_first_or_after_a_sibling() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    schema.add_node(text("Age"), after_in(&identity, &name))?;
+    schema.add_node(text("Title"), first_in(&identity))?;
+    schema.add_node(text("Notes"), after(&identity))?;
+    schema.add_node(text("Welcome"), first())?;
+
+    assert_eq!(outline(schema.nodes()), "Welcome Identity[Title Name Age] Notes");
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_only_added_where_there_is_a_place_for_it() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let notes = schema.add_node(text("Notes"), first())?;
+    let gone = schema.remove_node(&notes, Children::Restrict)?.id;
+
+    assert_eq!(
+        schema.add_node(text("Age"), first_in(&name)),
+        Err(SchemaError::NotAContainer)
+    );
+    assert_eq!(
+        schema.add_node(text("Age"), after(&name)),
+        Err(SchemaError::NotASibling)
+    );
+    assert_eq!(
+        schema.add_node(text("Age"), first_in(&gone)),
+        Err(SchemaError::NodeNotFound(gone))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_mutation_that_is_refused_changes_nothing() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    schema.add_node(text("Name"), first())?;
+    let before = schema.clone();
+
+    assert_eq!(schema.add_node(text(" "), first()), Err(SchemaError::BlankLabel));
+    assert_eq!(schema, before);
+
+    Ok(())
+}
+
+#[test]
+fn updating_a_node_replaces_its_attributes() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let id = schema.add_node(text("Name"), first())?;
+
+    let attributes = NodeAttributes {
+        description: Some("As written on your passport.".to_owned()),
+        ..labelled(
+            "Full name",
+            NodeKind::Text {
+                required: true,
+                max_length: Some(80),
+            },
+        )
+    };
+    schema.update_node(&id, attributes.clone())?;
+
+    assert_eq!(schema.node(&id).map(|node| &node.attributes), Some(&attributes));
+
+    Ok(())
+}
+
+#[test]
+fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let spaced = |description: &str| NodeAttributes {
+        description: Some(description.to_owned()),
+        ..choice(
+            " Status ",
+            vec![ChoiceOption {
+                value: Some(" single ".to_owned()),
+                ..new_option(" Not married ")
+            }],
+        )
+    };
+
+    let id = schema.add_node(spaced("  "), first())?;
+    let node = schema.node(&id).expect("the node exists");
+    let [option] = options_of(&schema, &id).try_into().expect("one option");
+
+    assert_eq!(node.attributes.label, "Status");
+    assert_eq!(node.attributes.description, None);
+    assert_eq!(option.label, "Not married");
+    assert_eq!(option.value.as_deref(), Some("single"));
+
+    schema.update_node(&id, spaced(" Today. "))?;
+    let node = schema.node(&id).expect("the node exists");
+
+    assert_eq!(node.attributes.description.as_deref(), Some("Today."));
+
+    Ok(())
+}
+
+#[test]
+fn updating_a_node_cannot_change_its_type() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let id = schema.add_node(text("Age"), first())?;
+
+    assert_eq!(
+        schema.update_node(&id, integer("Age", None, None)),
+        Err(SchemaError::TypeChange)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn attributes_have_to_make_sense() {
+    let mut schema = Schema::default();
+
+    let zero_length = labelled(
+        "Name",
+        NodeKind::Text {
+            required: false,
+            max_length: Some(0),
+        },
+    );
+    let endless = labelled(
+        "Ratio",
+        NodeKind::Float {
+            required: false,
+            min: None,
+            max: Some(f64::INFINITY),
+        },
+    );
+
+    assert_eq!(schema.add_node(zero_length, first()), Err(SchemaError::ZeroMaxLength));
+    assert_eq!(
+        schema.add_node(integer("Age", Some(10), Some(1)), first()),
+        Err(SchemaError::MinAboveMax)
+    );
+    assert_eq!(
+        schema.add_node(integer("Age", None, Some(i64::MAX)), first()),
+        Err(SchemaError::BoundOutOfRange)
+    );
+    assert_eq!(schema.add_node(endless, first()), Err(SchemaError::BoundOutOfRange));
+    assert_eq!(
+        schema.add_node(choice("Status", vec![new_option("")]), first()),
+        Err(SchemaError::BlankOptionLabel)
+    );
+}
+
+#[test]
+fn new_options_are_given_ids_and_the_others_keep_theirs() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let id = schema.add_node(
+        choice("Status", vec![new_option("Single"), new_option("Married")]),
+        first(),
+    )?;
+    let [single, married] = options_of(&schema, &id).try_into().expect("two options");
+
+    assert_ne!(single.id, OptionId::default());
+    assert_ne!(single.id, married.id);
+
+    let wed = ChoiceOption {
+        label: "Wed".to_owned(),
+        ..married.clone()
+    };
+    schema.update_node(&id, choice("Status", vec![wed.clone(), new_option("Widowed")]))?;
+    let [first_option, widowed] = options_of(&schema, &id).try_into().expect("two options");
+
+    assert_eq!(first_option, wed);
+    assert!(![OptionId::default(), single.id, married.id].contains(&widowed.id));
+
+    Ok(())
+}
+
+#[test]
+fn an_option_only_comes_with_an_id_the_node_gave_it() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let status = schema.add_node(choice("Status", vec![new_option("Single")]), first())?;
+    let [single] = options_of(&schema, &status).try_into().expect("one option");
+
+    assert_eq!(
+        schema.add_node(choice("Other", vec![single.clone()]), first()),
+        Err(SchemaError::UnknownOption(single.id.clone()))
+    );
+    assert_eq!(
+        schema.update_node(&status, choice("Status", vec![single.clone(), single.clone()])),
+        Err(SchemaError::DuplicateOption(single.id))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let valued = |label: &str, value: &str| ChoiceOption {
+        value: Some(value.to_owned()),
+        ..new_option(label)
+    };
+
+    assert_eq!(
+        schema.add_node(
+            choice("Status", vec![new_option("Single"), new_option(" Single ")]),
+            first()
+        ),
+        Err(SchemaError::DuplicateOptionLabel("Single".to_owned()))
+    );
+    assert_eq!(
+        schema.add_node(choice("Status", vec![valued("Single", " ")]), first()),
+        Err(SchemaError::BlankOptionValue)
+    );
+    assert_eq!(
+        schema.add_node(
+            choice("Status", vec![valued("Single", "s"), valued("Separated", "s")]),
+            first()
+        ),
+        Err(SchemaError::DuplicateOptionValue("s".to_owned()))
+    );
+
+    schema.add_node(
+        choice(
+            "Status",
+            vec![valued("Single", "s"), new_option("Married"), new_option("Widowed")],
+        ),
+        first(),
+    )?;
+    schema.add_node(choice("Former status", vec![valued("Single", "s")]), first())?;
+
+    Ok(())
+}
+
+#[test]
+fn a_choice_lists_a_limited_number_of_options_itself() {
+    let mut schema = Schema::default();
+    let options = |count| {
+        (0..count)
+            .map(|number| new_option(&format!("Option {number}")))
+            .collect()
+    };
+
+    assert_eq!(
+        schema.add_node(choice("Town", options(Schema::MAX_INLINE_OPTIONS + 1)), first()),
+        Err(SchemaError::TooManyOptions)
+    );
+    assert!(
+        schema
+            .add_node(choice("Town", options(Schema::MAX_INLINE_OPTIONS)), first())
+            .is_ok()
+    );
+}
+
+#[test]
+fn a_node_moves_with_what_it_holds() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let age = schema.add_node(text("Age"), after_in(&identity, &name))?;
+    let contact = schema.add_node(section("Contact"), after(&identity))?;
+
+    schema.move_node(&name, after_in(&identity, &age))?;
+    assert_eq!(outline(schema.nodes()), "Identity[Age Name] Contact");
+
+    schema.move_node(&age, first_in(&contact))?;
+    assert_eq!(outline(schema.nodes()), "Identity[Name] Contact[Age]");
+
+    schema.move_node(&contact, first_in(&identity))?;
+    assert_eq!(outline(schema.nodes()), "Identity[Contact[Age] Name]");
+
+    schema.move_node(&contact, first())?;
+    assert_eq!(outline(schema.nodes()), "Contact[Age] Identity[Name]");
+
+    Ok(())
+}
+
+#[test]
+fn a_node_cannot_move_into_itself() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let outer = schema.add_node(section("Outer"), first())?;
+    let inner = schema.add_node(section("Inner"), first_in(&outer))?;
+
+    assert_eq!(schema.move_node(&outer, first_in(&outer)), Err(SchemaError::IntoItself));
+    assert_eq!(schema.move_node(&outer, first_in(&inner)), Err(SchemaError::IntoItself));
+
+    Ok(())
+}
+
+#[test]
+fn a_node_stays_on_its_side_of_a_repetition() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let name = schema.add_node(text("Name"), first())?;
+    let children = schema.add_node(repetition("Children"), first())?;
+    let child = schema.add_node(text("Child"), first_in(&children))?;
+    let school = schema.add_node(section("School"), first_in(&children))?;
+    let pets = schema.add_node(repetition("Pets"), first())?;
+
+    assert_eq!(
+        schema.move_node(&name, first_in(&children)),
+        Err(SchemaError::CrossesRepetition)
+    );
+    assert_eq!(schema.move_node(&child, first()), Err(SchemaError::CrossesRepetition));
+    assert_eq!(
+        schema.move_node(&child, first_in(&pets)),
+        Err(SchemaError::CrossesRepetition)
+    );
+
+    schema.move_node(&child, first_in(&school))?;
+    assert_eq!(outline(schema.nodes()), "Pets Children[School[Child]] Name");
+
+    Ok(())
+}
+
+#[test]
+fn sections_nest_three_deep_and_one_deep_in_a_repetition() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let one = schema.add_node(section("One"), first())?;
+    let two = schema.add_node(section("Two"), first_in(&one))?;
+    let three = schema.add_node(section("Three"), first_in(&two))?;
+    let repeated = schema.add_node(repetition("Repeated"), first_in(&three))?;
+    let within = schema.add_node(section("Within"), first_in(&repeated))?;
+    schema.add_node(text("Name"), first_in(&within))?;
+
+    assert_eq!(
+        schema.add_node(section("Four"), first_in(&three)),
+        Err(SchemaError::TooDeep)
+    );
+    assert_eq!(
+        schema.add_node(section("Deeper"), first_in(&within)),
+        Err(SchemaError::TooDeep)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn moving_sections_keeps_them_within_the_depth() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let one = schema.add_node(section("One"), first())?;
+    let two = schema.add_node(section("Two"), first_in(&one))?;
+    let three = schema.add_node(section("Three"), first_in(&two))?;
+    let other = schema.add_node(section("Other"), first())?;
+    schema.add_node(section("Nested"), first_in(&other))?;
+
+    assert_eq!(schema.move_node(&other, first_in(&two)), Err(SchemaError::TooDeep));
+    assert_eq!(schema.move_node(&other, first_in(&three)), Err(SchemaError::TooDeep));
+
+    Ok(())
+}
+
+#[test]
+fn a_repetition_holds_no_repetition() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let children = schema.add_node(repetition("Children"), first())?;
+    let school = schema.add_node(section("School"), first_in(&children))?;
+
+    assert_eq!(
+        schema.add_node(repetition("Teachers"), first_in(&school)),
+        Err(SchemaError::NestedRepetition)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_retyped_in_place() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let age = schema.add_node(text("Age"), first_in(&identity))?;
+
+    let kind = NodeKind::Integer {
+        required: true,
+        min: Some(0),
+        max: None,
+    };
+    schema.retype_node(&age, kind.clone(), Children::Restrict, None)?;
+
+    assert_eq!(
+        schema.node(&age).map(|node| &node.attributes),
+        Some(&labelled("Age", kind))
+    );
+    assert_eq!(outline(schema.nodes()), "Identity[Age]");
+
+    Ok(())
+}
+
+#[test]
+fn a_node_that_holds_others_is_not_retyped_without_a_say_on_them() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    schema.add_node(text("Name"), first_in(&identity))?;
+
+    assert_eq!(
+        schema.retype_node(&identity, NodeKind::Repetition, Children::Restrict, None),
+        Err(SchemaError::NotEmpty)
+    );
+
+    schema.retype_node(&identity, NodeKind::Section, Children::Restrict, None)?;
+    assert_eq!(outline(schema.nodes()), "Identity[Name]");
+
+    Ok(())
+}
+
+#[test]
+fn retyping_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let children = schema.add_node(repetition("Children"), first())?;
+    schema.add_node(text("Child"), first_in(&children))?;
+
+    schema.retype_node(&children, NodeKind::Section, Children::Remove, None)?;
+
+    assert_eq!(outline(schema.nodes()), "Children");
+    assert_eq!(
+        schema.node(&children).map(|node| &node.attributes.kind),
+        Some(&NodeKind::Section)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn retyping_a_section_can_lift_what_it_holds_after_it() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    schema.add_node(text("Age"), after_in(&identity, &name))?;
+    schema.add_node(text("Notes"), after(&identity))?;
+
+    schema.retype_node(&identity, NodeKind::Repetition, Children::Lift, None)?;
+
+    assert_eq!(outline(schema.nodes()), "Identity Name Age Notes");
+
+    Ok(())
+}
+
+#[test]
+fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let children = schema.add_node(repetition("Children"), first())?;
+    schema.add_node(text("Child"), first_in(&children))?;
+    let pets = schema.add_node(repetition("Pets"), first())?;
+
+    assert_eq!(
+        schema.retype_node(&children, NodeKind::Section, Children::Lift, None),
+        Err(SchemaError::CrossesRepetition)
+    );
+    assert_eq!(
+        schema.remove_node(&children, Children::Lift),
+        Err(SchemaError::CrossesRepetition)
+    );
+    assert_eq!(outline(schema.nodes()), "Pets Children[Child]");
+
+    schema.remove_node(&pets, Children::Lift)?;
+    assert_eq!(outline(schema.nodes()), "Children[Child]");
+
+    Ok(())
+}
+
+#[test]
+fn a_published_node_keeps_its_type() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let age = published.add_node(text("Age"), first())?;
+
+    let mut draft = published.clone();
+    let height = draft.add_node(text("Height"), first())?;
+
+    let integer = NodeKind::Integer {
+        required: false,
+        min: None,
+        max: None,
+    };
+    let longer = NodeKind::Text {
+        required: false,
+        max_length: Some(3),
+    };
+
+    assert_eq!(
+        draft.retype_node(&age, integer.clone(), Children::Restrict, Some(&published)),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    draft.retype_node(&age, longer, Children::Restrict, Some(&published))?;
+    draft.retype_node(&height, integer, Children::Restrict, Some(&published))?;
+
+    Ok(())
+}
+
+#[test]
+fn a_node_that_holds_others_is_not_removed_without_a_say_on_them() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+
+    assert_eq!(
+        schema.remove_node(&identity, Children::default()),
+        Err(SchemaError::NotEmpty)
+    );
+    assert_eq!(outline(schema.nodes()), "Identity[Name]");
+
+    schema.remove_node(&name, Children::Restrict)?;
+    schema.remove_node(&identity, Children::Restrict)?;
+    assert_eq!(outline(schema.nodes()), "");
+
+    Ok(())
+}
+
+#[test]
+fn removing_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    schema.add_node(text("Notes"), after(&identity))?;
+
+    let removed = schema.remove_node(&identity, Children::Remove)?;
+
+    assert_eq!(outline(&[removed]), "Identity[Name]");
+    assert_eq!(outline(schema.nodes()), "Notes");
+    assert_eq!(
+        schema.remove_node(&name, Children::Remove),
+        Err(SchemaError::NodeNotFound(name))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn removing_a_section_can_lift_what_it_holds_into_its_place() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let form = schema.add_node(section("Form"), first())?;
+    let welcome = schema.add_node(text("Welcome"), first_in(&form))?;
+    let identity = schema.add_node(section("Identity"), after_in(&form, &welcome))?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    schema.add_node(section("Address"), after_in(&identity, &name))?;
+    schema.add_node(text("Notes"), after_in(&form, &identity))?;
+
+    let removed = schema.remove_node(&identity, Children::Lift)?;
+
+    assert_eq!(outline(&[removed]), "Identity");
+    assert_eq!(outline(schema.nodes()), "Form[Welcome Name Address Notes]");
+
+    Ok(())
+}
+
+#[test]
+fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::error::Error>> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let status: NodeAttributes = serde_json::from_value(json!({
+        "type": "choice",
+        "label": "Status",
+        "required": true,
+        "options": { "source": "inline", "items": [{ "label": "Single", "value": "single" }, { "label": "Married" }] },
+    }))?;
+    schema.add_node(status, first_in(&identity))?;
+    schema.add_node(
+        NodeAttributes {
+            description: Some("Answer for the whole household.".to_owned()),
+            ..labelled(
+                "Before you start",
+                NodeKind::Notice {
+                    level: NoticeLevel::Warning,
+                },
+            )
+        },
+        first(),
+    )?;
+
+    let written = serde_json::to_value(&schema)?;
+
+    assert_eq!(
+        written,
+        json!({
+            "version": 1,
+            "next_id": 5,
+            "nodes": [
+                {
+                    "id": "w4n27",
+                    "type": "notice",
+                    "label": "Before you start",
+                    "description": "Answer for the whole household.",
+                    "level": "warning",
+                    "children": [],
+                },
+                {
+                    "id": "jqbms",
+                    "type": "section",
+                    "label": "Identity",
+                    "description": null,
+                    "children": [
+                        {
+                            "id": "z2574",
+                            "type": "choice",
+                            "label": "Status",
+                            "description": null,
+                            "required": true,
+                            "options": {
+                                "source": "inline",
+                                "items": [
+                                    { "id": "qdzvh", "label": "Single", "value": "single" },
+                                    { "id": "fstfw", "label": "Married", "value": null },
+                                ],
+                            },
+                            "children": [],
+                        },
+                    ],
+                },
+            ],
+        })
+    );
+    assert_eq!(serde_json::from_value::<Schema>(written)?, schema);
+
+    Ok(())
+}
