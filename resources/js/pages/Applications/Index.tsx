@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
+import { type Paginated, Pagination } from '../../components/Pagination';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Application {
@@ -15,7 +16,8 @@ interface Application {
 }
 
 interface Props {
-  applications: Application[];
+  /** The user's applications, the latest first, a page at a time. */
+  applications: Paginated<Application>;
 }
 
 export default function Index({ applications }: Props) {
@@ -30,13 +32,13 @@ export default function Index({ applications }: Props) {
     <AppLayout title={title}>
       <h1 className="text-2xl font-heading">{title}</h1>
 
-      {applications.length === 0 ? (
+      {applications.total === 0 ? (
         <EmptyList>
           <Trans>You have not started any application yet.</Trans>
         </EmptyList>
       ) : (
         <List>
-          {applications.map((application) => {
+          {applications.data.map((application) => {
             const startedOn = dates.format(new Date(application.created_at));
 
             return (
@@ -56,6 +58,8 @@ export default function Index({ applications }: Props) {
           })}
         </List>
       )}
+
+      <Pagination page={applications} />
     </AppLayout>
   );
 }

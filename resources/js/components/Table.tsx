@@ -1,35 +1,60 @@
+import type { ReactNode } from 'react';
 import {
   Cell as AriaCell,
   Column as AriaColumn,
   Row as AriaRow,
   Table as AriaTable,
   TableBody as AriaTableBody,
+  TableHeader as AriaTableHeader,
   type CellProps,
   type ColumnProps,
   type RowProps,
   type TableBodyProps,
+  type TableHeaderProps,
+  TableLayout,
   type TableProps,
+  Virtualizer,
 } from 'react-aria-components';
-
-export { TableHeader } from 'react-aria-components';
 
 const focusRing = '-outline-offset-2 outline-focus data-focus-visible:outline-2';
 
-/** A table of records, one per row. Give it an `aria-label`, and mark the column that names a row with `isRowHeader`. */
+/** The heights, in pixels, the rows are placed by: a virtualized table can't take them from its styles. */
+const layoutOptions = { rowHeight: 48, headingHeight: 44 };
+
+/**
+ * A table of records, one per row, which only renders the rows in view: it can hold thousands. It
+ * grows with its rows up to most of the screen's height, then scrolls under its header.
+ *
+ * Give it an `aria-label`, and mark the column that names a row with `isRowHeader`. Columns share
+ * the table's width unless they are given a `width` or a `minWidth`; what doesn't fit in a cell is
+ * cut short.
+ */
 export function Table(props: Omit<TableProps, 'className' | 'style'>) {
   return (
-    <div className="overflow-x-auto rounded-box border border-line bg-surface">
-      <AriaTable {...props} className="w-full border-collapse text-left text-sm" />
+    <div className="overflow-hidden rounded-box border border-line bg-surface">
+      <Virtualizer layout={TableLayout} layoutOptions={layoutOptions}>
+        {/*
+          The margin tucks the last row's border under the frame's, so the table doesn't end on two
+          lines. An empty table has no rows to take its height from, so it is given one.
+        */}
+        <AriaTable
+          {...props}
+          className="-mb-px max-h-[70vh] w-full scroll-pt-11 overflow-auto text-left text-sm has-[[data-empty]]:min-h-40"
+        />
+      </Virtualizer>
     </div>
   );
 }
 
-export function Column(props: Omit<ColumnProps, 'className' | 'style'>) {
+export function TableHeader<T extends object>(props: Omit<TableHeaderProps<T>, 'className' | 'style'>) {
+  return <AriaTableHeader {...props} className="size-full border-b border-line bg-surface" />;
+}
+
+export function Column({ children, ...props }: Omit<ColumnProps, 'className' | 'style' | 'children'> & Content) {
   return (
-    <AriaColumn
-      {...props}
-      className={`border-b border-line px-4 py-3 font-medium whitespace-nowrap text-fg-muted ${focusRing}`}
-    />
+    <AriaColumn {...props} className={`flex h-full items-center px-4 font-medium text-fg-muted ${focusRing}`}>
+      <span className="truncate">{children}</span>
+    </AriaColumn>
   );
 }
 
@@ -38,15 +63,23 @@ export function TableBody<T extends object>(props: Omit<TableBodyProps<T>, 'clas
   return (
     <AriaTableBody
       {...props}
-      className="divide-y divide-line data-empty:text-center data-empty:text-fg-muted [&[data-empty]_td]:p-8"
+      className="data-empty:flex data-empty:items-center data-empty:justify-center data-empty:p-8 data-empty:text-fg-muted"
     />
   );
 }
 
 export function Row<T extends object>(props: Omit<RowProps<T>, 'className' | 'style'>) {
-  return <AriaRow {...props} className={focusRing} />;
+  return <AriaRow {...props} className={`size-[inherit] border-b border-line ${focusRing}`} />;
 }
 
-export function Cell(props: Omit<CellProps, 'className' | 'style'>) {
-  return <AriaCell {...props} className={`px-4 py-3 whitespace-nowrap ${focusRing}`} />;
+export function Cell({ children, ...props }: Omit<CellProps, 'className' | 'style' | 'children'> & Content) {
+  return (
+    <AriaCell {...props} className={`flex h-full items-center px-4 ${focusRing}`}>
+      <span className="truncate">{children}</span>
+    </AriaCell>
+  );
+}
+
+interface Content {
+  children: ReactNode;
 }

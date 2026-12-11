@@ -601,6 +601,11 @@ msgstr "New email address"
 msgid "New password"
 msgstr "New password"
 
+#. Link under a long list, to the page of it that comes after the one shown
+#: resources/js/components/Pagination.tsx
+msgid "Next"
+msgstr "Next"
+
 #: resources/js/pages/Sessions/Create.tsx
 msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
@@ -638,6 +643,16 @@ msgstr "Organisation"
 #: resources/js/pages/Organizations/Index.tsx
 msgid "Organisations"
 msgstr "Organisations"
+
+#. Under a long list shown a page at a time; {current} and {last} are page numbers
+#: resources/js/components/Pagination.tsx
+msgid "Page {current} of {last}"
+msgstr "Page {current} of {last}"
+
+#. Accessible name of the links under a long list that lead to its previous and next pages
+#: resources/js/components/Pagination.tsx
+msgid "Pages"
+msgstr "Pages"
 
 #. Label of the field where users name a passkey they are adding, to tell it from their others
 #: resources/js/components/AddPasskeyForm.tsx
@@ -678,6 +693,11 @@ msgstr "Paths of {name}"
 #: resources/js/components/AddMemberForm.tsx
 msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
+
+#. Link under a long list, to the page of it that comes before the one shown
+#: resources/js/components/Pagination.tsx
+msgid "Previous"
+msgstr "Previous"
 
 #. Badge next to the email address a user signs in with and is written to, in the list of their addresses
 #: resources/js/pages/Profile/Show.tsx

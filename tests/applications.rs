@@ -1,10 +1,11 @@
-use app::http::handlers::sessions;
+use app::http::handlers::{applications, sessions};
 use app::models::{
     self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User,
 };
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 /// The start link of a repository the factory made, whose path is its id.
 fn start(repository: &Repository) -> String {
@@ -203,11 +204,51 @@ async fn users_see_only_the_applications_they_own(app: Application) -> laravel::
         .assert_ok()
         .assert_inertia()
         .component("Applications/Index")
-        .has_count("applications", 1)
-        .equals("applications.0.id", mine.id.to_string())
-        .equals("applications.0.state", "draft")
-        .equals("applications.0.repository", "Research grant")
-        .equals("applications.0.organization", "Science Fund");
+        .has_count("applications.data", 1)
+        .equals("applications.data.0.id", mine.id.to_string())
+        .equals("applications.data.0.state", "draft")
+        .equals("applications.data.0.repository", "Research grant")
+        .equals("applications.data.0.organization", "Science Fund");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_read_their_applications_a_page_at_a_time(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+
+    let list = route!(applications::index)?;
+
+    let oldest = models::Application::start(&repository, &user).await?;
+    app.travel(1.minute());
+
+    for _ in 0..25 {
+        models::Application::start(&repository, &user).await?;
+    }
+
+    // The latest come first, and the page says where the next one is.
+    app.get("/applications")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("applications.data", 25)
+        .equals("applications.total", 26)
+        .equals("applications.current_page", 1)
+        .equals("applications.last_page", 2)
+        .equals("applications.prev_page_url", Value::Null)
+        .equals("applications.next_page_url", format!("{list}?page=2"));
+
+    app.get("/applications?page=2")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("applications.data", 1)
+        .equals("applications.data.0.id", oldest.id.to_string())
+        .equals("applications.prev_page_url", format!("{list}?page=1"))
+        .equals("applications.next_page_url", Value::Null);
 
     Ok(())
 }

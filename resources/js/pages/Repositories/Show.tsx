@@ -74,25 +74,25 @@ export default function Show({ repository, organization, applications, can }: Pr
       >
         <Table aria-label={t`Submitted applications`}>
           <TableHeader>
-            <Column isRowHeader>
+            <Column isRowHeader minWidth={300}>
               <Trans comment="Column of the applications table holding the identifier of each application">ID</Trans>
             </Column>
-            <Column>
+            <Column width={140}>
               <Trans comment="Column of the applications table holding how far each application is in its review, such as submitted or approved">
                 State
               </Trans>
             </Column>
-            <Column>
+            <Column minWidth={220}>
               <Trans comment="Column of the applications table holding the date and time each application was submitted">
                 Submitted at
               </Trans>
             </Column>
-            <Column>
+            <Column minWidth={220}>
               <Trans comment="Column of the applications table holding the email address of the user who submitted each application">
                 Submitted by
               </Trans>
             </Column>
-            <Column>
+            <Column minWidth={140}>
               <Trans comment="Column of the applications table holding the name of the team each application was submitted to">
                 Team
               </Trans>

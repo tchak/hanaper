@@ -8,14 +8,16 @@ use crate::http::Notice;
 use crate::models::{Application, Repository, RepositoryPath, RepositoryRevision, Team, User};
 use crate::policies::ApplicationPolicy;
 
+const PER_PAGE: u64 = 25;
+
+/// The user's applications, the latest first, a page at a time.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let applications: Vec<_> = Application::with_owner(&user)
+    let applications = Application::with_owner(&user)
         .with(Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)))
         .order_by(Application::created_at.desc())
         .order_by(Application::id.desc())
-        .get()
+        .paginate(PER_PAGE)
         .await?
-        .iter()
         .map(|application| {
             let repository = &application.repository_revision.repository;
 
@@ -26,8 +28,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "repository": repository.name,
                 "organization": repository.organization.name,
             })
-        })
-        .collect();
+        });
 
     Ok(inertia::render("Applications/Index", props! { applications }))
 }
