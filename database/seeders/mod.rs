@@ -3,7 +3,8 @@ use laravel::model::create;
 
 use crate::models::User;
 
-#[seeder(default, without_events)]
+// With its events: a user's first address is created by a listener, and they can't be without it.
+#[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
     // User::factory().count(10).create().await?;
 

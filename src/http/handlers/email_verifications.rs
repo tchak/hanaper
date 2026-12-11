@@ -6,7 +6,7 @@ use laravel::url::InvalidSignature;
 
 use crate::http::Notice;
 use crate::http::handlers::{organizations, sessions};
-use crate::models::{User, UserEmail};
+use crate::models::User;
 
 #[laravel::auth::page(verification_notice)]
 pub async fn create(user: Authenticated<User>) -> Response {
@@ -35,9 +35,7 @@ pub async fn show(verification: EmailVerification<User>) -> laravel::Result<Redi
         let mut user = verification.verify().await?;
 
         // The link is for the user's primary address, which has a row of its own to keep in step.
-        if let Some(mut email) = user.emails().filter(UserEmail::email.eq(&user.email)).first().await? {
-            email.confirm(&mut user).await?;
-        }
+        user.primary_email().await?.confirm(&mut user).await?;
 
         Ok(user)
     })

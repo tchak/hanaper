@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use crate::http::Notice;
 use crate::http::handlers::{password_reset_links, sessions};
 use crate::mail::PasswordChanged;
-use crate::models::{User, UserEmail};
+use crate::models::User;
 
 #[laravel::query]
 pub struct ResetLink {
@@ -54,9 +54,7 @@ pub async fn store(
 
     // The link was sent to the user's primary address: having it shows that they read the mail
     // sent there, which is what confirming an address asks.
-    if let Some(mut email) = user.emails().filter(UserEmail::email.eq(&user.email)).first().await? {
-        email.confirm(&mut user).await?;
-    }
+    user.primary_email().await?.confirm(&mut user).await?;
 
     mail::to(&user).queue(PasswordChanged::now()?).await?;
 

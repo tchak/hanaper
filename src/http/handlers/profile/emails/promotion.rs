@@ -1,6 +1,5 @@
 use laravel::hash::Password;
 use laravel::mail;
-use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::http::Notice;
@@ -25,22 +24,11 @@ pub async fn store(
     email: UserEmail,
     Valid(_): Valid<Promotion>,
 ) -> laravel::Result<Redirect> {
-    if !email.is_confirmed() {
-        return Err(laravel::abort_with(
-            409,
-            "Confirm this address before making it your primary one.",
-        ));
-    }
+    let previous = user.email.clone();
 
-    if !email.is_primary_of(&user) {
-        let previous = user.email.clone();
+    user.promote(&email).await?;
 
-        update!(user {
-            email: &email.email,
-            email_verified_at: email.verified_at,
-        })
-        .await?;
-
+    if user.email != previous {
         mail::to(&previous).queue(PrimaryEmailChanged::new(&email)).await?;
 
         Notice::PrimaryEmailChanged.flash()?;

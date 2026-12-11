@@ -1,9 +1,11 @@
 use app::http::handlers::profile;
 use app::mail::{AddedToOrganization, AddedToTeam, ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User, UserEmail};
+use app::seeders;
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
+use laravel::db;
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 /// Another address of the user's, confirmed or not.
@@ -573,6 +575,57 @@ async fn confirming_an_address_accepts_the_invitations_sent_to_it(app: Applicati
 
     mail.assert_queued_where::<AddedToOrganization>(|queued| queued.has_to("taylor@example.com"));
     mail.assert_queued_where::<AddedToTeam>(|queued| queued.has_to("taylor@example.com"));
+
+    Ok(())
+}
+
+/// Has the database check now what it otherwise checks when a transaction commits, which a test's
+/// never does.
+async fn check_constraints_now() -> laravel::Result<()> {
+    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_keeps_a_user_with_their_primary_address(_app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let stranger = create!(User::factory() { email: "jordan@example.com" }).await?;
+    let primary = user.primary_email().await?;
+
+    check_constraints_now().await?;
+
+    // Each attempt in a transaction of its own, which is all that the refusal undoes.
+    let removal = db::transaction(async |_| primary.delete().await).await;
+    assert!(removal.is_err(), "a primary address can't be removed");
+
+    for address in ["taylor@nowhere.example", stranger.email.as_str()] {
+        let mut user = user.clone();
+        let change = db::transaction(async |_| update!(user { email: address }).await).await;
+
+        assert!(change.is_err(), "{address} isn't one of the user's addresses");
+    }
+
+    assert_eq!(
+        User::find_or_fail(user.id).await?.primary_email().await?.email,
+        "taylor@example.com"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_seeded_user_has_their_primary_address(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::database).await;
+
+    check_constraints_now().await?;
+
+    let (user, email) = User::with_address("test@example.com")
+        .await?
+        .expect("the seeder creates this user");
+
+    assert!(email.is_primary_of(&user));
+    assert!(email.is_confirmed());
 
     Ok(())
 }

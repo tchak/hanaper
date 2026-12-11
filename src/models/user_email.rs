@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use crate::models::{OrganizationInvitation, TeamInvitation, User};
 
 /// One of the addresses a user can be reached at. The primary one is the address copied to
-/// `users.email`, which signing in and the mail sent to the user go by.
+/// `users.email`, which signing in and the mail sent to the user go by: see `User::promote`.
 #[model]
 pub struct UserEmail {
     pub id: Uuid,
