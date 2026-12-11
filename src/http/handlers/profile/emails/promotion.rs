@@ -24,11 +24,7 @@ pub async fn store(
     email: UserEmail,
     Valid(_): Valid<Promotion>,
 ) -> laravel::Result<Redirect> {
-    let previous = user.email.clone();
-
-    user.promote(&email).await?;
-
-    if user.email != previous {
+    if let Some(previous) = user.promote(&email).await? {
         mail::to(&previous).queue(PrimaryEmailChanged::new(&email)).await?;
 
         Notice::PrimaryEmailChanged.flash()?;

@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model, update};
@@ -48,20 +49,67 @@ impl User {
     }
 
     /// Makes one of the user's confirmed addresses their primary one: the address they sign in
-    /// with and are written to.
-    pub async fn promote(&mut self, email: &UserEmail) -> laravel::Result<()> {
-        if email.user_id != self.id || !email.is_confirmed() {
-            return Err(laravel::abort_with(
-                409,
-                "Confirm this address before making it your primary one.",
-            ));
-        }
+    /// with and are written to. Returns the address it replaces, if it is another.
+    pub async fn promote(&mut self, email: &UserEmail) -> laravel::Result<Option<String>> {
+        db::transaction(async |_| {
+            *self = self.locked().await?;
 
-        update!(self {
-            email: &email.email,
-            email_verified_at: email.verified_at,
+            // The address as it is now: it may have been removed since it was loaded.
+            let email = self.emails().filter(UserEmail::id.eq(email.id)).first().await?;
+
+            let Some(email) = email else {
+                return Err(laravel::abort_with(409, "This address is no longer one of yours."));
+            };
+
+            if !email.is_confirmed() {
+                return Err(laravel::abort_with(
+                    409,
+                    "Confirm this address before making it your primary one.",
+                ));
+            }
+
+            if email.is_primary_of(self) {
+                return Ok(None);
+            }
+
+            let previous = self.email.clone();
+
+            update!(self {
+                email: &email.email,
+                email_verified_at: email.verified_at,
+            })
+            .await?;
+
+            Ok(Some(previous))
         })
         .await
+    }
+
+    /// Removes one of the user's addresses, unless it is their primary one.
+    pub async fn remove_email(&self, email: UserEmail) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // The user as they are now: the address may have become their primary one since.
+            if email.is_primary_of(&self.locked().await?) {
+                return Err(laravel::abort_with(
+                    409,
+                    "Make another address your primary one before removing this one.",
+                ));
+            }
+
+            email.delete().await
+        })
+        .await
+    }
+
+    /// The user as they are now, locked until the transaction ends. Changing their primary address
+    /// and removing one of their addresses wait for each other here, so neither acts on what the
+    /// other is changing.
+    async fn locked(&self) -> laravel::Result<User> {
+        User::query()
+            .filter(User::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
     }
 
     /// The addresses of the account, confirmed or not.

@@ -629,3 +629,43 @@ async fn a_seeded_user_has_their_primary_address(app: Application) -> laravel::R
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_address_removed_meanwhile_is_not_made_primary(app: Application) -> laravel::Result<()> {
+    let mut user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let work = address(&user, "taylor@work.example", true).await?;
+
+    // Removed from another browser tab, after this one loaded it.
+    work.clone().delete().await?;
+
+    let refusal = user
+        .promote(&work)
+        .await
+        .expect_err("the address is no longer the user's");
+
+    assert_eq!(refusal.status().as_u16(), 409);
+    app.assert_database_has("users", json!({ "id": user.id, "email": "taylor@example.com" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_address_made_primary_meanwhile_is_not_removed(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let work = address(&user, "taylor@work.example", true).await?;
+
+    // Made the primary address from another browser tab, after this one loaded the user.
+    let replaced = user.clone().promote(&work).await?;
+    assert_eq!(replaced.as_deref(), Some("taylor@example.com"));
+
+    let refusal = user
+        .remove_email(work.clone())
+        .await
+        .expect_err("the address is now the primary one");
+
+    assert_eq!(refusal.status().as_u16(), 409);
+    app.assert_model_exists(&work).await;
+
+    Ok(())
+}

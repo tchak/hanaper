@@ -45,7 +45,7 @@ pub async fn store(
 pub async fn destroy(Authenticated(user): Authenticated<User>, email: UserEmail) -> laravel::Result<Redirect> {
     user.authorize(UserEmailPolicy::delete, &email).await?;
 
-    email.delete().await?;
+    user.remove_email(email).await?;
 
     Notice::EmailRemoved.flash()?;
 
