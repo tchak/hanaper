@@ -6,7 +6,6 @@ export interface AuthUser {
 export interface SharedProps {
   [key: string]: unknown;
   name: string;
-  status: string | null;
   auth: {
     user: AuthUser | null;
   };
