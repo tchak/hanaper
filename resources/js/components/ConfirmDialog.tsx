@@ -35,7 +35,7 @@ export function ConfirmDialog({
       <ModalOverlay className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
         <Modal className="w-full max-w-md rounded-box border border-line bg-surface p-6 text-fg shadow-xl">
           <Dialog role="alertdialog" className="flex flex-col gap-4 outline-none">
-            <Heading slot="title" className="text-lg font-semibold">
+            <Heading slot="title" className="text-lg font-heading">
               {title}
             </Heading>
             <div className="text-sm text-fg-muted">{children}</div>

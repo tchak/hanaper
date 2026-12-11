@@ -1,0 +1,120 @@
+/*
+ * A theme inspired by the French government's design system (DSFR): blue for actions and links, square boxes and
+ * buttons, grey fields underlined in a darker grey, bold uppercase badges, and Public Sans, an open typeface in the
+ * same sober spirit as the system's own. It borrows the look only: no logo, typeface or other brand asset.
+ *
+ * Selectors are `:root[data-theme]` so that they win over the default theme's dark mode whatever their order.
+ */
+
+:root[data-theme='france'] {
+  --font-sans: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f6f6f6;
+  --color-surface: #ffffff;
+  --color-subtle: #eeeeee;
+  --color-subtle-strong: #dddddd;
+
+  --color-line: #dddddd;
+  --color-line-strong: #929292;
+  --color-line-hover: #3a3a3a;
+
+  --color-fg: #161616;
+  --color-fg-muted: #666666;
+  --color-fg-subtle: #666666;
+  --color-link: #000091;
+  --color-link-hover: #1212ff;
+  --color-focus: #0a76f6;
+
+  --color-field: #eeeeee;
+  --color-field-line: #3a3a3a;
+
+  --color-primary: #000091;
+  --color-primary-hover: #1212ff;
+  --color-primary-pressed: #2323ff;
+  --color-primary-fg: #f5f5fe;
+
+  --color-secondary-fg: #000091;
+  --color-secondary-line: #000091;
+
+  --color-danger: #ce0500;
+  --color-danger-hover: #ff2725;
+  --color-danger-pressed: #ff4140;
+  --color-danger-fg: #ffffff;
+  --color-error: #ce0500;
+
+  --color-info-soft: #e8edff;
+  --color-info-soft-fg: #0063cb;
+  --color-info-line: #0063cb;
+  --color-success-soft: #b8fec9;
+  --color-success-soft-fg: #18753c;
+  --color-success-line: #18753c;
+  --color-warning-soft: #feecc2;
+  --color-warning-soft-fg: #716043;
+  --color-warning-line: #716043;
+  --color-danger-soft: #ffe9e9;
+  --color-danger-soft-fg: #ce0500;
+  --color-danger-line: #ce0500;
+
+  --radius-box: 0;
+  --radius-control: 0;
+  --radius-field: 0.25rem 0.25rem 0 0;
+  --radius-item: 0;
+  --radius-badge: 0.25rem;
+
+  --font-weight-heading: 700;
+  --font-weight-badge: 700;
+
+  --field-border-width: 0;
+  --field-border-bottom-width: 2px;
+  --badge-case: uppercase;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='france'] {
+    --color-canvas: #1e1e1e;
+    --color-surface: #161616;
+    --color-subtle: #2a2a2a;
+    --color-subtle-strong: #353535;
+
+    --color-line: #353535;
+    --color-line-strong: #666666;
+    --color-line-hover: #cecece;
+
+    --color-fg: #f6f6f6;
+    --color-fg-muted: #929292;
+    --color-fg-subtle: #929292;
+    --color-link: #8585f6;
+    --color-link-hover: #b1b1f9;
+    --color-focus: #78a9ff;
+
+    --color-field: #242424;
+    --color-field-line: #cecece;
+
+    --color-primary: #8585f6;
+    --color-primary-hover: #b1b1f9;
+    --color-primary-pressed: #c6c6fb;
+    --color-primary-fg: #000091;
+
+    --color-secondary-fg: #8585f6;
+    --color-secondary-line: #8585f6;
+
+    --color-danger: #ff5655;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-pressed: #ffa5a5;
+    --color-danger-fg: #161616;
+    --color-error: #ff5655;
+
+    --color-info-soft: #1d2437;
+    --color-info-soft-fg: #518fff;
+    --color-info-line: #518fff;
+    --color-success-soft: #19271d;
+    --color-success-soft-fg: #27a658;
+    --color-success-line: #27a658;
+    --color-warning-soft: #3a2f10;
+    --color-warning-soft-fg: #c8aa39;
+    --color-warning-line: #c8aa39;
+    --color-danger-soft: #391c1c;
+    --color-danger-soft-fg: #ff5655;
+    --color-danger-line: #ff5655;
+  }
+}

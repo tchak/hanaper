@@ -31,7 +31,7 @@ export function OrganizationLayout({ organization, current, title, children }: P
     <AppLayout title={title ?? name}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold">{name}</h1>
+          <h1 className="text-2xl font-heading">{name}</h1>
           {description && <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{description}</p>}
         </div>
         <Link href={`/organizations/${id}/edit`} variant="secondary">

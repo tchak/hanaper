@@ -10,7 +10,7 @@ import {
 } from 'react-aria-components';
 
 const control =
-  'rounded-control border border-line-strong bg-surface px-3 py-2 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 data-invalid:border-error';
+  'rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 data-invalid:border-error';
 
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | 'children'> {
   label: string;

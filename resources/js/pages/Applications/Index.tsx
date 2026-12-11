@@ -28,7 +28,7 @@ export default function Index({ applications }: Props) {
 
   return (
     <AppLayout title={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-heading">{title}</h1>
 
       {applications.length === 0 ? (
         <EmptyList>

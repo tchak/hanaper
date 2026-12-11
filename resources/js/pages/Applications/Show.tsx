@@ -48,7 +48,7 @@ export default function Show({ application, repository, organization, teams, can
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>
-          <h1 className="text-2xl font-semibold">{name}</h1>
+          <h1 className="text-2xl font-heading">{name}</h1>
           {repository.description && (
             <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
           )}

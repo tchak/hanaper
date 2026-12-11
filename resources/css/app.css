@@ -6,10 +6,15 @@
 @source not '../../storage';
 @source not '../../target';
 
+@import './themes/france.css';
+
 /*
  * Components are styled with the semantic tokens below (`bg-surface`, `text-fg-muted`, `rounded-box`…), never with
  * palette colours, so that a theme only has to redefine these variables, and dark mode is a set of overrides here
  * rather than a `dark:` class on every element.
+ *
+ * These are the values of the `default` theme. Another theme, chosen by `APP_THEME` and written by the root view as
+ * `<html data-theme>`, overrides them in its own file under `themes/`, for light and for dark mode.
  */
 @theme {
   --font-sans:
@@ -36,11 +41,19 @@
   --color-link-hover: var(--color-black);
   --color-focus: var(--color-zinc-900);
 
+  /* Form fields: their fill and their border. See also the border widths at the end of this file. */
+  --color-field: var(--color-surface);
+  --color-field-line: var(--color-line-strong);
+
   /* The main action, and what sits on it. */
   --color-primary: var(--color-zinc-900);
   --color-primary-hover: var(--color-zinc-700);
   --color-primary-pressed: var(--color-zinc-800);
   --color-primary-fg: var(--color-white);
+
+  /* The secondary action: its text and its border. */
+  --color-secondary-fg: var(--color-fg);
+  --color-secondary-line: var(--color-line-strong);
 
   /* A destructive action, and validation errors. */
   --color-danger: var(--color-red-600);
@@ -63,10 +76,24 @@
   --color-danger-soft-fg: var(--color-red-800);
   --color-danger-line: var(--color-red-200);
 
-  /* Corners of boxes (cards, lists, tables, dialogs), of controls (buttons, fields, menus), and of badges. */
+  /* Corners of boxes (cards, lists, tables, dialogs), of controls (buttons, menus), of fields, of the items in a menu
+   * or a list box, and of badges. */
   --radius-box: var(--radius-lg);
   --radius-control: var(--radius-md);
+  --radius-field: var(--radius-md);
+  --radius-item: var(--radius-sm);
   --radius-badge: calc(infinity * 1px);
+
+  /* Weights of headings (and other titles) and of badges. */
+  --font-weight-heading: var(--font-weight-semibold);
+  --font-weight-badge: var(--font-weight-medium);
+}
+
+/* Tokens that aren't in one of Tailwind's theme namespaces, read with `border-(length:--field-border-width)`… */
+:root {
+  --field-border-width: 1px;
+  --field-border-bottom-width: 1px;
+  --badge-case: none;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -54,7 +54,7 @@ export function AppLayout({ title, children }: Props) {
               </MenuSection>
             </Menu>
 
-            <span className="truncate font-semibold">{name}</span>
+            <span className="truncate font-heading">{name}</span>
 
             {(navigation.repositories || navigation.applications) && (
               <nav className="flex items-center gap-4 text-sm">

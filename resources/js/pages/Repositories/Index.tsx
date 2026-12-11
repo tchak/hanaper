@@ -29,7 +29,7 @@ export default function Index({ repositories }: Props) {
 
   return (
     <AppLayout title={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-heading">{title}</h1>
 
       {repositories.length === 0 ? (
         <EmptyList>

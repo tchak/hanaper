@@ -56,7 +56,7 @@ export default function Teams({ repository, organization, teams, available_teams
         <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
           {name}
         </Link>
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-2xl font-heading">
           <Trans comment="Title of the page listing the teams assigned to a repository">Teams</Trans>
         </h1>
         <p className={muted}>

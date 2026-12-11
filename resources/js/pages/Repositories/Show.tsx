@@ -48,7 +48,7 @@ export default function Show({ repository, organization, applications, can }: Pr
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold">
+          <h1 className="flex items-center gap-3 text-2xl font-heading">
             {name}
             <RepositoryStateBadge state={repository.state} />
           </h1>

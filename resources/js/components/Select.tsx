@@ -24,7 +24,7 @@ export function Select({ label, options, ...props }: SelectProps) {
   return (
     <AriaSelect validationBehavior="aria" {...props} className="group flex flex-col gap-1.5">
       <Label className="text-sm font-medium text-fg">{label}</Label>
-      <Button className="flex items-center justify-between gap-4 rounded-control border border-line-strong bg-surface px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
+      <Button className="flex items-center justify-between gap-4 rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
         <SelectValue className="data-placeholder:text-fg-subtle" />
         <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
           <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
@@ -36,7 +36,7 @@ export function Select({ label, options, ...props }: SelectProps) {
           {(option) => (
             <ListBoxItem
               id={option.id}
-              className="cursor-default rounded px-3 py-1.5 text-sm text-fg outline-none data-focused:bg-subtle data-selected:font-medium"
+              className="cursor-default rounded-item px-3 py-1.5 text-sm text-fg outline-none data-focused:bg-subtle data-selected:font-medium"
             >
               {option.name}
             </ListBoxItem>

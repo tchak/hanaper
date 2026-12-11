@@ -21,7 +21,7 @@ export default function Index({ teams }: Props) {
 
   return (
     <AppLayout title={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-heading">{title}</h1>
 
       {teams.length === 0 ? (
         <EmptyList>

@@ -50,7 +50,7 @@ export default function Show({ repository, organization, has_reviewers, can }: P
           <Link href={`/organizations/${organization.id}`} className="self-start text-sm">
             {organizationName}
           </Link>
-          <h1 className="text-2xl font-semibold">{name}</h1>
+          <h1 className="text-2xl font-heading">{name}</h1>
           <p className={`${muted} flex items-center gap-2`}>
             <RepositoryStateBadge state={state} />
             {state === 'published' && publishedOn && (

@@ -16,7 +16,7 @@ export function GuestLayout({ title, children, footer }: Props) {
 
       <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6">
         <main className="flex w-full max-w-sm flex-col gap-6">
-          <h1 className="text-2xl font-semibold text-fg">{title}</h1>
+          <h1 className="text-2xl font-heading text-fg">{title}</h1>
 
           <Notice />
 

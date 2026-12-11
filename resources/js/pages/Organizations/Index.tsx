@@ -24,7 +24,7 @@ export default function Index({ organizations }: Props) {
   return (
     <AppLayout title={title}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-2xl font-heading">{title}</h1>
         <Link href="/organizations/create" variant="primary">
           <Trans context="button" comment="Link above the organisations list that opens the new organisation form">
             Add organisation

@@ -14,7 +14,7 @@ export default function Create() {
 
   return (
     <AppLayout title={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-heading">{title}</h1>
 
       <div className="flex flex-col gap-4 rounded-box border border-line bg-surface p-6">
         <p className="text-sm">

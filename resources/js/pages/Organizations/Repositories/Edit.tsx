@@ -37,7 +37,7 @@ export default function Edit({ repository, path: currentPath, has_applications, 
 
   return (
     <AppLayout title={title}>
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-heading">{title}</h1>
 
       <DetailsForm action={path} method="patch" defaults={repository} submitLabel={<SaveLabel />} cancelHref={path}>
         {repository.state === 'draft' ? (

@@ -7,7 +7,7 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-primary-fg data-hovered:bg-primary-hover data-pressed:bg-primary-pressed',
-  secondary: 'border border-line-strong text-fg data-hovered:bg-subtle data-pressed:bg-subtle-strong',
+  secondary: 'border border-secondary-line text-secondary-fg data-hovered:bg-subtle data-pressed:bg-subtle-strong',
   danger: 'bg-danger text-danger-fg data-hovered:bg-danger-hover data-pressed:bg-danger-pressed',
 };
 
