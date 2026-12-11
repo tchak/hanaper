@@ -37,6 +37,13 @@ export default function Create() {
               autoComplete="current-password"
               isRequired
             />
+            <p className="-mt-2 text-sm">
+              <Link href="/forgot-password">
+                <Trans comment="Link on the sign-in page to the page where users ask for a link to choose a new password">
+                  Forgot your password?
+                </Trans>
+              </Link>
+            </p>
             <Button type="submit" isPending={processing}>
               <Trans context="button" comment="Button that submits the sign-in form">
                 Sign in

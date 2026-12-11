@@ -244,6 +244,10 @@ msgstr "At least 8 characters."
 msgid "At least 8 characters. Changing your password signs you out of your other sessions, and we confirm the change by email."
 msgstr "At least 8 characters. Changing your password signs you out of your other sessions, and we confirm the change by email."
 
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
+msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
+
 #. Button that closes a confirmation dialog without doing anything
 #. Link that leaves a form without saving
 #: resources/js/components/ConfirmDialog.tsx
@@ -277,6 +281,12 @@ msgstr "Change password"
 msgctxt "heading"
 msgid "Change password"
 msgstr "Change password"
+
+#. Title of the page a password reset link leads to, where the user types their new password
+#: resources/js/pages/PasswordResets/Create.tsx
+msgctxt "page title"
+msgid "Choose a new password"
+msgstr "Choose a new password"
 
 #. Placeholder of the field that picks the team an application is submitted to
 #. Placeholder of the field that picks the team to assign to a repository
@@ -423,10 +433,14 @@ msgstr "Edit repository"
 msgid "Edit team"
 msgstr "Edit team"
 
+#. Label of the email address field on the form that asks for a password reset link
 #. Label of the email address field on the sign-in form
 #. Label of the email address field on the sign-up form
 #. Label of the field for the email address of the person to add
+#. Label of the read-only field showing which account a new password is being chosen for, by its email address
 #: resources/js/components/AddMemberForm.tsx
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+#: resources/js/pages/PasswordResets/Create.tsx
 #: resources/js/pages/Registrations/Create.tsx
 #: resources/js/pages/Sessions/Create.tsx
 msgid "Email"
@@ -436,6 +450,10 @@ msgstr "Email"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Email addresses"
 msgstr "Email addresses"
+
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+msgid "Enter the email address you sign in with, and we'll send you a link to choose a new password."
+msgstr "Enter the email address you sign in with, and we'll send you a link to choose a new password."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Enter your password again to add a passkey."
@@ -455,10 +473,25 @@ msgstr "Expires on {date}"
 msgid "Explore <0>Laravel Rust</0>"
 msgstr "Explore <0>Laravel Rust</0>"
 
+#. Link on the sign-in page to the page where users ask for a link to choose a new password
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Forgot your password?"
+msgstr "Forgot your password?"
+
+#. Title of the page where users who forgot their password ask for a link to choose a new one
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+msgctxt "page title"
+msgid "Forgot your password?"
+msgstr "Forgot your password?"
+
 #. Column of the applications table holding the identifier of each application
 #: resources/js/pages/Repositories/Show.tsx
 msgid "ID"
 msgstr "ID"
+
+#: resources/js/components/Notice.tsx
+msgid "If an account signs in with that address, we've sent it a link to choose a new password."
+msgstr "If an account signs in with that address, we've sent it a link to choose a new password."
 
 #. Heading above the list of people invited to an organisation or a team who haven't joined yet
 #: resources/js/components/Invitations.tsx
@@ -551,7 +584,9 @@ msgstr "Name"
 msgid "New email address"
 msgstr "New email address"
 
+#. Label of the field for the password that replaces the one the user forgot
 #. Label of the field for the password the user wants from now on
+#: resources/js/pages/PasswordResets/Create.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "New password"
 msgstr "New password"
@@ -699,6 +734,13 @@ msgstr "Release this path?"
 msgid "Released paths"
 msgstr "Released paths"
 
+#. Shown under the form that asks for a password reset link
+#. Shown under the form where a user who followed a reset link types their new password
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "Remembered it? <0>Sign in</0>"
+msgstr "Remembered it? <0>Sign in</0>"
+
 #. Button next to a member in a list of members; removes them from the organisation or team
 #. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
@@ -783,6 +825,11 @@ msgstr "Resend confirmation"
 msgid "Resend the confirmation link to {email}"
 msgstr "Resend the confirmation link to {email}"
 
+#. Button that saves the new password of a user who followed a reset link
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "Reset password"
+msgstr "Reset password"
+
 #. Button that saves the new name and description of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
 msgid "Save"
@@ -792,6 +839,11 @@ msgstr "Save"
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Send a new link"
 msgstr "Send a new link"
+
+#. Button that emails the user a link to choose a new password
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+msgid "Send reset link"
+msgstr "Send reset link"
 
 #. Button that submits the sign-in form
 #: resources/js/pages/Sessions/Create.tsx
@@ -946,6 +998,10 @@ msgstr "Teams of {name}"
 #: resources/js/components/Notice.tsx
 msgid "That confirmation link is invalid or has expired. Ask for a new one below."
 msgstr "That confirmation link is invalid or has expired. Ask for a new one below."
+
+#: resources/js/components/Notice.tsx
+msgid "That reset link is invalid or has expired. Ask for a new one below."
+msgstr "That reset link is invalid or has expired. Ask for a new one below."
 
 #: resources/js/components/Notice.tsx
 msgid "That session has been signed out."
@@ -1235,6 +1291,10 @@ msgstr "Your other sessions have been signed out."
 #: resources/js/components/Notice.tsx
 msgid "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
 msgstr "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
+
+#: resources/js/components/Notice.tsx
+msgid "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
+msgstr "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
 
 #: resources/js/pages/Profile/Show.tsx
 msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."

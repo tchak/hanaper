@@ -26,7 +26,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     auth.update_password(&input.password).await?;
 
-    mail::to(&user).queue(PasswordChanged::now()).await?;
+    mail::to(&user).queue(PasswordChanged::now()?).await?;
 
     Notice::PasswordChanged.flash()?;
 

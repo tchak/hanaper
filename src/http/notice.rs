@@ -37,6 +37,9 @@ pub enum Notice {
     PrimaryEmailChanged,
     PasskeyAdded,
     PasskeyRemoved,
+    ResetLinkSent,
+    ResetLinkInvalid,
+    PasswordReset,
 }
 
 impl Notice {

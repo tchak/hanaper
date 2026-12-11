@@ -4,7 +4,8 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    applications, email_verifications, organizations, profile, registrations, repositories, sessions, teams, welcome,
+    applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
+    repositories, sessions, teams, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -21,6 +22,17 @@ pub fn routes(route: &mut Router) {
         route
             .post("/signin/passkey", sessions::passkeys::store)
             .middleware(Throttle::per_minute(12).bucket("passkey-signin"));
+    });
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/forgot-password", password_reset_links::create);
+        route
+            .post("/forgot-password", password_reset_links::store)
+            .middleware(Throttle::per_minute(6).bucket("password-reset-link"));
+        route.get("/reset-password/{token}", password_resets::create);
+        route
+            .post("/reset-password", password_resets::store)
+            .middleware(Throttle::per_minute(6).bucket("password-reset"));
     });
 
     route.middleware(Authenticate).group(|route| {

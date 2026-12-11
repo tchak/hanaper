@@ -1,7 +1,7 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 
-use crate::http::handlers::{organizations, profile, registrations, sessions, teams};
+use crate::http::handlers::{organizations, password_reset_links, profile, registrations, sessions, teams};
 use crate::models::{Organization, OrganizationInvitation, Passkey, Team, TeamInvitation, UserEmail};
 
 /// Tells someone that an organization is waiting for them to confirm their email address.
@@ -97,13 +97,16 @@ impl AddedToTeam {
 pub struct PasswordChanged {
     /// When, written out: the reader may be in any timezone, so it is said to be UTC.
     pub changed_at: String,
+    /// Where someone who didn't change it takes their account back.
+    pub url: String,
 }
 
 impl PasswordChanged {
-    pub fn now() -> Self {
-        Self {
+    pub fn now() -> laravel::Result<Self> {
+        Ok(Self {
             changed_at: laravel::now().format("%-d %B %Y at %H:%M UTC"),
-        }
+            url: route!(password_reset_links::create)?,
+        })
     }
 }
 
