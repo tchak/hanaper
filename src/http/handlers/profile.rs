@@ -1,16 +1,18 @@
 pub mod emails;
 pub mod other_sessions;
+pub mod passkeys;
 pub mod password;
+pub mod password_confirmation;
 pub mod sessions;
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{User, UserEmail, UserSession};
+use crate::models::{Passkey, User, UserEmail, UserSession};
 
-/// Where users manage their email addresses, change their password and see the browsers they are
-/// signed in from.
+/// Where users manage their email addresses, their password and passkeys, and see the browsers
+/// they are signed in from.
 pub async fn show(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
     let mut emails = user.emails().order_by(UserEmail::created_at).get().await?;
 
@@ -28,6 +30,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, session: Session) ->
             })
         })
         .collect();
+
+    let passkeys = user.passkeys().order_by(Passkey::created_at).get().await?;
 
     let current = UserSession::key_of(&session.id());
 
@@ -53,5 +57,5 @@ pub async fn show(Authenticated(user): Authenticated<User>, session: Session) ->
         })
         .collect();
 
-    Ok(inertia::render("Profile/Show", props! { emails, sessions }))
+    Ok(inertia::render("Profile/Show", props! { emails, passkeys, sessions }))
 }

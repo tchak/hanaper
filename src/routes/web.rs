@@ -15,6 +15,12 @@ pub fn routes(route: &mut Router) {
         route.post("/signup", registrations::store);
         route.get("/signin", sessions::create);
         route.post("/signin", sessions::store);
+        route
+            .get("/signin/passkey/options", sessions::passkeys::options::show)
+            .middleware(Throttle::per_minute(30).bucket("passkey-signin-options"));
+        route
+            .post("/signin/passkey", sessions::passkeys::store)
+            .middleware(Throttle::per_minute(12).bucket("passkey-signin"));
     });
 
     route.middleware(Authenticate).group(|route| {
@@ -55,6 +61,12 @@ pub fn routes(route: &mut Router) {
             "/profile/emails/{user_email}/promotion",
             profile::emails::promotion::store,
         );
+        route
+            .post("/profile/password-confirmation", profile::password_confirmation::store)
+            .middleware(Throttle::per_minute(6).bucket("password-confirmation"));
+        route.get("/profile/passkeys/options", profile::passkeys::options::show);
+        route.post("/profile/passkeys", profile::passkeys::store);
+        route.delete("/profile/passkeys/{passkey}", profile::passkeys::destroy);
 
         // Applicants don't have to confirm their email address to apply.
         route.get("/start/{path}", applications::create);

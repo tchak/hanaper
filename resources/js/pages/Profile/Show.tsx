@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
+import { AddPasskeyForm } from '../../components/AddPasskeyForm';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { List, ListItem } from '../../components/List';
@@ -17,6 +18,14 @@ interface Email {
   primary: boolean;
   /** Whether the user has opened the link sent to the address. */
   confirmed: boolean;
+}
+
+interface Passkey {
+  id: string;
+  /** What the user called it when they added it. */
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
 }
 
 interface Session {
@@ -38,6 +47,8 @@ interface Session {
 interface Props {
   /** The user's addresses: the primary one first, then the others in the order they were added. */
   emails: Email[];
+  /** The user's passkeys, in the order they were added. */
+  passkeys: Passkey[];
   /** The browsers the user is signed in from: the one being used first, then the most recently used. */
   sessions: Session[];
 }
@@ -45,12 +56,14 @@ interface Props {
 const muted = 'text-sm text-zinc-600 dark:text-zinc-400';
 const card = 'rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900';
 
-export default function Show({ emails, sessions }: Props) {
+export default function Show({ emails, passkeys, sessions }: Props) {
   const { t, i18n } = useLingui();
   const { auth } = usePage<SharedProps>().props;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
+  const days = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const title = t({
-    comment: 'Title of the page where users manage their email addresses, their password and their sessions',
+    comment:
+      'Title of the page where users manage their email addresses, their password, their passkeys and their sessions',
     message: 'Profile',
   });
 
@@ -120,6 +133,65 @@ export default function Show({ emails, sessions }: Props) {
             </>
           )}
         </Form>
+      </Section>
+
+      <Section title={<Trans comment="Heading above the list of a user's passkeys">Passkeys</Trans>}>
+        <p className={`${muted} max-w-prose`}>
+          <Trans>
+            A passkey signs you in without your password, using your device's screen lock or your password manager. It
+            keeps working when you change your password.
+          </Trans>
+        </p>
+
+        {passkeys.length > 0 && (
+          <List>
+            {passkeys.map((passkey) => {
+              const { name } = passkey;
+              const addedOn = days.format(new Date(passkey.created_at));
+              const lastUsedOn = passkey.last_used_at && days.format(new Date(passkey.last_used_at));
+
+              return (
+                <ListItem key={passkey.id}>
+                  <span className="flex flex-col gap-0.5 text-sm">
+                    <span className="font-medium break-all">{name}</span>
+                    <span className={muted}>
+                      {lastUsedOn ? (
+                        <Trans comment="{addedOn} and {lastUsedOn} are dates, as in '11 December 2026'">
+                          Added on {addedOn} · Last used on {lastUsedOn}
+                        </Trans>
+                      ) : (
+                        <Trans comment="{addedOn} is a date, as in '11 December 2026'">
+                          Added on {addedOn} · Never used
+                        </Trans>
+                      )}
+                    </span>
+                  </span>
+
+                  <Form action={`/profile/passkeys/${passkey.id}`} method="delete" options={{ preserveScroll: true }}>
+                    {({ processing }) => (
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        isPending={processing}
+                        aria-label={t({
+                          comment:
+                            "Accessible name of the button that removes a passkey from the user's account; {name} is what the user called the passkey",
+                          message: `Remove the passkey ${name}`,
+                        })}
+                      >
+                        <Trans comment="Button next to a passkey; removes it from the user's account, so it no longer signs in">
+                          Remove
+                        </Trans>
+                      </Button>
+                    )}
+                  </Form>
+                </ListItem>
+              );
+            })}
+          </List>
+        )}
+
+        <AddPasskeyForm />
       </Section>
 
       <Section

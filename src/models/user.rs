@@ -5,7 +5,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{OrganizationMembership, UserEmail};
+use crate::models::{OrganizationMembership, Passkey, UserEmail};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -25,6 +25,8 @@ pub struct User {
     /// Every address of the account. `email` is the copy of the primary one.
     #[has_many]
     pub emails: HasMany<UserEmail>,
+    #[has_many]
+    pub passkeys: HasMany<Passkey>,
 }
 
 impl User {

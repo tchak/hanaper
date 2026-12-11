@@ -66,6 +66,14 @@ msgstr "/start/{slug} will no longer lead to {name}. The path stays with {organi
 msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
 msgstr "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
 
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "A passkey signs in to your account, so we check it is you adding it."
+msgstr "A passkey signs in to your account, so we check it is you adding it."
+
+#: resources/js/pages/Profile/Show.tsx
+msgid "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
+msgstr "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
+
 #: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
@@ -136,6 +144,11 @@ msgctxt "page title"
 msgid "Add organisation"
 msgstr "Add organisation"
 
+#. Button that starts adding a passkey to the user's account
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Add passkey"
+msgstr "Add passkey"
+
 #. Button that adds the typed path to a repository as an alternative
 #: resources/js/pages/Repositories/Paths.tsx
 msgctxt "button"
@@ -183,6 +196,16 @@ msgstr "Add team"
 msgctxt "page title"
 msgid "Add team"
 msgstr "Add team"
+
+#. {addedOn} and {lastUsedOn} are dates, as in '11 December 2026'
+#: resources/js/pages/Profile/Show.tsx
+msgid "Added on {addedOn} · Last used on {lastUsedOn}"
+msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
+
+#. {addedOn} is a date, as in '11 December 2026'
+#: resources/js/pages/Profile/Show.tsx
+msgid "Added on {addedOn} · Never used"
+msgstr "Added on {addedOn} · Never used"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Already have an account? <0>Sign in</0>"
@@ -307,7 +330,9 @@ msgstr "Confirmed"
 msgid "Create your account"
 msgstr "Create your account"
 
+#. Label of the field for the password the user has now, on the form that adds a passkey
 #. Label of the field for the password the user has now, on the form that changes it
+#: resources/js/components/AddPasskeyForm.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "Current password"
 msgstr "Current password"
@@ -411,6 +436,10 @@ msgstr "Email"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Email addresses"
 msgstr "Email addresses"
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Enter your password again to add a passkey."
+msgstr "Enter your password again to add a passkey."
 
 #. Status of an invitation that can no longer be used; {date} is when it stopped being valid
 #: resources/js/components/Invitations.tsx
@@ -548,6 +577,11 @@ msgstr "None of your teams has a repository yet."
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 
+#. Separator between the password sign-in form and the button to sign in with a passkey instead
+#: resources/js/components/PasskeySignIn.tsx
+msgid "or"
+msgstr "or"
+
 #. Accessible name of the tabs that lead to an organisation's repositories, teams and members
 #: resources/js/layouts/OrganizationLayout.tsx
 msgid "Organisation"
@@ -559,6 +593,16 @@ msgstr "Organisation"
 #: resources/js/pages/Organizations/Index.tsx
 msgid "Organisations"
 msgstr "Organisations"
+
+#. Label of the field where users name a passkey they are adding, to tell it from their others
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Passkey name"
+msgstr "Passkey name"
+
+#. Heading above the list of a user's passkeys
+#: resources/js/pages/Profile/Show.tsx
+msgid "Passkeys"
+msgstr "Passkeys"
 
 #. Label of the password field on the sign-in form
 #. Label of the password field on the sign-up form
@@ -595,8 +639,8 @@ msgstr "People with a confirmed account join straight away. Anyone else gets an 
 msgid "Primary"
 msgstr "Primary"
 
-#. Item of the header menu leading to the page where users manage their email addresses, their password and their sessions
-#. Title of the page where users manage their email addresses, their password and their sessions
+#. Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions
+#. Title of the page where users manage their email addresses, their password, their passkeys and their sessions
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "Profile"
@@ -656,6 +700,7 @@ msgid "Released paths"
 msgstr "Released paths"
 
 #. Button next to a member in a list of members; removes them from the organisation or team
+#. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
 #: resources/js/components/RemoveMemberButton.tsx
@@ -685,6 +730,11 @@ msgstr "Remove member"
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove team"
 msgstr "Remove team"
+
+#. Accessible name of the button that removes a passkey from the user's account; {name} is what the user called the passkey
+#: resources/js/pages/Profile/Show.tsx
+msgid "Remove the passkey {name}"
+msgstr "Remove the passkey {name}"
 
 #: resources/js/components/RemoveMemberButton.tsx
 msgid "Remove this member?"
@@ -755,6 +805,11 @@ msgctxt "page title"
 msgid "Sign in"
 msgstr "Sign in"
 
+#. Button on the sign-in page; signs in with a passkey instead of an email address and password
+#: resources/js/components/PasskeySignIn.tsx
+msgid "Sign in with a passkey"
+msgstr "Sign in with a passkey"
+
 #. Button next to another of the user's active sessions; signs that browser out
 #. Item of the header menu that ends the user's session
 #: resources/js/layouts/AppLayout.tsx
@@ -777,6 +832,10 @@ msgstr "Sign out other sessions"
 msgid "Sign up"
 msgstr "Sign up"
 
+#: resources/js/components/PasskeySignIn.tsx
+msgid "Signing in with a passkey didn't work. Try again, or use your password."
+msgstr "Signing in with a passkey didn't work. Try again, or use your password."
+
 #. Next to the state of a closed repository; {closedOn} is the day it was last closed
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "since {closedOn}"
@@ -786,6 +845,10 @@ msgstr "since {closedOn}"
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
+msgstr "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 
 #. Button on a repository's start page that creates a new application to it, as for a job or a grant
 #: resources/js/pages/Applications/Create.tsx
@@ -939,6 +1002,22 @@ msgstr "The members of these teams review the applications submitted to {name}."
 msgid "The organisation has been updated."
 msgstr "The organisation has been updated."
 
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "The passkey couldn't be added. Try again."
+msgstr "The passkey couldn't be added. Try again."
+
+#: resources/js/components/Notice.tsx
+msgid "The passkey has been added. We've confirmed it by email."
+msgstr "The passkey has been added. We've confirmed it by email."
+
+#: resources/js/components/Notice.tsx
+msgid "The passkey has been removed. It no longer signs in to your account."
+msgstr "The passkey has been removed. It no longer signs in to your account."
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "The passkey wasn't added: the request was cancelled or timed out."
+msgstr "The passkey wasn't added: the request was cancelled or timed out."
+
 #: resources/js/components/Notice.tsx
 msgid "The path has been added to the repository."
 msgstr "The path has been added to the repository."
@@ -1015,6 +1094,14 @@ msgstr "These paths were released by repositories of {organizationName} and lead
 msgid "This application can't be submitted yet: the repository has no team to review it."
 msgstr "This application can't be submitted yet: the repository has no team to review it."
 
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "This browser can't create passkeys."
+msgstr "This browser can't create passkeys."
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "This device or password manager already holds a passkey for your account."
+msgstr "This device or password manager already holds a passkey for your account."
+
 #: resources/js/pages/Organizations/Show.tsx
 msgid "This organisation has no repositories yet."
 msgstr "This organisation has no repositories yet."
@@ -1054,6 +1141,10 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
 
+#: resources/js/components/PasskeySignIn.tsx
+msgid "Too many attempts. Wait a minute and try again."
+msgstr "Too many attempts. Wait a minute and try again."
+
 #. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
 #: resources/js/pages/Profile/Show.tsx
 msgid "Unconfirmed"
@@ -1071,6 +1162,10 @@ msgstr "Unknown browser"
 #: resources/js/components/PathField.tsx
 msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
+
+#: resources/js/components/PasskeySignIn.tsx
+msgid "We don't know this passkey. It may have been removed from your account."
+msgstr "We don't know this passkey. It may have been removed from your account."
 
 #: resources/js/pages/Profile/Show.tsx
 msgid "We'll send a link to this address for you to confirm it."

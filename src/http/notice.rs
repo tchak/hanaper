@@ -35,6 +35,8 @@ pub enum Notice {
     EmailAdded,
     EmailRemoved,
     PrimaryEmailChanged,
+    PasskeyAdded,
+    PasskeyRemoved,
 }
 
 impl Notice {

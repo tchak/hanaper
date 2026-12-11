@@ -1,3 +1,5 @@
+pub mod passkeys;
+
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};

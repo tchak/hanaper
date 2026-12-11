@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
+import { PasskeySignIn } from '../../components/PasskeySignIn';
 import { TextField } from '../../components/TextField';
 import { GuestLayout } from '../../layouts/GuestLayout';
 
@@ -25,7 +26,7 @@ export default function Create() {
               label={t({ comment: 'Label of the email address field on the sign-in form', message: 'Email' })}
               name="email"
               type="email"
-              autoComplete="email"
+              autoComplete="email webauthn"
               isRequired
               autoFocus
             />
@@ -44,6 +45,8 @@ export default function Create() {
           </>
         )}
       </Form>
+
+      <PasskeySignIn />
     </GuestLayout>
   );
 }

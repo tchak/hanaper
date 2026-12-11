@@ -16,7 +16,7 @@ export function GuestLayout({ title, children, footer }: Props) {
         <main className="flex w-full max-w-sm flex-col gap-6">
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">{title}</h1>
 
-          <div className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
             {children}
           </div>
 

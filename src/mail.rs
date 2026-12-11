@@ -2,7 +2,7 @@ use laravel::mail::Mailable;
 use laravel::prelude::*;
 
 use crate::http::handlers::{organizations, profile, registrations, sessions, teams};
-use crate::models::{Organization, OrganizationInvitation, Team, TeamInvitation, UserEmail};
+use crate::models::{Organization, OrganizationInvitation, Passkey, Team, TeamInvitation, UserEmail};
 
 /// Tells someone that an organization is waiting for them to confirm their email address.
 #[derive(Mailable)]
@@ -143,5 +143,25 @@ impl PrimaryEmailChanged {
         Self {
             email: email.email.clone(),
         }
+    }
+}
+
+/// Tells a user that their account has a new passkey, in case it isn't theirs.
+#[derive(Mailable)]
+#[mail(subject = "A passkey was added to your account")]
+pub struct PasskeyAdded {
+    pub name: String,
+    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
+    pub added_at: String,
+    pub url: String,
+}
+
+impl PasskeyAdded {
+    pub fn new(passkey: &Passkey) -> laravel::Result<Self> {
+        Ok(Self {
+            name: passkey.name.clone(),
+            added_at: passkey.created_at.format("%-d %B %Y at %H:%M UTC"),
+            url: route!(profile::show)?,
+        })
     }
 }

@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+base64 = "0.23.1"
 laravel-rust = { version = "0.3", features = ["database-postgres", "redis"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
@@ -18,6 +19,7 @@ sha2 = "0.11.3"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
+webauthn-rs = { version = "0.6.3", features = ["danger-allow-state-serialisation", "conditional-ui"] }
 woothee = "0.13.0"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
@@ -26,3 +28,6 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[dev-dependencies]
+webauthn-authenticator-rs = { version = "0.6.3", default-features = false, features = ["softpasskey"] }

@@ -1,5 +1,6 @@
 mod application;
 mod organization;
+mod passkey;
 mod repository;
 mod repository_path;
 mod team;
@@ -12,6 +13,7 @@ pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
     OrganizationMembershipFactory,
 };
+pub use passkey::Passkey;
 pub use repository::{Repository, RepositoryFactory, RepositoryRevision, RepositoryState};
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};

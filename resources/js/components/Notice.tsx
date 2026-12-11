@@ -35,6 +35,8 @@ const notices: Record<string, MessageDescriptor> = {
   email_added: msg`The address has been added. We've sent it a link for you to confirm it.`,
   email_removed: msg`The address has been removed.`,
   primary_email_changed: msg`Your primary email address has been changed. We've told the previous one by email.`,
+  passkey_added: msg`The passkey has been added. We've confirmed it by email.`,
+  passkey_removed: msg`The passkey has been removed. It no longer signs in to your account.`,
 };
 
 /** The confirmation of what the previous request did, if it left one. */

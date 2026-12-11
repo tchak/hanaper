@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>A passkey was added to your account</h1>
+    <p>The passkey "{{ name }}" was added to your {{ app_name }} account on {{ added_at }}. It signs in to your account without your password.</p>
+    <p>If you added it, there is nothing else to do.</p>
+    <p>If you didn't, someone else may be using your account: remove the passkey from your profile, change your password, and get in touch with the people who run {{ app_name }}.</p>
+
+    {{ mail.button("Open your profile", url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}
