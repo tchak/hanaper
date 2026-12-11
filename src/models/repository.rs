@@ -7,6 +7,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
+use crate::models::schema::SchemaError;
 use crate::models::{
     Application, Organization, RepositoryPath, RepositoryPathState, Schema, Team, TeamMembership, User,
 };
@@ -306,6 +307,29 @@ impl Repository {
 
             self.publish_draft_path().await?;
             self.publish_draft_revision(published_at).await
+        })
+        .await
+    }
+
+    /// Changes the schema of the draft revision. The change is given the published schema, which
+    /// holds a node that was published to what it may become. Changes wait for each other here,
+    /// and for a publication, so none is made to a schema as it is published.
+    pub async fn edit_schema<T>(
+        &self,
+        edit: impl FnOnce(&mut Schema, Option<&Schema>) -> Result<T, SchemaError>,
+    ) -> laravel::Result<T> {
+        db::transaction(async |_| {
+            self.locked().await?;
+
+            let mut draft = self.draft_revision().first_or_fail().await?;
+            let published = self.published_revision().first().await?;
+
+            let mut schema = draft.schema.clone();
+            let outcome = edit(&mut schema, published.as_ref().map(|revision| &revision.schema))?;
+
+            update!(draft { schema }).await?;
+
+            Ok(outcome)
         })
         .await
     }

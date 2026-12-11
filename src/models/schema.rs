@@ -3,6 +3,7 @@ use std::fmt;
 use std::mem;
 
 use laravel::db;
+use laravel::errors::Status;
 use laravel::str::Uuid;
 use serde::{Deserialize, Serialize};
 
@@ -145,53 +146,78 @@ pub enum Children {
     Lift,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+/// Why a schema refused a change. One that comes of what the schema has become meanwhile is a
+/// conflict; one that comes of the attributes a node was given is theirs to correct.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Status)]
 pub enum SchemaError {
     #[error("There is no node `{0}` in the schema.")]
+    #[status(404)]
     NodeNotFound(NodeId),
     #[error("Only a section or a repetition can hold other nodes.")]
+    #[status(409)]
     NotAContainer,
     #[error("The node to come after is not where the node is going.")]
+    #[status(409)]
     NotASibling,
     #[error("A node can't be moved into itself.")]
+    #[status(409)]
     IntoItself,
     #[error("A node can't be moved into or out of a repetition.")]
+    #[status(409)]
     CrossesRepetition,
     #[error("A repetition can't hold another repetition.")]
+    #[status(409)]
     NestedRepetition,
     #[error("Sections can be nested 3 levels deep, and 1 level deep in a repetition.")]
+    #[status(409)]
     TooDeep,
     #[error("Updating a node can't change its type.")]
+    #[status(409)]
     TypeChange,
     #[error("The node still holds other nodes.")]
+    #[status(409)]
     NotEmpty,
     #[error("A node that has been published can't become this type.")]
+    #[status(409)]
     RetypeNotAllowed,
     #[error("A node that has been published for the reviewers only can't be opened to everyone.")]
+    #[status(409)]
     AudienceWidened,
     #[error("A node needs a label.")]
+    #[status(422)]
     BlankLabel,
     #[error("A maximum length has to be at least 1.")]
+    #[status(422)]
     ZeroMaxLength,
     #[error("A minimum can't be above the maximum.")]
+    #[status(422)]
     MinAboveMax,
     #[error("A minimum or maximum is out of range.")]
+    #[status(422)]
     BoundOutOfRange,
     #[error("An option needs a label.")]
+    #[status(422)]
     BlankOptionLabel,
     #[error("Two options of a choice can't share the label `{0}`.")]
+    #[status(422)]
     DuplicateOptionLabel(String),
     #[error("An option's value can't be blank.")]
+    #[status(422)]
     BlankOptionValue,
     #[error("Two options of a choice can't share the value `{0}`.")]
+    #[status(422)]
     DuplicateOptionValue(String),
     #[error("A choice can list {max} options itself.", max = Schema::MAX_INLINE_OPTIONS)]
+    #[status(422)]
     TooManyOptions,
     #[error("The option `{0}` is not one of the node's options.")]
+    #[status(409)]
     UnknownOption(OptionId),
     #[error("The option `{0}` is listed twice.")]
+    #[status(409)]
     DuplicateOption(OptionId),
     #[error("The schema has no ids left.")]
+    #[status(409)]
     OutOfIds,
 }
 

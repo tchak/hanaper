@@ -1,4 +1,4 @@
-use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position, SchemaError};
 use app::models::{Organization, Repository, RepositoryRevision, Schema, User};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -30,6 +30,25 @@ fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
         audience: Audience::Everyone,
         kind,
     }
+}
+
+fn text(label: &str) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+/// The labels of the nodes at the top of the schema, in order.
+fn labels(schema: &Schema) -> Vec<&str> {
+    schema
+        .nodes()
+        .iter()
+        .map(|node| node.attributes.label.as_str())
+        .collect()
 }
 
 fn publication(repository: &Repository) -> String {
@@ -134,6 +153,119 @@ async fn the_next_draft_starts_from_the_schema_that_was_published(app: Applicati
     assert_eq!(published.id, first.id);
     assert_eq!(published.schema, schema);
     assert_eq!(draft.schema, schema);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_to_the_schema_is_made_to_the_draft_revision(_app: Application) -> laravel::Result<()> {
+    let repository = Repository::factory().create().await?;
+
+    let name = repository
+        .edit_schema(|schema, _| schema.add_node(text("Name"), Position::default()))
+        .await?;
+    repository
+        .edit_schema(|schema, published| schema.update_node(&name, text("Full name"), published))
+        .await?;
+
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    assert_eq!(labels(&draft.schema), ["Full name"]);
+    assert_eq!(draft.schema.nodes()[0].id, name);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::Result<()> {
+    let repository = Repository::factory().create().await?;
+
+    let name = repository
+        .edit_schema(|schema, _| schema.add_node(text("Name"), Position::default()))
+        .await?;
+    let before = repository.draft_revision().first_or_fail().await?.schema;
+
+    let blank = repository
+        .edit_schema(|schema, _| schema.add_node(text(" "), Position::default()))
+        .await
+        .expect_err("a node needs a label");
+    let misplaced = repository
+        .edit_schema(|schema, _| {
+            let inside = Position {
+                parent: Some(name.clone()),
+                after: None,
+            };
+
+            schema.add_node(text("Age"), inside)
+        })
+        .await
+        .expect_err("a text holds no node");
+    let half_done = repository
+        .edit_schema(|schema, _| {
+            schema.add_node(text("Age"), Position::default())?;
+            schema.remove_node(&name, Children::Restrict)?;
+            schema.remove_node(&name, Children::Restrict)
+        })
+        .await
+        .expect_err("the node is removed once");
+
+    assert_eq!(blank.downcast_ref(), Some(&SchemaError::BlankLabel));
+    assert_eq!(blank.status().as_u16(), 422);
+    assert_eq!(misplaced.downcast_ref(), Some(&SchemaError::NotAContainer));
+    assert_eq!(misplaced.status().as_u16(), 409);
+    assert_eq!(half_done.status().as_u16(), 404);
+    assert_eq!(repository.draft_revision().first_or_fail().await?.schema, before);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone(
+    _app: Application,
+) -> laravel::Result<()> {
+    let mut repository = Repository::factory().with_reviewers().create().await?;
+    let integer = NodeKind::Integer {
+        required: false,
+        min: None,
+        max: None,
+    };
+
+    let age = repository
+        .edit_schema(|schema, _| schema.add_node(text("Age"), Position::default()))
+        .await?;
+    repository
+        .edit_schema(|schema, published| schema.retype_node(&age, integer.clone(), Children::Restrict, published))
+        .await?;
+
+    repository.publish().await?;
+
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("publishing gives the repository a published revision");
+    let text = NodeKind::Text {
+        required: false,
+        max_length: None,
+    };
+
+    let retyped = repository
+        .edit_schema(|schema, published| schema.retype_node(&age, text, Children::Restrict, published))
+        .await
+        .expect_err("the node was published as an integer");
+    repository
+        .edit_schema(|schema, _| schema.add_node(labelled("Height", integer), Position::default()))
+        .await?;
+
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    assert_eq!(retyped.downcast_ref(), Some(&SchemaError::RetypeNotAllowed));
+    assert_eq!(labels(&draft.schema), ["Height", "Age"]);
+    assert_eq!(
+        published.fresh().await?.expect("the revision exists").schema,
+        published.schema
+    );
+    assert_eq!(labels(&published.schema), ["Age"]);
 
     Ok(())
 }
