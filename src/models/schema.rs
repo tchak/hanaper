@@ -2,13 +2,14 @@ use std::collections::HashSet;
 use std::fmt;
 use std::mem;
 
+use laravel::db;
 use laravel::str::Uuid;
 use serde::{Deserialize, Serialize};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
 /// fields. A schema is only changed through its mutations, each of which either leaves it valid
 /// or leaves it as it was.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
 pub struct Schema {
     version: u32,
     /// How many ids were handed out. It follows the schema from revision to revision and into a

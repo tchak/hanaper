@@ -7,7 +7,9 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Application, Organization, RepositoryPath, RepositoryPathState, Team, TeamMembership, User};
+use crate::models::{
+    Application, Organization, RepositoryPath, RepositoryPathState, Schema, Team, TeamMembership, User,
+};
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
 /// published as it is closed and reopened.
@@ -275,8 +277,8 @@ impl Repository {
     }
 
     /// Publishes a draft or reopens a closed repository. Its draft revision becomes the active one,
-    /// dated like the repository, and a new draft takes its place. A draft's path becomes its
-    /// canonical one.
+    /// dated like the repository, and a new draft takes its place, which starts from the schema
+    /// that was published. A draft's path becomes its canonical one.
     pub async fn publish(&mut self) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Publications of the same repository wait for each other here, so two at once can't
@@ -360,7 +362,13 @@ impl Repository {
 
         // The draft has to be published before its successor is created: a repository can't have two.
         update!(draft { published_at }).await?;
-        create!(RepositoryRevision { repository: self }).await?;
+
+        let schema = draft.schema;
+        create!(RepositoryRevision {
+            repository: self,
+            schema
+        })
+        .await?;
 
         Ok(())
     }
@@ -427,6 +435,11 @@ impl RepositoryFactory {
 pub struct RepositoryRevision {
     pub id: Uuid,
     pub repository_id: Uuid,
+    /// The form the revision asks for. It holds nodes for the reviewers only, so it is left out
+    /// of what a revision is written as: a page gets what its reader may see of it.
+    #[default]
+    #[serde(skip)]
+    pub schema: Schema,
     pub published_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

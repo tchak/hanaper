@@ -1,5 +1,6 @@
-use app::models::{Organization, Repository, RepositoryRevision, User};
-use laravel::model::create;
+use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::{Organization, Repository, RepositoryRevision, Schema, User};
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 /// An organization and one of its members, who gets to manage its repositories.
@@ -20,6 +21,15 @@ fn manage(repository: &Repository) -> String {
         "/organizations/{}/repositories/{}",
         repository.organization_id, repository.id
     )
+}
+
+fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        kind,
+    }
 }
 
 fn publication(repository: &Repository) -> String {
@@ -47,6 +57,7 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
 
     assert_eq!(revisions.len(), 1);
     assert!(revisions[0].is_draft());
+    assert_eq!(revisions[0].schema, Schema::default());
     assert_eq!(repository.draft_revision().first_or_fail().await?.id, revisions[0].id);
     assert!(repository.published_revision().first().await?.is_none());
 
@@ -78,6 +89,51 @@ async fn publishing_a_repository_publishes_its_draft_revision(app: Application) 
     assert_ne!(draft.id, first.id);
     assert!(draft.is_draft());
     assert_eq!(repository.revisions().count().await?, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_next_draft_starts_from_the_schema_that_was_published(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let mut first = repository.draft_revision().first_or_fail().await?;
+
+    let mut schema = Schema::default();
+    let identity = schema
+        .add_node(labelled("Identity", NodeKind::Section), Position::default())
+        .expect("a section is added");
+    let name = NodeKind::Text {
+        required: true,
+        max_length: Some(80),
+    };
+    schema
+        .add_node(
+            labelled("Name", name),
+            Position {
+                parent: Some(identity),
+                after: None,
+            },
+        )
+        .expect("a text is added");
+
+    update!(first { schema: schema.clone() }).await?;
+
+    app.post(publication(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("publishing gives the repository a published revision");
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    assert_eq!(published.id, first.id);
+    assert_eq!(published.schema, schema);
+    assert_eq!(draft.schema, schema);
 
     Ok(())
 }
