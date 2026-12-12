@@ -214,6 +214,7 @@ fn for_the_form(error: laravel::Error) -> laravel::Error {
             | SchemaError::DuplicateOptionLabel(_)
             | SchemaError::BlankOptionValue
             | SchemaError::DuplicateOptionValue(_)
+            | SchemaError::NoOptions
             | SchemaError::TooManyOptions,
         ) => "options",
         _ => return error,

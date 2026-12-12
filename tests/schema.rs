@@ -411,6 +411,26 @@ fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), 
 }
 
 #[test]
+fn a_schema_holds_a_limited_number_of_nodes() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let section = schema.add_node(section("Identity"), first())?;
+
+    for number in 1..Schema::MAX_NODES {
+        schema.add_node(text(&format!("Field {number}")), first_in(&section))?;
+    }
+
+    assert_eq!(
+        schema.add_node(text("One too many"), first()),
+        Err(SchemaError::TooManyNodes)
+    );
+
+    schema.remove_node(&section, Children::Lift)?;
+    schema.add_node(text("In its place"), first())?;
+
+    Ok(())
+}
+
+#[test]
 fn a_choice_lists_a_limited_number_of_options_itself() {
     let mut schema = Schema::default();
     let options = |count| {
@@ -419,6 +439,10 @@ fn a_choice_lists_a_limited_number_of_options_itself() {
             .collect()
     };
 
+    assert_eq!(
+        schema.add_node(choice("Town", options(0)), first()),
+        Err(SchemaError::NoOptions)
+    );
     assert_eq!(
         schema.add_node(choice("Town", options(Schema::MAX_INLINE_OPTIONS + 1)), first()),
         Err(SchemaError::TooManyOptions)

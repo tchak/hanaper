@@ -360,6 +360,8 @@ const generalFields = ['label', 'description'];
 function initialData(target: DrawerTarget): NodeFormData {
   const node = target.mode === 'edit' ? target.node : null;
   const options = node?.options?.source === 'inline' ? node.options.items : [];
+  // A choice needs at least one option, so a new one starts with one to fill in.
+  const blank = target.mode === 'add' && target.type === 'choice' ? [{ key: 0, id: null, label: '', value: '' }] : [];
 
   return {
     label: node?.label ?? '',
@@ -369,7 +371,7 @@ function initialData(target: DrawerTarget): NodeFormData {
     min: node?.min ?? null,
     max: node?.max ?? null,
     level: node?.level ?? 'info',
-    options: options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })),
+    options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
   };
 }
 

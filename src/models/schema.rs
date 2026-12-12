@@ -173,6 +173,9 @@ pub enum SchemaError {
     #[error("Sections can be nested 3 levels deep, and 1 level deep in a repetition.")]
     #[status(409)]
     TooDeep,
+    #[error("A schema can hold {max} nodes.", max = Schema::MAX_NODES)]
+    #[status(409)]
+    TooManyNodes,
     #[error("Updating a node can't change its type.")]
     #[status(409)]
     TypeChange,
@@ -212,6 +215,9 @@ pub enum SchemaError {
     #[error("Two options of a choice can't share the value `{0}`.")]
     #[status(422)]
     DuplicateOptionValue(String),
+    #[error("A choice needs at least one option.")]
+    #[status(422)]
+    NoOptions,
     #[error("A choice can list {max} options itself.", max = Schema::MAX_INLINE_OPTIONS)]
     #[status(422)]
     TooManyOptions,
@@ -229,6 +235,8 @@ pub enum SchemaError {
 impl Schema {
     pub const MAX_SECTION_DEPTH: usize = 3;
     pub const MAX_REPEATED_SECTION_DEPTH: usize = 1;
+    /// How many nodes a schema holds in all, which keeps a change to it and a page of it light.
+    pub const MAX_NODES: usize = 500;
     pub const MAX_INLINE_OPTIONS: usize = 100;
     /// How many decimals a decimal number keeps, wherever the schema holds one or asks for one.
     pub const MAX_DECIMALS: usize = 3;
@@ -368,6 +376,11 @@ impl Schema {
 
         narrow(&mut edited.nodes, Audience::Everyone);
         check(&edited.nodes, 0, false)?;
+
+        if count(&edited.nodes) > Self::MAX_NODES {
+            return Err(SchemaError::TooManyNodes);
+        }
+
         *self = edited;
 
         Ok(outcome)
@@ -584,6 +597,10 @@ impl NodeKind {
                 options: ChoiceOptions::Inline { items },
                 ..
             } => {
+                if items.is_empty() {
+                    return Err(SchemaError::NoOptions);
+                }
+
                 if items.len() > Schema::MAX_INLINE_OPTIONS {
                     return Err(SchemaError::TooManyOptions);
                 }
@@ -657,6 +674,11 @@ fn check(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), SchemaEr
     }
 
     Ok(())
+}
+
+/// How many nodes there are among the nodes and what they hold.
+fn count(nodes: &[Node]) -> usize {
+    nodes.iter().map(|node| 1 + count(&node.children)).sum()
 }
 
 /// Keeps to the reviewers what a node for the reviewers holds.

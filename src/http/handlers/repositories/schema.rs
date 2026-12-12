@@ -20,6 +20,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             organization => json!({ "id": organization.id, "name": organization.name }),
             nodes => draft.schema.nodes(),
             limits => json!({
+                "nodes": Schema::MAX_NODES,
                 "section_depth": Schema::MAX_SECTION_DEPTH,
                 "repeated_section_depth": Schema::MAX_REPEATED_SECTION_DEPTH,
                 "inline_options": Schema::MAX_INLINE_OPTIONS,

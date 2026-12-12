@@ -8,6 +8,8 @@ export interface SchemaEditor {
   limits: SchemaLimits;
   /** Whether a change is on its way to the server, during which no other is sent. */
   isBusy: boolean;
+  /** Whether the schema holds as many nodes as it can: the server would refuse another. */
+  isFull: boolean;
   isFolded: (node: SchemaNode) => boolean;
   setFolded: (node: SchemaNode, isFolded: boolean) => void;
   /** Opens the properties of a node to be added first in `parent`, or right after `after`. */

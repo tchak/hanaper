@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { Link } from '../../components/Link';
@@ -7,7 +7,7 @@ import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
 import { NodeList } from '../../components/schema/NodeList';
 import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
-import { type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
+import { count, type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -33,11 +33,13 @@ export default function Schema({ repository, organization, nodes, limits }: Prop
   const [target, setTarget] = useState<DrawerTarget | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [isBusy, setBusy] = useState(false);
+  const isFull = count(nodes) >= limits.nodes;
 
   const editor: SchemaEditor = {
     repositoryId: id,
     limits,
     isBusy,
+    isFull,
     isFolded: (node) => folded.has(node.id),
     setFolded: (node, isFolded) => {
       const next = new Set(folded);
@@ -90,6 +92,16 @@ export default function Schema({ repository, organization, nodes, limits }: Prop
           {nodes.length === 0 && (
             <p className={muted}>
               <Trans>The form is empty. Add its first element.</Trans>
+            </p>
+          )}
+          {isFull && (
+            <p className={muted}>
+              <Plural
+                value={limits.nodes}
+                one="The form is full: it holds # element at most. Remove one to add another."
+                other="The form is full: it holds # elements at most. Remove one to add another."
+                comment="Shown above a form that has as many elements as a form can hold, where no more can be added"
+              />
             </p>
           )}
           <NodeList nodes={nodes} parent={null} place={top} />

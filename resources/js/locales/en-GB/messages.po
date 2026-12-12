@@ -7,6 +7,12 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. Shown above a form that has as many elements as a form can hold, where no more can be added
+#. placeholder {0}: limits.nodes
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
+msgstr "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
+
 #. {browser} is the name of a web browser, {system} of an operating system, as in "Firefox on Windows"
 #: resources/js/pages/Profile/Show.tsx
 msgid "{browser} on {system}"

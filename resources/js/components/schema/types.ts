@@ -24,6 +24,8 @@ export interface SchemaNode {
 }
 
 export interface SchemaLimits {
+  /** How many nodes a schema holds in all. */
+  nodes: number;
   /** How deep sections nest outside a repetition, and inside one. */
   section_depth: number;
   repeated_section_depth: number;
