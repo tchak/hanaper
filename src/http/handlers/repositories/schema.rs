@@ -23,6 +23,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
                 "section_depth": Schema::MAX_SECTION_DEPTH,
                 "repeated_section_depth": Schema::MAX_REPEATED_SECTION_DEPTH,
                 "inline_options": Schema::MAX_INLINE_OPTIONS,
+                "decimals": Schema::MAX_DECIMALS,
             }),
         },
     ))

@@ -29,6 +29,8 @@ export interface SchemaLimits {
   repeated_section_depth: number;
   /** How many options a choice lists itself. */
   inline_options: number;
+  /** How many decimals a decimal number keeps. */
+  decimals: number;
 }
 
 /** Where a list of nodes is, as far as what it may hold goes. */

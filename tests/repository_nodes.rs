@@ -97,7 +97,8 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .equals("nodes.0.label", "Identity")
         .equals("nodes.0.children.0.type", "text")
         .equals("nodes.0.children.0.required", true)
-        .equals("limits.section_depth", 3);
+        .equals("limits.section_depth", 3)
+        .equals("limits.decimals", 3);
 
     app.post(nodes(&fixture.repository))
         .acting_as(&fixture.manager)
@@ -201,6 +202,7 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
         (json!({ "kind": "integer", "label": "Age", "min": 1.5 }), "min"),
         (json!({ "kind": "integer", "label": "Age", "max": 1e20 }), "max"),
         (json!({ "kind": "float", "label": "Ratio", "min": 2, "max": 1 }), "min"),
+        (json!({ "kind": "float", "label": "Ratio", "max": 0.1234 }), "max"),
         (
             json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }, { "label": "Single" }] }),
             "options",

@@ -161,7 +161,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
     </Checkbox>
   );
 
-  const bounds = (formatOptions?: Intl.NumberFormatOptions) => (
+  const bounds = (formatOptions: Intl.NumberFormatOptions) => (
     <>
       <NumberField
         name="min"
@@ -246,7 +246,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
                 />
               )}
               {type === 'integer' && bounds(withoutDecimals)}
-              {type === 'float' && bounds()}
+              {type === 'float' && bounds({ maximumFractionDigits: limits.decimals })}
               {type === 'choice' && (
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 text-sm font-medium text-fg">

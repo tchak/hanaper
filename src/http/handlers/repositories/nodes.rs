@@ -138,8 +138,8 @@ impl NodeInput {
             },
             NodeType::Float => NodeKind::Float {
                 required,
-                min: self.min,
-                max: self.max,
+                min: decimal("min", self.min)?,
+                max: decimal("max", self.max)?,
             },
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {
@@ -193,13 +193,22 @@ fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
     Ok(Some(bound as i64))
 }
 
+/// The bound of a decimal number, which keeps only so many decimals.
+fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
+    if bound.is_some_and(|bound| !NodeKind::keeps_decimals(bound)) {
+        invalid!(field.to_owned() => SchemaError::TooManyDecimals.to_string());
+    }
+
+    Ok(bound)
+}
+
 /// What the schema refuses of a node's attributes goes back to the form, under the field to
 /// correct. Anything else it refuses is left as it is.
 fn for_the_form(error: laravel::Error) -> laravel::Error {
     let field = match error.downcast_ref::<SchemaError>() {
         Some(SchemaError::BlankLabel) => "label",
         Some(SchemaError::ZeroMaxLength) => "max_length",
-        Some(SchemaError::MinAboveMax | SchemaError::BoundOutOfRange) => "min",
+        Some(SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals) => "min",
         Some(
             SchemaError::BlankOptionLabel
             | SchemaError::DuplicateOptionLabel(_)

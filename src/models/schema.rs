@@ -197,6 +197,9 @@ pub enum SchemaError {
     #[error("A minimum or maximum is out of range.")]
     #[status(422)]
     BoundOutOfRange,
+    #[error("A decimal number can have {max} decimals at most.", max = Schema::MAX_DECIMALS)]
+    #[status(422)]
+    TooManyDecimals,
     #[error("An option needs a label.")]
     #[status(422)]
     BlankOptionLabel,
@@ -227,6 +230,8 @@ impl Schema {
     pub const MAX_SECTION_DEPTH: usize = 3;
     pub const MAX_REPEATED_SECTION_DEPTH: usize = 1;
     pub const MAX_INLINE_OPTIONS: usize = 100;
+    /// How many decimals a decimal number keeps, wherever the schema holds one or asks for one.
+    pub const MAX_DECIMALS: usize = 3;
 
     const VERSION: u32 = 1;
 
@@ -532,6 +537,16 @@ impl NodeKind {
         }
     }
 
+    /// Whether the number has no more decimals than a decimal number keeps.
+    pub fn keeps_decimals(number: f64) -> bool {
+        // A number is written the shortest way that reads back as itself, and without an exponent.
+        let written = number.to_string();
+
+        written
+            .split_once('.')
+            .is_none_or(|(_, decimals)| decimals.len() <= Schema::MAX_DECIMALS)
+    }
+
     pub fn is_container(&self) -> bool {
         matches!(self, NodeKind::Section | NodeKind::Repetition)
     }
@@ -556,7 +571,15 @@ impl NodeKind {
 
                 check_bounds(min, max, is_safe)
             }
-            NodeKind::Float { min, max, .. } => check_bounds(min, max, |bound| bound.is_finite()),
+            NodeKind::Float { min, max, .. } => {
+                check_bounds(min, max, |bound| bound.is_finite())?;
+
+                if !min.iter().chain(max).all(|bound| Self::keeps_decimals(*bound)) {
+                    return Err(SchemaError::TooManyDecimals);
+                }
+
+                Ok(())
+            }
             NodeKind::Choice {
                 options: ChoiceOptions::Inline { items },
                 ..

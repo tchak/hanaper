@@ -54,6 +54,17 @@ fn integer(label: &str, min: Option<i64>, max: Option<i64>) -> NodeAttributes {
     )
 }
 
+fn float(label: &str, min: Option<f64>, max: Option<f64>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Float {
+            required: false,
+            min,
+            max,
+        },
+    )
+}
+
 fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
     labelled(
         label,
@@ -268,6 +279,17 @@ fn updating_a_node_cannot_change_its_type() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn a_decimal_number_keeps_three_decimals() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    for bound in [0.0, -0.125, 0.1, 19.999, 1e15, 4_503_599_627_370_496.5] {
+        schema.add_node(float("Ratio", Some(bound), None), first())?;
+    }
+
+    Ok(())
+}
+
+#[test]
 fn attributes_have_to_make_sense() {
     let mut schema = Schema::default();
 
@@ -278,14 +300,7 @@ fn attributes_have_to_make_sense() {
             max_length: Some(0),
         },
     );
-    let endless = labelled(
-        "Ratio",
-        NodeKind::Float {
-            required: false,
-            min: None,
-            max: Some(f64::INFINITY),
-        },
-    );
+    let endless = float("Ratio", None, Some(f64::INFINITY));
 
     assert_eq!(schema.add_node(zero_length, first()), Err(SchemaError::ZeroMaxLength));
     assert_eq!(
@@ -297,6 +312,14 @@ fn attributes_have_to_make_sense() {
         Err(SchemaError::BoundOutOfRange)
     );
     assert_eq!(schema.add_node(endless, first()), Err(SchemaError::BoundOutOfRange));
+    assert_eq!(
+        schema.add_node(float("Ratio", Some(0.1234), None), first()),
+        Err(SchemaError::TooManyDecimals)
+    );
+    assert_eq!(
+        schema.add_node(float("Ratio", None, Some(-1e-7)), first()),
+        Err(SchemaError::TooManyDecimals)
+    );
     assert_eq!(
         schema.add_node(choice("Status", vec![new_option("")]), first()),
         Err(SchemaError::BlankOptionLabel)
