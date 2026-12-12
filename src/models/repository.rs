@@ -141,11 +141,12 @@ impl Repository {
             .await
     }
 
-    /// The revision new applications are made to: the published one, or the draft until there is one.
-    pub async fn active_revision(&self) -> laravel::Result<RepositoryRevision> {
-        match self.published_revision().first().await? {
+    /// The revision new applications are made to: the published one, or the draft until there is
+    /// one. Only its id is read, as a revision comes with the schema of a whole form.
+    pub async fn active_revision_id(&self) -> laravel::Result<Uuid> {
+        match self.published_revision().value(RepositoryRevision::id).await? {
             Some(published) => Ok(published),
-            None => self.draft_revision().first_or_fail().await,
+            None => self.draft_revision().value(RepositoryRevision::id).await?.or_abort(404),
         }
     }
 
@@ -311,25 +312,36 @@ impl Repository {
         .await
     }
 
-    /// Changes the schema of the draft revision. The change is given the published schema, which
-    /// holds a node that was published to what it may become. Changes wait for each other here,
-    /// and for a publication, so none is made to a schema as it is published.
-    pub async fn edit_schema<T>(
-        &self,
-        edit: impl FnOnce(&mut Schema, Option<&Schema>) -> Result<T, SchemaError>,
-    ) -> laravel::Result<T> {
+    /// Changes the schema of the draft revision. Changes wait for each other here, and for a
+    /// publication, so none is made to a schema as it is published.
+    pub async fn edit_schema<T>(&self, edit: impl FnOnce(&mut Schema) -> Result<T, SchemaError>) -> laravel::Result<T> {
         db::transaction(async |_| {
             self.locked().await?;
 
             let mut draft = self.draft_revision().first_or_fail().await?;
-            let published = self.published_revision().first().await?;
-
             let mut schema = draft.schema.clone();
-            let outcome = edit(&mut schema, published.as_ref().map(|revision| &revision.schema))?;
+            let outcome = edit(&mut schema)?;
 
             update!(draft { schema }).await?;
 
             Ok(outcome)
+        })
+        .await
+    }
+
+    /// Changes the schema like `edit_schema` does, for a change that takes the published schema:
+    /// it holds a node that was published to what it may become. Only such a change reads it.
+    pub async fn edit_schema_against_published<T>(
+        &self,
+        edit: impl FnOnce(&mut Schema, Option<&Schema>) -> Result<T, SchemaError>,
+    ) -> laravel::Result<T> {
+        db::transaction(async |_| {
+            // Taken first, so the schema that is read is still the published one when the draft changes.
+            self.locked().await?;
+
+            let published = self.published_revision().value(RepositoryRevision::schema).await?;
+
+            self.edit_schema(|schema| edit(schema, published.as_ref())).await
         })
         .await
     }

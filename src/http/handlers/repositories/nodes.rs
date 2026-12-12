@@ -75,7 +75,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<NodeInput>) -> la
     let (attributes, position) = input.into_node()?;
 
     repository
-        .edit_schema(|schema, _| schema.add_node(attributes, position))
+        .edit_schema(|schema| schema.add_node(attributes, position))
         .await
         .map_err(for_the_form)?;
 
@@ -92,7 +92,7 @@ pub async fn update(
     let (attributes, _) = input.into_node()?;
 
     repository
-        .edit_schema(|schema, published| schema.update_node(&params.node, attributes, published))
+        .edit_schema_against_published(|schema, published| schema.update_node(&params.node, attributes, published))
         .await
         .map_err(for_the_form)?;
 
@@ -112,7 +112,7 @@ pub async fn destroy(
     let children = removal.children.unwrap_or_default();
 
     repository
-        .edit_schema(|schema, _| schema.remove_node(&params.node, children))
+        .edit_schema(|schema| schema.remove_node(&params.node, children))
         .await?;
 
     Notice::NodeRemoved.flash()?;

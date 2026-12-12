@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Application, Repository, RepositoryPath, RepositoryRevision, Team, User};
+use crate::models::{Application, Repository, RepositoryPath, Team, User};
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
 const PER_PAGE: u64 = 25;
@@ -13,22 +13,23 @@ const PER_PAGE: u64 = 25;
 /// The user's applications, the latest first, a page at a time.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let applications = Application::with_owner(&user)
-        .with(Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)))
         .order_by(Application::created_at.desc())
         .order_by(Application::id.desc())
         .paginate(PER_PAGE)
-        .await?
-        .map(|application| {
-            let repository = &application.repository_revision.repository;
+        .await?;
+    let repositories = Application::repositories_of(applications.items()).await?;
 
-            json!({
+    let applications = applications.map(|application| {
+        let repository = &repositories[&application.repository_revision_id];
+
+        json!({
                 "id": application.id,
                 "state": application.state,
                 "created_at": application.created_at,
-                "repository": repository.name,
-                "organization": repository.organization.name,
-            })
-        });
+            "repository": repository.name,
+            "organization": repository.organization.name,
+        })
+    });
 
     Ok(inertia::render("Applications/Index", props! { applications }))
 }
@@ -36,14 +37,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn show(Authenticated(user): Authenticated<User>, mut application: Application) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    application
-        .load((
-            Application::repository_revision.with(RepositoryRevision::repository.with(Repository::organization)),
-            Application::team,
-        ))
-        .await?;
+    application.load(Application::team).await?;
 
-    let repository = &application.repository_revision.repository;
+    let mut repository = application.repository().await?;
+    repository.load(Repository::organization).await?;
     let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
 
     // The teams the application can be submitted to.

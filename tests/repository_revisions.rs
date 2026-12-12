@@ -162,10 +162,10 @@ async fn a_change_to_the_schema_is_made_to_the_draft_revision(_app: Application)
     let repository = Repository::factory().create().await?;
 
     let name = repository
-        .edit_schema(|schema, _| schema.add_node(text("Name"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
         .await?;
     repository
-        .edit_schema(|schema, published| schema.update_node(&name, text("Full name"), published))
+        .edit_schema_against_published(|schema, published| schema.update_node(&name, text("Full name"), published))
         .await?;
 
     let draft = repository.draft_revision().first_or_fail().await?;
@@ -181,16 +181,16 @@ async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::
     let repository = Repository::factory().create().await?;
 
     let name = repository
-        .edit_schema(|schema, _| schema.add_node(text("Name"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
         .await?;
     let before = repository.draft_revision().first_or_fail().await?.schema;
 
     let blank = repository
-        .edit_schema(|schema, _| schema.add_node(text(" "), Position::default()))
+        .edit_schema(|schema| schema.add_node(text(" "), Position::default()))
         .await
         .expect_err("a node needs a label");
     let misplaced = repository
-        .edit_schema(|schema, _| {
+        .edit_schema(|schema| {
             let inside = Position {
                 parent: Some(name.clone()),
                 after: None,
@@ -201,7 +201,7 @@ async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::
         .await
         .expect_err("a text holds no node");
     let half_done = repository
-        .edit_schema(|schema, _| {
+        .edit_schema(|schema| {
             schema.add_node(text("Age"), Position::default())?;
             schema.remove_node(&name, Children::Restrict)?;
             schema.remove_node(&name, Children::Restrict)
@@ -231,10 +231,12 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
     };
 
     let age = repository
-        .edit_schema(|schema, _| schema.add_node(text("Age"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Age"), Position::default()))
         .await?;
     repository
-        .edit_schema(|schema, published| schema.retype_node(&age, integer.clone(), Children::Restrict, published))
+        .edit_schema_against_published(|schema, published| {
+            schema.retype_node(&age, integer.clone(), Children::Restrict, published)
+        })
         .await?;
 
     repository.publish().await?;
@@ -250,11 +252,13 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
     };
 
     let retyped = repository
-        .edit_schema(|schema, published| schema.retype_node(&age, text, Children::Restrict, published))
+        .edit_schema_against_published(|schema, published| {
+            schema.retype_node(&age, text, Children::Restrict, published)
+        })
         .await
         .expect_err("the node was published as an integer");
     repository
-        .edit_schema(|schema, _| schema.add_node(labelled("Height", integer), Position::default()))
+        .edit_schema(|schema| schema.add_node(labelled("Height", integer), Position::default()))
         .await?;
 
     let draft = repository.draft_revision().first_or_fail().await?;

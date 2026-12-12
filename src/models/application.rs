@@ -1,4 +1,6 @@
-use laravel::db::{self, Condition};
+use std::collections::HashMap;
+
+use laravel::db::{self, Condition, col};
 use laravel::model::{BelongsTo, HasMany, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -57,10 +59,8 @@ impl Application {
         }
 
         db::transaction(async |_| {
-            let revision = repository.active_revision().await?;
-
             let application = create!(Application {
-                repository_revision: &revision
+                repository_revision_id: repository.active_revision_id().await?
             })
             .await?;
 
@@ -90,6 +90,36 @@ impl Application {
             .filter(ApplicationOwnership::user_id.eq(user.id))
             .exists()
             .await
+    }
+
+    /// The repository each of the applications was made to, with its organization, by the id of
+    /// the revision the application answers. The revisions are not read: each comes with the
+    /// schema of a whole form.
+    pub async fn repositories_of(applications: &[Application]) -> laravel::Result<HashMap<Uuid, Repository>> {
+        let revisions: Vec<Uuid> = applications
+            .iter()
+            .map(|application| application.repository_revision_id)
+            .collect();
+
+        let repository_ids = db::table("repository_revisions")
+            .filter(col("id").is_in(&revisions))
+            .select(["id", "repository_id"])
+            .get::<(Uuid, Uuid)>()
+            .await?;
+
+        let repositories: HashMap<Uuid, Repository> = Repository::query()
+            .with(Repository::organization)
+            .filter(Repository::id.is_in(repository_ids.iter().map(|(_, repository)| *repository)))
+            .get()
+            .await?
+            .into_iter()
+            .map(|repository| (repository.id, repository))
+            .collect();
+
+        Ok(repository_ids
+            .into_iter()
+            .filter_map(|(revision, repository)| Some((revision, repositories.get(&repository)?.clone())))
+            .collect())
     }
 
     /// The repository the application was made to.

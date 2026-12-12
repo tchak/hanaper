@@ -26,7 +26,7 @@ pub async fn update(
     };
 
     repository
-        .edit_schema(|schema, _| schema.move_node(&params.node, position))
+        .edit_schema(|schema| schema.move_node(&params.node, position))
         .await?;
 
     Notice::NodeMoved.flash()?;
