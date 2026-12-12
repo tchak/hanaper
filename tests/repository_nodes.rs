@@ -27,6 +27,11 @@ fn node(repository: &Repository, id: &NodeId) -> String {
     format!("{}/{id}", nodes(repository))
 }
 
+/// The node, as a form that opened it after so many changes to it saves it.
+fn node_seen(repository: &Repository, id: &NodeId, edits: u32) -> String {
+    format!("{}?edits={edits}", node(repository, id))
+}
+
 fn position(repository: &Repository, id: &NodeId) -> String {
     format!("{}/position", node(repository, id))
 }
@@ -54,11 +59,16 @@ fn outline(nodes: &[Node]) -> String {
     labels.join(" ")
 }
 
-/// Adds a node through the application and gives its id: the node of that label.
-async fn add(app: &Application, fixture: &Fixture, node: serde_json::Value) -> laravel::Result<NodeId> {
+/// Adds a node through the application and gives its id: the node of that label. Its `parent`
+/// and `after` say where it goes, which the request says in its query.
+async fn add(app: &Application, fixture: &Fixture, mut node: serde_json::Value) -> laravel::Result<NodeId> {
     let label = node["label"].as_str().expect("the node has a label").to_owned();
+    let place: Vec<String> = ["parent", "after"]
+        .into_iter()
+        .filter_map(|key| Some(format!("{key}={}", node.as_object_mut()?.remove(key)?.as_str()?)))
+        .collect();
 
-    app.post(nodes(&fixture.repository))
+    app.post(format!("{}?{}", nodes(&fixture.repository), place.join("&")))
         .acting_as(&fixture.manager)
         .json(node)
         .await
@@ -131,7 +141,7 @@ async fn the_schema_is_for_the_managers_of_the_repository(app: Application) -> l
         .json(json!({ "kind": "text", "label": "Age" }))
         .await
         .assert_not_found();
-    app.put(node(&fixture.repository, &name))
+    app.put(node_seen(&fixture.repository, &name, 0))
         .acting_as(&stranger)
         .json(json!({ "kind": "text", "label": "Alias" }))
         .await
@@ -239,7 +249,7 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
     .await?;
     let [single, _] = options_of(&schema_of(&fixture.repository).await?[0]);
 
-    app.put(node(&fixture.repository, &status))
+    app.put(node_seen(&fixture.repository, &status, 0))
         .acting_as(&fixture.manager)
         .json(json!({
             "kind": "choice",
@@ -264,9 +274,9 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
     assert_eq!(widowed.1, "Widowed");
     assert_ne!(widowed.0, single.0);
 
-    app.put(node(&fixture.repository, &status))
+    app.put(node_seen(&fixture.repository, &status, 1))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "text", "label": "Marital status", "edits": 1 }))
+        .json(json!({ "kind": "text", "label": "Marital status" }))
         .await
         .assert_invalid(&["node"]);
 
@@ -286,14 +296,14 @@ async fn a_node_changed_meanwhile_is_not_overwritten(app: Application) -> larave
     let single = json!({ "id": single.0, "label": "Single" });
 
     // Someone adds an option, which a form opened before knows nothing of.
-    app.put(node(&fixture.repository, &status))
+    app.put(node_seen(&fixture.repository, &status, 0))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "choice", "label": "Status", "edits": 0, "options": [single, { "label": "Married" }] }))
+        .json(json!({ "kind": "choice", "label": "Status", "options": [single, { "label": "Married" }] }))
         .await
         .assert_redirect();
-    app.put(node(&fixture.repository, &status))
+    app.put(node_seen(&fixture.repository, &status, 0))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "choice", "label": "Marital status", "edits": 0, "options": [single] }))
+        .json(json!({ "kind": "choice", "label": "Marital status", "options": [single] }))
         .await
         .assert_invalid_messages(&[("node", "has been changed")]);
 
@@ -304,12 +314,11 @@ async fn a_node_changed_meanwhile_is_not_overwritten(app: Application) -> larave
     assert_eq!(schema[0].edits, 1);
 
     // Opened again, it is changed as it is now.
-    app.put(node(&fixture.repository, &status))
+    app.put(node_seen(&fixture.repository, &status, 1))
         .acting_as(&fixture.manager)
         .json(json!({
             "kind": "choice",
             "label": "Marital status",
-            "edits": 1,
             "options": [single, { "id": married.0, "label": "Married" }],
         }))
         .await
@@ -319,6 +328,13 @@ async fn a_node_changed_meanwhile_is_not_overwritten(app: Application) -> larave
         schema_of(&fixture.repository).await?[0].attributes.label,
         "Marital status"
     );
+
+    // A change that doesn't say what it saw of the node can't be held to it.
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Status", "options": [single] }))
+        .await
+        .assert_bad_request();
 
     Ok(())
 }
@@ -334,12 +350,12 @@ async fn a_node_the_schema_has_no_place_for_goes_back_to_its_form(app: Applicati
         .assert_redirect();
 
     // The section was removed while the form of a node to add to it was open.
-    app.post(nodes(&fixture.repository))
+    app.post(format!("{}?parent={identity}", nodes(&fixture.repository)))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "text", "label": "Name", "parent": identity }))
+        .json(json!({ "kind": "text", "label": "Name" }))
         .await
         .assert_invalid(&["node"]);
-    app.put(node(&fixture.repository, &identity))
+    app.put(node_seen(&fixture.repository, &identity, 0))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "section", "label": "Who you are" }))
         .await

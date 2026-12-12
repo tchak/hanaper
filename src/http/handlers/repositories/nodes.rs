@@ -30,11 +30,6 @@ pub enum NodeType {
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct NodeInput {
-    /// Where a new node goes.
-    parent: Option<NodeId>,
-    after: Option<NodeId>,
-    /// How many times the node had been changed when its form was opened. A new node has none.
-    edits: Option<u32>,
     #[validate(required, max_length(200))]
     label: String,
     #[validate(max_length(2000))]
@@ -62,6 +57,21 @@ pub struct OptionInput {
     value: Option<String>,
 }
 
+/// Where a new node goes: first in its parent, or right after one of the parent's nodes.
+#[laravel::query]
+pub struct Place {
+    /// None for the top of the schema.
+    parent: Option<NodeId>,
+    after: Option<NodeId>,
+}
+
+/// The node as the form that changes it saw it.
+#[laravel::query]
+pub struct Seen {
+    /// How many times the node had been changed when its form was opened.
+    edits: u32,
+}
+
 #[derive(Deserialize)]
 pub struct NodeParams {
     node: NodeId,
@@ -73,8 +83,16 @@ pub struct Removal {
     children: Option<Children>,
 }
 
-pub async fn store(repository: Repository, Valid(input): Valid<NodeInput>) -> laravel::Result<Redirect> {
-    let (attributes, position) = input.into_node()?;
+pub async fn store(
+    repository: Repository,
+    Query(place): Query<Place>,
+    Valid(input): Valid<NodeInput>,
+) -> laravel::Result<Redirect> {
+    let attributes = input.into_attributes()?;
+    let position = Position {
+        parent: place.parent,
+        after: place.after,
+    };
 
     repository
         .edit_schema(|schema| schema.add_node(attributes, position))
@@ -89,14 +107,14 @@ pub async fn store(repository: Repository, Valid(input): Valid<NodeInput>) -> la
 pub async fn update(
     repository: Repository,
     Params(params): Params<NodeParams>,
+    Query(seen): Query<Seen>,
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
-    let edits = input.edits.unwrap_or_default();
-    let (attributes, _) = input.into_node()?;
+    let attributes = input.into_attributes()?;
 
     repository
         .edit_schema_against_published(|schema, published| {
-            schema.check_edits(&params.node, edits)?;
+            schema.check_edits(&params.node, seen.edits)?;
             schema.update_node(&params.node, attributes, published)
         })
         .await
@@ -127,7 +145,7 @@ pub async fn destroy(
 }
 
 impl NodeInput {
-    fn into_node(self) -> laravel::Result<(NodeAttributes, Position)> {
+    fn into_attributes(self) -> laravel::Result<NodeAttributes> {
         let required = self.required.unwrap_or(false);
 
         let kind = match self.kind {
@@ -164,18 +182,12 @@ impl NodeInput {
             },
         };
 
-        let attributes = NodeAttributes {
+        Ok(NodeAttributes {
             label: self.label,
             description: self.description,
             audience: Audience::Everyone,
             kind,
-        };
-        let position = Position {
-            parent: self.parent,
-            after: self.after,
-        };
-
-        Ok((attributes, position))
+        })
     }
 }
 
@@ -196,7 +208,10 @@ fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
     };
 
     if bound.fract() != 0.0 || bound.abs() > NodeKind::MAX_SAFE_INTEGER as f64 {
-        invalid!(field.to_owned() => "This has to be a whole number, of 15 digits at most.");
+        invalid!(field.to_owned() => format!(
+            "This has to be a whole number, between -{max} and {max}.",
+            max = NodeKind::MAX_SAFE_INTEGER
+        ));
     }
 
     Ok(Some(bound as i64))

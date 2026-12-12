@@ -92,7 +92,11 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
 
   function setOptions(options: OptionRow[]) {
     form.setData('options', options);
-    form.clearErrors();
+    // Only what the server said of the options: it names the field of one by its place in the list.
+    const stale = Object.keys(errors).filter((field) => field === 'options' || field.startsWith('options.'));
+
+    // Without a field to clear, every error would be.
+    if (stale.length > 0) form.clearErrors(...(stale as 'options'[]));
   }
 
   function setOption(index: number, changes: Partial<OptionRow>) {
@@ -122,7 +126,6 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
 
     form.transform((values) => ({
       kind: type,
-      ...(target.mode === 'add' ? { parent: target.parent, after: target.after } : { edits: target.node.edits }),
       label: values.label,
       description: values.description,
       required: values.required,
@@ -133,8 +136,19 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       options: values.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
     }));
 
-    if (target.mode === 'add') form.post(`/repositories/${repositoryId}/nodes`, options);
-    else form.put(`/repositories/${repositoryId}/nodes/${target.node.id}`, options);
+    const nodes = `/repositories/${repositoryId}/nodes`;
+
+    if (target.mode === 'add') {
+      // Where the node goes, which is not a property of it.
+      const place = new URLSearchParams();
+      if (target.parent) place.set('parent', target.parent);
+      if (target.after) place.set('after', target.after);
+
+      form.post(`${nodes}?${place}`, options);
+    } else {
+      // The node as it was when its properties were opened, which the server holds a change to.
+      form.put(`${nodes}/${target.node.id}?edits=${target.node.edits}`, options);
+    }
   }
 
   const general = (
