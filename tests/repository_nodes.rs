@@ -389,3 +389,27 @@ async fn removing_a_node_takes_a_say_on_what_it_holds(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn what_is_wrong_with_a_node_is_said_in_the_words_of_its_form(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Status",
+            "max_length": 0,
+            "min": "low",
+            "options": [{ "label": "Single" }, { "label": "", "value": "v".repeat(201) }],
+        }))
+        .await
+        .assert_invalid_messages(&[
+            ("max_length", "The maximum length field"),
+            ("min", "The minimum field"),
+            ("options.1.label", "The label field is required."),
+            ("options.1.value", "The value field"),
+        ]);
+
+    Ok(())
+}

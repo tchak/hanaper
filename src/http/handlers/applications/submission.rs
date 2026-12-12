@@ -11,7 +11,7 @@ use crate::policies::ApplicationPolicy;
 #[validate(authorize(ApplicationPolicy::submit, route("application")))]
 pub struct Submission {
     /// The team of the repository the application is submitted to.
-    #[validate(required)]
+    #[validate(required, label = "team")]
     team_id: Uuid,
 }
 

@@ -11,7 +11,7 @@ use crate::policies::RepositoryPolicy;
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct Assignment {
-    #[validate(required)]
+    #[validate(required, label = "team")]
     team_id: Uuid,
 }
 

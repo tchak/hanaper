@@ -39,9 +39,11 @@ pub struct NodeInput {
     description: Option<String>,
     kind: NodeType,
     required: Option<bool>,
-    #[validate(min_value(1))]
+    #[validate(min_value(1), label = "maximum length")]
     max_length: Option<u32>,
+    #[validate(label = "minimum")]
     min: Option<f64>,
+    #[validate(label = "maximum")]
     max: Option<f64>,
     level: Option<NoticeLevel>,
     options: Option<Vec<OptionInput>>,
@@ -51,9 +53,10 @@ pub struct NodeInput {
 pub struct OptionInput {
     /// Left out for a new option.
     id: Option<OptionId>,
-    #[validate(required, max_length(200))]
+    // Named without their place in the list: a message is shown under the field of its option.
+    #[validate(required, max_length(200), label = "label")]
     label: String,
-    #[validate(max_length(200))]
+    #[validate(max_length(200), label = "value")]
     value: Option<String>,
 }
 
