@@ -284,6 +284,49 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let birth = add(
+        &app,
+        &fixture,
+        json!({ "kind": "date", "label": "Date of birth", "past": true }),
+    )
+    .await?;
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::Date {
+            required: false,
+            past: true,
+        }
+    );
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("nodes.0.type", "date")
+        .equals("nodes.0.past", true);
+
+    app.put(node_seen(&fixture.repository, &birth, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Date of birth", "required": true }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::Date {
+            required: true,
+            past: false,
+        }
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_node_changed_meanwhile_is_not_overwritten(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let status = add(

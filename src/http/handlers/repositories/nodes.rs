@@ -22,6 +22,7 @@ pub enum NodeType {
     Text,
     Integer,
     Float,
+    Date,
     Boolean,
     Choice,
 }
@@ -44,6 +45,7 @@ pub struct NodeInput {
     min: Option<f64>,
     #[validate(label = "maximum")]
     max: Option<f64>,
+    past: Option<bool>,
     level: Option<NoticeLevel>,
     options: Option<Vec<OptionInput>>,
 }
@@ -175,6 +177,10 @@ impl NodeInput {
                 required,
                 min: decimal("min", self.min)?,
                 max: decimal("max", self.max)?,
+            },
+            NodeType::Date => NodeKind::Date {
+                required,
+                past: self.past.unwrap_or(false),
             },
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {

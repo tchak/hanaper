@@ -1,4 +1,13 @@
-export type NodeType = 'section' | 'repetition' | 'notice' | 'text' | 'integer' | 'float' | 'boolean' | 'choice';
+export type NodeType =
+  | 'section'
+  | 'repetition'
+  | 'notice'
+  | 'text'
+  | 'integer'
+  | 'float'
+  | 'date'
+  | 'boolean'
+  | 'choice';
 
 export interface ChoiceOption {
   id: string;
@@ -21,6 +30,8 @@ export interface SchemaNode {
   max_length?: number | null;
   min?: number | null;
   max?: number | null;
+  /** Whether a date has to be in the past. */
+  past?: boolean;
   level?: 'info' | 'warning';
   options?: { source: 'inline'; items: ChoiceOption[] } | { source: 'list'; list_id: string };
 }

@@ -82,6 +82,11 @@ pub enum NodeKind {
         min: Option<f64>,
         max: Option<f64>,
     },
+    Date {
+        required: bool,
+        /// Whether the date has to be in the past.
+        past: bool,
+    },
     Boolean {
         required: bool,
     },

@@ -430,6 +430,11 @@ msgstr "Create your account"
 msgid "Current password"
 msgstr "Current password"
 
+#. Type of form element: a field that takes a date
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Date"
+msgstr "Date"
+
 #. Type of form element: a field that takes a number that can have decimals
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Decimal number"
@@ -1324,6 +1329,11 @@ msgstr "The browsers you are signed in from. A session ends by itself once it is
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 msgstr "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
+
+#. Checkbox in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "The date has to be in the past"
+msgstr "The date has to be in the past"
 
 #: resources/js/components/Notice.tsx
 msgid "The element has been added to the form."

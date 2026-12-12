@@ -41,6 +41,7 @@ interface NodeFormData {
   max_length: number | null;
   min: number | null;
   max: number | null;
+  past: boolean;
   level: 'info' | 'warning';
   options: OptionRow[];
 }
@@ -139,6 +140,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       max_length: values.max_length,
       min: values.min,
       max: values.max,
+      past: values.past,
       level: values.level,
       options: values.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
     }));
@@ -305,6 +307,13 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
               )}
               {type === 'integer' && bounds(withoutDecimals)}
               {type === 'float' && bounds({ maximumFractionDigits: limits.decimals })}
+              {type === 'date' && (
+                <Checkbox isSelected={data.past} onChange={(isSelected) => set('past', isSelected)}>
+                  <Trans comment="Checkbox in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth">
+                    The date has to be in the past
+                  </Trans>
+                </Checkbox>
+              )}
               {type === 'choice' && (
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 text-sm font-medium text-fg">
@@ -431,6 +440,7 @@ function initialData(target: DrawerTarget): NodeFormData {
     max_length: node?.max_length ?? null,
     min: node?.min ?? null,
     max: node?.max ?? null,
+    past: node?.past ?? false,
     level: node?.level ?? 'info',
     options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
   };
