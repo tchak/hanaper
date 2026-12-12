@@ -159,6 +159,9 @@ pub enum SchemaError {
     #[error("There is no node `{0}` in the schema.")]
     #[status(404)]
     NodeNotFound(NodeId),
+    #[error("The node `{0}`, where the node is going, is no longer in the schema.")]
+    #[status(409)]
+    ParentNotFound(NodeId),
     #[error("Only a section or a repetition can hold other nodes.")]
     #[status(409)]
     NotAContainer,
@@ -255,13 +258,15 @@ impl Schema {
     }
 
     pub fn node(&self, id: &NodeId) -> Option<&Node> {
-        find(&self.nodes, id)
+        self.lineage(id).ok()?.pop()
     }
 
     /// Refuses a change prepared from the node as it was after so many changes to its attributes,
     /// once they have changed again: it would undo what it never saw.
     pub fn check_edits(&self, id: &NodeId, edits: u32) -> Result<(), SchemaError> {
-        match self.find(id)?.edits == edits {
+        let node = self.node(id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))?;
+
+        match node.edits == edits {
             true => Ok(()),
             false => Err(SchemaError::NodeChanged),
         }
@@ -269,10 +274,10 @@ impl Schema {
 
     pub fn add_node(&mut self, mut attributes: NodeAttributes, at: Position) -> Result<NodeId, SchemaError> {
         self.edit(|schema| {
-            let id = NodeId(schema.next_id()?);
+            let id = NodeId(take_id(&mut schema.next_id)?);
 
             attributes.trim();
-            schema.identify_options(&mut attributes.kind, &[])?;
+            identify_options(&mut schema.next_id, &mut attributes.kind, &[])?;
             schema.insert(
                 Node {
                     id: id.clone(),
@@ -296,7 +301,7 @@ impl Schema {
         published: Option<&Schema>,
     ) -> Result<(), SchemaError> {
         self.edit(|schema| {
-            let node = schema.find(id)?;
+            let node = node_mut(&mut schema.nodes, id)?;
 
             if !node.attributes.kind.is_same_type(&attributes.kind) {
                 return Err(SchemaError::TypeChange);
@@ -307,10 +312,8 @@ impl Schema {
                 return Err(SchemaError::AudienceWidened);
             }
 
-            let options = node.option_ids();
             attributes.trim();
-            schema.identify_options(&mut attributes.kind, &options)?;
-            let node = schema.find_mut(id)?;
+            identify_options(&mut schema.next_id, &mut attributes.kind, &node.option_ids())?;
             node.attributes = attributes;
             node.edits = node.edits.wrapping_add(1);
 
@@ -329,7 +332,8 @@ impl Schema {
         published: Option<&Schema>,
     ) -> Result<(), SchemaError> {
         self.edit(|schema| {
-            let node = schema.find(id)?;
+            let (siblings, index) = locate(&mut schema.nodes, id)?;
+            let node = &siblings[index];
             let is_retyped = !node.attributes.kind.is_same_type(&kind);
 
             let published = published.and_then(|published| published.node(id));
@@ -337,11 +341,9 @@ impl Schema {
                 return Err(SchemaError::RetypeNotAllowed);
             }
 
-            let options = node.option_ids();
             kind.trim();
-            schema.identify_options(&mut kind, &options)?;
+            identify_options(&mut schema.next_id, &mut kind, &node.option_ids())?;
 
-            let (siblings, index) = schema.locate(id)?;
             if is_retyped {
                 empty(siblings, index, children)?;
             }
@@ -358,7 +360,9 @@ impl Schema {
         self.edit(|schema| {
             let origin = schema.ancestors(id)?;
             let destination = match &to.parent {
-                Some(parent) => schema.lineage(parent)?,
+                Some(parent) => schema
+                    .lineage(parent)
+                    .map_err(|_| SchemaError::ParentNotFound(parent.clone()))?,
                 None => Vec::new(),
             };
 
@@ -370,7 +374,7 @@ impl Schema {
                 return Err(SchemaError::CrossesRepetition);
             }
 
-            let (siblings, index) = schema.locate(id)?;
+            let (siblings, index) = locate(&mut schema.nodes, id)?;
             let node = siblings.remove(index);
 
             schema.insert(node, &to)
@@ -379,7 +383,7 @@ impl Schema {
 
     /// Removes the node. `children` says what becomes of what it holds.
     pub fn remove_node(&mut self, id: &NodeId, children: Children) -> Result<Node, SchemaError> {
-        let (siblings, index) = self.locate(id)?;
+        let (siblings, index) = locate(&mut self.nodes, id)?;
 
         if children != Children::Remove {
             empty(siblings, index, children)?;
@@ -410,7 +414,8 @@ impl Schema {
         let siblings = match &at.parent {
             None => &mut self.nodes,
             Some(parent) => {
-                let parent = self.find_mut(parent)?;
+                let parent =
+                    node_mut(&mut self.nodes, parent).map_err(|_| SchemaError::ParentNotFound(parent.clone()))?;
 
                 if !parent.attributes.kind.is_container() {
                     return Err(SchemaError::NotAContainer);
@@ -432,52 +437,6 @@ impl Schema {
         siblings.insert(index, node);
 
         Ok(())
-    }
-
-    /// Gives the new inline options of a choice their ids. An option that comes with one has to
-    /// be one of `known`, the options the node already has.
-    fn identify_options(&mut self, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
-        let NodeKind::Choice {
-            options: ChoiceOptions::Inline { items },
-            ..
-        } = kind
-        else {
-            return Ok(());
-        };
-
-        let mut kept = HashSet::new();
-
-        for item in items {
-            if item.id.is_unassigned() {
-                item.id = OptionId(self.next_id()?);
-            } else if !known.contains(&item.id) {
-                return Err(SchemaError::UnknownOption(item.id.clone()));
-            } else if !kept.insert(&item.id) {
-                return Err(SchemaError::DuplicateOption(item.id.clone()));
-            }
-        }
-
-        Ok(())
-    }
-
-    fn next_id(&mut self) -> Result<String, SchemaError> {
-        let id = nth_id(self.next_id).ok_or(SchemaError::OutOfIds)?;
-        self.next_id += 1;
-
-        Ok(id)
-    }
-
-    fn find(&self, id: &NodeId) -> Result<&Node, SchemaError> {
-        self.node(id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))
-    }
-
-    fn find_mut(&mut self, id: &NodeId) -> Result<&mut Node, SchemaError> {
-        find_mut(&mut self.nodes, id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))
-    }
-
-    /// The node's place: the nodes it is among, and its index there.
-    fn locate(&mut self, id: &NodeId) -> Result<(&mut Vec<Node>, usize), SchemaError> {
-        locate(&mut self.nodes, id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))
     }
 
     /// The nodes that lead to the node from the top of the schema, ending with the node itself.
@@ -762,18 +721,38 @@ fn repetition<'a>(lineage: &[&'a Node]) -> Option<&'a NodeId> {
         .map(|node| &node.id)
 }
 
-fn find<'a>(nodes: &'a [Node], id: &NodeId) -> Option<&'a Node> {
-    nodes.iter().find_map(|node| match node.id == *id {
-        true => Some(node),
-        false => find(&node.children, id),
-    })
+/// Hands out the next of the schema's ids, which `next_id` counts.
+fn take_id(next_id: &mut u32) -> Result<String, SchemaError> {
+    let id = nth_id(*next_id).ok_or(SchemaError::OutOfIds)?;
+    *next_id += 1;
+
+    Ok(id)
 }
 
-fn find_mut<'a>(nodes: &'a mut [Node], id: &NodeId) -> Option<&'a mut Node> {
-    nodes.iter_mut().find_map(|node| match node.id == *id {
-        true => Some(node),
-        false => find_mut(&mut node.children, id),
-    })
+/// Gives the new inline options of a choice their ids. An option that comes with one has to be
+/// one of `known`, the options the node already has.
+fn identify_options(next_id: &mut u32, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
+    let NodeKind::Choice {
+        options: ChoiceOptions::Inline { items },
+        ..
+    } = kind
+    else {
+        return Ok(());
+    };
+
+    let mut kept = HashSet::new();
+
+    for item in items {
+        if item.id.is_unassigned() {
+            item.id = OptionId(take_id(next_id)?);
+        } else if !known.contains(&item.id) {
+            return Err(SchemaError::UnknownOption(item.id.clone()));
+        } else if !kept.insert(&item.id) {
+            return Err(SchemaError::DuplicateOption(item.id.clone()));
+        }
+    }
+
+    Ok(())
 }
 
 fn trace<'a>(nodes: &'a [Node], id: &NodeId, lineage: &mut Vec<&'a Node>) -> bool {
@@ -789,11 +768,22 @@ fn trace<'a>(nodes: &'a [Node], id: &NodeId, lineage: &mut Vec<&'a Node>) -> boo
     })
 }
 
-fn locate<'a>(nodes: &'a mut Vec<Node>, id: &NodeId) -> Option<(&'a mut Vec<Node>, usize)> {
-    match nodes.iter().position(|node| node.id == *id) {
-        Some(index) => Some((nodes, index)),
-        None => nodes.iter_mut().find_map(|node| locate(&mut node.children, id)),
+/// The node's place, to change it there: the nodes it is among, and its index among them.
+fn locate<'a>(nodes: &'a mut Vec<Node>, id: &NodeId) -> Result<(&'a mut Vec<Node>, usize), SchemaError> {
+    fn search<'a>(nodes: &'a mut Vec<Node>, id: &NodeId) -> Option<(&'a mut Vec<Node>, usize)> {
+        match nodes.iter().position(|node| node.id == *id) {
+            Some(index) => Some((nodes, index)),
+            None => nodes.iter_mut().find_map(|node| search(&mut node.children, id)),
+        }
     }
+
+    search(nodes, id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))
+}
+
+fn node_mut<'a>(nodes: &'a mut Vec<Node>, id: &NodeId) -> Result<&'a mut Node, SchemaError> {
+    let (siblings, index) = locate(nodes, id)?;
+
+    Ok(&mut siblings[index])
 }
 
 /// Takes from the node at the index what it holds, the way `children` says to. Lifting it leaves

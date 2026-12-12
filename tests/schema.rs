@@ -193,7 +193,11 @@ fn a_node_is_only_added_where_there_is_a_place_for_it() -> Result<(), SchemaErro
     );
     assert_eq!(
         schema.add_node(text("Age"), first_in(&gone)),
-        Err(SchemaError::NodeNotFound(gone))
+        Err(SchemaError::ParentNotFound(gone.clone()))
+    );
+    assert_eq!(
+        schema.move_node(&name, first_in(&gone)),
+        Err(SchemaError::ParentNotFound(gone))
     );
 
     Ok(())
