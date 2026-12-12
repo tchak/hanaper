@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { NodeType, SchemaLimits, SchemaNode } from './types';
+import type { NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
 /** What the cards of a schema share: the repository they edit, and what the page does for them. */
 export interface SchemaEditor {
@@ -12,10 +12,10 @@ export interface SchemaEditor {
   isFull: boolean;
   isFolded: (node: SchemaNode) => boolean;
   setFolded: (node: SchemaNode, isFolded: boolean) => void;
-  /** Opens the properties of a node to be added first in `parent`, or right after `after`. */
-  add: (type: NodeType, parent: string | null, after: string | null) => void;
-  /** Opens the properties of the node. */
-  edit: (node: SchemaNode) => void;
+  /** Opens the properties of a node to be added at `place`: first in `parent`, or right after `after`. */
+  add: (type: NodeType, place: Place, parent: string | null, after: string | null) => void;
+  /** Opens the properties of the node, which is at `place`. */
+  edit: (node: SchemaNode, place: Place) => void;
   move: (node: SchemaNode, parent: string | null, after: string | null) => void;
 }
 

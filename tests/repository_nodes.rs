@@ -1,5 +1,5 @@
 use app::http::handlers::repositories::schema;
-use app::models::schema::{ChoiceOptions, Node, NodeId, NodeKind};
+use app::models::schema::{Audience, ChoiceOptions, Node, NodeId, NodeKind};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -14,7 +14,7 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
 }
@@ -501,6 +501,71 @@ async fn what_is_wrong_with_a_node_is_said_in_the_words_of_its_form(app: Applica
             ("options.1.label", "The label field is required."),
             ("options.1.value", "The value field"),
         ]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_is_for_whom_its_form_says_as_far_as_the_schema_lets_it(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let assessment = add(
+        &app,
+        &fixture,
+        json!({ "kind": "section", "label": "Assessment", "audience": "reviewers" }),
+    )
+    .await?;
+    add(
+        &app,
+        &fixture,
+        json!({ "kind": "integer", "label": "Score", "audience": "everyone", "parent": assessment }),
+    )
+    .await?;
+    let name = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Name", "after": assessment }),
+    )
+    .await?;
+
+    // Left unsaid, who a node is for stays as it is.
+    app.put(node_seen(&fixture.repository, &assessment, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "section", "label": "Review" }))
+        .await
+        .assert_redirect();
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert_eq!(outline(&schema), "Review[Score] Name");
+    assert_eq!(schema[0].attributes.audience, Audience::Reviewers);
+    assert_eq!(schema[0].children[0].attributes.audience, Audience::Reviewers);
+    assert_eq!(schema[1].attributes.audience, Audience::Everyone);
+
+    fixture.repository.publish().await?;
+
+    // The page is told which nodes were published for the reviewers, and so stay theirs.
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count("kept_to_reviewers", 2)
+        .equals("kept_to_reviewers.0", assessment.as_str());
+
+    app.put(node_seen(&fixture.repository, &assessment, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "section", "label": "Review", "audience": "everyone" }))
+        .await
+        .assert_invalid(&["audience"]);
+    app.put(node_seen(&fixture.repository, &name, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Name", "audience": "reviewers" }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[1].attributes.audience,
+        Audience::Reviewers
+    );
 
     Ok(())
 }

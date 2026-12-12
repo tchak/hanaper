@@ -32,7 +32,7 @@ export function AddNodeMenu({ trigger, place, parent, after }: Props) {
             const { icon: Icon, name } = nodeTypes[type];
 
             return (
-              <MenuItem key={type} textValue={t(name)} onAction={() => add(type, parent, after)}>
+              <MenuItem key={type} textValue={t(name)} onAction={() => add(type, place, parent, after)}>
                 <span className="flex items-center gap-2">
                   <Icon className="size-4 text-fg-muted" />
                   {t(name)}

@@ -10,15 +10,20 @@ import { Drawer } from '../Drawer';
 import { IconButton } from '../IconButton';
 import { NumberField } from '../NumberField';
 import { Select } from '../Select';
+import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
 import { nodeTypes } from './nodeTypes';
-import type { NodeType, SchemaLimits, SchemaNode } from './types';
+import type { AudienceLock, NodeType, SchemaLimits, SchemaNode } from './types';
 
-/** The node whose properties are open: one to add at a place, or one of the schema. */
-export type DrawerTarget =
+/**
+ * The node whose properties are open: one to add at a place, or one of the schema. Its lock says whether it has to be
+ * for the reviewers only.
+ */
+export type DrawerTarget = { lock: AudienceLock | null } & (
   | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
-  | { mode: 'edit'; node: SchemaNode };
+  | { mode: 'edit'; node: SchemaNode }
+);
 
 interface OptionRow {
   /** Tells the rows apart while they are edited: a new option has no id yet. */
@@ -31,6 +36,7 @@ interface OptionRow {
 interface NodeFormData {
   label: string;
   description: string;
+  audience: SchemaNode['audience'];
   required: boolean;
   max_length: number | null;
   min: number | null;
@@ -128,6 +134,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       kind: type,
       label: values.label,
       description: values.description,
+      audience: values.audience,
       required: values.required,
       max_length: values.max_length,
       min: values.min,
@@ -171,6 +178,31 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
         onChange={(value) => set('description', value)}
         multiline
       />
+      <Switch
+        name="audience"
+        isSelected={data.audience === 'reviewers'}
+        onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
+        isDisabled={target.lock !== null}
+        description={
+          target.lock === 'parent' ? (
+            <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+              It is inside an element for reviewers only, so it is for them too.
+            </Trans>
+          ) : target.lock === 'published' ? (
+            <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+              It was published for reviewers only, and can no longer be opened to applicants.
+            </Trans>
+          ) : (
+            <Trans comment="Under the switch that keeps an element of a form to reviewers: what turning it on does">
+              Applicants neither see it nor fill it in.
+            </Trans>
+          )
+        }
+      >
+        <Trans comment="Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant">
+          For reviewers only
+        </Trans>
+      </Switch>
     </>
   );
 
@@ -382,7 +414,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
 
 /** Whether the field is in the tab every node has. Any other field is in the tab of the node's type. */
 function isGeneral(field: string): boolean {
-  return field === 'label' || field === 'description';
+  return field === 'label' || field === 'description' || field === 'audience';
 }
 
 function initialData(target: DrawerTarget): NodeFormData {
@@ -394,6 +426,7 @@ function initialData(target: DrawerTarget): NodeFormData {
   return {
     label: node?.label ?? '',
     description: node?.description ?? '',
+    audience: target.lock ? 'reviewers' : (node?.audience ?? 'everyone'),
     required: node?.required ?? false,
     max_length: node?.max_length ?? null,
     min: node?.min ?? null,

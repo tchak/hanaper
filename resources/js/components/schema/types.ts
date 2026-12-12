@@ -42,15 +42,25 @@ export interface Place {
   /** How many sections it is in, counted from the repetition it is in when there is one. */
   sections: number;
   isRepeated: boolean;
+  /** Whether it is in a node for the reviewers only, whose nodes are for them too. */
+  isForReviewers: boolean;
 }
 
-export const top: Place = { sections: 0, isRepeated: false };
+export const top: Place = { sections: 0, isRepeated: false, isForReviewers: false };
+
+/**
+ * Why a node is for the reviewers only and stays so, when it has to: the node that holds it is, or it was published
+ * as theirs. The server would undo or refuse anything else.
+ */
+export type AudienceLock = 'parent' | 'published';
 
 /** Where the nodes a section or a repetition holds are, given where it is itself. */
 export function within(node: SchemaNode, place: Place): Place {
+  const isForReviewers = node.audience === 'reviewers';
+
   return node.type === 'repetition'
-    ? { sections: 0, isRepeated: true }
-    : { sections: place.sections + 1, isRepeated: place.isRepeated };
+    ? { sections: 0, isRepeated: true, isForReviewers }
+    : { sections: place.sections + 1, isRepeated: place.isRepeated, isForReviewers };
 }
 
 /** Whether a node of the type fits there: the server would refuse one that doesn't. */

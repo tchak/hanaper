@@ -22,12 +22,14 @@ interface Props {
   };
   /** The schema of the repository's draft revision. */
   nodes: SchemaNode[];
+  /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
+  kept_to_reviewers: string[];
   limits: SchemaLimits;
 }
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Schema({ repository, organization, nodes, limits }: Props) {
+export default function Schema({ repository, organization, nodes, kept_to_reviewers, limits }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
@@ -49,8 +51,13 @@ export default function Schema({ repository, organization, nodes, limits }: Prop
 
       setFolded(next);
     },
-    add: (type, parent, after) => setTarget({ mode: 'add', type, parent, after }),
-    edit: (node) => setTarget({ mode: 'edit', node }),
+    add: (type, place, parent, after) =>
+      setTarget({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
+    edit: (node, place) => {
+      const isKept = kept_to_reviewers.includes(node.id);
+
+      setTarget({ mode: 'edit', node, lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null });
+    },
     move: (node, parent, after) =>
       router.put(
         `/repositories/${id}/nodes/${node.id}/position`,

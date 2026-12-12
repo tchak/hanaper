@@ -34,6 +34,8 @@ pub struct NodeInput {
     label: String,
     #[validate(max_length(2000))]
     description: Option<String>,
+    /// Left out, a new node is for everyone, and one that is updated stays for whom it was.
+    audience: Option<Audience>,
     kind: NodeType,
     required: Option<bool>,
     #[validate(min_value(1), label = "maximum length")]
@@ -110,11 +112,17 @@ pub async fn update(
     Query(seen): Query<Seen>,
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
-    let attributes = input.into_attributes()?;
+    let audience = input.audience;
+    let mut attributes = input.into_attributes()?;
 
     repository
         .edit_schema_against_published(|schema, published| {
             schema.check_edits(&params.node, seen.edits)?;
+
+            if let (None, Some(node)) = (audience, schema.node(&params.node)) {
+                attributes.audience = node.attributes.audience;
+            }
+
             schema.update_node(&params.node, attributes, published)
         })
         .await
@@ -185,7 +193,7 @@ impl NodeInput {
         Ok(NodeAttributes {
             label: self.label,
             description: self.description,
-            audience: Audience::Everyone,
+            audience: self.audience.unwrap_or_default(),
             kind,
         })
     }
@@ -236,6 +244,7 @@ fn for_the_form(error: laravel::Error) -> laravel::Error {
 
     let field = match refusal {
         SchemaError::BlankLabel => "label",
+        SchemaError::AudienceWidened => "audience",
         SchemaError::ZeroMaxLength => "max_length",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",
         SchemaError::BlankOptionLabel

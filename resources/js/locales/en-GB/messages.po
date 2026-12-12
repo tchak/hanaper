@@ -267,6 +267,11 @@ msgstr "An invitation has been sent. They will join once they confirm their emai
 msgid "Applicants have to fill it in"
 msgstr "Applicants have to fill it in"
 
+#. Under the switch that keeps an element of a form to reviewers: what turning it on does
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Applicants neither see it nor fill it in."
+msgstr "Applicants neither see it nor fill it in."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Applicants start an application to {name} from a link that ends with one of these paths."
@@ -568,6 +573,11 @@ msgstr "Fields"
 msgid "Fold {label}"
 msgstr "Fold {label}"
 
+#. Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "For reviewers only"
+msgstr "For reviewers only"
+
 #. Link on the sign-in page to the page where users ask for a link to choose a new password
 #: resources/js/pages/Sessions/Create.tsx
 msgid "Forgot your password?"
@@ -614,6 +624,16 @@ msgstr "Information"
 #: resources/js/components/Invitations.tsx
 msgid "Invitations"
 msgstr "Invitations"
+
+#. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "It is inside an element for reviewers only, so it is for them too."
+msgstr "It is inside an element for reviewers only, so it is for them too."
+
+#. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "It was published for reviewers only, and can no longer be opened to applicants."
+msgstr "It was published for reviewers only, and can no longer be opened to applicants."
 
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -1078,6 +1098,11 @@ msgstr "Resend the confirmation link to {email}"
 #: resources/js/pages/PasswordResets/Create.tsx
 msgid "Reset password"
 msgstr "Reset password"
+
+#. Marks an element of a form that applicants don't see: only the reviewers of their application do
+#: resources/js/components/schema/NodeList.tsx
+msgid "Reviewers only"
+msgstr "Reviewers only"
 
 #. Button that saves the new name and description of an organisation, a team or a repository
 #. Button that saves the properties of an element of a form
