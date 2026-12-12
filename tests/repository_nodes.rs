@@ -266,9 +266,84 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
 
     app.put(node(&fixture.repository, &status))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "text", "label": "Marital status" }))
+        .json(json!({ "kind": "text", "label": "Marital status", "edits": 1 }))
         .await
-        .assert_conflict();
+        .assert_invalid(&["node"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_changed_meanwhile_is_not_overwritten(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let status = add(
+        &app,
+        &fixture,
+        json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }] }),
+    )
+    .await?;
+    let [single] = options_of(&schema_of(&fixture.repository).await?[0]);
+    let single = json!({ "id": single.0, "label": "Single" });
+
+    // Someone adds an option, which a form opened before knows nothing of.
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Status", "edits": 0, "options": [single, { "label": "Married" }] }))
+        .await
+        .assert_redirect();
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Marital status", "edits": 0, "options": [single] }))
+        .await
+        .assert_invalid_messages(&[("node", "has been changed")]);
+
+    let schema = schema_of(&fixture.repository).await?;
+    let [_, married] = options_of(&schema[0]);
+
+    assert_eq!(schema[0].attributes.label, "Status");
+    assert_eq!(schema[0].edits, 1);
+
+    // Opened again, it is changed as it is now.
+    app.put(node(&fixture.repository, &status))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Marital status",
+            "edits": 1,
+            "options": [single, { "id": married.0, "label": "Married" }],
+        }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.label,
+        "Marital status"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_the_schema_has_no_place_for_goes_back_to_its_form(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let identity = add(&app, &fixture, json!({ "kind": "section", "label": "Identity" })).await?;
+
+    app.delete(node(&fixture.repository, &identity))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect();
+
+    // The section was removed while the form of a node to add to it was open.
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Name", "parent": identity }))
+        .await
+        .assert_invalid(&["node"]);
+    app.put(node(&fixture.repository, &identity))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "section", "label": "Who you are" }))
+        .await
+        .assert_invalid(&["node"]);
 
     Ok(())
 }

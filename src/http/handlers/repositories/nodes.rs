@@ -33,6 +33,8 @@ pub struct NodeInput {
     /// Where a new node goes.
     parent: Option<NodeId>,
     after: Option<NodeId>,
+    /// How many times the node had been changed when its form was opened. A new node has none.
+    edits: Option<u32>,
     #[validate(required, max_length(200))]
     label: String,
     #[validate(max_length(2000))]
@@ -89,10 +91,14 @@ pub async fn update(
     Params(params): Params<NodeParams>,
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
+    let edits = input.edits.unwrap_or_default();
     let (attributes, _) = input.into_node()?;
 
     repository
-        .edit_schema_against_published(|schema, published| schema.update_node(&params.node, attributes, published))
+        .edit_schema_against_published(|schema, published| {
+            schema.check_edits(&params.node, edits)?;
+            schema.update_node(&params.node, attributes, published)
+        })
         .await
         .map_err(for_the_form)?;
 
@@ -205,22 +211,25 @@ fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
     Ok(bound)
 }
 
-/// What the schema refuses of a node's attributes goes back to the form, under the field to
-/// correct. Anything else it refuses is left as it is.
+/// What the schema refuses of a node goes back to its form, which stays open with what was
+/// typed: under the field to correct when it is one of the node's attributes, and under `node`
+/// when it comes of what the schema has become meanwhile.
 fn for_the_form(error: laravel::Error) -> laravel::Error {
-    let field = match error.downcast_ref::<SchemaError>() {
-        Some(SchemaError::BlankLabel) => "label",
-        Some(SchemaError::ZeroMaxLength) => "max_length",
-        Some(SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals) => "min",
-        Some(
-            SchemaError::BlankOptionLabel
-            | SchemaError::DuplicateOptionLabel(_)
-            | SchemaError::BlankOptionValue
-            | SchemaError::DuplicateOptionValue(_)
-            | SchemaError::NoOptions
-            | SchemaError::TooManyOptions,
-        ) => "options",
-        _ => return error,
+    let Some(refusal) = error.downcast_ref::<SchemaError>() else {
+        return error;
+    };
+
+    let field = match refusal {
+        SchemaError::BlankLabel => "label",
+        SchemaError::ZeroMaxLength => "max_length",
+        SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",
+        SchemaError::BlankOptionLabel
+        | SchemaError::DuplicateOptionLabel(_)
+        | SchemaError::BlankOptionValue
+        | SchemaError::DuplicateOptionValue(_)
+        | SchemaError::NoOptions
+        | SchemaError::TooManyOptions => "options",
+        _ => "node",
     };
 
     let mut errors = InvalidInput::new();

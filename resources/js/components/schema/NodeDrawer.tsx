@@ -80,7 +80,10 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
 
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState('general');
-  const { data, errors } = form;
+  const { data } = form;
+  // The server also says, under `node`, what it refuses that no field can correct.
+  const errors: Record<string, string> = form.errors;
+  const fields = Object.keys(errors).filter((field) => field !== 'node');
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
@@ -108,14 +111,18 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
     const options = {
       preserveScroll: true,
       onSuccess: onClose,
-      // Shows the tab that holds the first field to correct.
-      onError: (failures: Record<string, string>) =>
-        setTab(Object.keys(failures).some((field) => generalFields.includes(field)) ? 'general' : 'type'),
+      // Shows the tab that holds the first field to correct, when there is one.
+      onError: (failures: Record<string, string>) => {
+        const fields = Object.keys(failures).filter((field) => field !== 'node');
+
+        if (fields.some(isGeneral)) setTab('general');
+        else if (fields.length > 0) setTab('type');
+      },
     };
 
     form.transform((values) => ({
       kind: type,
-      ...(target.mode === 'add' ? { parent: target.parent, after: target.after } : {}),
+      ...(target.mode === 'add' ? { parent: target.parent, after: target.after } : { edits: target.node.edits }),
       label: values.label,
       description: values.description,
       required: values.required,
@@ -188,6 +195,11 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           {t(name)}
           {target.mode === 'edit' && <code className="text-xs text-fg-subtle">{target.node.id}</code>}
         </p>
+        {errors.node && (
+          <p role="alert" className="text-sm text-error">
+            {errors.node}
+          </p>
+        )}
 
         {hasTypeProperties ? (
           <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
@@ -197,12 +209,12 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
                 message: 'Properties',
               })}
             >
-              <Tab id="general" isInvalid={Object.keys(errors).some((field) => generalFields.includes(field))}>
+              <Tab id="general" isInvalid={fields.some(isGeneral)}>
                 <Trans comment="Tab of the properties every element of a form has: its label and its description">
                   General
                 </Trans>
               </Tab>
-              <Tab id="type" isInvalid={Object.keys(errors).some((field) => !generalFields.includes(field))}>
+              <Tab id="type" isInvalid={fields.some((field) => !isGeneral(field))}>
                 {t(name)}
               </Tab>
             </TabList>
@@ -354,8 +366,10 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   );
 }
 
-/** The fields of the tab every node has. Any other field is in the tab of the node's type. */
-const generalFields = ['label', 'description'];
+/** Whether the field is in the tab every node has. Any other field is in the tab of the node's type. */
+function isGeneral(field: string): boolean {
+  return field === 'label' || field === 'description';
+}
 
 function initialData(target: DrawerTarget): NodeFormData {
   const node = target.mode === 'edit' ? target.node : null;

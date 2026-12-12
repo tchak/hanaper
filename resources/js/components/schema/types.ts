@@ -9,6 +9,8 @@ export interface ChoiceOption {
 /** A node of a schema, as the server writes it: what every node has, and what its type adds. */
 export interface SchemaNode {
   id: string;
+  /** How many times its properties were changed: the server refuses to save them over a later change. */
+  edits: number;
   type: NodeType;
   label: string;
   description: string | null;

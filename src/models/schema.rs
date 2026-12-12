@@ -23,6 +23,10 @@ pub struct Schema {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Node {
     pub id: NodeId,
+    /// How many times its attributes were changed. It tells a change prepared from the node as
+    /// it is from one prepared from what it was: see `check_edits`.
+    #[serde(default)]
+    pub edits: u32,
     #[serde(flatten)]
     pub attributes: NodeAttributes,
     /// Only a section or a repetition has any.
@@ -176,6 +180,9 @@ pub enum SchemaError {
     #[error("A schema can hold {max} nodes.", max = Schema::MAX_NODES)]
     #[status(409)]
     TooManyNodes,
+    #[error("The node has been changed since its properties were opened. Open them again to change it as it is now.")]
+    #[status(409)]
+    NodeChanged,
     #[error("Updating a node can't change its type.")]
     #[status(409)]
     TypeChange,
@@ -251,6 +258,15 @@ impl Schema {
         find(&self.nodes, id)
     }
 
+    /// Refuses a change prepared from the node as it was after so many changes to its attributes,
+    /// once they have changed again: it would undo what it never saw.
+    pub fn check_edits(&self, id: &NodeId, edits: u32) -> Result<(), SchemaError> {
+        match self.find(id)?.edits == edits {
+            true => Ok(()),
+            false => Err(SchemaError::NodeChanged),
+        }
+    }
+
     pub fn add_node(&mut self, mut attributes: NodeAttributes, at: Position) -> Result<NodeId, SchemaError> {
         self.edit(|schema| {
             let id = NodeId(schema.next_id()?);
@@ -260,6 +276,7 @@ impl Schema {
             schema.insert(
                 Node {
                     id: id.clone(),
+                    edits: 0,
                     attributes,
                     children: Vec::new(),
                 },
@@ -293,7 +310,9 @@ impl Schema {
             let options = node.option_ids();
             attributes.trim();
             schema.identify_options(&mut attributes.kind, &options)?;
-            schema.find_mut(id)?.attributes = attributes;
+            let node = schema.find_mut(id)?;
+            node.attributes = attributes;
+            node.edits = node.edits.wrapping_add(1);
 
             Ok(())
         })
@@ -327,6 +346,7 @@ impl Schema {
                 empty(siblings, index, children)?;
             }
             siblings[index].attributes.kind = kind;
+            siblings[index].edits = siblings[index].edits.wrapping_add(1);
 
             Ok(())
         })

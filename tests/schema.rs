@@ -235,6 +235,25 @@ fn updating_a_node_replaces_its_attributes() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn a_change_prepared_from_what_a_node_was_is_refused() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let name = schema.add_node(text("Name"), first())?;
+
+    schema.check_edits(&name, 0)?;
+    schema.update_node(&name, text("Full name"), None)?;
+
+    assert_eq!(schema.check_edits(&name, 0), Err(SchemaError::NodeChanged));
+    schema.check_edits(&name, 1)?;
+
+    // Moving a node leaves what it is alone.
+    let identity = schema.add_node(section("Identity"), first())?;
+    schema.move_node(&name, first_in(&identity))?;
+    schema.check_edits(&name, 1)?;
+
+    Ok(())
+}
+
+#[test]
 fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
     let spaced = |description: &str| NodeAttributes {
@@ -864,6 +883,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
             "nodes": [
                 {
                     "id": "w4n27",
+                    "edits": 0,
                     "type": "notice",
                     "label": "Before you start",
                     "description": "Answer for the whole household.",
@@ -873,6 +893,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                 },
                 {
                     "id": "jqbms",
+                    "edits": 0,
                     "type": "section",
                     "label": "Identity",
                     "description": null,
@@ -880,6 +901,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                     "children": [
                         {
                             "id": "z2574",
+                            "edits": 0,
                             "type": "choice",
                             "label": "Status",
                             "description": null,
