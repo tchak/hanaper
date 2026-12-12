@@ -68,12 +68,8 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   const folded = isFolded(node);
   const held = count(node.children);
 
-  return (
-    <Disclosure
-      isExpanded={!folded}
-      onExpandedChange={(isExpanded) => setFolded(node, !isExpanded)}
-      className="flex flex-col gap-3 rounded-box border border-line bg-surface p-4"
-    >
+  const card = (
+    <>
       <div className="flex items-start gap-3">
         <Icon className="mt-0.5 size-4 shrink-0 text-fg-muted" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -190,6 +186,21 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           </IconButton>
         </div>
       </div>
+    </>
+  );
+
+  // Only a node that holds others folds.
+  return isContainer ? (
+    <Disclosure
+      isExpanded={!folded}
+      onExpandedChange={(isExpanded) => setFolded(node, !isExpanded)}
+      className={cardClassName}
+    >
+      {card}
     </Disclosure>
+  ) : (
+    <div className={cardClassName}>{card}</div>
   );
 }
+
+const cardClassName = 'flex flex-col gap-3 rounded-box border border-line bg-surface p-4';
