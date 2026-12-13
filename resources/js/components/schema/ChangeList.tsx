@@ -25,11 +25,12 @@ function ChangedNode({ node }: { node: NodeChange }) {
   const properties = node.change === 'changed' ? node.properties : [];
 
   return (
-    <ListItem>
+    <ListItem nowrap>
       <div className="flex min-w-0 items-start gap-3">
         <Icon className="mt-0.5 size-4 shrink-0 text-fg-muted" />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs text-fg-subtle">
+          {/* A label takes up to 200 characters, and so does each section an element is in: both are cut to a line. */}
+          <span className="truncate text-xs text-fg-subtle" title={place || undefined}>
             {place ? (
               <Trans comment="Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one">
                 {typeName} in {place}
@@ -38,8 +39,11 @@ function ChangedNode({ node }: { node: NodeChange }) {
               typeName
             )}
           </span>
-          <span className="flex flex-wrap items-center gap-2">
-            <span className={`font-medium wrap-anywhere ${node.change === 'removed' ? 'line-through' : ''}`}>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className={`max-w-full truncate font-medium ${node.change === 'removed' ? 'line-through' : ''}`}
+              title={node.label}
+            >
               {node.label}
             </span>
             <NodeBadges node={node} />
@@ -55,7 +59,7 @@ function ChangedNode({ node }: { node: NodeChange }) {
           )}
         </div>
       </div>
-      <span className="flex items-center gap-2">
+      <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
         {node.change === 'added' && (
           <Badge tone="success">
             <Trans comment="Marks an element of a form that the changes being published add to it">Added</Trans>
