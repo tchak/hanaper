@@ -688,6 +688,11 @@ msgstr "Forgot your password?"
 msgid "Form"
 msgstr "Form"
 
+#. Link on the page listing a repository's applications, to the list of what each publication changed of the form applicants fill in
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Form history"
+msgstr "Form history"
+
 #. Browser tab title of the page where the form of a repository is built; {name} is the repository's name
 #. Link back to the page where the form of a repository is built; {name} is the repository's name
 #: resources/js/pages/Repositories/Revisions.tsx

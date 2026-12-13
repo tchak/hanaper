@@ -390,7 +390,8 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .assert_ok()
         .assert_inertia()
         .component("Repositories/Revisions")
-        .has_count("revisions", 0);
+        .has_count("revisions", 0)
+        .equals("can.update", true);
 
     repository.publish().await?;
     app.travel(1.day());
@@ -454,18 +455,46 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
 }
 
 #[laravel::test]
-async fn only_organization_members_see_the_history_of_a_form(app: Application) -> laravel::Result<()> {
+async fn reviewers_see_the_history_of_a_form_too(app: Application) -> laravel::Result<()> {
     let organization = Organization::factory().create().await?;
     let reviewer = User::factory().create().await?;
     let stranger = User::factory().create().await?;
     let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
-    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    let draft = create!(Repository::factory().with_form() { organization: &organization }).await?;
+    let published = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    draft.teams().attach(&team).await?;
+    published.teams().attach(&team).await?;
 
-    // Reviewing a repository's applications isn't managing it.
-    for user in [&reviewer, &stranger] {
-        app.get(history(&repository)).acting_as(user).await.assert_not_found();
-    }
+    // Where they review its applications, which leads there once there is a history.
+    let review = |repository: &Repository| format!("/repositories/{}", repository.id);
+
+    app.get(review(&draft))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_history", false);
+    app.get(review(&published))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_history", true);
+
+    // They don't build the form, and are not sent back to where it is.
+    app.get(history(&published))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("revisions", 1)
+        .equals("can.update", false);
+    app.get(form(&published)).acting_as(&reviewer).await.assert_not_found();
+
+    app.get(history(&published))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
 
     Ok(())
 }

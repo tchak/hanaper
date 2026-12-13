@@ -290,6 +290,11 @@ impl Repository {
         })
     }
 
+    /// Whether the form was ever published, and so has changes to look back on.
+    pub fn has_history(&self) -> bool {
+        self.state != RepositoryState::Draft
+    }
+
     /// What each publication changed of the form, the latest first: its published revisions, each
     /// set against the one before it, and the first against no form at all. The draft is not
     /// part of it.

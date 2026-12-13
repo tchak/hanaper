@@ -36,6 +36,19 @@ impl RepositoryPolicy {
         )
     }
 
+    /// What the publications of a repository changed of its form is for those who build the form
+    /// and for those who review what is answered to it. It tells of the nodes for the reviewers,
+    /// so it isn't for applicants.
+    pub async fn view_history(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        Ok(
+            if manages(user.id, repository.organization_id).await? || repository.has_member(user).await? {
+                Access::allow()
+            } else {
+                Access::deny_as_not_found()
+            },
+        )
+    }
+
     /// Only the organization's members manage a repository: its details, its state and its teams.
     pub async fn update(user: &User, repository: &Repository) -> laravel::Result<Access> {
         Ok(if manages(user.id, repository.organization_id).await? {

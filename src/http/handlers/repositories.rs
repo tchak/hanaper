@@ -76,6 +76,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
             }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             applications,
+            has_history => repository.has_history(),
             can => json!({ "update": user.can(RepositoryPolicy::update, &repository).await? }),
         },
     ))

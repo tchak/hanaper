@@ -24,11 +24,15 @@ interface Props {
     /** From the form published before it, or from none. Empty when the repository was reopened as it was. */
     changes: NodeChange[];
   }[];
+  can: {
+    /** Whether the user manages the repository, and so builds its form: its reviewers only look back on it. */
+    update: boolean;
+  };
 }
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Revisions({ repository, revisions }: Props) {
+export default function Revisions({ repository, revisions, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -42,11 +46,17 @@ export default function Revisions({ repository, revisions }: Props) {
       })}
     >
       <div className="flex flex-col gap-2">
-        <Link href={`/repositories/${id}/schema`} className="self-start text-sm">
-          <Trans comment="Link back to the page where the form of a repository is built; {name} is the repository's name">
-            Form of {name}
-          </Trans>
-        </Link>
+        {can.update ? (
+          <Link href={`/repositories/${id}/schema`} className="self-start text-sm">
+            <Trans comment="Link back to the page where the form of a repository is built; {name} is the repository's name">
+              Form of {name}
+            </Trans>
+          </Link>
+        ) : (
+          <Link href={`/repositories/${id}`} className="self-start text-sm">
+            {name}
+          </Link>
+        )}
         <h1 className="text-2xl font-heading">
           <Trans comment="Title of the page listing what each publication changed of the form of a repository">
             History

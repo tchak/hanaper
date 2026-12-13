@@ -30,6 +30,8 @@ interface Props {
   };
   /** The applications submitted to the user's teams, the latest first. Drafts are left out. */
   applications: Application[];
+  /** Whether the form was ever published, and so has a history to show. */
+  has_history: boolean;
   /** Members of the repository's teams review its applications; members of its organization manage it. */
   can: {
     update: boolean;
@@ -38,7 +40,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Show({ repository, organization, applications, can }: Props) {
+export default function Show({ repository, organization, applications, has_history, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
@@ -56,13 +58,22 @@ export default function Show({ repository, organization, applications, can }: Pr
             <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
           )}
         </div>
-        {can.update && (
-          <Link href={`/organizations/${organization.id}/repositories/${id}`} variant="secondary">
-            <Trans comment="Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb">
-              Manage
-            </Trans>
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {has_history && (
+            <Link href={`/repositories/${id}/revisions`} variant="secondary">
+              <Trans comment="Link on the page listing a repository's applications, to the list of what each publication changed of the form applicants fill in">
+                Form history
+              </Trans>
+            </Link>
+          )}
+          {can.update && (
+            <Link href={`/organizations/${organization.id}/repositories/${id}`} variant="secondary">
+              <Trans comment="Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb">
+                Manage
+              </Trans>
+            </Link>
+          )}
+        </div>
       </div>
 
       <Section
