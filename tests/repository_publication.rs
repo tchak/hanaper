@@ -1,0 +1,406 @@
+use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::{Organization, Repository, RepositoryState, Team, User};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+/// An organization and one of its members, who gets to manage its repositories.
+async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+
+    Ok((organization, manager))
+}
+
+async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
+    Ok(repository.fresh().await?.expect("the repository exists"))
+}
+
+/// Where the organization's members manage the repository.
+fn manage(repository: &Repository) -> String {
+    format!(
+        "/organizations/{}/repositories/{}",
+        repository.organization_id, repository.id
+    )
+}
+
+fn publication(repository: &Repository) -> String {
+    format!("{}/publication", manage(repository))
+}
+
+/// The publication, sent as the page that confirms it does: with the version it showed.
+async fn confirmed(repository: &Repository) -> laravel::Result<String> {
+    let version = fresh(repository).await?.publication().await?.version;
+
+    Ok(format!("{}?version={version}", publication(repository)))
+}
+
+/// Where a publication is confirmed.
+fn confirmation(repository: &Repository) -> String {
+    format!("{}/create", publication(repository))
+}
+
+fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        kind,
+    }
+}
+
+fn text(label: &str) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+#[laravel::test]
+async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    repository
+        .edit_schema(|schema| {
+            let identity = schema.add_node(labelled("Identity", NodeKind::Section), Position::default())?;
+            let inside = Position {
+                parent: Some(identity),
+                after: None,
+            };
+
+            schema.add_node(text("Name"), inside)
+        })
+        .await?;
+
+    app.get(manage(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_changes", true);
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Repositories/Publication")
+        .equals("repository.state", "draft")
+        .has_count("changes", 2)
+        .equals("changes.0.change", "added")
+        .equals("changes.0.type", "section")
+        .equals("changes.0.label", "Identity")
+        .has_count("changes.0.path", 0)
+        .equals("changes.1.change", "added")
+        .equals("changes.1.label", "Name")
+        .equals("changes.1.path.0", "Identity")
+        .has_count("issues", 0)
+        .equals("has_reviewers", true)
+        .equals("can.publish", true);
+
+    // Seeing what a publication would do isn't publishing.
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_form_that_is_not_complete_is_not_published(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("changes", 0)
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "no_fields")
+        .equals("can.publish", false);
+
+    app.post(publication(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_forbidden();
+
+    let identity = repository
+        .edit_schema(|schema| {
+            schema.add_node(text("Name"), Position::default())?;
+            schema.add_node(labelled("Identity", NodeKind::Section), Position::default())
+        })
+        .await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("changes", 2)
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "empty_container")
+        .equals("issues.0.id", identity.as_str())
+        .equals("issues.0.label", "Identity")
+        .equals("can.publish", false);
+
+    app.post(publication(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_forbidden();
+
+    // Past the policy, as a publication racing a change to the form would be.
+    let refused = repository.publish().await.expect_err("the form has an empty section");
+
+    assert_eq!(refused.status().as_u16(), 409);
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
+
+    repository
+        .edit_schema(|schema| {
+            let inside = Position {
+                parent: Some(identity),
+                after: None,
+            };
+
+            schema.add_node(text("Age"), inside)
+        })
+        .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Published);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_published_repository_publishes_the_changes_to_its_form(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let first = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("a published repository has a published revision");
+    let name = first.schema.nodes()[0].id.clone();
+
+    // Its draft starts from what was published: there is nothing to publish yet.
+    app.get(manage(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_changes", false);
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("changes", 0)
+        .has_count("issues", 0)
+        .equals("can.publish", false);
+    app.post(publication(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_forbidden();
+
+    assert_eq!(repository.revisions().count().await?, 2);
+
+    repository
+        .edit_schema_against_published(|schema, published| {
+            schema.update_node(&name, text("Full name"), published)?;
+            schema.add_node(text("Email"), Position::default())
+        })
+        .await?;
+    let second = repository.draft_revision().first_or_fail().await?;
+
+    app.get(manage(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_changes", true);
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.state", "published")
+        .has_count("changes", 2)
+        .equals("changes.0.change", "added")
+        .equals("changes.0.label", "Email")
+        .equals("changes.1.change", "changed")
+        .equals("changes.1.id", name.as_str())
+        .equals("changes.1.label", "Full name")
+        .equals("changes.1.moved", false)
+        .has_count("changes.1.properties", 2)
+        .equals("changes.1.properties.0.property", "label")
+        .equals("changes.1.properties.0.before", "Name")
+        .equals("changes.1.properties.0.after", "Full name")
+        .equals("changes.1.properties.1.property", "required")
+        .equals("changes.1.properties.1.after", false)
+        .equals("can.publish", true);
+
+    app.travel(1.day());
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .url(&manage(&repository))
+        .equals("repository.state", "published")
+        .equals("has_changes", false)
+        .equals("can.close", true)
+        .flash("notice", "form_published");
+
+    let repository = fresh(&repository).await?;
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("the repository keeps a published revision");
+
+    // The draft became the revision applications are made to, and left the earlier one as it was.
+    assert_eq!(repository.state, RepositoryState::Published);
+    assert_eq!(published.id, second.id);
+    assert_eq!(published.schema, second.schema);
+    assert_eq!(repository.active_revision_id().await?, second.id);
+    // The revision is dated, and the repository stays published since when it was.
+    assert!(published.published_at > first.published_at);
+    assert_eq!(repository.published_at, first.published_at);
+    assert_eq!(first.fresh().await?.expect("the revision exists").schema, first.schema);
+    assert_eq!(repository.revisions().count().await?, 3);
+    assert_eq!(repository.draft_revision().first_or_fail().await?.schema, second.schema);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_closed_repository_reopens_with_or_without_changes_to_its_form(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().closed() { organization: &organization }).await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.state", "closed")
+        .has_count("changes", 0)
+        .equals("can.publish", true);
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("changes", 1)
+        .equals("changes.0.label", "Email")
+        .equals("can.publish", true);
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.state", "published")
+        .flash("notice", "repository_reopened");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_publication_is_made_as_it_was_confirmed(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+    let seen = confirmed(&repository).await?;
+
+    // The form changes while the publication of what it was is being confirmed.
+    repository
+        .edit_schema(|schema| schema.add_node(text("Phone"), Position::default()))
+        .await?;
+
+    app.post(seen)
+        .acting_as(&manager)
+        .await
+        .assert_invalid_messages(&[("version", "has changed")]);
+    // Nor is anything published that was not confirmed at all.
+    app.post(publication(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_invalid(&["version"]);
+
+    assert_eq!(repository.revisions().count().await?, 2);
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("changes", 2);
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect_to(manage(&repository));
+
+    assert_eq!(repository.revisions().count().await?, 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn changes_confirmed_before_a_repository_was_closed_do_not_reopen_it(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+    let seen = confirmed(&repository).await?;
+
+    app.post(format!("{}/closure", manage(&repository)))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+    app.post(seen).acting_as(&manager).await.assert_invalid(&["version"]);
+
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Closed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_organization_members_confirm_a_publication(app: Application) -> laravel::Result<()> {
+    let organization = Organization::factory().create().await?;
+    let reviewer = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
+    repository.teams().attach(&team).await?;
+
+    // Reviewing a repository's applications isn't managing it.
+    for user in [&reviewer, &stranger] {
+        app.get(confirmation(&repository))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+    }
+
+    Ok(())
+}

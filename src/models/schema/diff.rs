@@ -1,0 +1,375 @@
+use std::collections::{HashMap, HashSet};
+use std::iter;
+
+use serde::Serialize;
+
+use super::{Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Schema};
+
+/// What changed from one schema to another, a node at a time: the nodes of the new schema that
+/// were added, moved or given other properties, in its order, then the ones that are gone, in
+/// the order they had. Two schemas that ask for the same form have an empty one.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct SchemaDiff(Vec<NodeChange>);
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NodeChange {
+    pub id: NodeId,
+    /// The labels of the nodes that hold it, from the top of the schema.
+    pub path: Vec<String>,
+    /// The node as the new schema has it, or as the old one had it once it is gone.
+    #[serde(flatten)]
+    pub attributes: NodeAttributes,
+    #[serde(flatten)]
+    pub change: Change,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "change", rename_all = "snake_case")]
+pub enum Change {
+    Added,
+    Removed,
+    Changed {
+        /// Whether it went to another node, or to another place among the nodes it stayed with.
+        moved: bool,
+        properties: Vec<PropertyChange>,
+    },
+}
+
+/// A property of a node that isn't what it was. The options of a choice are told apart by their
+/// ids, so one that was renamed isn't one removed and another added.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "property", rename_all = "snake_case")]
+pub enum PropertyChange {
+    Label(Values<String>),
+    Description(Values<Option<String>>),
+    Audience(Values<Audience>),
+    /// The properties of two types don't compare: only the types are told.
+    Type(Values<NodeKind>),
+    Required(Values<bool>),
+    MaxLength(Values<Option<u32>>),
+    Min(Values<Option<f64>>),
+    Max(Values<Option<f64>>),
+    Past(Values<bool>),
+    Level(Values<NoticeLevel>),
+    OptionAdded {
+        label: String,
+    },
+    OptionRemoved {
+        label: String,
+    },
+    OptionLabel(Values<String>),
+    OptionValue {
+        label: String,
+        before: Option<String>,
+        after: Option<String>,
+    },
+    OptionsReordered,
+    /// The options come from another list, or no longer from the schema itself.
+    OptionsSource,
+}
+
+/// What a property was and what it is.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Values<T> {
+    pub before: T,
+    pub after: T,
+}
+
+impl Schema {
+    /// What it takes to make this schema the other one. Nodes are followed by their ids, so one
+    /// that changed in every way is still the same node.
+    pub fn diff(&self, after: &Schema) -> SchemaDiff {
+        let before = Placed::all(&self.nodes);
+        let was: HashMap<&NodeId, &Placed> = before.iter().map(|placed| (&placed.node.id, placed)).collect();
+
+        let mut reordered = HashSet::new();
+        reorder(&after.nodes, &self.nodes, &was, &mut reordered);
+
+        let after = Placed::all(&after.nodes);
+        let is: HashSet<&NodeId> = after.iter().map(|placed| &placed.node.id).collect();
+
+        let mut changes = Vec::new();
+
+        for now in &after {
+            let change = match was.get(&now.node.id) {
+                None => Change::Added,
+                Some(then) => {
+                    let moved = then.parent != now.parent || reordered.contains(&now.node.id);
+                    let properties = property_changes(&then.node.attributes, &now.node.attributes);
+
+                    if !moved && properties.is_empty() {
+                        continue;
+                    }
+
+                    Change::Changed { moved, properties }
+                }
+            };
+
+            changes.push(now.changed(change));
+        }
+
+        let removed = before.iter().filter(|then| !is.contains(&then.node.id));
+        changes.extend(removed.map(|then| then.changed(Change::Removed)));
+
+        SchemaDiff(changes)
+    }
+}
+
+impl SchemaDiff {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn changes(&self) -> &[NodeChange] {
+        &self.0
+    }
+}
+
+/// A node and where it is in its schema.
+struct Placed<'a> {
+    node: &'a Node,
+    parent: Option<&'a NodeId>,
+    path: Vec<&'a str>,
+}
+
+impl<'a> Placed<'a> {
+    /// The nodes and what they hold, in the order of the schema.
+    fn all(nodes: &'a [Node]) -> Vec<Placed<'a>> {
+        let mut placed = Vec::new();
+        Self::collect(nodes, None, &mut Vec::new(), &mut placed);
+
+        placed
+    }
+
+    fn collect(nodes: &'a [Node], parent: Option<&'a NodeId>, path: &mut Vec<&'a str>, placed: &mut Vec<Placed<'a>>) {
+        for node in nodes {
+            placed.push(Placed {
+                node,
+                parent,
+                path: path.clone(),
+            });
+
+            path.push(&node.attributes.label);
+            Self::collect(&node.children, Some(&node.id), path, placed);
+            path.pop();
+        }
+    }
+
+    fn changed(&self, change: Change) -> NodeChange {
+        NodeChange {
+            id: self.node.id.clone(),
+            path: self.path.iter().map(|&label| label.to_owned()).collect(),
+            attributes: self.node.attributes.clone(),
+            change,
+        }
+    }
+}
+
+/// Finds the nodes that changed places among those they stayed with: the fewest that had to move
+/// to give the nodes that were `formerly` there together the order they have now.
+fn reorder<'a>(
+    nodes: &'a [Node],
+    formerly: &[Node],
+    was: &HashMap<&NodeId, &Placed>,
+    reordered: &mut HashSet<&'a NodeId>,
+) {
+    let stayed: Vec<(&NodeId, usize)> = nodes
+        .iter()
+        .filter_map(|node| Some((&node.id, formerly.iter().position(|former| former.id == node.id)?)))
+        .collect();
+    let positions: Vec<usize> = stayed.iter().map(|(_, position)| *position).collect();
+    let in_place = longest_ascent(&positions);
+
+    for (index, (id, _)) in stayed.into_iter().enumerate() {
+        if !in_place.contains(&index) {
+            reordered.insert(id);
+        }
+    }
+
+    for node in nodes {
+        let formerly = was.get(&node.id).map_or(&[][..], |then| &then.node.children);
+
+        reorder(&node.children, formerly, was, reordered);
+    }
+}
+
+/// The indices of the numbers that make the longest run going up, which the others break.
+fn longest_ascent(numbers: &[usize]) -> HashSet<usize> {
+    let mut lengths = vec![1; numbers.len()];
+    let mut previous = vec![None; numbers.len()];
+
+    for index in 0..numbers.len() {
+        for earlier in 0..index {
+            if numbers[earlier] < numbers[index] && lengths[earlier] >= lengths[index] {
+                lengths[index] = lengths[earlier] + 1;
+                previous[index] = Some(earlier);
+            }
+        }
+    }
+
+    let last = (0..numbers.len()).max_by_key(|&index| lengths[index]);
+
+    iter::successors(last, |&index| previous[index]).collect()
+}
+
+fn values<T: Clone + PartialEq>(before: &T, after: &T) -> Option<Values<T>> {
+    (before != after).then(|| Values {
+        before: before.clone(),
+        after: after.clone(),
+    })
+}
+
+fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<PropertyChange> {
+    let mut changes = Vec::new();
+
+    changes.extend(values(&before.label, &after.label).map(PropertyChange::Label));
+    changes.extend(values(&before.description, &after.description).map(PropertyChange::Description));
+    changes.extend(values(&before.audience, &after.audience).map(PropertyChange::Audience));
+    changes.extend(kind_changes(&before.kind, &after.kind));
+
+    changes
+}
+
+fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
+    use NodeKind::{Boolean, Choice, Date, Float, Integer, Notice, Repetition, Section, Text};
+
+    let mut changes = Vec::new();
+    let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
+
+    match (before, after) {
+        (Section, Section) | (Repetition, Repetition) => {}
+        (Notice { level: was }, Notice { level }) => changes.extend(values(was, level).map(PropertyChange::Level)),
+        (
+            Text {
+                required: was_required,
+                max_length: was_max_length,
+            },
+            Text {
+                required: is_required,
+                max_length,
+            },
+        ) => {
+            changes.extend(required(was_required, is_required));
+            changes.extend(values(was_max_length, max_length).map(PropertyChange::MaxLength));
+        }
+        (
+            Integer {
+                required: was_required,
+                min: was_min,
+                max: was_max,
+            },
+            Integer {
+                required: is_required,
+                min,
+                max,
+            },
+        ) => {
+            // Exact: the bounds of an integer are ones a browser's numbers hold.
+            let decimal = |bound: &Option<i64>| bound.map(|bound| bound as f64);
+
+            changes.extend(required(was_required, is_required));
+            changes.extend(values(&decimal(was_min), &decimal(min)).map(PropertyChange::Min));
+            changes.extend(values(&decimal(was_max), &decimal(max)).map(PropertyChange::Max));
+        }
+        (
+            Float {
+                required: was_required,
+                min: was_min,
+                max: was_max,
+            },
+            Float {
+                required: is_required,
+                min,
+                max,
+            },
+        ) => {
+            changes.extend(required(was_required, is_required));
+            changes.extend(values(was_min, min).map(PropertyChange::Min));
+            changes.extend(values(was_max, max).map(PropertyChange::Max));
+        }
+        (
+            Date {
+                required: was_required,
+                past: was_past,
+            },
+            Date {
+                required: is_required,
+                past,
+            },
+        ) => {
+            changes.extend(required(was_required, is_required));
+            changes.extend(values(was_past, past).map(PropertyChange::Past));
+        }
+        (Boolean { required: was_required }, Boolean { required: is_required }) => {
+            changes.extend(required(was_required, is_required));
+        }
+        (
+            Choice {
+                required: was_required,
+                options: was_options,
+            },
+            Choice {
+                required: is_required,
+                options,
+            },
+        ) => {
+            changes.extend(required(was_required, is_required));
+            changes.extend(option_changes(was_options, options));
+        }
+        _ => changes.extend(values(before, after).map(PropertyChange::Type)),
+    }
+
+    changes
+}
+
+fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<PropertyChange> {
+    let (ChoiceOptions::Inline { items: before }, ChoiceOptions::Inline { items: after }) = (before, after) else {
+        return match before == after {
+            true => Vec::new(),
+            false => vec![PropertyChange::OptionsSource],
+        };
+    };
+
+    let mut changes = Vec::new();
+
+    for option in after {
+        let Some(former) = before.iter().find(|former| former.id == option.id) else {
+            changes.push(PropertyChange::OptionAdded {
+                label: option.label.clone(),
+            });
+            continue;
+        };
+
+        changes.extend(values(&former.label, &option.label).map(PropertyChange::OptionLabel));
+
+        if former.value != option.value {
+            changes.push(PropertyChange::OptionValue {
+                label: option.label.clone(),
+                before: former.value.clone(),
+                after: option.value.clone(),
+            });
+        }
+    }
+
+    let removed = before.iter().filter(|former| !is_among(former, after));
+    changes.extend(removed.map(|former| PropertyChange::OptionRemoved {
+        label: former.label.clone(),
+    }));
+
+    let kept_before = before.iter().filter(|former| is_among(former, after));
+    let kept_after = after.iter().filter(|option| is_among(option, before));
+
+    if !kept_before
+        .map(|former| &former.id)
+        .eq(kept_after.map(|option| &option.id))
+    {
+        changes.push(PropertyChange::OptionsReordered);
+    }
+
+    changes
+}
+
+fn is_among(option: &ChoiceOption, options: &[ChoiceOption]) -> bool {
+    options.iter().any(|other| other.id == option.id)
+}

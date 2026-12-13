@@ -14,6 +14,7 @@ const notices: Record<string, MessageDescriptor> = {
   team_deleted: msg`The team has been deleted.`,
   repository_updated: msg`The repository has been updated.`,
   repository_published: msg`The repository has been published.`,
+  form_published: msg`The changes to the form have been published.`,
   repository_reopened: msg`The repository has been reopened.`,
   repository_closed: msg`The repository has been closed.`,
   repository_deleted: msg`The repository has been deleted.`,

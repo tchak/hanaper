@@ -24,16 +24,16 @@ interface Props {
   };
   /** Whether one of the repository's teams has a member, which it takes to publish a draft. */
   has_reviewers: boolean;
+  /** Whether publishing would change the form applicants fill in: a draft has an empty one until it is published. */
+  has_changes: boolean;
   can: {
-    /** Publish a draft, or reopen a closed repository. */
-    publish: boolean;
     close: boolean;
   };
 }
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Show({ repository, organization, has_reviewers, can }: Props) {
+export default function Show({ repository, organization, has_reviewers, has_changes, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const path = `/organizations/${organization.id}/repositories/${id}`;
@@ -42,6 +42,7 @@ export default function Show({ repository, organization, has_reviewers, can }: P
   const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
   const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
   const needsReviewers = state === 'draft' && !has_reviewers;
+  const needsForm = state === 'draft' && !has_changes;
 
   return (
     <AppLayout title={name}>
@@ -69,51 +70,24 @@ export default function Show({ repository, organization, has_reviewers, can }: P
           )}
         </div>
         <div className="flex items-center gap-3">
-          {needsReviewers && (
-            <Button isDisabled>
-              <Trans comment="Button on a draft repository's page that publishes it">Publish</Trans>
-            </Button>
-          )}
-          {can.publish &&
-            (state === 'closed' ? (
-              <ConfirmDialog
-                trigger={
-                  <Button>
-                    <Trans comment="Button on a closed repository's page that publishes it again">Reopen</Trans>
-                  </Button>
-                }
-                title={t`Reopen this repository?`}
-                confirmLabel={t({
-                  comment: 'Button that confirms a closed repository should be published again',
-                  message: 'Reopen repository',
-                })}
-                confirmVariant="primary"
-                action={`${path}/publication`}
-                method="post"
-              >
-                <Trans comment="{name} is the repository's name">{name} will be published again.</Trans>
-              </ConfirmDialog>
-            ) : (
-              <ConfirmDialog
-                trigger={
-                  <Button>
-                    <Trans comment="Button on a draft repository's page that publishes it">Publish</Trans>
-                  </Button>
-                }
-                title={t`Publish this repository?`}
-                confirmLabel={t({
-                  comment: 'Button that confirms a draft repository should be published',
-                  message: 'Publish repository',
-                })}
-                confirmVariant="primary"
-                action={`${path}/publication`}
-                method="post"
-              >
-                <Trans comment="{name} is the repository's name">
-                  Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted.
-                </Trans>
-              </ConfirmDialog>
-            ))}
+          {/* Where the publication is confirmed, in view of what it changes and of what stands in its way. */}
+          <Link href={`${path}/publication/create`} variant="primary" isDisabled={state !== 'closed' && !has_changes}>
+            {state === 'draft' && (
+              <Trans comment="On a draft repository's page: leads to the page where its publication is confirmed">
+                Publish
+              </Trans>
+            )}
+            {state === 'published' && (
+              <Trans comment="On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes">
+                Publish changes
+              </Trans>
+            )}
+            {state === 'closed' && (
+              <Trans comment="On a closed repository's page: leads to the page where publishing it again is confirmed">
+                Reopen
+              </Trans>
+            )}
+          </Link>
           {can.close && (
             <ConfirmDialog
               trigger={
@@ -136,12 +110,22 @@ export default function Show({ repository, organization, has_reviewers, can }: P
         </div>
       </div>
 
-      {needsReviewers && (
-        <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
-          <Trans>
-            This repository can't be published yet: it needs a team with at least one member to review its applications.
-          </Trans>
-        </p>
+      {(needsForm || needsReviewers) && (
+        <div className="flex flex-col gap-1 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+          {needsForm && (
+            <p>
+              <Trans>This repository can't be published yet: its form is empty.</Trans>
+            </p>
+          )}
+          {needsReviewers && (
+            <p>
+              <Trans>
+                This repository can't be published yet: it needs a team with at least one member to review its
+                applications.
+              </Trans>
+            </p>
+          )}
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

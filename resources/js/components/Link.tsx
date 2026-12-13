@@ -1,4 +1,5 @@
 import { Link as InertiaLink, type InertiaLinkProps } from '@inertiajs/react';
+import type { AnchorHTMLAttributes } from 'react';
 import { Link as AriaLink, type LinkProps as AriaLinkProps } from 'react-aria-components';
 
 import { type ButtonVariant, buttonClassName } from './Button';
@@ -33,9 +34,14 @@ export function Link({ variant = 'text', className = '', ...props }: LinkProps) 
     <AriaLink
       {...props}
       className={linkClassName(variant, className)}
-      // Inertia types its handlers for any element, where React Aria's are specific to the anchor...
-      render={(domProps) =>
-        'href' in domProps ? <InertiaLink {...(domProps as InertiaLinkProps)} /> : <span {...domProps} />
+      render={({ href, ...domProps }: AnchorHTMLAttributes<HTMLElement>) =>
+        // React Aria expects a span of a disabled link, and hands it the `href` all the same...
+        href === undefined || props.isDisabled ? (
+          <span {...domProps} />
+        ) : (
+          // Inertia types its handlers for any element, where React Aria's are specific to the anchor...
+          <InertiaLink {...(domProps as Omit<InertiaLinkProps, 'href'>)} href={href} />
+        )
       }
     />
   );

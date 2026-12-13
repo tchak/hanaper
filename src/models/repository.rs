@@ -1,4 +1,5 @@
 use laravel::db;
+use laravel::errors::Status;
 use laravel::model::{
     BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, model, update,
 };
@@ -6,8 +7,9 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
-use crate::models::schema::SchemaError;
+use crate::models::schema::{Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue};
 use crate::models::{
     Application, Organization, RepositoryPath, RepositoryPathState, Schema, Team, TeamMembership, User,
 };
@@ -30,7 +32,8 @@ pub struct Repository {
     pub description: Option<String>,
     #[default]
     pub state: RepositoryState,
-    /// When the repository was last published or reopened.
+    /// When the repository was first published, or last reopened. Publishing the changes made
+    /// to its form since leaves it.
     pub published_at: Option<Timestamp>,
     /// When the repository was last closed. Kept once it is reopened.
     pub closed_at: Option<Timestamp>,
@@ -71,11 +74,6 @@ impl Repository {
             .filter(Repository::id.eq(self.id))
             .exists()
             .await
-    }
-
-    /// Publishing covers both a draft's first publication and the reopening of a closed repository.
-    pub fn can_be_published(&self) -> bool {
-        matches!(self.state, RepositoryState::Draft | RepositoryState::Closed)
     }
 
     pub fn can_be_closed(&self) -> bool {
@@ -278,33 +276,59 @@ impl Repository {
             .await
     }
 
-    /// Publishes a draft or reopens a closed repository. Its draft revision becomes the active one,
-    /// dated like the repository, and a new draft takes its place, which starts from the schema
-    /// that was published. A draft's path becomes its canonical one.
+    /// What publishing the repository would change of its form, and what stands in the way.
+    pub async fn publication(&self) -> laravel::Result<Publication> {
+        let draft = self.draft_revision().first_or_fail().await?;
+        let published = self.published_revision().value(RepositoryRevision::schema).await?;
+
+        Ok(Publication {
+            version: Publication::version_of(self.state, &draft)?,
+            changes: published.unwrap_or_default().diff(&draft.schema),
+            issues: draft.schema.issues(),
+            has_reviewers: self.has_reviewers().await?,
+            state: self.state,
+        })
+    }
+
+    /// Publishes a draft, the changes made to the form of a published repository, or reopens a
+    /// closed one. Its draft revision becomes the active one and a new draft takes its place,
+    /// which starts from the schema that was published. A draft's path becomes its canonical one.
     pub async fn publish(&mut self) -> laravel::Result<()> {
+        self.publish_when(None).await
+    }
+
+    /// Publishes like `publish` does, as long as the publication is still the one that was
+    /// confirmed: see `Publication::version`.
+    pub async fn publish_as_confirmed(&mut self, version: &str) -> laravel::Result<()> {
+        self.publish_when(Some(version)).await
+    }
+
+    async fn publish_when(&mut self, confirmed: Option<&str>) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Publications of the same repository wait for each other here, so two at once can't
-            // publish two revisions. So does whatever would take its reviewers away meanwhile.
+            // publish two revisions. So does whatever would change its form or take its reviewers
+            // away meanwhile.
             let current = self.locked().await?;
+            let publication = current.publication().await?;
 
-            if !current.can_be_published() {
-                return Err(laravel::abort_with(409, "This repository is already published."));
+            if confirmed.is_some_and(|version| version != publication.version) {
+                return Err(PublicationChanged.into());
             }
 
-            if !self.has_reviewers().await? {
-                return Err(laravel::abort_with(
-                    409,
-                    "A repository needs a team with at least one member before it can be published.",
-                ));
+            if let Some(refusal) = publication.refusal() {
+                return Err(laravel::abort_with(409, refusal));
             }
 
             let published_at: Timestamp = laravel::now().into();
 
-            update!(self {
-                state: RepositoryState::Published,
-                published_at,
-            })
-            .await?;
+            // A repository whose changes are published stays published since when it was.
+            if current.state != RepositoryState::Published {
+                update!(self {
+                    state: RepositoryState::Published,
+                    published_at,
+                })
+                .await?;
+            }
 
             self.publish_draft_path().await?;
             self.publish_draft_revision(published_at).await
@@ -451,6 +475,27 @@ impl RepositoryFactory {
         .with_reviewers()
     }
 
+    /// Gives the form a field, which a repository needs to be published.
+    pub fn with_form(self) -> Self {
+        self.after_creating(|repository| async move {
+            let name = NodeAttributes {
+                label: "Name".to_owned(),
+                description: None,
+                audience: Audience::Everyone,
+                kind: NodeKind::Text {
+                    required: true,
+                    max_length: None,
+                },
+            };
+
+            repository
+                .edit_schema(|schema| schema.add_node(name, Position::default()))
+                .await?;
+
+            Ok(())
+        })
+    }
+
     /// Assigns a team that has a member, which a repository needs to leave the draft state.
     pub fn with_reviewers(self) -> Self {
         self.after_creating(|repository| async move {
@@ -463,6 +508,56 @@ impl RepositoryFactory {
 
             repository.teams().attach(&team).await
         })
+    }
+}
+
+/// What publishing a repository would do to the form applicants fill in, and what it takes.
+#[derive(Clone, Debug)]
+pub struct Publication {
+    /// From the schema that is published, or from an empty one until there is one, to the draft.
+    pub changes: SchemaDiff,
+    /// What the draft lacks to be published.
+    pub issues: Vec<SchemaIssue>,
+    pub has_reviewers: bool,
+    /// Tells the publication from any other of the repository: one of a form that was changed or
+    /// published since, or one that starts from another state. What confirms a publication sends
+    /// back the version it was shown, so nothing else is published in its name.
+    pub version: String,
+    state: RepositoryState,
+}
+
+/// The publication is no longer the one that was confirmed.
+#[derive(Clone, Copy, Debug, thiserror::Error, Status)]
+#[error("The repository or its form has changed since this page was opened. Check it again before you confirm.")]
+#[status(409)]
+pub struct PublicationChanged;
+
+impl Publication {
+    fn version_of(state: RepositoryState, draft: &RepositoryRevision) -> laravel::Result<String> {
+        let publication = serde_json::to_vec(&(state, draft.id, &draft.schema)).map_err(laravel::Error::from)?;
+
+        Ok(Sha256::digest(publication)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect())
+    }
+
+    /// Why the repository can't be published as it is, unless it can.
+    pub fn refusal(&self) -> Option<&'static str> {
+        if !self.has_reviewers {
+            return Some("A repository needs a team with at least one member before it can be published.");
+        }
+
+        if !self.issues.is_empty() {
+            return Some("The form of the repository has to be completed before it can be published.");
+        }
+
+        // Only a published repository needs changes to publish: a closed one reopens as it was.
+        if self.state == RepositoryState::Published && self.changes.is_empty() {
+            return Some("The form of the repository has no changes to publish.");
+        }
+
+        None
     }
 }
 

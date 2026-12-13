@@ -1,0 +1,450 @@
+use app::models::Schema;
+use app::models::schema::{
+    Audience, Change, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position,
+    PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Values,
+};
+
+fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        kind,
+    }
+}
+
+fn section(label: &str) -> NodeAttributes {
+    labelled(label, NodeKind::Section)
+}
+
+fn text(label: &str) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::Choice {
+            required: false,
+            options: ChoiceOptions::Inline { items },
+        },
+    )
+}
+
+fn option(label: &str) -> ChoiceOption {
+    ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: None,
+    }
+}
+
+fn first() -> Position {
+    Position::default()
+}
+
+fn first_in(parent: &NodeId) -> Position {
+    Position {
+        parent: Some(parent.clone()),
+        after: None,
+    }
+}
+
+fn after(sibling: &NodeId) -> Position {
+    Position {
+        parent: None,
+        after: Some(sibling.clone()),
+    }
+}
+
+fn values<T>(before: T, after: T) -> Values<T> {
+    Values { before, after }
+}
+
+/// The schema `Identity[Name Age] Notes`, and the ids of its nodes in that order.
+fn form() -> Result<(Schema, [NodeId; 4]), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let age = schema.add_node(
+        text("Age"),
+        Position {
+            parent: Some(identity.clone()),
+            after: Some(name.clone()),
+        },
+    )?;
+    let notes = schema.add_node(text("Notes"), after(&identity))?;
+
+    Ok((schema, [identity, name, age, notes]))
+}
+
+/// The changes in order, each as where the node is and what became of it: `Identity/Name changed`.
+fn outline(diff: &SchemaDiff) -> Vec<String> {
+    diff.changes()
+        .iter()
+        .map(|change| {
+            let mut place = change.path.clone();
+            place.push(change.attributes.label.clone());
+
+            let what = match &change.change {
+                Change::Added => "added",
+                Change::Removed => "removed",
+                Change::Changed {
+                    moved: true,
+                    properties,
+                } if properties.is_empty() => "moved",
+                Change::Changed { moved: true, .. } => "moved and changed",
+                Change::Changed { moved: false, .. } => "changed",
+            };
+
+            format!("{} {what}", place.join("/"))
+        })
+        .collect()
+}
+
+fn properties_of(diff: &SchemaDiff, id: &NodeId) -> Vec<PropertyChange> {
+    let change = diff.changes().iter().find(|change| change.id == *id);
+
+    match change.map(|change| &change.change) {
+        Some(Change::Changed { properties, .. }) => properties.clone(),
+        other => panic!("expected the node to have changed, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_schema_that_asks_for_the_same_form_has_no_changes() -> Result<(), SchemaError> {
+    let (published, [_, name, ..]) = form()?;
+    let mut draft = published.clone();
+
+    assert!(published.diff(&draft).is_empty());
+
+    // What was changed and changed back isn't a change, however many times it took.
+    draft.update_node(&name, text("Full name"), None)?;
+    draft.update_node(&name, text("Name"), None)?;
+    let other = draft.add_node(text("Other"), first())?;
+    draft.remove_node(&other, Children::Restrict)?;
+
+    assert_ne!(published, draft);
+    assert!(published.diff(&draft).is_empty());
+
+    Ok(())
+}
+
+#[test]
+fn the_nodes_one_schema_has_and_the_other_doesnt_are_added_or_removed() -> Result<(), SchemaError> {
+    let (schema, [identity, ..]) = form()?;
+    let empty = Schema::default();
+
+    assert_eq!(
+        outline(&empty.diff(&schema)),
+        [
+            "Identity added",
+            "Identity/Name added",
+            "Identity/Age added",
+            "Notes added"
+        ]
+    );
+    assert_eq!(
+        outline(&schema.diff(&empty)),
+        [
+            "Identity removed",
+            "Identity/Name removed",
+            "Identity/Age removed",
+            "Notes removed"
+        ]
+    );
+
+    // The changes follow the new schema, then come the nodes that are gone.
+    let mut draft = schema.clone();
+    draft.remove_node(&identity, Children::Remove)?;
+    draft.add_node(text("Email"), first())?;
+
+    assert_eq!(
+        outline(&schema.diff(&draft)),
+        [
+            "Email added",
+            "Identity removed",
+            "Identity/Name removed",
+            "Identity/Age removed"
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_followed_by_its_id_through_the_changes_to_its_properties() -> Result<(), SchemaError> {
+    let (published, [identity, name, age, _]) = form()?;
+    let mut draft = published.clone();
+
+    let full_name = NodeAttributes {
+        description: Some("As on your passport.".to_owned()),
+        ..labelled(
+            "Full name",
+            NodeKind::Text {
+                required: true,
+                max_length: Some(80),
+            },
+        )
+    };
+    draft.update_node(&name, full_name, None)?;
+    draft.update_node(
+        &identity,
+        NodeAttributes {
+            audience: Audience::Reviewers,
+            ..section("Identity")
+        },
+        None,
+    )?;
+
+    let diff = published.diff(&draft);
+    let for_reviewers = PropertyChange::Audience(values(Audience::Everyone, Audience::Reviewers));
+
+    // What a node for the reviewers holds became theirs with it.
+    assert_eq!(
+        outline(&diff),
+        ["Identity changed", "Identity/Full name changed", "Identity/Age changed"]
+    );
+    assert_eq!(properties_of(&diff, &identity), std::slice::from_ref(&for_reviewers));
+    assert_eq!(properties_of(&diff, &age), std::slice::from_ref(&for_reviewers));
+    assert_eq!(
+        properties_of(&diff, &name),
+        [
+            PropertyChange::Label(values("Name".to_owned(), "Full name".to_owned())),
+            PropertyChange::Description(values(None, Some("As on your passport.".to_owned()))),
+            for_reviewers,
+            PropertyChange::Required(values(false, true)),
+            PropertyChange::MaxLength(values(None, Some(80))),
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> {
+    let integer = |min, max| {
+        labelled(
+            "Children",
+            NodeKind::Integer {
+                required: false,
+                min,
+                max,
+            },
+        )
+    };
+    let float = |min, max| {
+        labelled(
+            "Income",
+            NodeKind::Float {
+                required: false,
+                min,
+                max,
+            },
+        )
+    };
+
+    let mut published = Schema::default();
+    let children = published.add_node(integer(Some(0), None), first())?;
+    let income = published.add_node(float(None, Some(99.5)), first())?;
+
+    let mut draft = published.clone();
+    draft.update_node(&children, integer(Some(1), Some(12)), None)?;
+    draft.update_node(&income, float(None, None), None)?;
+
+    let diff = published.diff(&draft);
+
+    assert_eq!(
+        properties_of(&diff, &children),
+        [
+            PropertyChange::Min(values(Some(0.0), Some(1.0))),
+            PropertyChange::Max(values(None, Some(12.0))),
+        ]
+    );
+    assert_eq!(
+        properties_of(&diff, &income),
+        [PropertyChange::Max(values(Some(99.5), None))]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let colour = published.add_node(
+        choice("Colour", vec![option("Red"), option("Gren"), option("Blue")]),
+        first(),
+    )?;
+
+    let NodeKind::Choice {
+        options: ChoiceOptions::Inline { items },
+        ..
+    } = &published.node(&colour).expect("the node exists").attributes.kind
+    else {
+        panic!("expected a choice with inline options");
+    };
+    let [red, green, blue] = items.as_slice() else {
+        panic!("expected three options");
+    };
+
+    let renamed = ChoiceOption {
+        label: "Green".to_owned(),
+        ..green.clone()
+    };
+    let valued = ChoiceOption {
+        value: Some("b".to_owned()),
+        ..blue.clone()
+    };
+
+    // Red is gone, the other two swapped places, and Yellow came last.
+    let mut draft = published.clone();
+    draft.update_node(&colour, choice("Colour", vec![valued, renamed, option("Yellow")]), None)?;
+
+    assert_eq!(
+        properties_of(&published.diff(&draft), &colour),
+        [
+            PropertyChange::OptionValue {
+                label: "Blue".to_owned(),
+                before: None,
+                after: Some("b".to_owned()),
+            },
+            PropertyChange::OptionLabel(values("Gren".to_owned(), "Green".to_owned())),
+            PropertyChange::OptionAdded {
+                label: "Yellow".to_owned()
+            },
+            PropertyChange::OptionRemoved {
+                label: "Red".to_owned()
+            },
+            PropertyChange::OptionsReordered,
+        ]
+    );
+
+    // An option that comes or goes leaves the others in their order.
+    let mut shorter = published.clone();
+    shorter.update_node(
+        &colour,
+        choice("Colour", vec![option("Black"), red.clone(), blue.clone()]),
+        None,
+    )?;
+
+    assert_eq!(
+        properties_of(&published.diff(&shorter), &colour),
+        [
+            PropertyChange::OptionAdded {
+                label: "Black".to_owned()
+            },
+            PropertyChange::OptionRemoved {
+                label: "Gren".to_owned()
+            },
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn only_the_nodes_that_changed_places_are_moved() -> Result<(), SchemaError> {
+    let (published, [identity, name, age, notes]) = form()?;
+
+    // A node that comes or goes leaves the others where they were.
+    let mut longer = published.clone();
+    longer.add_node(text("Email"), first_in(&identity))?;
+
+    assert_eq!(outline(&published.diff(&longer)), ["Identity/Email added"]);
+
+    // Of two nodes that swapped places, one moved past the other.
+    let mut swapped = published.clone();
+    swapped.move_node(
+        &name,
+        Position {
+            parent: Some(identity.clone()),
+            after: Some(age.clone()),
+        },
+    )?;
+
+    assert_eq!(outline(&published.diff(&swapped)).len(), 1);
+
+    // To another node, with what it holds, which stays where it was in it.
+    let mut nested = published.clone();
+    let about = nested.add_node(section("About you"), first())?;
+    nested.move_node(&identity, first_in(&about))?;
+    nested.update_node(&notes, text("Remarks"), None)?;
+    nested.move_node(&notes, first_in(&about))?;
+
+    assert_eq!(
+        outline(&published.diff(&nested)),
+        [
+            "About you added",
+            "About you/Remarks moved and changed",
+            "About you/Identity moved"
+        ]
+    );
+
+    // Out of a node that is removed.
+    let mut lifted = published.clone();
+    lifted.remove_node(&identity, Children::Lift)?;
+
+    assert_eq!(
+        outline(&published.diff(&lifted)),
+        ["Name moved", "Age moved", "Identity removed"]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn moving_a_node_past_many_moves_it_alone() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let mut last = published.add_node(text("Field 0"), first())?;
+    for index in 1..6 {
+        last = published.add_node(text(&format!("Field {index}")), after(&last))?;
+    }
+
+    let mut draft = published.clone();
+    draft.move_node(&last, first())?;
+
+    assert_eq!(outline(&published.diff(&draft)), ["Field 5 moved"]);
+
+    Ok(())
+}
+
+#[test]
+fn a_schema_is_complete_once_it_has_a_field_and_holds_no_empty_node() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    assert_eq!(schema.issues(), [SchemaIssue::NoFields]);
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let address = schema.add_node(labelled("Addresses", NodeKind::Repetition), after(&identity))?;
+    let empty = |id: &NodeId, label: &str| SchemaIssue::EmptyContainer {
+        id: id.clone(),
+        label: label.to_owned(),
+    };
+
+    assert_eq!(
+        schema.issues(),
+        [
+            SchemaIssue::NoFields,
+            empty(&identity, "Identity"),
+            empty(&address, "Addresses")
+        ]
+    );
+
+    schema.add_node(text("Name"), first_in(&identity))?;
+
+    assert_eq!(schema.issues(), [empty(&address, "Addresses")]);
+
+    schema.add_node(text("Street"), first_in(&address))?;
+
+    assert_eq!(schema.issues(), []);
+
+    Ok(())
+}

@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
-import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { AddNodeMenu } from './AddNodeMenu';
+import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
 import { useSchemaEditor } from './SchemaEditorContext';
@@ -76,23 +76,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <span className="text-xs text-fg-subtle">{t(name)}</span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere">{label}</span>
-            {node.required && (
-              <Badge>
-                <Trans comment="Marks a field of a form that applicants have to fill in">Required</Trans>
-              </Badge>
-            )}
-            {node.audience === 'reviewers' && (
-              <Badge tone="info">
-                <Trans comment="Marks an element of a form that applicants don't see: only the reviewers of their application do">
-                  Reviewers only
-                </Trans>
-              </Badge>
-            )}
-            {node.level === 'warning' && (
-              <Badge tone="warning">
-                <Trans comment="Marks a notice of a form that warns, rather than explains">Warning</Trans>
-              </Badge>
-            )}
+            <NodeBadges node={node} />
           </span>
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>

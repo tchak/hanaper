@@ -1,0 +1,199 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { Button } from '../../../components/Button';
+import { Form } from '../../../components/Form';
+import { Link } from '../../../components/Link';
+import { EmptyList } from '../../../components/List';
+import type { RepositoryState } from '../../../components/RepositoryStateBadge';
+import { Section } from '../../../components/Section';
+import { ChangeList } from '../../../components/schema/ChangeList';
+import type { NodeChange, SchemaIssue } from '../../../components/schema/types';
+import { AppLayout } from '../../../layouts/AppLayout';
+
+interface Props {
+  repository: {
+    id: string;
+    name: string;
+    state: RepositoryState;
+  };
+  organization: {
+    id: string;
+    name: string;
+  };
+  /** What publishing changes of the form applicants fill in: from the published one, or from none, to the draft. */
+  changes: NodeChange[];
+  /** What the form lacks to be published. */
+  issues: SchemaIssue[];
+  /** Whether one of the repository's teams has a member, which it takes to publish it. */
+  has_reviewers: boolean;
+  /** Tells this publication from what it becomes once the repository or its form changes: sent back to confirm it. */
+  version: string;
+  can: {
+    /** Whether nothing stands in the way: not the issues, nor a published form that hasn't changed. */
+    publish: boolean;
+  };
+}
+
+const muted = 'text-sm text-fg-muted';
+
+export default function Publication({ repository, organization, changes, issues, has_reviewers, version, can }: Props) {
+  const { t } = useLingui();
+  const { id, name, state } = repository;
+  const manage = `/organizations/${organization.id}/repositories/${id}`;
+  const form = `/repositories/${id}/schema`;
+
+  return (
+    <AppLayout
+      title={
+        state === 'closed'
+          ? t({
+              comment:
+                "Browser tab title of the page where reopening a closed repository is confirmed; {name} is the repository's name",
+              message: `Reopen ${name}`,
+            })
+          : t({
+              comment:
+                "Browser tab title of the page where publishing a repository, or the changes to its form, is confirmed; {name} is the repository's name",
+              message: `Publish ${name}`,
+            })
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <Link href={manage} className="self-start text-sm">
+          {name}
+        </Link>
+        <h1 className="text-2xl font-heading">
+          {state === 'draft' && <Trans>Publish this repository?</Trans>}
+          {state === 'published' && <Trans>Publish the changes to the form?</Trans>}
+          {state === 'closed' && <Trans>Reopen this repository?</Trans>}
+        </h1>
+        <p className={`${muted} max-w-prose`}>
+          {state === 'draft' && (
+            <Trans comment="{name} is the repository's name">
+              Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted.
+            </Trans>
+          )}
+          {state === 'published' && (
+            <Trans comment="{name} is the repository's name">
+              The applications started to {name} from now on will ask for the form as it is changed here. Those already
+              started keep the form they were started with.
+            </Trans>
+          )}
+          {state === 'closed' && (
+            <Trans comment="{name} is the repository's name">
+              {name} will be published again, along with the changes made to its form since it was last published.
+            </Trans>
+          )}
+        </p>
+      </div>
+
+      {(!has_reviewers || issues.length > 0) && (
+        <div className="flex flex-col gap-2 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+          <p>
+            {state === 'closed' ? (
+              <Trans>This repository can't be reopened yet:</Trans>
+            ) : (
+              <Trans>This repository can't be published yet:</Trans>
+            )}
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            {!has_reviewers && (
+              <li>
+                <Trans>
+                  It needs a team with at least one member to review its applications.{' '}
+                  <Link href={`/repositories/${id}/teams`}>Choose its teams</Link>
+                </Trans>
+              </li>
+            )}
+            {issues.map((issue) =>
+              issue.issue === 'no_fields' ? (
+                <li key={issue.issue}>
+                  <Trans>
+                    Its form has no field to fill in. <Link href={form}>Build the form</Link>
+                  </Trans>
+                </li>
+              ) : (
+                <li key={issue.id}>
+                  <EmptyContainer label={issue.label} form={form} />
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      )}
+
+      <Section
+        title={
+          <Trans comment="Heading above the list of what publishing a repository changes of the form applicants fill in">
+            Changes to the form
+          </Trans>
+        }
+        action={
+          <Link href={form} className="text-sm">
+            <Trans comment="Link from the page where a publication is confirmed to the page where the form of the repository is built">
+              Edit the form
+            </Trans>
+          </Link>
+        }
+      >
+        {changes.length > 0 ? (
+          <ChangeList changes={changes} />
+        ) : (
+          <EmptyList>
+            {state === 'draft' ? (
+              <Trans>The form is empty.</Trans>
+            ) : state === 'published' ? (
+              <Trans>The form hasn't changed since it was last published: there is nothing to publish.</Trans>
+            ) : (
+              <Trans>The form hasn't changed since it was last published.</Trans>
+            )}
+          </EmptyList>
+        )}
+      </Section>
+
+      <Form
+        action={`${manage}/publication?version=${version}`}
+        method="post"
+        className="flex flex-wrap items-center gap-3"
+      >
+        {({ processing, errors }) => (
+          <>
+            {errors.version && (
+              <p role="alert" className="basis-full text-sm text-error">
+                {errors.version}
+              </p>
+            )}
+            <Button type="submit" isDisabled={!can.publish} isPending={processing}>
+              {state === 'draft' && (
+                <Trans comment="Button that confirms a draft repository should be published">Publish repository</Trans>
+              )}
+              {state === 'published' && (
+                <Trans comment="Button that confirms the changes made to the form of a published repository should be published">
+                  Publish changes
+                </Trans>
+              )}
+              {state === 'closed' && (
+                <Trans comment="Button that confirms a closed repository should be published again">
+                  Reopen repository
+                </Trans>
+              )}
+            </Button>
+            <Link href={manage} variant="secondary">
+              <Trans comment="Link that leaves the page where a publication is confirmed without publishing anything">
+                Cancel
+              </Trans>
+            </Link>
+          </>
+        )}
+      </Form>
+    </AppLayout>
+  );
+}
+
+function EmptyContainer({ label, form }: { label: string; form: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {label} is one of its sections, or a block applicants fill in several times">
+      {label} is empty: add an element to it, or remove it. <Link href={form}>Edit the form</Link>
+    </Trans>
+  );
+}

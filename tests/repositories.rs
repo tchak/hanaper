@@ -130,9 +130,9 @@ async fn organization_members_manage_a_repository(app: Application) -> laravel::
         .component("Organizations/Repositories/Show")
         .equals("repository.name", "engine")
         .equals("organization.name", "Acme")
-        // Nobody is there yet to review its applications.
+        // Nobody is there yet to review its applications, and its form is empty.
         .equals("has_reviewers", false)
-        .equals("can.publish", false)
+        .equals("has_changes", false)
         .equals("can.close", false);
 
     Ok(())
@@ -245,7 +245,7 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     let reviewer = User::factory().create().await?;
     let applicant = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
-    let mut repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+    let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
     repository.teams().attach(&team).await?;
 
     // Made to the first revision, before the repository is published and gets a second one.

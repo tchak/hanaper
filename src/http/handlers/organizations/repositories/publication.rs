@@ -1,23 +1,80 @@
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::organizations::repositories;
-use crate::models::{Repository, RepositoryState, User};
+use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User};
 use crate::policies::RepositoryPolicy;
 
-/// Publishes a draft, or reopens a closed repository.
-pub async fn store(user: Authenticated<User>, mut repository: Repository) -> laravel::Result<Redirect> {
+/// The publication as the page that confirms it showed it.
+#[laravel::query]
+pub struct Seen {
+    /// Left out, no publication was seen: none is confirmed.
+    #[default]
+    version: String,
+}
+
+/// Where a publication is confirmed, in view of what it changes of the form applicants fill in
+/// and of what stands in its way. Open to whoever manages the repository, so they see the latter.
+pub async fn create(
+    user: Authenticated<User>,
+    organization: Organization,
+    repository: Repository,
+) -> laravel::Result<Page> {
+    user.authorize(RepositoryPolicy::update, &repository).await?;
+
+    let publication = repository.publication().await?;
+    let can = json!({ "publish": publication.refusal().is_none() });
+
+    Ok(inertia::render(
+        "Organizations/Repositories/Publication",
+        props! {
+            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            changes => publication.changes,
+            issues => publication.issues,
+            has_reviewers => publication.has_reviewers,
+            version => publication.version,
+            can,
+        },
+    ))
+}
+
+/// Publishes a draft, the changes to the form of a published repository, or reopens a closed one,
+/// as it was confirmed.
+pub async fn store(
+    user: Authenticated<User>,
+    mut repository: Repository,
+    Query(seen): Query<Seen>,
+) -> laravel::Result<Redirect> {
     user.authorize(RepositoryPolicy::publish, &repository).await?;
 
-    let reopening = repository.state == RepositoryState::Closed;
+    let notice = match repository.state {
+        RepositoryState::Draft => Notice::RepositoryPublished,
+        RepositoryState::Published => Notice::FormPublished,
+        RepositoryState::Closed => Notice::RepositoryReopened,
+    };
 
-    repository.publish().await?;
-
-    if reopening {
-        Notice::RepositoryReopened.flash()?;
-    } else {
-        Notice::RepositoryPublished.flash()?;
-    }
+    repository
+        .publish_as_confirmed(&seen.version)
+        .await
+        .map_err(for_the_confirmation)?;
+    notice.flash()?;
 
     Ok(redirect!(repositories::show, repository.organization_id, &repository))
+}
+
+/// A publication that is no longer the one that was confirmed goes back to the page that
+/// confirms it, which shows what it has become.
+fn for_the_confirmation(error: laravel::Error) -> laravel::Error {
+    if error.downcast_ref::<PublicationChanged>().is_none() {
+        return error;
+    }
+
+    let mut errors = InvalidInput::new();
+    errors.add("version", error.to_string());
+
+    errors.into()
 }

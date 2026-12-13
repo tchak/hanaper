@@ -92,3 +92,43 @@ export function holdsNodes(node: SchemaNode): boolean {
 export function count(nodes: SchemaNode[]): number {
   return nodes.reduce((total, node) => total + 1 + count(node.children), 0);
 }
+
+/** What a property of a node was and what it is. */
+interface Values<T> {
+  before: T;
+  after: T;
+}
+
+/** A property of a node that publishing would change, as the server's diff of two schemas tells it. */
+export type PropertyChange =
+  | ({ property: 'label' } & Values<string>)
+  | ({ property: 'description' } & Values<string | null>)
+  | ({ property: 'audience' } & Values<SchemaNode['audience']>)
+  | ({ property: 'type' } & Values<{ type: NodeType }>)
+  | ({ property: 'required' | 'past' } & Values<boolean>)
+  | ({ property: 'max_length' | 'min' | 'max' } & Values<number | null>)
+  | ({ property: 'level' } & Values<NonNullable<SchemaNode['level']>>)
+  | { property: 'option_added' | 'option_removed'; label: string }
+  | ({ property: 'option_label' } & Values<string>)
+  | ({ property: 'option_value'; label: string } & Values<string | null>)
+  | { property: 'options_reordered' | 'options_source' };
+
+/**
+ * A node that one schema has and the other doesn't, or has otherwise: the node as the new schema has it, or as the
+ * old one had it once it is gone.
+ */
+export type NodeChange = Omit<SchemaNode, 'edits' | 'children'> & {
+  /** The labels of the nodes that hold it, from the top of the schema. */
+  path: string[];
+} & (
+    | { change: 'added' | 'removed' }
+    | {
+        change: 'changed';
+        /** Whether it went to another node, or to another place among the nodes it stayed with. */
+        moved: boolean;
+        properties: PropertyChange[];
+      }
+  );
+
+/** What a schema lacks to be published. */
+export type SchemaIssue = { issue: 'no_fields' } | { issue: 'empty_container'; id: string; label: string };

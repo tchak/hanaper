@@ -3,7 +3,8 @@ import { type ComponentProps, type FormEvent, type ReactNode, useRef } from 'rea
 import { FormValidationContext } from 'react-aria-components';
 
 export interface FormProps extends Omit<ComponentProps<typeof InertiaForm>, 'children' | 'className'> {
-  children: ReactNode | ((state: { processing: boolean }) => ReactNode);
+  /** The errors are for what the server refuses that isn't a field's: a field shows its own. */
+  children: ReactNode | ((state: { processing: boolean; errors: Partial<Record<string, string>> }) => ReactNode);
   className?: string;
 }
 
@@ -26,7 +27,7 @@ export function Form({ children, ...props }: FormProps) {
     <InertiaForm {...props} ref={form} onInput={clearError}>
       {({ errors, processing }) => (
         <FormValidationContext.Provider value={errors}>
-          {typeof children === 'function' ? children({ processing }) : children}
+          {typeof children === 'function' ? children({ processing, errors }) : children}
         </FormValidationContext.Provider>
       )}
     </InertiaForm>

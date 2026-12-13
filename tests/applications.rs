@@ -149,7 +149,7 @@ async fn a_draft_takes_applications_from_its_own_people_only(app: Application) -
     let bystander = User::factory().create().await?;
     let stranger = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let mut repository = create!(Repository::factory() { organization: &organization }).await?;
+    let mut repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
 
     let reviewers = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
     repository.teams().attach(&reviewers).await?;

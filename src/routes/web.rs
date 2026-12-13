@@ -119,7 +119,7 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::path_availability::{show}).single();
             resource!(organizations::path_suggestion::{show}).single();
             resource!(organizations::repositories::{create, store, show, edit, update, destroy}).scope_bindings();
-            resource!(organizations::repositories::publication::{store})
+            resource!(organizations::repositories::publication::{create, store})
                 .single()
                 .scope_bindings();
             resource!(organizations::repositories::closure::{store})

@@ -1,0 +1,249 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { Badge } from '../Badge';
+import { List, ListItem } from '../List';
+import { NodeBadges } from './NodeBadges';
+import { nodeTypes } from './nodeTypes';
+import type { NodeChange, PropertyChange } from './types';
+
+/** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
+export function ChangeList({ changes }: { changes: NodeChange[] }) {
+  return (
+    <List>
+      {changes.map((change) => (
+        <ChangedNode key={change.id} node={change} />
+      ))}
+    </List>
+  );
+}
+
+function ChangedNode({ node }: { node: NodeChange }) {
+  const { t } = useLingui();
+  const { icon: Icon, name } = nodeTypes[node.type];
+  const typeName = t(name);
+  const place = node.path.join(' › ');
+  const properties = node.change === 'changed' ? node.properties : [];
+
+  return (
+    <ListItem>
+      <div className="flex min-w-0 items-start gap-3">
+        <Icon className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-fg-subtle">
+            {place ? (
+              <Trans comment="Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one">
+                {typeName} in {place}
+              </Trans>
+            ) : (
+              typeName
+            )}
+          </span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={`font-medium wrap-anywhere ${node.change === 'removed' ? 'line-through' : ''}`}>
+              {node.label}
+            </span>
+            <NodeBadges node={node} />
+          </span>
+          {properties.length > 0 && (
+            <ul className="flex flex-col gap-0.5 text-sm text-fg-muted">
+              {properties.map((property) => (
+                <li key={keyOf(property)} className="wrap-anywhere">
+                  <ChangedProperty change={property} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <span className="flex items-center gap-2">
+        {node.change === 'added' && (
+          <Badge tone="success">
+            <Trans comment="Marks an element of a form that the changes being published add to it">Added</Trans>
+          </Badge>
+        )}
+        {node.change === 'removed' && (
+          <Badge tone="danger">
+            <Trans comment="Marks an element of a form that the changes being published remove from it">Removed</Trans>
+          </Badge>
+        )}
+        {node.change === 'changed' && node.moved && (
+          <Badge tone="info">
+            <Trans comment="Marks an element of a form that the changes being published put elsewhere in the form">
+              Moved
+            </Trans>
+          </Badge>
+        )}
+        {properties.length > 0 && (
+          <Badge tone="info">
+            <Trans comment="Marks an element of a form whose properties, listed under it, the changes being published alter">
+              Changed
+            </Trans>
+          </Badge>
+        )}
+      </span>
+    </ListItem>
+  );
+}
+
+/** Tells the changes to a node apart: a property changes once, except for the options of a choice. */
+function keyOf(change: PropertyChange): string {
+  if ('label' in change) return `${change.property}:${change.label}`;
+  if (change.property === 'option_label') return `${change.property}:${change.before}`;
+
+  return change.property;
+}
+
+function ChangedProperty({ change }: { change: PropertyChange }) {
+  const { t, i18n } = useLingui();
+  const none = t({
+    comment:
+      'Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit that is not set, or an option without a value',
+    message: 'none',
+  });
+  const number = (value: number | null) => (value === null ? none : i18n.number(value));
+
+  switch (change.property) {
+    case 'label': {
+      const { before, after } = change;
+
+      return (
+        <Trans comment="A change to an element of a form: {before} is the label it had, {after} the one it has now">
+          Label: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'description':
+      if (change.before === null) {
+        return <Trans comment="A change to an element of a form: it was given a description">Description added</Trans>;
+      }
+      if (change.after === null) {
+        return <Trans comment="A change to an element of a form: it lost its description">Description removed</Trans>;
+      }
+
+      return (
+        <Trans comment="A change to an element of a form: its description was reworded">Description changed</Trans>
+      );
+    case 'audience':
+      return change.after === 'reviewers' ? (
+        <Trans comment="A change to an element of a form: applicants no longer see it">
+          Now for the reviewers only
+        </Trans>
+      ) : (
+        <Trans comment="A change to an element of a form: applicants see it too from now on">Now for everyone</Trans>
+      );
+    case 'type': {
+      const before = t(nodeTypes[change.before.type].name);
+      const after = t(nodeTypes[change.after.type].name);
+
+      return (
+        <Trans comment="A change to an element of a form: {before} is the type it had, such as Text, {after} the one it has now">
+          Type: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'required':
+      return change.after ? (
+        <Trans comment="A change to a field of a form: applicants have to fill it in from now on">Now required</Trans>
+      ) : (
+        <Trans comment="A change to a field of a form: applicants may leave it empty from now on">
+          No longer required
+        </Trans>
+      );
+    case 'max_length': {
+      const before = number(change.before);
+      const after = number(change.after);
+
+      return (
+        <Trans comment="A change to a text field of a form: how many characters it took at most, and takes now">
+          Maximum length: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'min': {
+      const before = number(change.before);
+      const after = number(change.after);
+
+      return (
+        <Trans comment="A change to a number field of a form: the smallest number it took, and takes now">
+          Minimum: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'max': {
+      const before = number(change.before);
+      const after = number(change.after);
+
+      return (
+        <Trans comment="A change to a number field of a form: the largest number it took, and takes now">
+          Maximum: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'past':
+      return change.after ? (
+        <Trans comment="A change to a date field of a form: it only takes dates in the past from now on">
+          Now has to be in the past
+        </Trans>
+      ) : (
+        <Trans comment="A change to a date field of a form: it takes dates in the future too from now on">
+          No longer has to be in the past
+        </Trans>
+      );
+    case 'level':
+      return change.after === 'warning' ? (
+        <Trans comment="A change to a notice of a form: it warns rather than explains from now on">Now a warning</Trans>
+      ) : (
+        <Trans comment="A change to a notice of a form: it explains rather than warns from now on">
+          No longer a warning
+        </Trans>
+      );
+    case 'option_added': {
+      const { label } = change;
+
+      return (
+        <Trans comment="A change to a choice field of a form; {label} is the new option">Option added: {label}</Trans>
+      );
+    }
+    case 'option_removed': {
+      const { label } = change;
+
+      return (
+        <Trans comment="A change to a choice field of a form; {label} is the option it no longer has">
+          Option removed: {label}
+        </Trans>
+      );
+    }
+    case 'option_label': {
+      const { before, after } = change;
+
+      return (
+        <Trans comment="A change to a choice field of a form: {before} is the label one of its options had, {after} the one it has now">
+          Option renamed: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'option_value': {
+      const { label } = change;
+      const before = change.before ?? none;
+      const after = change.after ?? none;
+
+      return (
+        <Trans comment="A change to a choice field of a form: {label} is one of its options, {before} what its answers were known by outside the form, such as a code, and {after} what they are known by now">
+          Value of the option {label}: {before} → {after}
+        </Trans>
+      );
+    }
+    case 'options_reordered':
+      return (
+        <Trans comment="A change to a choice field of a form: its options are listed in another order">
+          Options reordered
+        </Trans>
+      );
+    case 'options_source':
+      return (
+        <Trans comment="A change to a choice field of a form: its options no longer come from the same list">
+          Options taken from another list
+        </Trans>
+      );
+  }
+}

@@ -14,6 +14,7 @@ pub enum Notice {
     TeamDeleted,
     RepositoryUpdated,
     RepositoryPublished,
+    FormPublished,
     RepositoryReopened,
     RepositoryClosed,
     RepositoryDeleted,

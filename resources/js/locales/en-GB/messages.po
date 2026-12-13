@@ -60,6 +60,11 @@ msgstr "{held, plural, one {{label} will be removed from the form, with the elem
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
+#. Why a form can't be published; {label} is one of its sections, or a block applicants fill in several times
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
+msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
+
 #. {label} is the element of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{label} will be removed from the form."
@@ -76,9 +81,14 @@ msgid "{name} will be deleted. This can't be undone."
 msgstr "{name} will be deleted. This can't be undone."
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Show.tsx
-msgid "{name} will be published again."
-msgstr "{name} will be published again."
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "{name} will be published again, along with the changes made to its form since it was last published."
+msgstr "{name} will be published again, along with the changes made to its form since it was last published."
+
+#. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{typeName} in {place}"
+msgstr "{typeName} in {place}"
 
 #. {slug} is the path being made canonical, {path} the current canonical path
 #: resources/js/pages/Repositories/Paths.tsx
@@ -240,6 +250,11 @@ msgctxt "page title"
 msgid "Add team"
 msgstr "Add team"
 
+#. Marks an element of a form that the changes being published add to it
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Added"
+msgstr "Added"
+
 #. {addedOn} and {lastUsedOn} are dates, as in '11 December 2026'
 #: resources/js/pages/Profile/Show.tsx
 msgid "Added on {addedOn} · Last used on {lastUsedOn}"
@@ -308,9 +323,11 @@ msgstr "Build the form applicants fill in."
 #. Button that closes a confirmation dialog without doing anything
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
+#. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -344,6 +361,16 @@ msgstr "Change password"
 #: resources/js/pages/Profile/Show.tsx
 msgid "Change your primary address?"
 msgstr "Change your primary address?"
+
+#. Marks an element of a form whose properties, listed under it, the changes being published alter
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Changed"
+msgstr "Changed"
+
+#. Heading above the list of what publishing a repository changes of the form applicants fill in
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Changes to the form"
+msgstr "Changes to the form"
 
 #. Type of form element: a field that is ticked or not
 #: resources/js/components/schema/nodeTypes.ts
@@ -490,6 +517,21 @@ msgstr "Deploy now"
 msgid "Description"
 msgstr "Description"
 
+#. A change to an element of a form: it was given a description
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description added"
+msgstr "Description added"
+
+#. A change to an element of a form: its description was reworded
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description changed"
+msgstr "Description changed"
+
+#. A change to an element of a form: it lost its description
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description removed"
+msgstr "Description removed"
+
 #. State of an application that was closed without being approved or rejected
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Dismissed"
@@ -527,6 +569,11 @@ msgstr "Edit repository"
 #: resources/js/pages/Teams/Edit.tsx
 msgid "Edit team"
 msgstr "Edit team"
+
+#. Link from the page where a publication is confirmed to the page where the form of the repository is built
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Edit the form"
+msgstr "Edit the form"
 
 #. Label of the email address field on the form that asks for a password reset link
 #. Label of the email address field on the sign-in form
@@ -635,10 +682,18 @@ msgstr "Invitations"
 msgid "It is inside an element for reviewers only, so it is for them too."
 msgstr "It is inside an element for reviewers only, so it is for them too."
 
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
+msgstr "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
+
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "It was published for reviewers only, and can no longer be opened to applicants."
 msgstr "It was published for reviewers only, and can no longer be opened to applicants."
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Its form has no field to fill in. <0>Build the form</0>"
+msgstr "Its form has no field to fill in. <0>Build the form</0>"
 
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -650,6 +705,11 @@ msgstr "Keep it in the form"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Label"
 msgstr "Label"
+
+#. A change to an element of a form: {before} is the label it had, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Label: {before} → {after}"
+msgstr "Label: {before} → {after}"
 
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/pages/Profile/Show.tsx
@@ -724,6 +784,16 @@ msgstr "Maximum"
 msgid "Maximum length"
 msgstr "Maximum length"
 
+#. A change to a text field of a form: how many characters it took at most, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Maximum length: {before} → {after}"
+msgstr "Maximum length: {before} → {after}"
+
+#. A change to a number field of a form: the largest number it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Maximum: {before} → {after}"
+msgstr "Maximum: {before} → {after}"
+
 #. Heading above the list of people who belong to an organisation or a team
 #. Heading above the list of people who belong to an organisation or a team
 #. Tab on an organisation's pages that leads to the people who belong to it
@@ -748,6 +818,11 @@ msgstr "Menu"
 msgid "Minimum"
 msgstr "Minimum"
 
+#. A change to a number field of a form: the smallest number it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Minimum: {before} → {after}"
+msgstr "Minimum: {before} → {after}"
+
 #. Accessible name of the button on an element of a form that moves it after the next one; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
 msgid "Move {label} down"
@@ -767,6 +842,11 @@ msgstr "Move option {position} down"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Move option {position} up"
 msgstr "Move option {position} up"
+
+#. Marks an element of a form that the changes being published put elsewhere in the form
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Moved"
+msgstr "Moved"
 
 #. Label of the field for the name of an organisation, a team or a repository
 #: resources/js/components/DetailsForm.tsx
@@ -803,9 +883,29 @@ msgstr "No account yet? <0>Sign up</0>"
 msgid "No application has been submitted to your teams yet."
 msgstr "No application has been submitted to your teams yet."
 
+#. A change to a notice of a form: it explains rather than warns from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer a warning"
+msgstr "No longer a warning"
+
+#. A change to a date field of a form: it takes dates in the future too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer has to be in the past"
+msgstr "No longer has to be in the past"
+
+#. A change to a field of a form: applicants may leave it empty from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer required"
+msgstr "No longer required"
+
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
+
+#. Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit that is not set, or an option without a value
+#: resources/js/components/schema/ChangeList.tsx
+msgid "none"
+msgstr "none"
 
 #: resources/js/pages/Repositories/Index.tsx
 msgid "None of your teams has a repository yet."
@@ -816,15 +916,65 @@ msgstr "None of your teams has a repository yet."
 msgid "Notice"
 msgstr "Notice"
 
+#. A change to a notice of a form: it warns rather than explains from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now a warning"
+msgstr "Now a warning"
+
+#. A change to an element of a form: applicants see it too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now for everyone"
+msgstr "Now for everyone"
+
+#. A change to an element of a form: applicants no longer see it
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now for the reviewers only"
+msgstr "Now for the reviewers only"
+
+#. A change to a date field of a form: it only takes dates in the past from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now has to be in the past"
+msgstr "Now has to be in the past"
+
+#. A change to a field of a form: applicants have to fill it in from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now required"
+msgstr "Now required"
+
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+
+#. A change to a choice field of a form; {label} is the new option
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option added: {label}"
+msgstr "Option added: {label}"
+
+#. A change to a choice field of a form; {label} is the option it no longer has
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option removed: {label}"
+msgstr "Option removed: {label}"
+
+#. A change to a choice field of a form: {before} is the label one of its options had, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option renamed: {before} → {after}"
+msgstr "Option renamed: {before} → {after}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Options"
 msgstr "Options"
+
+#. A change to a choice field of a form: its options are listed in another order
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Options reordered"
+msgstr "Options reordered"
+
+#. A change to a choice field of a form: its options no longer come from the same list
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Options taken from another list"
+msgstr "Options taken from another list"
 
 #. Separator between the password sign-in form and the button to sign in with a passkey instead
 #: resources/js/components/PasskeySignIn.tsx
@@ -921,18 +1071,33 @@ msgstr "Properties"
 msgid "Properties of {label}"
 msgstr "Properties of {label}"
 
-#. Button on a draft repository's page that publishes it
-#. Button on a draft repository's page that publishes it
+#. On a draft repository's page: leads to the page where its publication is confirmed
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
 
-#. Button that confirms a draft repository should be published
+#. Browser tab title of the page where publishing a repository, or the changes to its form, is confirmed; {name} is the repository's name
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Publish {name}"
+msgstr "Publish {name}"
+
+#. Button that confirms the changes made to the form of a published repository should be published
+#. On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 #: resources/js/pages/Organizations/Repositories/Show.tsx
+msgid "Publish changes"
+msgstr "Publish changes"
+
+#. Button that confirms a draft repository should be published
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Publish repository"
 msgstr "Publish repository"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Publish the changes to the form?"
+msgstr "Publish the changes to the form?"
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Publish this repository?"
 msgstr "Publish this repository?"
 
@@ -1050,21 +1215,31 @@ msgstr "Remove this member?"
 msgid "Remove this team?"
 msgstr "Remove this team?"
 
+#. Marks an element of a form that the changes being published remove from it
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Removed"
+msgstr "Removed"
+
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Rename the repository, change its description or delete it."
 msgstr "Rename the repository, change its description or delete it."
 
-#. Button on a closed repository's page that publishes it again
+#. On a closed repository's page: leads to the page where publishing it again is confirmed
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Reopen"
 msgstr "Reopen"
 
+#. Browser tab title of the page where reopening a closed repository is confirmed; {name} is the repository's name
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "Reopen {name}"
+msgstr "Reopen {name}"
+
 #. Button that confirms a closed repository should be published again
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Reopen repository"
 msgstr "Reopen repository"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "Reopen this repository?"
 msgstr "Reopen this repository?"
 
@@ -1085,7 +1260,7 @@ msgid "Repositories"
 msgstr "Repositories"
 
 #. Marks a field of a form that applicants have to fill in
-#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/NodeBadges.tsx
 msgid "Required"
 msgstr "Required"
 
@@ -1105,7 +1280,7 @@ msgid "Reset password"
 msgstr "Reset password"
 
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
-#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/NodeBadges.tsx
 msgid "Reviewers only"
 msgstr "Reviewers only"
 
@@ -1321,6 +1496,11 @@ msgstr "The address has been added. We've sent it a link for you to confirm it."
 msgid "The address has been removed."
 msgstr "The address has been removed."
 
+#. {name} is the repository's name
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
+msgstr "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
+
 #: resources/js/pages/Profile/Show.tsx
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
 msgstr "The browsers you are signed in from. A session ends by itself once it is no longer used."
@@ -1329,6 +1509,10 @@ msgstr "The browsers you are signed in from. A session ends by itself once it is
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 msgstr "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
+
+#: resources/js/components/Notice.tsx
+msgid "The changes to the form have been published."
+msgstr "The changes to the form have been published."
 
 #. Checkbox in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -1354,6 +1538,18 @@ msgstr "The element has been updated."
 #: resources/js/components/PathField.tsx
 msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "The form hasn't changed since it was last published: there is nothing to publish."
+msgstr "The form hasn't changed since it was last published: there is nothing to publish."
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "The form hasn't changed since it was last published."
+msgstr "The form hasn't changed since it was last published."
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "The form is empty."
+msgstr "The form is empty."
 
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "The form is empty. Add its first element."
@@ -1501,9 +1697,21 @@ msgstr "This path is already taken."
 msgid "This path is available. Applicants will start from /start/{value}"
 msgstr "This path is available. Applicants will start from /start/{value}"
 
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "This repository can't be published yet:"
+msgstr "This repository can't be published yet:"
+
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "This repository can't be published yet: it needs a team with at least one member to review its applications."
 msgstr "This repository can't be published yet: it needs a team with at least one member to review its applications."
+
+#: resources/js/pages/Organizations/Repositories/Show.tsx
+msgid "This repository can't be published yet: its form is empty."
+msgstr "This repository can't be published yet: its form is empty."
+
+#: resources/js/pages/Organizations/Repositories/Publication.tsx
+msgid "This repository can't be reopened yet:"
+msgstr "This repository can't be reopened yet:"
 
 #: resources/js/pages/Applications/Create.tsx
 #: resources/js/pages/Applications/Show.tsx
@@ -1526,6 +1734,11 @@ msgstr "This team has no members yet."
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
+
+#. A change to an element of a form: {before} is the type it had, such as Text, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Type: {before} → {after}"
+msgstr "Type: {before} → {after}"
 
 #. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
 #: resources/js/pages/Profile/Show.tsx
@@ -1555,10 +1768,15 @@ msgstr "Use lowercase letters and digits, in words separated by single hyphens."
 msgid "Value"
 msgstr "Value"
 
+#. A change to a choice field of a form: {label} is one of its options, {before} what its answers were known by outside the form, such as a code, and {after} what they are known by now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Value of the option {label}: {before} → {after}"
+msgstr "Value of the option {label}: {before} → {after}"
+
 #. Level of a notice of a form that warns of something
 #. Marks a notice of a form that warns, rather than explains
+#: resources/js/components/schema/NodeBadges.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
-#: resources/js/components/schema/NodeList.tsx
 msgid "Warning"
 msgstr "Warning"
 

@@ -55,6 +55,13 @@ fn publication(repository: &Repository) -> String {
     format!("{}/publication", manage(repository))
 }
 
+/// The publication, sent as the page that confirms it does: with the version it showed.
+async fn confirmed(repository: &Repository) -> laravel::Result<String> {
+    let version = fresh(repository).await?.publication().await?.version;
+
+    Ok(format!("{}?version={version}", publication(repository)))
+}
+
 fn closure(repository: &Repository) -> String {
     format!("{}/closure", manage(repository))
 }
@@ -86,10 +93,11 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
 #[laravel::test]
 async fn publishing_a_repository_publishes_its_draft_revision(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_form() { organization: &organization }).await?;
     let first = repository.draft_revision().first_or_fail().await?;
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
         .assert_redirect();
@@ -138,7 +146,7 @@ async fn the_next_draft_starts_from_the_schema_that_was_published(app: Applicati
 
     update!(first { schema: schema.clone() }).await?;
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
         .assert_redirect();
@@ -277,7 +285,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
 #[laravel::test]
 async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory().published() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
     let first = repository
         .published_revision()
         .first()
@@ -298,7 +306,7 @@ async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -
 
     app.travel(1.day());
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
         .assert_redirect();

@@ -8,6 +8,10 @@ use laravel::str::Uuid;
 use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
+mod diff;
+
+pub use diff::{Change, NodeChange, PropertyChange, SchemaDiff, Values};
+
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
 /// fields. A schema is only changed through its mutations, each of which either leaves it valid
 /// or leaves it as it was.
@@ -247,6 +251,17 @@ pub enum SchemaError {
     OutOfIds,
 }
 
+/// What a schema lacks to be published. Its changes leave it valid, not complete: a form in the
+/// making may still ask for nothing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "issue", rename_all = "snake_case")]
+pub enum SchemaIssue {
+    /// The schema has no field to fill in.
+    NoFields,
+    /// A section or a repetition holds nothing.
+    EmptyContainer { id: NodeId, label: String },
+}
+
 impl Schema {
     pub const MAX_SECTION_DEPTH: usize = 3;
     pub const MAX_REPEATED_SECTION_DEPTH: usize = 1;
@@ -283,6 +298,34 @@ impl Schema {
 
     pub fn node(&self, id: &NodeId) -> Option<&Node> {
         self.lineage(id).ok()?.pop()
+    }
+
+    /// What keeps the schema from being published, in its order.
+    pub fn issues(&self) -> Vec<SchemaIssue> {
+        fn collect(nodes: &[Node], has_fields: &mut bool, issues: &mut Vec<SchemaIssue>) {
+            for node in nodes {
+                *has_fields |= node.attributes.kind.is_field();
+
+                if node.attributes.kind.is_container() && node.children.is_empty() {
+                    issues.push(SchemaIssue::EmptyContainer {
+                        id: node.id.clone(),
+                        label: node.attributes.label.clone(),
+                    });
+                }
+
+                collect(&node.children, has_fields, issues);
+            }
+        }
+
+        let mut has_fields = false;
+        let mut issues = Vec::new();
+        collect(&self.nodes, &mut has_fields, &mut issues);
+
+        if !has_fields {
+            issues.insert(0, SchemaIssue::NoFields);
+        }
+
+        issues
     }
 
     /// Refuses a change prepared from the node as it was after so many changes to its attributes,
@@ -565,6 +608,11 @@ impl NodeKind {
 
     pub fn is_container(&self) -> bool {
         matches!(self, NodeKind::Section | NodeKind::Repetition)
+    }
+
+    /// Whether it is something to fill in, rather than what holds or explains the fields.
+    pub fn is_field(&self) -> bool {
+        !matches!(self, NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. })
     }
 
     pub fn is_same_type(&self, other: &NodeKind) -> bool {

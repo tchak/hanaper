@@ -307,10 +307,13 @@ async fn the_path_of_a_draft_is_changed_with_its_details(app: Application) -> la
 async fn publishing_freezes_the_path_as_the_canonical_one(app: Application) -> laravel::Result<()> {
     let Fixture { manager, organization } = fixture().await?;
     let repository =
-        create!(Repository::factory().with_reviewers() { organization: &organization, name: "Grant" }).await?;
+        create!(Repository::factory().with_reviewers().with_form() { organization: &organization, name: "Grant" })
+            .await?;
     repository.change_draft_path("research-grant").await?;
 
-    app.post(format!("{}/publication", manage(&repository)))
+    let version = repository.publication().await?.version;
+
+    app.post(format!("{}/publication?version={version}", manage(&repository)))
         .acting_as(&manager)
         .await
         .assert_redirect();

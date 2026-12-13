@@ -26,6 +26,13 @@ fn publication(repository: &Repository) -> String {
     format!("{}/publication", manage(repository))
 }
 
+/// The publication, sent as the page that confirms it does: with the version it showed.
+async fn confirmed(repository: &Repository) -> laravel::Result<String> {
+    let version = fresh(repository).await?.publication().await?.version;
+
+    Ok(format!("{}?version={version}", publication(repository)))
+}
+
 fn closure(repository: &Repository) -> String {
     format!("{}/closure", manage(repository))
 }
@@ -54,8 +61,8 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "draft")
-        // Publishing it takes a team with a member first.
-        .equals("can.publish", false)
+        // Publishing it takes a form first.
+        .equals("has_changes", false)
         .equals("can.close", false);
 
     Ok(())
@@ -64,17 +71,19 @@ async fn a_new_repository_is_a_draft(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn a_repository_is_published_closed_and_reopened(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_form() { organization: &organization }).await?;
     let page = manage(&repository);
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .follow_redirects()
         .await
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "published")
-        .equals("can.publish", false)
+        // The next draft starts from what was published.
+        .equals("has_changes", false)
         .equals("can.close", true)
         .flash("notice", "repository_published");
 
@@ -93,7 +102,6 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "closed")
-        .equals("can.publish", true)
         .equals("can.close", false)
         .flash("notice", "repository_closed");
 
@@ -106,7 +114,7 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
 
     app.travel(1.day());
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .follow_redirects()
         .await

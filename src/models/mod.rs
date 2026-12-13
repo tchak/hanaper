@@ -17,7 +17,9 @@ pub use organization::{
     OrganizationMembershipFactory,
 };
 pub use passkey::Passkey;
-pub use repository::{Repository, RepositoryFactory, RepositoryRevision, RepositoryState};
+pub use repository::{
+    Publication, PublicationChanged, Repository, RepositoryFactory, RepositoryRevision, RepositoryState,
+};
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use schema::Schema;
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};

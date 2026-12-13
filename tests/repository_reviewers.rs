@@ -44,8 +44,9 @@ async fn only_membership(team: &Team) -> laravel::Result<TeamMembership> {
 #[laravel::test]
 async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory() { organization: &organization }).await?;
+    let mut repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
     let publication = format!("{}/publication", manage(&repository));
+    let confirmation = format!("{publication}/create");
 
     app.post(&publication).acting_as(&manager).await.assert_forbidden();
 
@@ -54,6 +55,12 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
     repository.teams().attach(&team).await?;
 
     app.get(manage(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_reviewers", false);
+    app.get(&confirmation)
         .acting_as(&manager)
         .await
         .assert_ok()
@@ -69,7 +76,7 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
 
     create!(TeamMembership::factory() { team: &team }).await?;
 
-    app.get(manage(&repository))
+    app.get(&confirmation)
         .acting_as(&manager)
         .await
         .assert_ok()
@@ -77,7 +84,12 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
         .equals("has_reviewers", true)
         .equals("can.publish", true);
 
-    app.post(&publication).acting_as(&manager).await.assert_redirect();
+    let version = repository.publication().await?.version;
+
+    app.post(format!("{publication}?version={version}"))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
     assert_eq!(repository.fresh().await?.unwrap().state, RepositoryState::Published);
 
