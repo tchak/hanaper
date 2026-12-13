@@ -1284,8 +1284,10 @@ msgstr "Remove this member?"
 msgid "Remove this team?"
 msgstr "Remove this team?"
 
+#. Marks a column of the applications table for something the form applicants fill in no longer asks for
 #. Marks an element of a form that the changes being published remove from it
 #: resources/js/components/schema/ChangeList.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Removed"
 msgstr "Removed"
 

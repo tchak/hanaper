@@ -1,7 +1,9 @@
 use app::http::handlers::organizations;
+use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position};
 use app::models::{Application as Submission, Organization, Repository, Team, TeamMembership, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
@@ -265,6 +267,92 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
         .assert_ok()
         .assert_inertia()
         .has_count("applications", 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_applications_table_has_a_column_for_what_the_form_asks(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
+    repository.teams().attach(&team).await?;
+
+    // A draft takes applications to its draft revision.
+    app.get(review(&repository))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("columns", 1)
+        .equals("columns.0.label", "Name")
+        .equals("columns.0.type", "text")
+        .has_count("columns.0.path", 0)
+        .equals("columns.0.repetition", Value::Null)
+        .equals("columns.0.removed", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
+    repository.teams().attach(&team).await?;
+    repository.publish().await?;
+
+    let name = repository.draft_revision().first_or_fail().await?.schema.nodes()[0]
+        .id
+        .clone();
+    let jobs = NodeAttributes {
+        label: "Jobs".to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        kind: NodeKind::Repetition,
+    };
+    let title = NodeAttributes {
+        label: "Title".to_owned(),
+        kind: NodeKind::Boolean { required: false },
+        ..jobs.clone()
+    };
+
+    let jobs = repository
+        .edit_schema(|schema| {
+            schema.remove_node(&name, Children::Restrict)?;
+
+            let jobs = schema.add_node(jobs, Position::default())?;
+            let within = Position {
+                parent: Some(jobs.clone()),
+                after: None,
+            };
+            schema.add_node(title.clone(), within)?;
+
+            Ok(jobs)
+        })
+        .await?;
+    app.travel(1.day());
+    repository.publish().await?;
+
+    // What is being prepared isn't asked of any application yet.
+    repository
+        .edit_schema(|schema| schema.add_node(title, Position::default()))
+        .await?;
+
+    app.get(review(&repository))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("columns", 3)
+        .equals("columns.0.label", "Name")
+        .equals("columns.0.removed", true)
+        .equals("columns.1.id", jobs.as_str())
+        .equals("columns.1.type", "repetition")
+        .equals("columns.1.removed", false)
+        .equals("columns.2.label", "Title")
+        .equals("columns.2.path.0", "Jobs")
+        .equals("columns.2.repetition", jobs.as_str());
 
     Ok(())
 }

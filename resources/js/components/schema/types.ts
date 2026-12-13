@@ -130,5 +130,18 @@ export type NodeChange = Omit<SchemaNode, 'edits' | 'children'> & {
       }
   );
 
+/**
+ * Something the schemas a form went through ask or asked to be filled in, as the server's aggregate of them tells
+ * it: a field, or a repetition, which comes ahead of the fields it repeats.
+ */
+export type AggregateFillable = Omit<SchemaNode, 'edits' | 'children'> & {
+  /** The labels of the nodes that hold it, from the top of the schema. */
+  path: string[];
+  /** The repetition it is in, which it is then filled in for each row of. */
+  repetition: string | null;
+  /** Whether the latest of the schemas no longer asks for it. */
+  removed: boolean;
+};
+
 /** What a schema lacks to be published. */
 export type SchemaIssue = { issue: 'no_fields' } | { issue: 'empty_container'; id: string; label: string };

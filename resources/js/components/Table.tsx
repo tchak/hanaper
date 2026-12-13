@@ -27,7 +27,10 @@ const layoutOptions = { rowHeight: 48, headingHeight: 44 };
  *
  * Give it an `aria-label`, and mark the column that names a row with `isRowHeader`. Columns share
  * the table's width unless they are given a `width` or a `minWidth`; what doesn't fit in a cell is
- * cut short.
+ * cut short. Once the columns are wider together than the table, it scrolls sideways.
+ *
+ * Columns that come from data go in a `Collection`, after the ones written out: one in the header
+ * for the columns, and one in each row for their cells.
  */
 export function Table(props: Omit<TableProps, 'className' | 'style'>) {
   return (
@@ -83,3 +86,5 @@ export function Cell({ children, ...props }: Omit<CellProps, 'className' | 'styl
 interface Content {
   children: ReactNode;
 }
+
+export { Collection } from 'react-aria-components';

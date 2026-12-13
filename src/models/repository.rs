@@ -9,7 +9,9 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::models::schema::{Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue};
+use crate::models::schema::{
+    AggregateSchema, Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue,
+};
 use crate::models::{
     Application, Organization, RepositoryPath, RepositoryPathState, Schema, Team, TeamMembership, User,
 };
@@ -325,6 +327,24 @@ impl Repository {
         history.reverse();
 
         Ok(history)
+    }
+
+    /// The forms the repository's applications answer, as one. An application answers the revision
+    /// that was published when it was started, or the draft of a repository that never was: the
+    /// changes being prepared to a published form are no part of it.
+    pub async fn aggregate_schema(&self) -> laravel::Result<AggregateSchema> {
+        let mut schemas = self
+            .revisions()
+            .filter(RepositoryRevision::published_at.is_not_null())
+            .order_by(RepositoryRevision::published_at)
+            .pluck(RepositoryRevision::schema)
+            .await?;
+
+        if schemas.is_empty() {
+            schemas = self.draft_revision().pluck(RepositoryRevision::schema).await?;
+        }
+
+        Ok(AggregateSchema::of(&schemas))
     }
 
     /// Publishes a draft, the changes made to the form of a published repository, or reopens a

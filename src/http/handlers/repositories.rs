@@ -76,6 +76,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, repository: Reposito
             }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             applications,
+            // What the forms the applications answer ask for, which the table has a column for.
+            columns => repository.aggregate_schema().await?.fillable_nodes(),
             has_history => repository.has_history(),
             can => json!({ "update": user.can(RepositoryPolicy::update, &repository).await? }),
         },

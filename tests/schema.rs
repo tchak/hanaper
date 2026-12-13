@@ -929,3 +929,52 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
 
     Ok(())
 }
+
+#[test]
+fn a_schema_lists_what_there_is_to_fill_in() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let age = schema.add_node(integer("Age", None, None), after_in(&identity, &name))?;
+    let jobs = schema.add_node(repetition("Jobs"), after_in(&identity, &age))?;
+    let advice = labelled(
+        "Latest first",
+        NodeKind::Notice {
+            level: NoticeLevel::Info,
+        },
+    );
+    let advice = schema.add_node(advice, first_in(&jobs))?;
+    let employer = schema.add_node(section("Employer"), after_in(&jobs, &advice))?;
+    schema.add_node(text("City"), first_in(&employer))?;
+    schema.add_node(choice("Status", vec![new_option("Single")]), after(&identity))?;
+
+    let fillable = schema.fillable_nodes();
+    let places: Vec<String> = fillable
+        .iter()
+        .map(|fillable| {
+            [fillable.path.as_slice(), &[fillable.attributes.label.as_str()]]
+                .concat()
+                .join("/")
+        })
+        .collect();
+
+    // A repetition comes ahead of what it repeats; sections and notices only show in the paths.
+    assert_eq!(
+        places,
+        [
+            "Identity/Name",
+            "Identity/Age",
+            "Identity/Jobs",
+            "Identity/Jobs/Employer/City",
+            "Status"
+        ]
+    );
+    assert_eq!(
+        fillable.iter().map(|fillable| fillable.repetition).collect::<Vec<_>>(),
+        [None, None, None, Some(&jobs), None]
+    );
+    assert_eq!(fillable[0].id, &name);
+
+    Ok(())
+}

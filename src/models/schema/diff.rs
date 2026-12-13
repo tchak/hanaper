@@ -3,7 +3,9 @@ use std::iter;
 
 use serde::Serialize;
 
-use super::{Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Schema};
+use super::{
+    Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed, Schema,
+};
 
 /// What changed from one schema to another, a node at a time: the nodes of the new schema that
 /// were added, moved or given other properties, in its order, then the ones that are gone, in
@@ -126,36 +128,7 @@ impl SchemaDiff {
     }
 }
 
-/// A node and where it is in its schema.
-struct Placed<'a> {
-    node: &'a Node,
-    parent: Option<&'a NodeId>,
-    path: Vec<&'a str>,
-}
-
-impl<'a> Placed<'a> {
-    /// The nodes and what they hold, in the order of the schema.
-    fn all(nodes: &'a [Node]) -> Vec<Placed<'a>> {
-        let mut placed = Vec::new();
-        Self::collect(nodes, None, &mut Vec::new(), &mut placed);
-
-        placed
-    }
-
-    fn collect(nodes: &'a [Node], parent: Option<&'a NodeId>, path: &mut Vec<&'a str>, placed: &mut Vec<Placed<'a>>) {
-        for node in nodes {
-            placed.push(Placed {
-                node,
-                parent,
-                path: path.clone(),
-            });
-
-            path.push(&node.attributes.label);
-            Self::collect(&node.children, Some(&node.id), path, placed);
-            path.pop();
-        }
-    }
-
+impl Placed<'_> {
     fn changed(&self, change: Change) -> NodeChange {
         NodeChange {
             id: self.node.id.clone(),

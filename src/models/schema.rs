@@ -8,8 +8,10 @@ use laravel::str::Uuid;
 use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
+mod aggregate;
 mod diff;
 
+pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use diff::{Change, NodeChange, PropertyChange, SchemaDiff, Values};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
@@ -138,6 +140,19 @@ pub struct NodeId(String);
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
 #[serde(transparent)]
 pub struct OptionId(String);
+
+/// Something a schema asks to be filled in, and where it asks for it: a field, or a repetition,
+/// which is filled in a row at a time.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Fillable<'a> {
+    pub id: &'a NodeId,
+    /// The labels of the nodes that hold it, from the top of the schema.
+    pub path: Vec<&'a str>,
+    #[serde(flatten)]
+    pub attributes: &'a NodeAttributes,
+    /// The repetition it is in, which it is then filled in for each row of.
+    pub repetition: Option<&'a NodeId>,
+}
 
 /// Where a node goes: first in its parent, or right after one of the parent's children.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -298,6 +313,12 @@ impl Schema {
 
     pub fn node(&self, id: &NodeId) -> Option<&Node> {
         self.lineage(id).ok()?.pop()
+    }
+
+    /// What there is to fill in, in the order of the schema and whatever holds it: the fields,
+    /// and each repetition ahead of the fields it repeats.
+    pub fn fillable_nodes(&self) -> Vec<Fillable<'_>> {
+        Placed::fillable(&self.nodes)
     }
 
     /// What keeps the schema from being published, in its order.
@@ -615,6 +636,12 @@ impl NodeKind {
         !matches!(self, NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. })
     }
 
+    /// Whether an application has something for it: a field, or a repetition, which it has
+    /// rows for.
+    pub fn is_fillable(&self) -> bool {
+        self.is_field() || *self == NodeKind::Repetition
+    }
+
     pub fn is_same_type(&self, other: &NodeKind) -> bool {
         mem::discriminant(self) == mem::discriminant(other)
     }
@@ -692,6 +719,64 @@ impl OptionId {
 impl fmt::Display for OptionId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
+    }
+}
+
+/// A node and where it is in its schema.
+struct Placed<'a> {
+    node: &'a Node,
+    parent: Option<&'a NodeId>,
+    /// The repetition that holds it, however deep in it the node is.
+    repetition: Option<&'a NodeId>,
+    path: Vec<&'a str>,
+}
+
+impl<'a> Placed<'a> {
+    /// The nodes and what they hold, in the order of the schema.
+    fn all(nodes: &'a [Node]) -> Vec<Placed<'a>> {
+        let mut placed = Vec::new();
+        Self::collect(nodes, None, None, &mut Vec::new(), &mut placed);
+
+        placed
+    }
+
+    fn fillable(nodes: &'a [Node]) -> Vec<Fillable<'a>> {
+        Self::all(nodes)
+            .into_iter()
+            .filter(|placed| placed.node.attributes.kind.is_fillable())
+            .map(|placed| Fillable {
+                id: &placed.node.id,
+                path: placed.path,
+                attributes: &placed.node.attributes,
+                repetition: placed.repetition,
+            })
+            .collect()
+    }
+
+    fn collect(
+        nodes: &'a [Node],
+        parent: Option<&'a NodeId>,
+        repetition: Option<&'a NodeId>,
+        path: &mut Vec<&'a str>,
+        placed: &mut Vec<Placed<'a>>,
+    ) {
+        for node in nodes {
+            placed.push(Placed {
+                node,
+                parent,
+                repetition,
+                path: path.clone(),
+            });
+
+            let repetition = match node.attributes.kind {
+                NodeKind::Repetition => Some(&node.id),
+                _ => repetition,
+            };
+
+            path.push(&node.attributes.label);
+            Self::collect(&node.children, Some(&node.id), repetition, path, placed);
+            path.pop();
+        }
     }
 }
 

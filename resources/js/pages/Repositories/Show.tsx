@@ -1,10 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
+import { Badge } from '../../components/Badge';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
+import type { AggregateFillable } from '../../components/schema/types';
 import { Section } from '../../components/Section';
-import { Cell, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
+import { Cell, Collection, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Application {
@@ -30,6 +32,11 @@ interface Props {
   };
   /** The applications submitted to the user's teams, the latest first. Drafts are left out. */
   applications: Application[];
+  /**
+   * What the form asks to be filled in, which the table has a column for. The applications answer the form as it
+   * was when they were started, so what it no longer asks for keeps its column.
+   */
+  columns: AggregateFillable[];
   /** Whether the form was ever published, and so has a history to show. */
   has_history: boolean;
   /** Members of the repository's teams review its applications; members of its organization manage it. */
@@ -40,7 +47,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Show({ repository, organization, applications, has_history, can }: Props) {
+export default function Show({ repository, organization, applications, columns, has_history, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
@@ -108,6 +115,13 @@ export default function Show({ repository, organization, applications, has_histo
                 Team
               </Trans>
             </Column>
+            <Collection items={columns}>
+              {(column) => (
+                <Column minWidth={column.removed ? 280 : 200}>
+                  <FillableHeading column={column} />
+                </Column>
+              )}
+            </Collection>
           </TableHeader>
           <TableBody
             items={applications}
@@ -124,11 +138,31 @@ export default function Show({ repository, organization, applications, has_histo
                 <Cell>{dates.format(new Date(application.submitted_at))}</Cell>
                 <Cell>{application.submitted_by}</Cell>
                 <Cell>{application.team}</Cell>
+                {/* The applications don't hold what they were filled in with yet. */}
+                <Collection items={columns}>{() => <Cell>{null}</Cell>}</Collection>
               </Row>
             )}
           </TableBody>
         </Table>
       </Section>
     </AppLayout>
+  );
+}
+
+/** What heads the column of something the form asks or asked for: its label, which the sections it is in go with. */
+function FillableHeading({ column }: { column: AggregateFillable }) {
+  const place = [...column.path, column.label].join(' › ');
+
+  return (
+    <span className="flex items-center gap-2" title={place}>
+      <span className={`truncate ${column.removed ? 'line-through' : ''}`}>{column.label}</span>
+      {column.removed && (
+        <Badge>
+          <Trans comment="Marks a column of the applications table for something the form applicants fill in no longer asks for">
+            Removed
+          </Trans>
+        </Badge>
+      )}
+    </span>
   );
 }
