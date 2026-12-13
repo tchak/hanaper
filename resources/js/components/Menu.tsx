@@ -1,9 +1,11 @@
 import { Link as InertiaLink, type InertiaLinkProps } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
   type MenuItemProps as AriaMenuItemProps,
+  type MenuProps as AriaMenuProps,
   MenuSection as AriaMenuSection,
   Button,
   Header,
@@ -12,21 +14,25 @@ import {
   Separator,
 } from 'react-aria-components';
 
-type MenuProps = { children: ReactNode } & (
-  | {
-      /** Names the button for assistive technology: it only shows the three lines of a menu. */
-      label: string;
-      trigger?: undefined;
-    }
-  | {
-      /** The button that opens the menu, in place of the one with three lines. */
-      trigger: ReactNode;
-      label?: undefined;
-    }
-);
+/** What makes the items of a menu ones to pick, each by its `id`, rather than things to do. */
+type Selection = Pick<AriaMenuProps<object>, 'selectionMode' | 'selectedKeys' | 'disabledKeys' | 'onSelectionChange'>;
 
-/** A button that opens a list of links and actions. */
-export function Menu({ label, trigger, children }: MenuProps) {
+type MenuProps = { children: ReactNode } & Selection &
+  (
+    | {
+        /** Names the button for assistive technology: it only shows the three lines of a menu. */
+        label: string;
+        trigger?: undefined;
+      }
+    | {
+        /** The button that opens the menu, in place of the one with three lines. */
+        trigger: ReactNode;
+        label?: undefined;
+      }
+  );
+
+/** A button that opens a list of links and actions, or of items to pick. */
+export function Menu({ label, trigger, children, ...selection }: MenuProps) {
   return (
     <MenuTrigger>
       {trigger ?? (
@@ -41,25 +47,48 @@ export function Menu({ label, trigger, children }: MenuProps) {
       )}
       <Popover
         placement="bottom start"
-        className="min-w-48 rounded-control border border-line bg-surface p-1 shadow-lg"
+        className="min-w-48 overflow-auto rounded-control border border-line bg-surface p-1 shadow-lg"
       >
-        <AriaMenu className="outline-none">{children}</AriaMenu>
+        {/* Picking several items takes several clicks, so the menu stays open for them. */}
+        <AriaMenu
+          {...selection}
+          shouldCloseOnSelect={selection.selectionMode === 'multiple' ? false : undefined}
+          className="outline-none"
+        >
+          {children}
+        </AriaMenu>
       </Popover>
     </MenuTrigger>
   );
 }
 
-/** Leads to a page when given an `href`, and otherwise does what `onAction` says. */
-export function MenuItem(props: Omit<AriaMenuItemProps, 'className' | 'style' | 'render'>) {
+interface MenuItemProps extends Omit<AriaMenuItemProps, 'className' | 'style' | 'render' | 'children'> {
+  children: ReactNode;
+}
+
+/**
+ * Leads to a page when given an `href`, and otherwise does what `onAction` says. In a menu of items to pick, it
+ * is ticked once picked.
+ */
+export function MenuItem({ children, ...props }: MenuItemProps) {
   return (
     <AriaMenuItem
       {...props}
-      className="block cursor-default rounded-item px-3 py-1.5 text-sm text-fg outline-none data-focused:bg-subtle"
+      className="group flex cursor-default items-center gap-2 rounded-item px-3 py-1.5 text-sm text-fg outline-none data-disabled:text-fg-subtle data-focused:bg-subtle"
       // Inertia types its handlers for any element, where React Aria's are specific to the anchor...
       render={(domProps) =>
         'href' in domProps ? <InertiaLink {...(domProps as InertiaLinkProps)} /> : <div {...domProps} />
       }
-    />
+    >
+      {({ selectionMode }) => (
+        <>
+          {selectionMode !== 'none' && (
+            <Check aria-hidden className="size-4 shrink-0 opacity-0 group-data-selected:opacity-100" />
+          )}
+          {children}
+        </>
+      )}
+    </AriaMenuItem>
   );
 }
 

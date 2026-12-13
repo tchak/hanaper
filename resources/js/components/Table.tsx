@@ -29,8 +29,9 @@ const layoutOptions = { rowHeight: 48, headingHeight: 44 };
  * the table's width unless they are given a `width` or a `minWidth`; what doesn't fit in a cell is
  * cut short. Once the columns are wider together than the table, it scrolls sideways.
  *
- * Columns that come from data go in a `Collection`, after the ones written out: one in the header
- * for the columns, and one in each row for their cells.
+ * Columns that come from data are given to the header and to each row as their `columns`, which
+ * then take a function of a column for children. The body is told of them in its `dependencies`,
+ * so its rows follow when they change.
  */
 export function Table(props: Omit<TableProps, 'className' | 'style'>) {
   return (
@@ -86,5 +87,3 @@ export function Cell({ children, ...props }: Omit<CellProps, 'className' | 'styl
 interface Content {
   children: ReactNode;
 }
-
-export { Collection } from 'react-aria-components';

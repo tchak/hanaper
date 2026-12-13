@@ -1,0 +1,86 @@
+use laravel::model::update;
+use laravel::prelude::*;
+use laravel::validation::{Sometimes, invalid};
+
+use crate::http::Notice;
+use crate::http::handlers::repositories;
+use crate::models::{Repository, RepositoryView, User, ViewColumn, ViewColumns};
+use crate::policies::{RepositoryPolicy, RepositoryViewPolicy};
+
+#[laravel::input]
+#[validate(authorize(RepositoryPolicy::view, route("repository")))]
+pub struct NewView {
+    #[validate(required, max_length(50))]
+    name: String,
+}
+
+/// What a reviewer changes of a view: only what is sent is changed.
+#[laravel::input]
+#[validate(authorize(RepositoryViewPolicy::update, route("repository_view")))]
+pub struct ViewChanges {
+    #[validate(required, max_length(50))]
+    name: Sometimes<String>,
+    /// The columns the view is to show, each by its name: see `ViewColumn`.
+    #[validate(distinct)]
+    columns: Sometimes<Vec<String>>,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    Valid(input): Valid<NewView>,
+) -> laravel::Result<Redirect> {
+    if RepositoryView::of(&repository, &user).await?.len() >= RepositoryView::LIMIT {
+        invalid!(name => "You have as many views of this repository as it takes. Delete one first.");
+    }
+
+    let view = RepositoryView::add(&repository, &user, &input.name).await?;
+
+    Notice::ViewAdded.flash()?;
+
+    Ok(shown(&repository, &view))
+}
+
+pub async fn update(
+    repository: Repository,
+    mut repository_view: RepositoryView,
+    Valid(input): Valid<ViewChanges>,
+) -> laravel::Result<Redirect> {
+    if let Some(names) = input.columns.present() {
+        let available = ViewColumn::available(&repository.aggregate_schema().await?);
+
+        let Some(columns) = ViewColumns::chosen(names, &available) else {
+            invalid!(columns => "Choose columns of the applications table.");
+        };
+
+        update!(repository_view { columns }).await?;
+    }
+
+    // Showing or hiding a column is its own confirmation: the table changes under the menu.
+    if let Some(name) = input.name.present() {
+        update!(repository_view { name }).await?;
+
+        Notice::ViewRenamed.flash()?;
+    }
+
+    Ok(shown(&repository, &repository_view))
+}
+
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    repository_view: RepositoryView,
+) -> laravel::Result<Redirect> {
+    user.authorize(RepositoryViewPolicy::delete, &repository_view).await?;
+
+    repository_view.delete_unless_last(&user).await?;
+
+    Notice::ViewDeleted.flash()?;
+
+    Ok(redirect!(repositories::show, &repository))
+}
+
+/// The repository's page, on the view.
+fn shown(repository: &Repository, view: &RepositoryView) -> Redirect {
+    redirect!(repositories::show, repository).with_query([("view", view.id.to_string())])
+}

@@ -135,6 +135,9 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
 
             resource!(repositories::{index, show});
+            resource!(repositories::views::{store, update, destroy})
+                .parameters([("views", "repository_view")])
+                .scope_bindings();
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
             resource!(repositories::paths::{index, store, destroy})
                 .parameters([("paths", "repository_path")])

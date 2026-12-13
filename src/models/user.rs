@@ -103,8 +103,8 @@ impl User {
 
     /// The user as they are now, locked until the transaction ends. Changing their primary address
     /// and removing one of their addresses wait for each other here, so neither acts on what the
-    /// other is changing.
-    async fn locked(&self) -> laravel::Result<User> {
+    /// other is changing. So does what adds and removes their views of a repository.
+    pub async fn locked(&self) -> laravel::Result<User> {
         User::query()
             .filter(User::id.eq(self.id))
             .lock_for_update()

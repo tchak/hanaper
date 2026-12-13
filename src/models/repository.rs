@@ -13,7 +13,7 @@ use crate::models::schema::{
     AggregateSchema, Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, Organization, RepositoryPath, RepositoryPathState, Schema, Team, TeamMembership, User,
+    Application, Organization, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -60,6 +60,9 @@ pub struct Repository {
     /// alternatives.
     #[has_many]
     pub paths: HasMany<RepositoryPath>,
+    /// How each of its reviewers set up the table of its applications.
+    #[has_many]
+    pub views: HasMany<RepositoryView>,
 }
 
 impl Repository {

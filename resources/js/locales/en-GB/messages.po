@@ -110,6 +110,11 @@ msgstr "{label} will be removed from the form."
 msgid "{name} will be closed. You can reopen it later."
 msgstr "{name} will be closed. You can reopen it later."
 
+#. {name} is what a reviewer called the view of the applications table being deleted
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "{name} will be deleted. The applications stay as they are."
+msgstr "{name} will be deleted. The applications stay as they are."
+
 #. {name} is the repository's name
 #: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "{name} will be deleted. This can't be undone."
@@ -185,6 +190,11 @@ msgstr "Add"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Add {slug}"
 msgstr "Add {slug}"
+
+#. Accessible name of the button, after the tabs of a reviewer's views of the applications table, that adds a view
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Add a view"
+msgstr "Add a view"
 
 #. Button that adds the email address typed in the field to the user's account
 #: resources/js/pages/Profile/Show.tsx
@@ -285,6 +295,11 @@ msgctxt "page title"
 msgid "Add team"
 msgstr "Add team"
 
+#. Button that adds a view of a repository's applications table, once it is named
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Add view"
+msgstr "Add view"
+
 #. Marks an element of a form that the changes being published add to it
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Added"
@@ -326,6 +341,11 @@ msgstr "Applicants neither see it nor fill it in."
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Applicants start an application to {name} from a link that ends with one of these paths."
 msgstr "Applicants start an application to {name} from a link that ends with one of these paths."
+
+#. Heading, in the list of the columns of the applications table, of the columns every application has: its identifier, its state, who submitted it and when
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Application"
+msgstr "Application"
 
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
@@ -462,6 +482,11 @@ msgstr "Close this repository?"
 msgid "Closed"
 msgstr "Closed"
 
+#. Button above the applications table that opens the list of its columns, to show or hide each of them
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Columns"
+msgstr "Columns"
+
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
@@ -540,6 +565,16 @@ msgstr "Delete this repository?"
 #: resources/js/pages/Teams/Edit.tsx
 msgid "Delete this team?"
 msgstr "Delete this team?"
+
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Delete this view?"
+msgstr "Delete this view?"
+
+#. Accessible name of the button above the applications table that deletes the view being shown of it
+#. Button that confirms a view of a repository's applications table should be deleted
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Delete view"
+msgstr "Delete view"
 
 #: resources/js/pages/Organizations/Repositories/Edit.tsx
 msgid "Deleting a repository removes it for every team it is assigned to."
@@ -681,8 +716,10 @@ msgctxt "page title"
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
+#. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
+#: resources/js/components/views/ViewToolbar.tsx
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "Form"
@@ -908,7 +945,9 @@ msgid "Moved"
 msgstr "Moved"
 
 #. Label of the field for the name of an organisation, a team or a repository
+#. Label of the field for what a reviewer calls one of their views of a repository's applications table
 #: resources/js/components/DetailsForm.tsx
+#: resources/js/components/views/ViewNamePopover.tsx
 msgid "Name"
 msgstr "Name"
 
@@ -928,6 +967,11 @@ msgstr "New email address"
 #: resources/js/pages/Profile/Show.tsx
 msgid "New password"
 msgstr "New password"
+
+#. Accessible name of the form that adds a view of a repository's applications table
+#: resources/js/components/views/ViewTabs.tsx
+msgid "New view"
+msgstr "New view"
 
 #. Link under a long list, to the page of it that comes after the one shown
 #: resources/js/components/Pagination.tsx
@@ -1291,9 +1335,20 @@ msgstr "Remove this team?"
 msgid "Removed"
 msgstr "Removed"
 
+#. Button that saves the new name of a view of a repository's applications table
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Rename"
+msgstr "Rename"
+
 #: resources/js/pages/Organizations/Repositories/Show.tsx
 msgid "Rename the repository, change its description or delete it."
 msgstr "Rename the repository, change its description or delete it."
+
+#. Accessible name of the button above the applications table that renames the view being shown of it
+#. Accessible name of the form that renames a view of a repository's applications table
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Rename view"
+msgstr "Rename view"
 
 #. On a closed repository's page: leads to the page where publishing it again is confirmed
 #: resources/js/pages/Organizations/Repositories/Show.tsx
@@ -1738,6 +1793,18 @@ msgstr "The team is no longer assigned to the repository."
 msgid "The team will belong to {name}. You can add its members once it exists."
 msgstr "The team will belong to {name}. You can add its members once it exists."
 
+#: resources/js/components/Notice.tsx
+msgid "The view has been added."
+msgstr "The view has been added."
+
+#: resources/js/components/Notice.tsx
+msgid "The view has been deleted."
+msgstr "The view has been deleted."
+
+#: resources/js/components/Notice.tsx
+msgid "The view has been renamed."
+msgstr "The view has been renamed."
+
 #. {organizationName} is the organisation's name
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "There is no other team in {organizationName} to assign."
@@ -1852,6 +1919,16 @@ msgstr "Value"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Value of the option {label}: {before} → {after}"
 msgstr "Value of the option {label}: {before} → {after}"
+
+#. Accessible name of the row of controls above a repository's applications table that set up the view being shown
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "View"
+msgstr "View"
+
+#. Accessible name of the tabs that lead to the views a reviewer keeps of a repository's applications table
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Views"
+msgstr "Views"
 
 #. Level of a notice of a form that warns of something
 #. Marks a notice of a form that warns, rather than explains

@@ -4,6 +4,7 @@ mod organization;
 mod passkey;
 mod repository;
 mod repository_path;
+mod repository_view;
 pub mod schema;
 mod team;
 mod user;
@@ -22,6 +23,7 @@ pub use repository::{
     RepositoryState,
 };
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
+pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
 pub use schema::Schema;
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};
