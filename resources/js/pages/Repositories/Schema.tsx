@@ -24,12 +24,14 @@ interface Props {
   nodes: SchemaNode[];
   /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
   kept_to_reviewers: string[];
+  /** Whether the form was ever published, and so has a history to show. */
+  has_history: boolean;
   limits: SchemaLimits;
 }
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Schema({ repository, organization, nodes, kept_to_reviewers, limits }: Props) {
+export default function Schema({ repository, organization, nodes, kept_to_reviewers, has_history, limits }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
@@ -78,9 +80,18 @@ export default function Schema({ repository, organization, nodes, kept_to_review
         <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
           {name}
         </Link>
-        <h1 className="text-2xl font-heading">
-          <Trans comment="Title of the page where the form applicants fill in for a repository is built">Form</Trans>
-        </h1>
+        <div className="flex max-w-3xl flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-2xl font-heading">
+            <Trans comment="Title of the page where the form applicants fill in for a repository is built">Form</Trans>
+          </h1>
+          {has_history && (
+            <Link href={`/repositories/${id}/revisions`} className="text-sm">
+              <Trans comment="Link from the page where a form is built to the list of what each of its publications changed of it">
+                History
+              </Trans>
+            </Link>
+          )}
+        </div>
         <p className={muted}>
           {repository.state === 'draft' ? (
             <Trans comment="{name} is the repository's name">

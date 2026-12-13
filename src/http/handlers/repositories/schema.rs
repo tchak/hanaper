@@ -15,8 +15,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
     let published = repository
         .published_revision()
         .value(RepositoryRevision::schema)
-        .await?
-        .unwrap_or_default();
+        .await?;
+    let has_history = published.is_some();
+    let published = published.unwrap_or_default();
 
     Ok(inertia::render(
         "Repositories/Schema",
@@ -26,6 +27,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             nodes => draft.schema.nodes(),
             // The nodes that were published for the reviewers only, which can't be opened to everyone.
             kept_to_reviewers => published.nodes_for_reviewers(),
+            // Whether the form was ever published, and so has changes to look back on.
+            has_history,
             limits => json!({
                 "nodes": Schema::MAX_NODES,
                 "section_depth": Schema::MAX_SECTION_DEPTH,

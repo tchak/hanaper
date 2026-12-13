@@ -144,6 +144,7 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .scope_bindings();
             resource!(repositories::schema::{show}).single();
+            resource!(repositories::revisions::{index});
             resource!(repositories::nodes::{store, update, destroy});
             resource!(repositories::nodes::position::{update}).single();
         });

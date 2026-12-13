@@ -1,5 +1,6 @@
 pub mod nodes;
 pub mod paths;
+pub mod revisions;
 pub mod schema;
 pub mod teams;
 

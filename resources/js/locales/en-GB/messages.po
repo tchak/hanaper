@@ -28,6 +28,41 @@ msgstr "{count, plural, =0 {No applications} one {# application} other {# applic
 msgid "{count, plural, =0 {No members} one {# member} other {# members}}"
 msgstr "{count, plural, =0 {No members} one {# member} other {# members}}"
 
+#. Starts the summary of the changes a publication made to a form, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element added} other {# elements added}}"
+msgstr "{count, plural, one {# element added} other {# elements added}}"
+
+#. Starts the summary of the changes a publication made to a form, as in '3 elements changed and 1 moved': the elements whose properties were changed
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element changed} other {# elements changed}}"
+msgstr "{count, plural, one {# element changed} other {# elements changed}}"
+
+#. The summary of the changes a publication made to a form, when all it did was put elements elsewhere in the form
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element moved} other {# elements moved}}"
+msgstr "{count, plural, one {# element moved} other {# elements moved}}"
+
+#. Starts the summary of the changes a publication made to a form, as in '1 element removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element removed} other {# elements removed}}"
+msgstr "{count, plural, one {# element removed} other {# elements removed}}"
+
+#. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# changed}}"
+msgstr "{count, plural, other {# changed}}"
+
+#. How many elements a publication put elsewhere in a form, after a count that names the elements, as in '2 elements added and 1 moved'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# moved}}"
+msgstr "{count, plural, other {# moved}}"
+
+#. How many elements a publication removed from a form, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# removed}}"
+msgstr "{count, plural, other {# removed}}"
+
 #. {email} is the member's address, {name} the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
 msgid "{email} will lose access to {name}."
@@ -449,6 +484,11 @@ msgstr "Content"
 msgid "Create your account"
 msgstr "Create your account"
 
+#. Marks the revision of a form that applicants fill in at the moment, in its history
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Current"
+msgstr "Current"
+
 #. Label of the field for the password the user has now, on the form that adds a passkey
 #. Label of the field for the password the user has now, on the form that changes it
 #. Label of the field for the password the user has now, on the form that changes their primary email address
@@ -649,6 +689,8 @@ msgid "Form"
 msgstr "Form"
 
 #. Browser tab title of the page where the form of a repository is built; {name} is the repository's name
+#. Link back to the page where the form of a repository is built; {name} is the repository's name
+#: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "Form of {name}"
 msgstr "Form of {name}"
@@ -657,6 +699,18 @@ msgstr "Form of {name}"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "General"
 msgstr "General"
+
+#. Link from the page where a form is built to the list of what each of its publications changed of it
+#. Title of the page listing what each publication changed of the form of a repository
+#: resources/js/pages/Repositories/Revisions.tsx
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "History"
+msgstr "History"
+
+#. Browser tab title of the page listing what each publication changed of the form of a repository; {name} is the repository's name
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "History of the form of {name}"
+msgstr "History of the form of {name}"
 
 #. Column of the applications table holding the identifier of each application
 #: resources/js/pages/Repositories/Show.tsx
@@ -883,6 +937,11 @@ msgstr "No account yet? <0>Sign up</0>"
 msgid "No application has been submitted to your teams yet."
 msgstr "No application has been submitted to your teams yet."
 
+#. In the history of a form, under a publication that left the form as it was: the repository was reopened
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "No changes to the form."
+msgstr "No changes to the form."
+
 #. A change to a notice of a form: it explains rather than warns from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer a warning"
@@ -1106,6 +1165,11 @@ msgstr "Publish this repository?"
 msgid "Published"
 msgstr "Published"
 
+#. {publishedOn} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Published on {publishedOn}"
+msgstr "Published on {publishedOn}"
+
 #: resources/js/pages/Welcome.tsx
 msgid "Read the <0>Documentation</0>"
 msgstr "Read the <0>Documentation</0>"
@@ -1283,6 +1347,11 @@ msgstr "Reset password"
 #: resources/js/components/schema/NodeBadges.tsx
 msgid "Reviewers only"
 msgstr "Reviewers only"
+
+#. Heading of one of the publications of a form, in its history; {number} counts them from 1
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Revision {number}"
+msgstr "Revision {number}"
 
 #. Button that saves the new name and description of an organisation, a team or a repository
 #. Button that saves the properties of an element of a form
@@ -1538,6 +1607,10 @@ msgstr "The element has been updated."
 #: resources/js/components/PathField.tsx
 msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
+
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "The form has not been published yet."
+msgstr "The form has not been published yet."
 
 #: resources/js/pages/Organizations/Repositories/Publication.tsx
 msgid "The form hasn't changed since it was last published: there is nothing to publish."
@@ -1801,6 +1874,11 @@ msgstr "We've sent you a new confirmation link."
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "What applicants to {name} are asked to fill in, once it is published."
 msgstr "What applicants to {name} are asked to fill in, once it is published."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "What each publication changed of the form applicants to {name} fill in. The changes that are still a draft are not listed."
+msgstr "What each publication changed of the form applicants to {name} fill in. The changes that are still a draft are not listed."
 
 #. Label of the choice, when removing a section of a form, of what becomes of the elements in the section
 #: resources/js/components/schema/RemoveNodeDialog.tsx

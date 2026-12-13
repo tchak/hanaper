@@ -290,6 +290,38 @@ impl Repository {
         })
     }
 
+    /// What each publication changed of the form, the latest first: its published revisions, each
+    /// set against the one before it, and the first against no form at all. The draft is not
+    /// part of it.
+    pub async fn history(&self) -> laravel::Result<Vec<PublishedChanges>> {
+        let revisions = self
+            .revisions()
+            .filter(RepositoryRevision::published_at.is_not_null())
+            .order_by(RepositoryRevision::published_at)
+            .get()
+            .await?;
+
+        let mut history = Vec::with_capacity(revisions.len());
+        let mut before = Schema::default();
+
+        for revision in revisions {
+            let Some(published_at) = revision.published_at else {
+                continue;
+            };
+
+            history.push(PublishedChanges {
+                number: history.len() + 1,
+                published_at,
+                changes: before.diff(&revision.schema),
+            });
+            before = revision.schema;
+        }
+
+        history.reverse();
+
+        Ok(history)
+    }
+
     /// Publishes a draft, the changes made to the form of a published repository, or reopens a
     /// closed one. Its draft revision becomes the active one and a new draft takes its place,
     /// which starts from the schema that was published. A draft's path becomes its canonical one.
@@ -524,6 +556,16 @@ pub struct Publication {
     /// back the version it was shown, so nothing else is published in its name.
     pub version: String,
     state: RepositoryState,
+}
+
+/// What a publication changed of the form applicants fill in.
+#[derive(Clone, Debug, Serialize)]
+pub struct PublishedChanges {
+    /// Which of the repository's publications it was, from 1.
+    pub number: usize,
+    pub published_at: Timestamp,
+    /// None for a repository that was reopened as it had been closed.
+    pub changes: SchemaDiff,
 }
 
 /// The publication is no longer the one that was confirmed.

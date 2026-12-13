@@ -1,5 +1,5 @@
 use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position, SchemaError};
-use app::models::{Organization, Repository, RepositoryRevision, Schema, User};
+use app::models::{Organization, Repository, RepositoryRevision, Schema, Team, User};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -355,6 +355,117 @@ async fn deleting_a_repository_deletes_its_revisions(app: Application) -> larave
         .assert_redirect();
 
     app.assert_database_count("repository_revisions", 0).await;
+
+    Ok(())
+}
+
+/// Where the organization's members build the form of the repository.
+fn form(repository: &Repository) -> String {
+    format!("/repositories/{}/schema", repository.id)
+}
+
+/// Where they look back on what its publications changed of it.
+fn history(repository: &Repository) -> String {
+    format!("/repositories/{}/revisions", repository.id)
+}
+
+#[laravel::test]
+async fn the_history_tells_what_each_publication_changed_of_the_form(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let name = repository
+        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
+        .await?;
+
+    // A form that was never published has no history, whatever its draft holds.
+    app.get(form(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_history", false);
+    app.get(history(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Revisions")
+        .has_count("revisions", 0);
+
+    repository.publish().await?;
+    app.travel(1.day());
+
+    repository
+        .edit_schema_against_published(|schema, published| {
+            schema.update_node(&name, text("Full name"), published)?;
+            schema.add_node(text("Email"), Position::default())
+        })
+        .await?;
+
+    // The changes that are still a draft are not part of it.
+    app.get(form(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_history", true);
+    app.get(history(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("revisions", 1)
+        .equals("revisions.0.number", 1)
+        .has_count("revisions.0.changes", 1)
+        .equals("revisions.0.changes.0.change", "added")
+        .equals("revisions.0.changes.0.label", "Name");
+
+    repository.publish().await?;
+    app.travel(1.day());
+
+    // Reopened as it was closed, the repository publishes a revision that changes nothing.
+    app.post(closure(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+    fresh(&repository).await?.publish().await?;
+
+    app.get(history(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.state", "published")
+        .has_count("revisions", 3)
+        .equals("revisions.0.number", 3)
+        .has_count("revisions.0.changes", 0)
+        .equals("revisions.1.number", 2)
+        .has_count("revisions.1.changes", 2)
+        .equals("revisions.1.changes.0.change", "added")
+        .equals("revisions.1.changes.0.label", "Email")
+        .equals("revisions.1.changes.1.change", "changed")
+        .equals("revisions.1.changes.1.properties.0.property", "label")
+        .equals("revisions.1.changes.1.properties.0.before", "Name")
+        .equals("revisions.2.number", 1)
+        .has_count("revisions.2.changes", 1)
+        .equals("revisions.2.changes.0.label", "Name");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_organization_members_see_the_history_of_a_form(app: Application) -> laravel::Result<()> {
+    let organization = Organization::factory().create().await?;
+    let reviewer = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    repository.teams().attach(&team).await?;
+
+    // Reviewing a repository's applications isn't managing it.
+    for user in [&reviewer, &stranger] {
+        app.get(history(&repository)).acting_as(user).await.assert_not_found();
+    }
 
     Ok(())
 }

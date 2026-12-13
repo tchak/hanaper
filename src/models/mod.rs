@@ -18,7 +18,8 @@ pub use organization::{
 };
 pub use passkey::Passkey;
 pub use repository::{
-    Publication, PublicationChanged, Repository, RepositoryFactory, RepositoryRevision, RepositoryState,
+    Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
+    RepositoryState,
 };
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use schema::Schema;
