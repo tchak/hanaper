@@ -289,12 +289,51 @@ fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
 }
 
 #[test]
-fn updating_a_node_cannot_change_its_type() -> Result<(), SchemaError> {
+fn a_field_in_the_draft_only_takes_any_type_of_field_in_place() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
-    let id = schema.add_node(text("Age"), first())?;
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let age = schema.add_node(text("Age"), first_in(&identity))?;
+
+    schema.update_node(&age, choice("Age", vec![new_option("Adult")]), None)?;
+    assert_eq!(options_of(&schema, &age).len(), 1);
+
+    schema.update_node(&age, labelled("Age", NodeKind::Boolean { required: true }), None)?;
+    schema.update_node(&age, integer("Age", Some(0), None), None)?;
 
     assert_eq!(
-        schema.update_node(&id, integer("Age", None, None), None),
+        schema.node(&age).map(|node| &node.attributes),
+        Some(&integer("Age", Some(0), None))
+    );
+    assert_eq!(outline(schema.nodes()), "Identity[Age]");
+
+    Ok(())
+}
+
+#[test]
+fn sections_notices_and_repetitions_keep_their_type() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    let identity = schema.add_node(section("Identity"), first())?;
+    let notice = labelled(
+        "Read this",
+        NodeKind::Notice {
+            level: NoticeLevel::Info,
+        },
+    );
+    let warning = schema.add_node(notice, first())?;
+    let name = schema.add_node(text("Name"), first())?;
+
+    assert_eq!(
+        schema.update_node(&identity, repetition("Identity"), None),
+        Err(SchemaError::TypeChange)
+    );
+    assert_eq!(
+        schema.update_node(&warning, text("Read this"), None),
+        Err(SchemaError::TypeChange)
+    );
+    assert_eq!(
+        schema.update_node(&name, section("Name"), None),
         Err(SchemaError::TypeChange)
     );
 
@@ -666,81 +705,6 @@ fn a_node_published_for_the_reviewers_is_not_opened_to_everyone() -> Result<(), 
 }
 
 #[test]
-fn a_node_is_retyped_in_place() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-
-    let identity = schema.add_node(section("Identity"), first())?;
-    let age = schema.add_node(text("Age"), first_in(&identity))?;
-
-    let kind = NodeKind::Integer {
-        required: true,
-        min: Some(0),
-        max: None,
-    };
-    schema.retype_node(&age, kind.clone(), Children::Restrict, None)?;
-
-    assert_eq!(
-        schema.node(&age).map(|node| &node.attributes),
-        Some(&labelled("Age", kind))
-    );
-    assert_eq!(outline(schema.nodes()), "Identity[Age]");
-
-    Ok(())
-}
-
-#[test]
-fn a_node_that_holds_others_is_not_retyped_without_a_say_on_them() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-
-    let identity = schema.add_node(section("Identity"), first())?;
-    schema.add_node(text("Name"), first_in(&identity))?;
-
-    assert_eq!(
-        schema.retype_node(&identity, NodeKind::Repetition, Children::Restrict, None),
-        Err(SchemaError::NotEmpty)
-    );
-
-    schema.retype_node(&identity, NodeKind::Section, Children::Restrict, None)?;
-    assert_eq!(outline(schema.nodes()), "Identity[Name]");
-
-    Ok(())
-}
-
-#[test]
-fn retyping_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-
-    let children = schema.add_node(repetition("Children"), first())?;
-    schema.add_node(text("Child"), first_in(&children))?;
-
-    schema.retype_node(&children, NodeKind::Section, Children::Remove, None)?;
-
-    assert_eq!(outline(schema.nodes()), "Children");
-    assert_eq!(
-        schema.node(&children).map(|node| &node.attributes.kind),
-        Some(&NodeKind::Section)
-    );
-
-    Ok(())
-}
-
-#[test]
-fn retyping_a_section_can_lift_what_it_holds_after_it() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-
-    let identity = schema.add_node(section("Identity"), first())?;
-    let name = schema.add_node(text("Name"), first_in(&identity))?;
-    schema.add_node(text("Age"), after_in(&identity, &name))?;
-    schema.add_node(text("Notes"), after(&identity))?;
-
-    schema.retype_node(&identity, NodeKind::Repetition, Children::Lift, None)?;
-
-    assert_eq!(outline(schema.nodes()), "Identity Name Age Notes");
-
-    Ok(())
-}
-
-#[test]
 fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
 
@@ -748,10 +712,6 @@ fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> 
     schema.add_node(text("Child"), first_in(&children))?;
     let pets = schema.add_node(repetition("Pets"), first())?;
 
-    assert_eq!(
-        schema.retype_node(&children, NodeKind::Section, Children::Lift, None),
-        Err(SchemaError::CrossesRepetition)
-    );
     assert_eq!(
         schema.remove_node(&children, Children::Lift),
         Err(SchemaError::CrossesRepetition)
@@ -765,30 +725,69 @@ fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> 
 }
 
 #[test]
-fn a_published_node_keeps_its_type() -> Result<(), SchemaError> {
+fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(), SchemaError> {
     let mut published = Schema::default();
-    let age = published.add_node(text("Age"), first())?;
+    let age = published.add_node(integer("Age", Some(0), None), first())?;
+    let born = published.add_node(
+        labelled(
+            "Born",
+            NodeKind::Date {
+                required: false,
+                past: true,
+            },
+        ),
+        first(),
+    )?;
+    let name = published.add_node(text("Name"), first())?;
 
     let mut draft = published.clone();
-    let height = draft.add_node(text("Height"), first())?;
+    let published = Some(&published);
 
-    let integer = NodeKind::Integer {
-        required: false,
-        min: None,
-        max: None,
-    };
-    let longer = NodeKind::Text {
-        required: false,
-        max_length: Some(3),
-    };
-
+    draft.update_node(&age, float("Age", Some(0.5), None), published)?;
+    draft.update_node(&age, text("Age"), published)?;
+    // Held to what it was published as, not to what it is by now.
+    draft.update_node(&age, integer("Age", None, Some(120)), published)?;
     assert_eq!(
-        draft.retype_node(&age, integer.clone(), Children::Restrict, Some(&published)),
+        draft.update_node(&age, choice("Age", vec![new_option("Adult")]), published),
         Err(SchemaError::RetypeNotAllowed)
     );
 
-    draft.retype_node(&age, longer, Children::Restrict, Some(&published))?;
-    draft.retype_node(&height, integer, Children::Restrict, Some(&published))?;
+    draft.update_node(&born, text("Born"), published)?;
+    assert_eq!(
+        draft.update_node(&born, integer("Born", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    assert_eq!(
+        draft.update_node(&name, integer("Name", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let age = published.add_node(integer("Age", None, None), first())?;
+    let name = published.add_node(text("Name"), first())?;
+
+    let mut draft = published.clone();
+    let identity = draft.add_node(section("Identity"), first())?;
+    let height = draft.add_node(text("Height"), first())?;
+
+    let retypes = draft.retypes(Some(&published));
+
+    assert_eq!(
+        serde_json::to_value(&retypes[&age]).expect("types serialize"),
+        json!(["text", "float"])
+    );
+    assert_eq!(
+        serde_json::to_value(&retypes[&height]).expect("types serialize"),
+        json!(["integer", "float", "date", "boolean", "choice"])
+    );
+    assert!(!retypes.contains_key(&name));
+    assert!(!retypes.contains_key(&identity));
 
     Ok(())
 }

@@ -331,7 +331,7 @@ msgstr "Alternative paths redirect to the canonical one. Any of them can take it
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
 
-#. Checkbox in the properties of a field of a form: applicants have to fill the field in
+#. Switch in the properties of a field of a form: applicants have to fill the field in
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Applicants have to fill it in"
 msgstr "Applicants have to fill it in"
@@ -759,7 +759,7 @@ msgstr "Form history"
 msgid "Form of {name}"
 msgstr "Form of {name}"
 
-#. Tab of the properties every element of a form has: its label and its description
+#. Tab of the properties of an element of a form: its label, its description and its settings
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "General"
 msgstr "General"
@@ -823,6 +823,11 @@ msgstr "It was published for reviewers only, and can no longer be opened to appl
 msgid "Its form has no field to fill in. <0>Build the form</0>"
 msgstr "Its form has no field to fill in. <0>Build the form</0>"
 
+#. Under the type of a choice field of a form, once another type is picked for it
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Its options will be removed."
+msgstr "Its options will be removed."
+
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Keep it in the form"
@@ -862,6 +867,11 @@ msgstr "Leave this organisation?"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Level"
 msgstr "Level"
+
+#. Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Limit the number to a range"
+msgstr "Limit the number to a range"
 
 #. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
 #: resources/js/pages/Profile/Show.tsx
@@ -1098,6 +1108,7 @@ msgid "Option renamed: {before} → {after}"
 msgstr "Option renamed: {before} → {after}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
+#. Tab of the options applicants pick from in a choice field of a form
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Options"
 msgstr "Options"
@@ -1704,7 +1715,7 @@ msgstr "The changes made here are kept as a draft: applicants to {name} still fi
 msgid "The changes to the form have been published."
 msgstr "The changes to the form have been published."
 
-#. Checkbox in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
+#. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "The date has to be in the past"
 msgstr "The date has to be in the past"
@@ -1940,6 +1951,11 @@ msgstr "This team has no members yet."
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
+
+#. Label of the field for the type of an element of a form
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Type"
+msgstr "Type"
 
 #. A change to an element of a form: {before} is the type it had, such as Text, {after} the one it has now
 #: resources/js/components/schema/ChangeList.tsx

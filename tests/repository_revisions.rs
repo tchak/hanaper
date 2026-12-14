@@ -240,7 +240,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
         .await?;
     repository
         .edit_schema_against_published(|schema, published| {
-            schema.retype_node(&age, integer.clone(), Children::Restrict, published)
+            schema.update_node(&age, labelled("Age", integer.clone()), published)
         })
         .await?;
 
@@ -251,15 +251,13 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
         .first()
         .await?
         .expect("publishing gives the repository a published revision");
-    let text = NodeKind::Text {
+    let date = NodeKind::Date {
         required: false,
-        max_length: None,
+        past: false,
     };
 
     let retyped = repository
-        .edit_schema_against_published(|schema, published| {
-            schema.retype_node(&age, text, Children::Restrict, published)
-        })
+        .edit_schema_against_published(|schema, published| schema.update_node(&age, labelled("Age", date), published))
         .await
         .expect_err("the node was published as an integer");
     repository

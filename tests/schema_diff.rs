@@ -277,6 +277,49 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
 }
 
 #[test]
+fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let integer = NodeKind::Integer {
+        required: false,
+        min: Some(0),
+        max: Some(10),
+    };
+    let float = NodeKind::Float {
+        required: true,
+        min: Some(0.0),
+        max: Some(10.5),
+    };
+    let age = published.add_node(labelled("Age", integer.clone()), first())?;
+    let name = published.add_node(text("Name"), first())?;
+
+    let mut draft = published.clone();
+    draft.update_node(&age, labelled("Age", float.clone()), None)?;
+    draft.update_node(&name, labelled("Name", integer), None)?;
+
+    let diff = published.diff(&draft);
+
+    assert_eq!(
+        properties_of(&diff, &age),
+        [
+            PropertyChange::Type(values(
+                NodeKind::Integer {
+                    required: false,
+                    min: Some(0),
+                    max: Some(10),
+                },
+                float,
+            )),
+            PropertyChange::Required(values(false, true)),
+            PropertyChange::Max(values(Some(10.0), Some(10.5))),
+        ]
+    );
+    // The properties of other types don't compare.
+    assert!(matches!(properties_of(&diff, &name)[..], [PropertyChange::Type(_)]));
+
+    Ok(())
+}
+
+#[test]
 fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let colour = published.add_node(

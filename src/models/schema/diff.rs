@@ -46,7 +46,8 @@ pub enum PropertyChange {
     Label(Values<String>),
     Description(Values<Option<String>>),
     Audience(Values<Audience>),
-    /// The properties of two types don't compare: only the types are told.
+    /// The properties of two types don't compare, but for the two types of numbers: otherwise
+    /// only the types are told.
     Type(Values<NodeKind>),
     Required(Values<bool>),
     MaxLength(Values<Option<u32>>),
@@ -205,10 +206,21 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
-    use NodeKind::{Boolean, Choice, Date, Float, Integer, Notice, Repetition, Section, Text};
+    use NodeKind::{Boolean, Choice, Date, Notice, Repetition, Section, Text};
 
     let mut changes = Vec::new();
     let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
+
+    if let (Some(was), Some(is)) = (Number::of(before), Number::of(after)) {
+        if before.node_type() != after.node_type() {
+            changes.extend(values(before, after).map(PropertyChange::Type));
+        }
+        changes.extend(required(&was.required, &is.required));
+        changes.extend(values(&was.min, &is.min).map(PropertyChange::Min));
+        changes.extend(values(&was.max, &is.max).map(PropertyChange::Max));
+
+        return changes;
+    }
 
     match (before, after) {
         (Section, Section) | (Repetition, Repetition) => {}
@@ -225,41 +237,6 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         ) => {
             changes.extend(required(was_required, is_required));
             changes.extend(values(was_max_length, max_length).map(PropertyChange::MaxLength));
-        }
-        (
-            Integer {
-                required: was_required,
-                min: was_min,
-                max: was_max,
-            },
-            Integer {
-                required: is_required,
-                min,
-                max,
-            },
-        ) => {
-            // Exact: the bounds of an integer are ones a browser's numbers hold.
-            let decimal = |bound: &Option<i64>| bound.map(|bound| bound as f64);
-
-            changes.extend(required(was_required, is_required));
-            changes.extend(values(&decimal(was_min), &decimal(min)).map(PropertyChange::Min));
-            changes.extend(values(&decimal(was_max), &decimal(max)).map(PropertyChange::Max));
-        }
-        (
-            Float {
-                required: was_required,
-                min: was_min,
-                max: was_max,
-            },
-            Float {
-                required: is_required,
-                min,
-                max,
-            },
-        ) => {
-            changes.extend(required(was_required, is_required));
-            changes.extend(values(was_min, min).map(PropertyChange::Min));
-            changes.extend(values(was_max, max).map(PropertyChange::Max));
         }
         (
             Date {
@@ -294,6 +271,34 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
     }
 
     changes
+}
+
+/// What an integer and a decimal number both have, which compare from one to the other.
+struct Number {
+    required: bool,
+    min: Option<f64>,
+    max: Option<f64>,
+}
+
+impl Number {
+    fn of(kind: &NodeKind) -> Option<Number> {
+        // Exact: the bounds of an integer are ones a browser's numbers hold.
+        let decimal = |bound: &Option<i64>| bound.map(|bound| bound as f64);
+
+        match kind {
+            NodeKind::Integer { required, min, max } => Some(Number {
+                required: *required,
+                min: decimal(min),
+                max: decimal(max),
+            }),
+            NodeKind::Float { required, min, max } => Some(Number {
+                required: *required,
+                min: *min,
+                max: *max,
+            }),
+            _ => None,
+        }
+    }
 }
 
 fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<PropertyChange> {

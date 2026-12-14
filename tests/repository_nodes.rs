@@ -275,11 +275,81 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
     assert_eq!(widowed.1, "Widowed");
     assert_ne!(widowed.0, single.0);
 
-    app.put(node_seen(&fixture.repository, &status, 1))
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let identity = add(&app, &fixture, json!({ "kind": "section", "label": "Identity" })).await?;
+    let age = add(
+        &app,
+        &fixture,
+        json!({ "kind": "choice", "label": "Age", "options": [{ "label": "Adult" }], "parent": identity }),
+    )
+    .await?;
+    let page = |repository: &Repository| format!("/repositories/{}/schema", repository.id);
+
+    app.put(node_seen(&fixture.repository, &age, 0))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "text", "label": "Marital status" }))
+        .json(json!({ "kind": "integer", "label": "Age", "required": true, "min": 0, "max": 120 }))
         .await
-        .assert_invalid(&["node"]);
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+    app.put(node_seen(&fixture.repository, &identity, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "repetition", "label": "Identity" }))
+        .await
+        .assert_invalid(&["kind"]);
+
+    let nodes = schema_of(&fixture.repository).await?;
+
+    assert_eq!(outline(&nodes), "Identity[Age]");
+    assert_eq!(
+        nodes[0].children[0].attributes.kind,
+        NodeKind::Integer {
+            required: true,
+            min: Some(0),
+            max: Some(120),
+        }
+    );
+
+    // The page is told what each node can become: any other type of field, while it is a draft.
+    app.get(page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count(&format!("retypes.{age}"), 5)
+        .equals(&format!("retypes.{age}.0"), "text");
+
+    fixture.repository.publish().await?;
+
+    app.get(page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count(&format!("retypes.{age}"), 2)
+        .equals(&format!("retypes.{age}.0"), "text")
+        .equals(&format!("retypes.{age}.1"), "float");
+
+    app.put(node_seen(&fixture.repository, &age, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Age" }))
+        .await
+        .assert_invalid(&["kind"]);
+    app.put(node_seen(&fixture.repository, &age, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "float", "label": "Age", "min": 0.5 }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].children[0].attributes.kind,
+        NodeKind::Float {
+            required: false,
+            min: Some(0.5),
+            max: None,
+        }
+    );
 
     Ok(())
 }

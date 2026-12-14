@@ -8,7 +8,7 @@ import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
 import { NodeList } from '../../components/schema/NodeList';
 import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
-import { count, type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
+import { count, type NodeType, type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -25,6 +25,8 @@ interface Props {
   nodes: SchemaNode[];
   /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
   kept_to_reviewers: string[];
+  /** The other types each node can be given, by id, for those that can be given any. */
+  retypes: Record<string, NodeType[]>;
   /** Whether the form was ever published, and so has a history to show. */
   has_history: boolean;
   limits: SchemaLimits;
@@ -32,7 +34,15 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Schema({ repository, organization, nodes, kept_to_reviewers, has_history, limits }: Props) {
+export default function Schema({
+  repository,
+  organization,
+  nodes,
+  kept_to_reviewers,
+  retypes,
+  has_history,
+  limits,
+}: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
@@ -59,7 +69,12 @@ export default function Schema({ repository, organization, nodes, kept_to_review
     edit: (node, place) => {
       const isKept = kept_to_reviewers.includes(node.id);
 
-      setTarget({ mode: 'edit', node, lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null });
+      setTarget({
+        mode: 'edit',
+        node,
+        retypes: retypes[node.id] ?? [],
+        lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
+      });
     },
     move: (node, parent, after) =>
       router.put(

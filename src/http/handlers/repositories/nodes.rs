@@ -2,30 +2,16 @@ pub mod position;
 
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories::schema;
 use crate::models::schema::{
-    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId, Position,
-    SchemaError,
+    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, NoticeLevel, OptionId,
+    Position, SchemaError,
 };
 use crate::models::{Repository, User};
 use crate::policies::RepositoryPolicy;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum NodeType {
-    Section,
-    Repetition,
-    Notice,
-    Text,
-    Integer,
-    Float,
-    Date,
-    Boolean,
-    Choice,
-}
 
 /// A node as its form sends it: what every node has, and what its type takes of the rest.
 #[laravel::input]
@@ -250,6 +236,7 @@ fn for_the_form(error: laravel::Error) -> laravel::Error {
 
     let field = match refusal {
         SchemaError::BlankLabel => "label",
+        SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",
         SchemaError::ZeroMaxLength => "max_length",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",

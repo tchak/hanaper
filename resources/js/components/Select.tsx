@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Select as AriaSelect,
   type SelectProps as AriaSelectProps,
@@ -8,6 +9,7 @@ import {
   ListBoxItem,
   Popover,
   SelectValue,
+  Text,
 } from 'react-aria-components';
 
 export interface SelectOption {
@@ -18,9 +20,10 @@ export interface SelectOption {
 export interface SelectProps extends Omit<AriaSelectProps<SelectOption>, 'className' | 'children'> {
   label: string;
   options: SelectOption[];
+  description?: ReactNode;
 }
 
-export function Select({ label, options, ...props }: SelectProps) {
+export function Select({ label, options, description, ...props }: SelectProps) {
   return (
     <AriaSelect validationBehavior="aria" {...props} className="group flex flex-col gap-1.5">
       <Label className="text-sm font-medium text-fg">{label}</Label>
@@ -30,6 +33,11 @@ export function Select({ label, options, ...props }: SelectProps) {
           <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </Button>
+      {description && (
+        <Text slot="description" className="text-sm text-fg-subtle">
+          {description}
+        </Text>
+      )}
       <FieldError className="text-sm text-error" />
       <Popover className="min-w-(--trigger-width) rounded-control border border-line bg-surface p-1 shadow-lg">
         <ListBox items={options} className="max-h-60 overflow-auto outline-none">

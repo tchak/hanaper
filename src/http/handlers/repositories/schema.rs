@@ -26,6 +26,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             nodes => draft.schema.nodes(),
             // The nodes that were published for the reviewers only, which can't be opened to everyone.
             kept_to_reviewers => published.nodes_for_reviewers(),
+            // The other types each node can be given, for those that can be given any.
+            retypes => draft.schema.retypes(Some(&published)),
             has_history => repository.has_history(),
             limits => json!({
                 "nodes": Schema::MAX_NODES,

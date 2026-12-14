@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::mem;
 
@@ -102,6 +102,21 @@ pub enum NodeKind {
     },
 }
 
+/// What a node is, without what its type adds: what a node can be given, and what it can become.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeType {
+    Section,
+    Repetition,
+    Notice,
+    Text,
+    Integer,
+    Float,
+    Date,
+    Boolean,
+    Choice,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum NoticeLevel {
@@ -162,7 +177,7 @@ pub struct Position {
     pub after: Option<NodeId>,
 }
 
-/// What becomes of the nodes a section or a repetition holds when it is removed or retyped.
+/// What becomes of the nodes a section or a repetition holds when it is removed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Children {
@@ -210,7 +225,7 @@ pub enum SchemaError {
     #[error("The node has been changed since its properties were opened. Open them again to change it as it is now.")]
     #[status(409)]
     NodeChanged,
-    #[error("Updating a node can't change its type.")]
+    #[error("Only a field can change its type, and only to another type of field.")]
     #[status(409)]
     TypeChange,
     #[error("The node still holds other nodes.")]
@@ -349,6 +364,27 @@ impl Schema {
         issues
     }
 
+    /// The other types each node can be given, for those that can be given any: see `retype`.
+    pub fn retypes(&self, published: Option<&Schema>) -> HashMap<&NodeId, Vec<NodeType>> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .filter_map(|placed| {
+                let node = placed.node;
+                let current = node.attributes.kind.node_type();
+                let published = published
+                    .and_then(|published| published.node(&node.id))
+                    .map(|published| published.attributes.kind.node_type());
+
+                let types: Vec<NodeType> = NodeType::ALL
+                    .into_iter()
+                    .filter(|&to| to != current && retype(current, to, published).is_ok())
+                    .collect();
+
+                (!types.is_empty()).then_some((&node.id, types))
+            })
+            .collect()
+    }
+
     /// Refuses a change prepared from the node as it was after so many changes to its attributes,
     /// once they have changed again: it would undo what it never saw.
     pub fn check_edits(&self, id: &NodeId, edits: u32) -> Result<(), SchemaError> {
@@ -380,8 +416,8 @@ impl Schema {
         })
     }
 
-    /// Replaces the node's attributes. Its type stays: see `retype_node`. A node the published
-    /// schema keeps to the reviewers stays theirs.
+    /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
+    /// published schema keeps to the reviewers stays theirs.
     pub fn update_node(
         &mut self,
         id: &NodeId,
@@ -390,12 +426,14 @@ impl Schema {
     ) -> Result<(), SchemaError> {
         self.edit(|schema| {
             let node = node_mut(&mut schema.nodes, id)?;
-
-            if !node.attributes.kind.is_same_type(&attributes.kind) {
-                return Err(SchemaError::TypeChange);
-            }
-
             let published = published.and_then(|published| published.node(id));
+
+            retype(
+                node.attributes.kind.node_type(),
+                attributes.kind.node_type(),
+                published.map(|published| published.attributes.kind.node_type()),
+            )?;
+
             if published.is_some_and(|published| published.attributes.audience.is_narrower_than(attributes.audience)) {
                 return Err(SchemaError::AudienceWidened);
             }
@@ -404,39 +442,6 @@ impl Schema {
             identify_options(&mut schema.next_id, &mut attributes.kind, &node.option_ids())?;
             node.attributes = attributes;
             node.edits = node.edits.wrapping_add(1);
-
-            Ok(())
-        })
-    }
-
-    /// Gives the node another type, keeping its id, label, description and place. What it holds
-    /// doesn't follow it to another type: `children` says what becomes of it. A node of the
-    /// published schema is held to what its published type may become, whatever it is by now.
-    pub fn retype_node(
-        &mut self,
-        id: &NodeId,
-        mut kind: NodeKind,
-        children: Children,
-        published: Option<&Schema>,
-    ) -> Result<(), SchemaError> {
-        self.edit(|schema| {
-            let (siblings, index) = locate(&mut schema.nodes, id)?;
-            let node = &siblings[index];
-            let is_retyped = !node.attributes.kind.is_same_type(&kind);
-
-            let published = published.and_then(|published| published.node(id));
-            if published.is_some_and(|published| !published.attributes.kind.can_become(&kind)) {
-                return Err(SchemaError::RetypeNotAllowed);
-            }
-
-            kind.trim();
-            identify_options(&mut schema.next_id, &mut kind, &node.option_ids())?;
-
-            if is_retyped {
-                empty(siblings, index, children)?;
-            }
-            siblings[index].attributes.kind = kind;
-            siblings[index].edits = siblings[index].edits.wrapping_add(1);
 
             Ok(())
         })
@@ -633,7 +638,7 @@ impl NodeKind {
 
     /// Whether it is something to fill in, rather than what holds or explains the fields.
     pub fn is_field(&self) -> bool {
-        !matches!(self, NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. })
+        self.node_type().is_field()
     }
 
     /// Whether an application has something for it: a field, or a repetition, which it has
@@ -642,14 +647,18 @@ impl NodeKind {
         self.is_field() || *self == NodeKind::Repetition
     }
 
-    pub fn is_same_type(&self, other: &NodeKind) -> bool {
-        mem::discriminant(self) == mem::discriminant(other)
-    }
-
-    /// Whether a node published with this type may be given the other one. So far it can only
-    /// keep its type, or come back to it.
-    fn can_become(&self, other: &NodeKind) -> bool {
-        self.is_same_type(other)
+    pub fn node_type(&self) -> NodeType {
+        match self {
+            NodeKind::Section => NodeType::Section,
+            NodeKind::Repetition => NodeType::Repetition,
+            NodeKind::Notice { .. } => NodeType::Notice,
+            NodeKind::Text { .. } => NodeType::Text,
+            NodeKind::Integer { .. } => NodeType::Integer,
+            NodeKind::Float { .. } => NodeType::Float,
+            NodeKind::Date { .. } => NodeType::Date,
+            NodeKind::Boolean { .. } => NodeType::Boolean,
+            NodeKind::Choice { .. } => NodeType::Choice,
+        }
     }
 
     fn check(&self) -> Result<(), SchemaError> {
@@ -690,6 +699,38 @@ impl NodeKind {
                 check_distinct(values, SchemaError::BlankOptionValue, SchemaError::DuplicateOptionValue)
             }
             _ => Ok(()),
+        }
+    }
+}
+
+impl NodeType {
+    const ALL: [NodeType; 9] = [
+        NodeType::Section,
+        NodeType::Repetition,
+        NodeType::Notice,
+        NodeType::Text,
+        NodeType::Integer,
+        NodeType::Float,
+        NodeType::Date,
+        NodeType::Boolean,
+        NodeType::Choice,
+    ];
+
+    pub fn is_field(self) -> bool {
+        !matches!(self, NodeType::Section | NodeType::Repetition | NodeType::Notice)
+    }
+
+    /// Whether a node published with this type may be given the other one. The answers given to
+    /// it are cast to it when their application moves to a later revision, if not always without
+    /// loss. What a type can become never grows from one to the next it can become, so an answer
+    /// is cast from the type it was given in to the latest at once.
+    fn can_become(self, other: NodeType) -> bool {
+        use NodeType::{Boolean, Choice, Date, Float, Integer, Notice, Repetition, Section, Text};
+
+        match self {
+            Section | Repetition | Notice | Text => other == self,
+            Integer | Float => matches!(other, Integer | Float | Text),
+            Date | Boolean | Choice => other == self || other == Text,
         }
     }
 }
@@ -947,6 +988,24 @@ fn node_mut<'a>(nodes: &'a mut Vec<Node>, id: &NodeId) -> Result<&'a mut Node, S
     let (siblings, index) = locate(nodes, id)?;
 
     Ok(&mut siblings[index])
+}
+
+/// Whether a node of the type `from` can be given the type `to`. Only a field changes its type,
+/// to any other type of field while it is only in the draft, and to what its type in the
+/// published schema can become once it is there, whatever it is by now.
+fn retype(from: NodeType, to: NodeType, published: Option<NodeType>) -> Result<(), SchemaError> {
+    if from == to {
+        return Ok(());
+    }
+
+    if !from.is_field() || !to.is_field() {
+        return Err(SchemaError::TypeChange);
+    }
+
+    match published {
+        Some(published) if !published.can_become(to) => Err(SchemaError::RetypeNotAllowed),
+        _ => Ok(()),
+    }
 }
 
 /// Takes from the node at the index what it holds, the way `children` says to. Lifting it leaves
