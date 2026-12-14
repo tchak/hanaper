@@ -54,4 +54,11 @@ The conventions the code follows are in [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-Redpoll is open-sourced software licensed under the [MIT licence](LICENSE.md).
+Redpoll is licensed under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- the MIT licence ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Redpoll by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.
