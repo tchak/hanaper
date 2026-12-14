@@ -1,34 +1,57 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Redpoll
 
-## About Laravel
+Redpoll is a place for organisations to take applications in and review them: for a grant, a job, a permit, or anything else that starts with a form.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+It is at an early stage. Building and publishing forms, applying, and browsing the applications work; deciding on an application is yet to come.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## How it works
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- An **organisation** invites its members and groups them into **teams**.
+- A **repository** holds one form and the applications made to it. It starts as a draft, is published to open it to applicants, and is closed when it no longer takes applications.
+- The **form** is built in an editor from sections, repeatable blocks, notices and fields (text, numbers, dates, yes/no, choices). Parts of it can be kept for the reviewers only.
+- Each publication is a **revision**. Redpoll shows what a publication changes before it is confirmed, and keeps the history of the form.
+- Applicants start from a link, `/start/{path}`. A repository has a canonical path and can have alternative ones that redirect to it.
+- An **application** is filled in as a draft, then submitted to one of the repository's teams.
+- **Reviewers** browse the applications of a repository in a table, with columns for what the form asks, and each keeps their own saved views of it.
 
-## Learning Laravel
+Accounts sign in with a password or a passkey, and can hold several email addresses.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Built with
 
-## Code of Conduct
+- [Laravel for Rust](https://laravel.com/rust) on PostgreSQL
+- [Inertia](https://inertiajs.com), React and TypeScript
+- [React Aria Components](https://react-aria.adobe.com) and Tailwind CSS
+- [Lingui](https://lingui.dev) for localisation, with British English as the source locale
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Getting started
 
-## Security Vulnerabilities
+You need Rust 1.99 or later, Node.js 22.18 or later, and a PostgreSQL database.
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+```sh
+cp .env.example .env          # then point DATABASE_URL at your database
+cargo run -- key:generate
+cargo run -- migrate
+npm install
+npm run dev
+```
 
-## License
+`npm run dev` starts the server, a queue worker and Vite, and restarts them when the code changes. The app is served at <http://localhost:8000>.
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+In development, emails are not sent: they are written to `storage/logs/laravel.<date>.log`, which is where to find the link that confirms a new account's address.
+
+## Development
+
+| Task | Command |
+|---|---|
+| Run the tests | `cargo test` |
+| Lint and format Rust | `cargo clippy --all-targets`, `cargo fmt` |
+| Typecheck the frontend | `npm run types:check` |
+| Lint and format the frontend | `npm run check`, `npm run check:fix` |
+| Extract the messages to translate | `npm run i18n:extract` |
+| List the app's commands | `cargo run -- list` |
+
+The conventions the code follows are in [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Redpoll is open-sourced software licensed under the [MIT licence](LICENSE.md).

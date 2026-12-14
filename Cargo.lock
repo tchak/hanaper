@@ -1037,23 +1037,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dn-rust"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "laravel-rust",
- "mimalloc",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "webauthn-authenticator-rs",
- "webauthn-rs",
- "woothee",
-]
-
-[[package]]
 name = "document-features"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3441,6 +3424,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "redpoll"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "laravel-rust",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "webauthn-authenticator-rs",
+ "webauthn-rs",
+ "woothee",
 ]
 
 [[package]]
