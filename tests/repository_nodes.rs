@@ -211,6 +211,10 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
             json!({ "kind": "text", "label": "Name", "max_length": 0 }),
             "max_length",
         ),
+        (
+            json!({ "kind": "text_long", "label": "Story", "max_length": 0 }),
+            "max_length",
+        ),
         (json!({ "kind": "integer", "label": "Age", "min": 1.5 }), "min"),
         (json!({ "kind": "integer", "label": "Age", "max": 1e20 }), "max"),
         (json!({ "kind": "float", "label": "Ratio", "min": 2, "max": 1 }), "min"),
@@ -318,7 +322,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .has_count(&format!("retypes.{age}"), 7)
+        .has_count(&format!("retypes.{age}"), 8)
         .equals(&format!("retypes.{age}.0"), "text")
         .missing(&format!("published_types.{age}"));
 
@@ -328,9 +332,10 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .has_count(&format!("retypes.{age}"), 2)
+        .has_count(&format!("retypes.{age}"), 3)
         .equals(&format!("retypes.{age}.0"), "text")
-        .equals(&format!("retypes.{age}.1"), "float")
+        .equals(&format!("retypes.{age}.1"), "text_long")
+        .equals(&format!("retypes.{age}.2"), "float")
         .equals(&format!("published_types.{age}"), "integer");
 
     app.put(node_seen(&fixture.repository, &age, 1))
@@ -359,6 +364,44 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .await
         .assert_inertia()
         .equals(&format!("published_types.{age}"), "integer");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_text_takes_several_lines_once_it_is_asked_to(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let story = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Story", "max_length": 200 }),
+    )
+    .await?;
+
+    fixture.repository.publish().await?;
+
+    app.put(node_seen(&fixture.repository, &story, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text_long", "label": "Story", "required": true, "max_length": 2000 }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::TextLong {
+            required: true,
+            max_length: Some(2000),
+        }
+    );
+
+    // It can go back to taking one line, and nothing else.
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count(&format!("retypes.{story}"), 1)
+        .equals(&format!("retypes.{story}.0"), "text")
+        .equals(&format!("published_types.{story}"), "text");
 
     Ok(())
 }
@@ -397,9 +440,10 @@ async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) ->
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .has_count(&format!("retypes.{languages}"), 2)
+        .has_count(&format!("retypes.{languages}"), 3)
         .equals(&format!("retypes.{languages}.0"), "text")
-        .equals(&format!("retypes.{languages}.1"), "choice")
+        .equals(&format!("retypes.{languages}.1"), "text_long")
+        .equals(&format!("retypes.{languages}.2"), "choice")
         .equals(&format!("published_types.{languages}"), "choice");
 
     // A choice of several options needs its options as any choice does.

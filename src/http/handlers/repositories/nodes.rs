@@ -163,6 +163,10 @@ impl NodeInput {
                 required,
                 max_length: self.max_length,
             },
+            NodeType::TextLong => NodeKind::TextLong {
+                required,
+                max_length: self.max_length,
+            },
             NodeType::Integer => NodeKind::Integer {
                 required,
                 min: whole("min", self.min)?,

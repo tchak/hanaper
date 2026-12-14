@@ -281,6 +281,33 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
 }
 
 #[test]
+fn a_text_given_several_lines_keeps_its_length_compared() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let short = NodeKind::Text {
+        required: false,
+        max_length: Some(200),
+    };
+    let long = NodeKind::TextLong {
+        required: false,
+        max_length: Some(2000),
+    };
+    let story = published.add_node(labelled("Story", short.clone()), first())?;
+
+    let mut draft = published.clone();
+    draft.update_node(&story, labelled("Story", long.clone()), None)?;
+
+    assert_eq!(
+        properties_of(&published.diff(&draft), &story),
+        [
+            PropertyChange::Type(values(short, long)),
+            PropertyChange::MaxLength(values(Some(200), Some(2000))),
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
 fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let integer = NodeKind::Integer {

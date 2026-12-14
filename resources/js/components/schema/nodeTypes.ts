@@ -12,6 +12,7 @@ import {
   Repeat,
   Rows3,
   SquareCheck,
+  TextAlignStart,
   Type,
 } from 'lucide-react';
 
@@ -41,6 +42,13 @@ export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescri
   text: {
     icon: Type,
     name: msg({ comment: 'Type of form element: a field that takes text', message: 'Text' }),
+  },
+  text_long: {
+    icon: TextAlignStart,
+    name: msg({
+      comment: 'Type of form element: a field that takes text over several lines',
+      message: 'Long text',
+    }),
   },
   integer: {
     icon: Hash,
@@ -108,7 +116,31 @@ export interface FieldFamily {
 
 /** The families of fields, in the order they are offered. */
 export const fieldFamilies: FieldFamily[] = [
-  { base: 'text', ...nodeTypes.text },
+  {
+    base: 'text',
+    ...nodeTypes.text,
+    variant: {
+      type: 'text_long',
+      setting: msg({
+        comment:
+          'Switch in the properties of a text field of a form: applicants can write over several lines, not only one',
+        message: 'Allow several lines',
+      }),
+      loss: msg({
+        comment:
+          'Under the switch that lets a text field of a form take several lines, once it is turned off for a field that was published with it on',
+        message: 'The answers already given will be put on one line.',
+      }),
+      turnedOn: msg({
+        comment: 'A change to a text field of a form: applicants can write over several lines from now on',
+        message: 'Now takes several lines',
+      }),
+      turnedOff: msg({
+        comment: 'A change to a text field of a form: applicants can only write one line from now on',
+        message: 'No longer takes several lines',
+      }),
+    },
+  },
   {
     base: 'integer',
     icon: Hash,

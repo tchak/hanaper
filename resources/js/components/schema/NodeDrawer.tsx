@@ -15,7 +15,7 @@ import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
 import { familyOf, fieldFamilies, nodeTypes } from './nodeTypes';
-import { type AudienceLock, hasOptions, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import { type AudienceLock, hasOptions, isText, type NodeType, type SchemaLimits, type SchemaNode } from './types';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
@@ -105,7 +105,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
     saved && !published ? fieldFamilies.filter((option) => option === family || allows(option.base)) : [];
   // One that was only becomes text, and comes back from it until that is published: to the type it is back to.
   const beforeText =
-    published && published !== 'text' && allows('text') ? (saved === 'text' ? published : saved) : null;
+    published && saved && !isText(published) && allows('text') ? (isText(saved) ? published : saved) : null;
   const numberFormat = type === 'float' ? { maximumFractionDigits: limits.decimals } : withoutDecimals;
   const withTime = type === 'datetime';
   // A date in the past can't be bounded past today, or now.
@@ -263,7 +263,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       )}
       {beforeText && (
         <Switch
-          isSelected={type === 'text'}
+          isSelected={isText(type)}
           onChange={(isSelected) => retype(isSelected ? 'text' : beforeText)}
           description={
             <>
@@ -312,7 +312,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           ]}
         />
       )}
-      {type === 'text' && (
+      {isText(type) && (
         <NumberField
           name="max_length"
           label={t({

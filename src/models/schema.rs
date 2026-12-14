@@ -75,7 +75,13 @@ pub enum NodeKind {
     Notice {
         level: NoticeLevel,
     },
+    /// A line of text.
     Text {
+        required: bool,
+        max_length: Option<u32>,
+    },
+    /// Text that runs over as many lines as it takes.
+    TextLong {
         required: bool,
         max_length: Option<u32>,
     },
@@ -130,6 +136,7 @@ pub enum NodeType {
     Repetition,
     Notice,
     Text,
+    TextLong,
     Integer,
     Float,
     Date,
@@ -709,6 +716,7 @@ impl NodeKind {
             NodeKind::Repetition => NodeType::Repetition,
             NodeKind::Notice { .. } => NodeType::Notice,
             NodeKind::Text { .. } => NodeType::Text,
+            NodeKind::TextLong { .. } => NodeType::TextLong,
             NodeKind::Integer { .. } => NodeType::Integer,
             NodeKind::Float { .. } => NodeType::Float,
             NodeKind::Date { .. } => NodeType::Date,
@@ -726,6 +734,9 @@ impl NodeKind {
 
         match self {
             NodeKind::Text {
+                max_length: Some(0), ..
+            }
+            | NodeKind::TextLong {
                 max_length: Some(0), ..
             } => Err(SchemaError::ZeroMaxLength),
             NodeKind::Integer { min, max, .. } => {
@@ -750,11 +761,12 @@ impl NodeKind {
 }
 
 impl NodeType {
-    const ALL: [NodeType; 11] = [
+    const ALL: [NodeType; 12] = [
         NodeType::Section,
         NodeType::Repetition,
         NodeType::Notice,
         NodeType::Text,
+        NodeType::TextLong,
         NodeType::Integer,
         NodeType::Float,
         NodeType::Date,
@@ -768,21 +780,23 @@ impl NodeType {
         !matches!(self, NodeType::Section | NodeType::Repetition | NodeType::Notice)
     }
 
-    /// Whether a node published with this type may be given the other one. The answers given to
-    /// it are cast to it when their application moves to a later revision, if not always without
-    /// loss. What a type can become never grows from one to the next it can become, so an answer
-    /// is cast from the type it was given in to the latest at once.
+    /// Whether a node published with this type may be given the other one: the other type of its
+    /// pair, or text, which any answer can be written as. The answers given to it are cast to it
+    /// when their application moves to a later revision, if not always without loss. What a type
+    /// can become never grows from one to the next it can become, so an answer is cast from the
+    /// type it was given in to the latest at once.
     fn can_become(self, other: NodeType) -> bool {
         use NodeType::{
-            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text,
+            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text, TextLong,
         };
 
         match self {
-            Section | Repetition | Notice | Text => other == self,
-            Integer | Float => matches!(other, Integer | Float | Text),
-            Date | DateTime => matches!(other, Date | DateTime | Text),
-            Choice | ChoiceList => matches!(other, Choice | ChoiceList | Text),
-            Boolean => other == self || other == Text,
+            Section | Repetition | Notice => other == self,
+            Text | TextLong => matches!(other, Text | TextLong),
+            Integer | Float => matches!(other, Integer | Float | Text | TextLong),
+            Date | DateTime => matches!(other, Date | DateTime | Text | TextLong),
+            Choice | ChoiceList => matches!(other, Choice | ChoiceList | Text | TextLong),
+            Boolean => matches!(other, Boolean | Text | TextLong),
         }
     }
 }

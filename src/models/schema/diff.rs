@@ -47,8 +47,8 @@ pub enum PropertyChange {
     Label(Values<String>),
     Description(Values<Option<String>>),
     Audience(Values<Audience>),
-    /// The properties of two types don't compare, but for the two types of numbers, of dates
-    /// and of choices: otherwise only the types are told.
+    /// The properties of two types don't compare, but for the two types of texts, of numbers,
+    /// of dates and of choices: otherwise only the types are told.
     Type(Values<NodeKind>),
     Required(Values<bool>),
     MaxLength(Values<Option<u32>>),
@@ -217,7 +217,7 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
-    use NodeKind::{Boolean, Notice, Repetition, Section, Text};
+    use NodeKind::{Boolean, Notice, Repetition, Section};
 
     let mut changes = Vec::new();
     let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
@@ -248,22 +248,19 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         return changes;
     }
 
+    if let (Some((was_required, was_max_length)), Some((is_required, max_length))) = (text(before), text(after)) {
+        if before.node_type() != after.node_type() {
+            changes.extend(values(before, after).map(PropertyChange::Type));
+        }
+        changes.extend(required(was_required, is_required));
+        changes.extend(values(was_max_length, max_length).map(PropertyChange::MaxLength));
+
+        return changes;
+    }
+
     match (before, after) {
         (Section, Section) | (Repetition, Repetition) => {}
         (Notice { level: was }, Notice { level }) => changes.extend(values(was, level).map(PropertyChange::Level)),
-        (
-            Text {
-                required: was_required,
-                max_length: was_max_length,
-            },
-            Text {
-                required: is_required,
-                max_length,
-            },
-        ) => {
-            changes.extend(required(was_required, is_required));
-            changes.extend(values(was_max_length, max_length).map(PropertyChange::MaxLength));
-        }
         (Boolean { required: was_required }, Boolean { required: is_required }) => {
             changes.extend(required(was_required, is_required));
         }
@@ -319,6 +316,16 @@ impl Bounded {
 
     fn is_date(&self) -> bool {
         self.past.is_some()
+    }
+}
+
+/// What the types of texts have in common, which compares from one type to the other.
+fn text(kind: &NodeKind) -> Option<(&bool, &Option<u32>)> {
+    match kind {
+        NodeKind::Text { required, max_length } | NodeKind::TextLong { required, max_length } => {
+            Some((required, max_length))
+        }
+        _ => None,
     }
 }
 

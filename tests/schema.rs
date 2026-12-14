@@ -43,6 +43,16 @@ fn text(label: &str) -> NodeAttributes {
     )
 }
 
+fn text_long(label: &str, max_length: Option<u32>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::TextLong {
+            required: false,
+            max_length,
+        },
+    )
+}
+
 fn integer(label: &str, min: Option<i64>, max: Option<i64>) -> NodeAttributes {
     labelled(
         label,
@@ -762,6 +772,43 @@ fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> 
 }
 
 #[test]
+fn a_published_text_only_becomes_the_other_type_of_text() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let name = published.add_node(text("Name"), first())?;
+    let story = published.add_node(text_long("Story", Some(2000)), first())?;
+    let age = published.add_node(integer("Age", None, None), first())?;
+
+    let mut draft = published.clone();
+    let published = Some(&published);
+
+    draft.update_node(&name, text_long("Name", None), published)?;
+    draft.update_node(&story, text("Story"), published)?;
+    assert_eq!(
+        draft.update_node(&name, integer("Name", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+    assert_eq!(
+        draft.update_node(&story, integer("Story", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    // Any field becomes text of either type, and goes from one to the other.
+    draft.update_node(&age, text_long("Age", None), published)?;
+    draft.update_node(&age, text("Age"), published)?;
+
+    assert_eq!(
+        draft.update_node(&story, text_long("Story", Some(0)), published),
+        Err(SchemaError::ZeroMaxLength)
+    );
+
+    let written = serde_json::to_value(draft.nodes()).expect("the schema is written");
+
+    assert_eq!(written[2]["type"], "text_long");
+
+    Ok(())
+}
+
+#[test]
 fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let age = published.add_node(integer("Age", Some(0), None), first())?;
@@ -967,11 +1014,12 @@ fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result
 
     assert_eq!(
         serde_json::to_value(&retypes[&age]).expect("types serialize"),
-        json!(["text", "float"])
+        json!(["text", "text_long", "float"])
     );
     assert_eq!(
         serde_json::to_value(&retypes[&height]).expect("types serialize"),
         json!([
+            "text_long",
             "integer",
             "float",
             "date",
@@ -981,7 +1029,10 @@ fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result
             "choice_list"
         ])
     );
-    assert!(!retypes.contains_key(&name));
+    assert_eq!(
+        serde_json::to_value(&retypes[&name]).expect("types serialize"),
+        json!(["text_long"])
+    );
     assert!(!retypes.contains_key(&identity));
 
     Ok(())

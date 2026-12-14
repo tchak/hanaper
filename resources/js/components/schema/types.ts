@@ -3,6 +3,7 @@ export type NodeType =
   | 'repetition'
   | 'notice'
   | 'text'
+  | 'text_long'
   | 'integer'
   | 'float'
   | 'date'
@@ -87,6 +88,11 @@ export function fits(type: NodeType, place: Place, limits: SchemaLimits): boolea
   }
 
   return true;
+}
+
+/** Whether a node of the type takes text: on one line, or over several. */
+export function isText(type: NodeType): boolean {
+  return type === 'text' || type === 'text_long';
 }
 
 /** Whether a node of the type has options to pick from: one of them, or several. */
