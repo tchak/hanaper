@@ -460,7 +460,8 @@ async fn organization_members_can_rename_and_describe_a_repository(app: Applicat
         .assert_ok()
         .assert_inertia()
         .component("Repositories/Edit")
-        .equals("repository.name", "engine");
+        .equals("repository.name", "engine")
+        .equals("organization.id", organization.id);
 
     app.patch(&path)
         .acting_as(&user)

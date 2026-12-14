@@ -16,8 +16,10 @@ const card =
   'flex flex-col gap-1 rounded-box border border-line bg-surface p-6 outline-offset-2 outline-focus transition-colors data-focus-visible:outline-2 data-hovered:border-line-hover data-pressed:bg-subtle';
 
 export interface LinkProps extends Omit<AriaLinkProps, 'className' | 'render'> {
-  href: string;
-  variant?: 'text' | 'tab' | 'card' | ButtonVariant;
+  /** Left out only where React Aria makes a link of the page being shown, as the last of its breadcrumbs. */
+  href?: string;
+  /** `plain` leaves the link to its `className` alone. */
+  variant?: 'text' | 'tab' | 'card' | 'plain' | ButtonVariant;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ function linkClassName(variant: NonNullable<LinkProps['variant']>, className: st
   if (variant === 'text') return `${text} ${className}`;
   if (variant === 'tab') return `${tab} ${className}`;
   if (variant === 'card') return `${card} ${className}`;
+  if (variant === 'plain') return className;
 
   return buttonClassName(variant, className);
 }

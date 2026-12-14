@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { Breadcrumb, OrganizationBreadcrumbs } from '../../../components/Breadcrumbs';
 import { DetailsForm } from '../../../components/DetailsForm';
 import { PathField, useSuggestedPath } from '../../../components/PathField';
 import { AppLayout } from '../../../layouts/AppLayout';
@@ -24,7 +25,14 @@ export default function Create({ organization }: Props) {
   });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <OrganizationBreadcrumbs organization={organization}>
+          <Breadcrumb>{title}</Breadcrumb>
+        </OrganizationBreadcrumbs>
+      }
+    >
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-heading">{title}</h1>
         <p className="text-sm text-fg-muted">

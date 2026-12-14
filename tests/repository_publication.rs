@@ -86,6 +86,7 @@ async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Applicat
         .assert_inertia()
         .component("Repositories/Publication")
         .equals("repository.state", "draft")
+        .equals("organization.id", repository.organization_id)
         .has_count("changes", 2)
         .equals("changes.0.change", "added")
         .equals("changes.0.type", "section")

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
@@ -16,6 +17,10 @@ interface Props {
     name: string;
     state: RepositoryState;
   };
+  organization: {
+    id: string;
+    name: string;
+  };
   /** The schema of the repository's draft revision. */
   nodes: SchemaNode[];
   /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
@@ -27,7 +32,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Schema({ repository, nodes, kept_to_reviewers, has_history, limits }: Props) {
+export default function Schema({ repository, organization, nodes, kept_to_reviewers, has_history, limits }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
@@ -71,11 +76,17 @@ export default function Schema({ repository, nodes, kept_to_reviewers, has_histo
           "Browser tab title of the page where the form of a repository is built; {name} is the repository's name",
         message: `Form of ${name}`,
       })}
+      breadcrumbs={
+        <RepositoryBreadcrumbs organization={organization} repository={repository}>
+          <Breadcrumb>
+            <Trans comment="Breadcrumb of the page where the form applicants fill in for a repository is built">
+              Form
+            </Trans>
+          </Breadcrumb>
+        </RepositoryBreadcrumbs>
+      }
     >
       <div className="flex flex-col gap-2">
-        <Link href={`/repositories/${id}`} className="self-start text-sm">
-          {name}
-        </Link>
         <div className="flex max-w-3xl flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h1 className="text-2xl font-heading">
             <Trans comment="Title of the page where the form applicants fill in for a repository is built">Form</Trans>

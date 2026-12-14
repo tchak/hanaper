@@ -1,5 +1,6 @@
-import { useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Breadcrumb, OrganizationBreadcrumbs } from '../../components/Breadcrumbs';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -19,7 +20,18 @@ export default function Edit({ organization }: Props) {
   });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <OrganizationBreadcrumbs organization={organization}>
+          <Breadcrumb>
+            <Trans comment="Breadcrumb of the page where an organisation, a team or a repository is renamed and described">
+              Edit
+            </Trans>
+          </Breadcrumb>
+        </OrganizationBreadcrumbs>
+      }
+    >
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <DetailsForm

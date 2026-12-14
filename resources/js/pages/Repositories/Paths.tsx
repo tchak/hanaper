@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { Badge } from '../../components/Badge';
+import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
@@ -47,11 +48,17 @@ export default function Paths({ repository, organization, path, alternatives, re
         comment: "Browser tab title of the page listing the paths of a repository; {name} is the repository's name",
         message: `Paths of ${name}`,
       })}
+      breadcrumbs={
+        <RepositoryBreadcrumbs organization={organization} repository={repository}>
+          <Breadcrumb>
+            <Trans comment="Breadcrumb of the page listing the paths that end the links applicants start from">
+              Paths
+            </Trans>
+          </Breadcrumb>
+        </RepositoryBreadcrumbs>
+      }
     >
       <div className="flex flex-col gap-2">
-        <Link href={manage} className="self-start text-sm">
-          {name}
-        </Link>
         <h1 className="text-2xl font-heading">
           <Trans comment="Title of the page listing the paths of a repository: what the links applicants start from end with">
             Paths

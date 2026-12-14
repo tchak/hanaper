@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Badge } from '../../components/Badge';
+import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import type { AggregateFillable } from '../../components/schema/types';
@@ -145,7 +146,15 @@ export default function Applications({
   const shownColumns = [...fixedColumns, ...formColumns].filter((column) => view.columns.includes(column.id));
 
   return (
-    <AppLayout title={name}>
+    <AppLayout
+      title={name}
+      breadcrumbs={
+        <Breadcrumbs>
+          <RepositoriesBreadcrumb />
+          <Breadcrumb isName>{name}</Breadcrumb>
+        </Breadcrumbs>
+      }
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>

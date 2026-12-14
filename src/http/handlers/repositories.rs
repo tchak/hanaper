@@ -113,6 +113,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
 pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
     let can = json!({ "delete": user.can(RepositoryPolicy::delete, &repository).await? });
     let has_applications = repository.has_applications().await?;
 
@@ -121,6 +122,7 @@ pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel:
         props! {
             path => repository.path().await?.slug,
             repository,
+            organization => json!({ "id": organization.id, "name": organization.name }),
             has_applications,
             can,
         },

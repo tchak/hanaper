@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
+import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Select, type SelectOption } from '../../components/Select';
@@ -44,7 +45,19 @@ export default function Show({ application, repository, organization, teams, can
   const submittedOn = application.submitted_at && dates.format(new Date(application.submitted_at));
 
   return (
-    <AppLayout title={name}>
+    <AppLayout
+      title={name}
+      breadcrumbs={
+        <Breadcrumbs>
+          <Breadcrumb href="/applications">
+            <Trans comment="Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software">
+              Applications
+            </Trans>
+          </Breadcrumb>
+          <Breadcrumb isName>{name}</Breadcrumb>
+        </Breadcrumbs>
+      }
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>

@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Breadcrumb, TeamBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
@@ -12,17 +13,32 @@ interface Props {
     name: string;
     description: string | null;
   };
+  organization: {
+    id: string;
+    name: string;
+  };
   /** A team can't be deleted while it has members or is assigned to a repository. */
   can: { delete: boolean };
 }
 
-export default function Edit({ team, can }: Props) {
+export default function Edit({ team, organization, can }: Props) {
   const { t } = useLingui();
   const { name } = team;
   const title = t({ comment: 'Title of the page where a team is renamed and described', message: 'Edit team' });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <TeamBreadcrumbs organization={organization} team={team}>
+          <Breadcrumb>
+            <Trans comment="Breadcrumb of the page where an organisation, a team or a repository is renamed and described">
+              Edit
+            </Trans>
+          </Breadcrumb>
+        </TeamBreadcrumbs>
+      }
+    >
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <DetailsForm

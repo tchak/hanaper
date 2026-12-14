@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
@@ -18,6 +19,10 @@ interface Props {
     description: string | null;
     state: RepositoryState;
   };
+  organization: {
+    id: string;
+    name: string;
+  };
   /** The repository's path: one a draft can still change, and the canonical one after that. */
   path: string;
   has_applications: boolean;
@@ -25,7 +30,7 @@ interface Props {
   can: { delete: boolean };
 }
 
-export default function Edit({ repository, path: currentPath, has_applications, can }: Props) {
+export default function Edit({ repository, organization, path: currentPath, has_applications, can }: Props) {
   const { t } = useLingui();
   const { name } = repository;
   const path = `/repositories/${repository.id}`;
@@ -36,7 +41,18 @@ export default function Edit({ repository, path: currentPath, has_applications, 
   });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <RepositoryBreadcrumbs organization={organization} repository={repository}>
+          <Breadcrumb>
+            <Trans comment="Breadcrumb of the page where an organisation, a team or a repository is renamed and described">
+              Edit
+            </Trans>
+          </Breadcrumb>
+        </RepositoryBreadcrumbs>
+      }
+    >
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <DetailsForm action={path} method="patch" defaults={repository} submitLabel={<SaveLabel />} cancelHref={path}>

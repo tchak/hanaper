@@ -101,9 +101,17 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
 pub async fn edit(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
     user.authorize(TeamPolicy::update, &team).await?;
 
+    let organization = Organization::find_or_fail(team.organization_id).await?;
     let can = json!({ "delete": user.can(TeamPolicy::delete, &team).await? });
 
-    Ok(inertia::render("Teams/Edit", props! { team, can }))
+    Ok(inertia::render(
+        "Teams/Edit",
+        props! {
+            team,
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            can,
+        },
+    ))
 }
 
 pub async fn update(mut team: Team, Valid(input): Valid<TeamChanges>) -> laravel::Result<Redirect> {

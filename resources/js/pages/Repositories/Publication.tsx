@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
@@ -15,6 +16,10 @@ interface Props {
     id: string;
     name: string;
     state: RepositoryState;
+  };
+  organization: {
+    id: string;
+    name: string;
   };
   /** What publishing changes of the form applicants fill in: from the published one, or from none, to the draft. */
   changes: NodeChange[];
@@ -32,7 +37,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Publication({ repository, changes, issues, has_reviewers, version, can }: Props) {
+export default function Publication({ repository, organization, changes, issues, has_reviewers, version, can }: Props) {
   const { t } = useLingui();
   const { id, name, state } = repository;
   const manage = `/repositories/${id}`;
@@ -53,11 +58,21 @@ export default function Publication({ repository, changes, issues, has_reviewers
               message: `Publish ${name}`,
             })
       }
+      breadcrumbs={
+        <RepositoryBreadcrumbs organization={organization} repository={repository}>
+          <Breadcrumb>
+            {state === 'closed' ? (
+              <Trans comment="Breadcrumb of the page where reopening a closed repository is confirmed">Reopen</Trans>
+            ) : (
+              <Trans comment="Breadcrumb of the page where publishing a repository, or the changes to its form, is confirmed">
+                Publish
+              </Trans>
+            )}
+          </Breadcrumb>
+        </RepositoryBreadcrumbs>
+      }
     >
       <div className="flex flex-col gap-2">
-        <Link href={manage} className="self-start text-sm">
-          {name}
-        </Link>
         <h1 className="text-2xl font-heading">
           {state === 'draft' && <Trans>Publish this repository?</Trans>}
           {state === 'published' && <Trans>Publish the changes to the form?</Trans>}

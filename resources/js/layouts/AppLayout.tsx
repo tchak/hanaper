@@ -9,10 +9,12 @@ import type { SharedProps } from '../types';
 
 interface Props {
   title: string;
+  /** The trail to the page from one of the main lists: see `Breadcrumbs`. Those lists have none. */
+  breadcrumbs?: ReactNode;
   children: ReactNode;
 }
 
-export function AppLayout({ title, children }: Props) {
+export function AppLayout({ title, breadcrumbs, children }: Props) {
   const { t } = useLingui();
   const { name, auth, navigation } = usePage<SharedProps>().props;
 
@@ -78,6 +80,7 @@ export function AppLayout({ title, children }: Props) {
         </header>
 
         <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8">
+          {breadcrumbs}
           <Notice />
           {children}
         </main>

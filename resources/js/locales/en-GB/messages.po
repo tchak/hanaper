@@ -347,10 +347,12 @@ msgstr "Applicants start an application to {name} from a link that ends with one
 msgid "Application"
 msgstr "Application"
 
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Applications/Index.tsx
+#: resources/js/pages/Applications/Show.tsx
 msgid "Applications"
 msgstr "Applications"
 
@@ -370,6 +372,11 @@ msgstr "At least 8 characters. Changing your password signs you out of your othe
 #: resources/js/pages/PasswordResets/Create.tsx
 msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
+
+#. Accessible name of the trail of links, above the title of a page, from the main lists to that page
+#: resources/js/components/Breadcrumbs.tsx
+msgid "Breadcrumbs"
+msgstr "Breadcrumbs"
 
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Build the form applicants fill in."
@@ -621,11 +628,17 @@ msgstr "Dismissed"
 msgid "Draft"
 msgstr "Draft"
 
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Title of a card on the page where a repository is managed; leads to the form that renames, describes or deletes the repository
 #: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 #: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Teams/Edit.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -716,10 +729,13 @@ msgctxt "page title"
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
+#. Breadcrumb of the page where the form applicants fill in for a repository is built
+#. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
 #: resources/js/components/views/ViewToolbar.tsx
+#: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Form"
@@ -731,8 +747,6 @@ msgid "Form history"
 msgstr "Form history"
 
 #. Browser tab title of the page where the form of a repository is built; {name} is the repository's name
-#. Link back to the page where the form of a repository is built; {name} is the repository's name
-#: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "Form of {name}"
 msgstr "Form of {name}"
@@ -742,6 +756,7 @@ msgstr "Form of {name}"
 msgid "General"
 msgstr "General"
 
+#. Breadcrumb of the page listing what each publication changed of the form of a repository
 #. Link from the page where a form is built to the list of what each of its publications changed of it
 #. Title of the page listing what each publication changed of the form of a repository
 #: resources/js/pages/Repositories/Revisions.tsx
@@ -1094,8 +1109,10 @@ msgstr "or"
 msgid "Organisation"
 msgstr "Organisation"
 
+#. Breadcrumb leading to the list of the organisations the user belongs to
 #. Item of the header menu leading to the organisations the user belongs to
 #. Title of the page listing the organisations the user belongs to
+#: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Organizations/Index.tsx
 msgid "Organisations"
@@ -1135,6 +1152,7 @@ msgstr "Password"
 msgid "Path"
 msgstr "Path"
 
+#. Breadcrumb of the page listing the paths that end the links applicants start from
 #. Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from
 #. Title of the page listing the paths of a repository: what the links applicants start from end with
 #: resources/js/pages/Repositories/Paths.tsx
@@ -1179,7 +1197,9 @@ msgstr "Properties"
 msgid "Properties of {label}"
 msgstr "Properties of {label}"
 
+#. Breadcrumb of the page where publishing a repository, or the changes to its form, is confirmed
 #. On a draft repository's page: leads to the page where its publication is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
@@ -1350,7 +1370,9 @@ msgstr "Rename the repository, change its description or delete it."
 msgid "Rename view"
 msgstr "Rename view"
 
+#. Breadcrumb of the page where reopening a closed repository is confirmed
 #. On a closed repository's page: leads to the page where publishing it again is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Reopen"
 msgstr "Reopen"
@@ -1374,10 +1396,12 @@ msgstr "Reopen this repository?"
 msgid "Repetition"
 msgstr "Repetition"
 
+#. Breadcrumb leading to the list of the repositories assigned to the user's teams
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
 #. Tab on an organisation's pages that leads to its repositories
 #. Title of the page listing the repositories assigned to the user's teams
+#: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Show.tsx
@@ -1570,18 +1594,23 @@ msgstr "Submitted on"
 msgid "Team"
 msgstr "Team"
 
+#. Breadcrumb leading to the list of an organisation's teams
+#. Breadcrumb leading to the list of the teams the user belongs to
+#. Breadcrumb of the page listing the teams assigned to a repository
 #. Heading above the list of an organisation's teams
 #. Item of the header menu leading to the teams the user belongs to
 #. Tab on an organisation's pages that leads to its teams
 #. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
 #. Title of the page listing the teams assigned to a repository
 #. Title of the page listing the teams the user belongs to
+#: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 #: resources/js/pages/Teams/Index.tsx
+#: resources/js/pages/Teams/Show.tsx
 msgid "Teams"
 msgstr "Teams"
 

@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 
 import { AddMemberForm } from '../../components/AddMemberForm';
 import { Badge } from '../../components/Badge';
+import { Breadcrumb, Breadcrumbs, TeamBreadcrumbs } from '../../components/Breadcrumbs';
 import { type Invitation, Invitations } from '../../components/Invitations';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
@@ -43,16 +44,25 @@ export default function Show({ team, organization, members, invitations, must_ke
   const keepsLastMember = must_keep_a_member && members.length === 1;
 
   return (
-    <AppLayout title={name}>
+    <AppLayout
+      title={name}
+      breadcrumbs={
+        can.update ? (
+          <TeamBreadcrumbs organization={organization} team={team} />
+        ) : (
+          <Breadcrumbs>
+            <Breadcrumb href="/teams">
+              <Trans comment="Breadcrumb leading to the list of the teams the user belongs to">Teams</Trans>
+            </Breadcrumb>
+            <Breadcrumb isName>{name}</Breadcrumb>
+          </Breadcrumbs>
+        )
+      }
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          {can.update ? (
-            <Link href={`/organizations/${organization.id}/teams`} className="self-start text-sm">
-              {organization.name}
-            </Link>
-          ) : (
-            <span className={muted}>{organization.name}</span>
-          )}
+          {/* Its members can't open their organisation's pages, which its managers have the trail to. */}
+          {!can.update && <span className={muted}>{organization.name}</span>}
           <h1 className="text-2xl font-heading">{name}</h1>
           {team.description && <p className={`${muted} max-w-prose whitespace-pre-line`}>{team.description}</p>}
         </div>

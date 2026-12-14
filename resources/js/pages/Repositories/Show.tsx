@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { CardLink } from '../../components/CardLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -37,7 +38,6 @@ export default function Show({ repository, organization, has_reviewers, has_chan
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const path = `/repositories/${id}`;
-  const organizationName = organization.name;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
   const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
@@ -45,12 +45,9 @@ export default function Show({ repository, organization, has_reviewers, has_chan
   const needsForm = state === 'draft' && !has_changes;
 
   return (
-    <AppLayout title={name}>
+    <AppLayout title={name} breadcrumbs={<RepositoryBreadcrumbs organization={organization} repository={repository} />}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Link href={`/organizations/${organization.id}`} className="self-start text-sm">
-            {organizationName}
-          </Link>
           <h1 className="text-2xl font-heading">{name}</h1>
           <p className={`${muted} flex items-center gap-2`}>
             <RepositoryStateBadge state={state} />

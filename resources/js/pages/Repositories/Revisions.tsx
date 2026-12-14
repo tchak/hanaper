@@ -1,8 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Badge } from '../../components/Badge';
+import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Disclosure } from '../../components/Disclosure';
-import { Link } from '../../components/Link';
 import { EmptyList } from '../../components/List';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { ChangeList } from '../../components/schema/ChangeList';
@@ -15,6 +15,10 @@ interface Props {
     id: string;
     name: string;
     state: RepositoryState;
+  };
+  organization: {
+    id: string;
+    name: string;
   };
   /** What each publication changed of the form, the latest first. The draft is not one of them. */
   revisions: {
@@ -32,7 +36,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Revisions({ repository, revisions, can }: Props) {
+export default function Revisions({ repository, organization, revisions, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -44,19 +48,28 @@ export default function Revisions({ repository, revisions, can }: Props) {
           "Browser tab title of the page listing what each publication changed of the form of a repository; {name} is the repository's name",
         message: `History of the form of ${name}`,
       })}
+      breadcrumbs={
+        can.update ? (
+          <RepositoryBreadcrumbs organization={organization} repository={repository}>
+            <Breadcrumb href={`/repositories/${id}/schema`}>
+              <Trans comment="Breadcrumb of the page where the form applicants fill in for a repository is built">
+                Form
+              </Trans>
+            </Breadcrumb>
+            <HistoryBreadcrumb />
+          </RepositoryBreadcrumbs>
+        ) : (
+          <Breadcrumbs>
+            <RepositoriesBreadcrumb />
+            <Breadcrumb href={`/repositories/${id}/applications`} isName>
+              {name}
+            </Breadcrumb>
+            <HistoryBreadcrumb />
+          </Breadcrumbs>
+        )
+      }
     >
       <div className="flex flex-col gap-2">
-        {can.update ? (
-          <Link href={`/repositories/${id}/schema`} className="self-start text-sm">
-            <Trans comment="Link back to the page where the form of a repository is built; {name} is the repository's name">
-              Form of {name}
-            </Trans>
-          </Link>
-        ) : (
-          <Link href={`/repositories/${id}/applications`} className="self-start text-sm">
-            {name}
-          </Link>
-        )}
         <h1 className="text-2xl font-heading">
           <Trans comment="Title of the page listing what each publication changed of the form of a repository">
             History
@@ -117,5 +130,15 @@ export default function Revisions({ repository, revisions, can }: Props) {
         </ol>
       )}
     </AppLayout>
+  );
+}
+
+function HistoryBreadcrumb() {
+  return (
+    <Breadcrumb>
+      <Trans comment="Breadcrumb of the page listing what each publication changed of the form of a repository">
+        History
+      </Trans>
+    </Breadcrumb>
   );
 }

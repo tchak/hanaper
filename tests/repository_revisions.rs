@@ -387,6 +387,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .assert_ok()
         .assert_inertia()
         .component("Repositories/Revisions")
+        .equals("organization.id", organization.id)
         .has_count("revisions", 0)
         .equals("can.update", true);
 

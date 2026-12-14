@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Breadcrumb, Breadcrumbs, OrganizationsBreadcrumb } from '../../components/Breadcrumbs';
 import { DetailsForm } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -12,7 +13,15 @@ export default function Create() {
   });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <Breadcrumbs>
+          <OrganizationsBreadcrumb />
+          <Breadcrumb>{title}</Breadcrumb>
+        </Breadcrumbs>
+      }
+    >
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <DetailsForm

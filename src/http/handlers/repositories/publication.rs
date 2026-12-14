@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories;
-use crate::models::{PublicationChanged, Repository, RepositoryState, User};
+use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User};
 use crate::policies::RepositoryPolicy;
 
 /// The publication as the page that confirms it showed it.
@@ -21,6 +21,7 @@ pub struct Seen {
 pub async fn create(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
     let publication = repository.publication().await?;
     let can = json!({ "publish": publication.refusal().is_none() });
 
@@ -28,6 +29,7 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
         "Repositories/Publication",
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            organization => json!({ "id": organization.id, "name": organization.name }),
             changes => publication.changes,
             issues => publication.issues,
             has_reviewers => publication.has_reviewers,

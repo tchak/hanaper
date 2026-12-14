@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Breadcrumb, TeamBreadcrumbs } from '../../components/Breadcrumbs';
 import { DetailsForm } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -16,7 +17,14 @@ export default function Create({ organization }: Props) {
   const title = t({ context: 'page title', comment: 'Title of the new team form page', message: 'Add team' });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      breadcrumbs={
+        <TeamBreadcrumbs organization={organization}>
+          <Breadcrumb>{title}</Breadcrumb>
+        </TeamBreadcrumbs>
+      }
+    >
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-heading">{title}</h1>
         <p className="text-sm text-fg-muted">

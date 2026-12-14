@@ -102,6 +102,7 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .assert_inertia()
         .component("Repositories/Schema")
         .equals("repository.id", fixture.repository.id)
+        .equals("organization.id", fixture.repository.organization_id)
         .has_count("nodes", 1)
         .equals("nodes.0.type", "section")
         .equals("nodes.0.label", "Identity")

@@ -203,7 +203,8 @@ async fn organization_members_can_rename_and_describe_a_team(app: Application) -
         .assert_ok()
         .assert_inertia()
         .component("Teams/Edit")
-        .equals("team.name", "Rockets");
+        .equals("team.name", "Rockets")
+        .equals("organization.id", organization.id);
 
     app.patch(&path)
         .acting_as(&user)

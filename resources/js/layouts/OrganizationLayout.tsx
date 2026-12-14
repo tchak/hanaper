@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
+import { OrganizationBreadcrumbs } from '../components/Breadcrumbs';
 import { Link } from '../components/Link';
 import { AppLayout } from './AppLayout';
 
@@ -28,7 +29,7 @@ export function OrganizationLayout({ organization, current, title, children }: P
   const currentPage = (tab: Tab) => (tab === current ? 'page' : undefined);
 
   return (
-    <AppLayout title={title ?? name}>
+    <AppLayout title={title ?? name} breadcrumbs={<OrganizationBreadcrumbs organization={organization} />}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-heading">{name}</h1>
