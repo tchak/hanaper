@@ -348,6 +348,11 @@ msgstr "Alternative paths redirect to the canonical one. Any of them can take it
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
 
+#. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Answer"
+msgstr "Answer"
+
 #. Switch in the properties of a field of a form: applicants have to fill the field in
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Applicants have to fill it in"
@@ -1576,6 +1581,11 @@ msgstr "Reviewers only"
 msgid "Revision {number}"
 msgstr "Revision {number}"
 
+#. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Rules"
+msgstr "Rules"
+
 #. Button that saves the new name and description of an organisation, a team or a repository
 #. Button that saves the properties of an element of a form
 #: resources/js/components/DetailsForm.tsx
@@ -2141,6 +2151,11 @@ msgstr "View"
 #: resources/js/components/views/ViewTabs.tsx
 msgid "Views"
 msgstr "Views"
+
+#. Heading in the properties of an element of a form, above the setting for who gets to see it
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Visibility"
+msgstr "Visibility"
 
 #. Level of a notice of a form that warns of something
 #. Marks a notice of a form that warns, rather than explains

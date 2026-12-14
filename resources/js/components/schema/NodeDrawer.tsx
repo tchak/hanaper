@@ -2,8 +2,8 @@ import { useForm } from '@inertiajs/react';
 import { now, toCalendarDateTime, today } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
-import { FormValidationContext } from 'react-aria-components';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { FormValidationContext, Group } from 'react-aria-components';
 
 import { Button } from '../Button';
 import { DatePicker } from '../DatePicker';
@@ -106,6 +106,8 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   // One that was only becomes text, and comes back from it until that is published: to the type it is back to.
   const beforeText =
     published && saved && !isText(published) && allows('text') ? (isText(saved) ? published : saved) : null;
+  // Whether there is anything to say of the kind of answer the field takes: another type, or its family's setting.
+  const hasTypeSettings = families.length > 1 || beforeText !== null || family?.variant !== undefined;
   const numberFormat = type === 'float' ? { maximumFractionDigits: limits.decimals } : withoutDecimals;
   const withTime = type === 'datetime';
   // A date in the past can't be bounded past today, or now.
@@ -249,46 +251,6 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
         onChange={(value) => set('description', value)}
         multiline
       />
-      {family && families.length > 1 && (
-        <Select
-          name="kind"
-          label={t({ comment: 'Label of the field for the type of an element of a form', message: 'Type' })}
-          selectedKey={family.base}
-          onSelectionChange={(key) => {
-            if (key !== family.base) retype(key as NodeType);
-          }}
-          options={families.map((option) => ({ id: option.base, name: t(option.name), icon: option.icon }))}
-          description={optionsLost}
-        />
-      )}
-      {beforeText && (
-        <Switch
-          isSelected={isText(type)}
-          onChange={(isSelected) => retype(isSelected ? 'text' : beforeText)}
-          description={
-            <>
-              <Trans comment="Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field">
-                The answers already given are kept as text. Once this is published, it stays a text field.
-              </Trans>{' '}
-              {optionsLost}
-            </>
-          }
-        >
-          <Trans comment="Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on">
-            Turn it into a text field
-          </Trans>
-        </Switch>
-      )}
-      {family?.variant && (
-        <Switch
-          isSelected={type === family.variant.type}
-          onChange={(isSelected) => retype(isSelected && family.variant ? family.variant.type : family.base)}
-          isDisabled={!allows(type === family.base ? family.variant.type : family.base)}
-          description={published === family.variant.type && type === family.base && t(family.variant.loss)}
-        >
-          {t(family.variant.setting)}
-        </Switch>
-      )}
       {type === 'notice' && (
         <Select
           label={t({
@@ -312,135 +274,201 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           ]}
         />
       )}
-      {isText(type) && (
-        <NumberField
-          name="max_length"
-          label={t({
-            comment: 'Label of the field for how many characters a text field of a form takes at most',
-            message: 'Maximum length',
-          })}
-          value={data.max_length}
-          onChange={(value) => set('max_length', value)}
-          minValue={1}
-          formatOptions={withoutDecimals}
-        />
+      {hasTypeSettings && (
+        <PropertyGroup
+          title={
+            <Trans comment="Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals">
+              Answer
+            </Trans>
+          }
+        >
+          {family && families.length > 1 && (
+            <Select
+              name="kind"
+              label={t({ comment: 'Label of the field for the type of an element of a form', message: 'Type' })}
+              selectedKey={family.base}
+              onSelectionChange={(key) => {
+                if (key !== family.base) retype(key as NodeType);
+              }}
+              options={families.map((option) => ({ id: option.base, name: t(option.name), icon: option.icon }))}
+              description={optionsLost}
+            />
+          )}
+          {beforeText && (
+            <Switch
+              isSelected={isText(type)}
+              onChange={(isSelected) => retype(isSelected ? 'text' : beforeText)}
+              description={
+                <>
+                  <Trans comment="Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field">
+                    The answers already given are kept as text. Once this is published, it stays a text field.
+                  </Trans>{' '}
+                  {optionsLost}
+                </>
+              }
+            >
+              <Trans comment="Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on">
+                Turn it into a text field
+              </Trans>
+            </Switch>
+          )}
+          {family?.variant && (
+            <Switch
+              isSelected={type === family.variant.type}
+              onChange={(isSelected) => retype(isSelected && family.variant ? family.variant.type : family.base)}
+              isDisabled={!allows(type === family.base ? family.variant.type : family.base)}
+              description={published === family.variant.type && type === family.base && t(family.variant.loss)}
+            >
+              {t(family.variant.setting)}
+            </Switch>
+          )}
+        </PropertyGroup>
       )}
       {isField && (
-        <Switch name="required" isSelected={data.required} onChange={(isSelected) => set('required', isSelected)}>
-          <Trans comment="Switch in the properties of a field of a form: applicants have to fill the field in">
-            Applicants have to fill it in
-          </Trans>
-        </Switch>
-      )}
-      {boundsOf(type) === 'date' && (
-        <Switch
-          name="past"
-          isSelected={data.past}
-          onChange={(isSelected) => {
-            set('past', isSelected);
-            form.clearErrors('earliest', 'latest');
-          }}
+        <PropertyGroup
+          title={
+            <Trans comment="Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range">
+              Rules
+            </Trans>
+          }
         >
-          <Trans comment="Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth">
-            The date has to be in the past
+          <Switch name="required" isSelected={data.required} onChange={(isSelected) => set('required', isSelected)}>
+            <Trans comment="Switch in the properties of a field of a form: applicants have to fill the field in">
+              Applicants have to fill it in
+            </Trans>
+          </Switch>
+          {isText(type) && (
+            <NumberField
+              name="max_length"
+              label={t({
+                comment: 'Label of the field for how many characters a text field of a form takes at most',
+                message: 'Maximum length',
+              })}
+              value={data.max_length}
+              onChange={(value) => set('max_length', value)}
+              minValue={1}
+              formatOptions={withoutDecimals}
+            />
+          )}
+          {boundsOf(type) === 'date' && (
+            <Switch
+              name="past"
+              isSelected={data.past}
+              onChange={(isSelected) => {
+                set('past', isSelected);
+                form.clearErrors('earliest', 'latest');
+              }}
+            >
+              <Trans comment="Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth">
+                The date has to be in the past
+              </Trans>
+            </Switch>
+          )}
+          {boundsOf(type) === 'date' && (
+            <>
+              <Switch isSelected={data.bounded} onChange={setBounded}>
+                <Trans comment="Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date">
+                  Limit the date to a range
+                </Trans>
+              </Switch>
+              {data.bounded && (
+                // A date and a time fits half of the drawer at its full width, not half of a narrow screen.
+                <div className={`grid gap-3 ${withTime ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>
+                  <DatePicker
+                    name="earliest"
+                    label={t({
+                      comment: 'Label of the field for the earliest date a date field of a form takes',
+                      message: 'Earliest',
+                    })}
+                    value={data.earliest}
+                    onChange={(value) => set('earliest', value)}
+                    withTime={withTime}
+                    maxValue={earlier(data.latest, pastLimit)}
+                  />
+                  <DatePicker
+                    name="latest"
+                    label={t({
+                      comment: 'Label of the field for the latest date a date field of a form takes',
+                      message: 'Latest',
+                    })}
+                    value={data.latest}
+                    onChange={(value) => set('latest', value)}
+                    withTime={withTime}
+                    minValue={data.earliest}
+                    maxValue={pastLimit}
+                  />
+                </div>
+              )}
+            </>
+          )}
+          {boundsOf(type) === 'number' && (
+            <>
+              <Switch isSelected={data.bounded} onChange={setBounded}>
+                <Trans comment="Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum">
+                  Limit the number to a range
+                </Trans>
+              </Switch>
+              {data.bounded && (
+                <div className="grid grid-cols-2 gap-3">
+                  <NumberField
+                    name="min"
+                    label={t({
+                      comment: 'Label of the field for the smallest number a field of a form takes',
+                      message: 'Minimum',
+                    })}
+                    value={data.min}
+                    onChange={(value) => set('min', value)}
+                    formatOptions={numberFormat}
+                  />
+                  <NumberField
+                    name="max"
+                    label={t({
+                      comment: 'Label of the field for the largest number a field of a form takes',
+                      message: 'Maximum',
+                    })}
+                    value={data.max}
+                    onChange={(value) => set('max', value)}
+                    formatOptions={numberFormat}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </PropertyGroup>
+      )}
+      <PropertyGroup
+        title={
+          <Trans comment="Heading in the properties of an element of a form, above the setting for who gets to see it">
+            Visibility
           </Trans>
-        </Switch>
-      )}
-      {boundsOf(type) === 'date' && (
-        <>
-          <Switch isSelected={data.bounded} onChange={setBounded}>
-            <Trans comment="Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date">
-              Limit the date to a range
-            </Trans>
-          </Switch>
-          {data.bounded && (
-            // A date and a time fits half of the drawer at its full width, not half of a narrow screen.
-            <div className={`grid gap-3 ${withTime ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>
-              <DatePicker
-                name="earliest"
-                label={t({
-                  comment: 'Label of the field for the earliest date a date field of a form takes',
-                  message: 'Earliest',
-                })}
-                value={data.earliest}
-                onChange={(value) => set('earliest', value)}
-                withTime={withTime}
-                maxValue={earlier(data.latest, pastLimit)}
-              />
-              <DatePicker
-                name="latest"
-                label={t({
-                  comment: 'Label of the field for the latest date a date field of a form takes',
-                  message: 'Latest',
-                })}
-                value={data.latest}
-                onChange={(value) => set('latest', value)}
-                withTime={withTime}
-                minValue={data.earliest}
-                maxValue={pastLimit}
-              />
-            </div>
-          )}
-        </>
-      )}
-      {boundsOf(type) === 'number' && (
-        <>
-          <Switch isSelected={data.bounded} onChange={setBounded}>
-            <Trans comment="Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum">
-              Limit the number to a range
-            </Trans>
-          </Switch>
-          {data.bounded && (
-            <div className="grid grid-cols-2 gap-3">
-              <NumberField
-                name="min"
-                label={t({
-                  comment: 'Label of the field for the smallest number a field of a form takes',
-                  message: 'Minimum',
-                })}
-                value={data.min}
-                onChange={(value) => set('min', value)}
-                formatOptions={numberFormat}
-              />
-              <NumberField
-                name="max"
-                label={t({
-                  comment: 'Label of the field for the largest number a field of a form takes',
-                  message: 'Maximum',
-                })}
-                value={data.max}
-                onChange={(value) => set('max', value)}
-                formatOptions={numberFormat}
-              />
-            </div>
-          )}
-        </>
-      )}
-      <Switch
-        name="audience"
-        isSelected={data.audience === 'reviewers'}
-        onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
-        isDisabled={target.lock !== null}
-        description={
-          target.lock === 'parent' ? (
-            <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
-              It is inside an element for reviewers only, so it is for them too.
-            </Trans>
-          ) : target.lock === 'published' ? (
-            <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
-              It was published for reviewers only, and can no longer be opened to applicants.
-            </Trans>
-          ) : (
-            <Trans comment="Under the switch that keeps an element of a form to reviewers: what turning it on does">
-              Applicants neither see it nor fill it in.
-            </Trans>
-          )
         }
       >
-        <Trans comment="Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant">
-          For reviewers only
-        </Trans>
-      </Switch>
+        <Switch
+          name="audience"
+          isSelected={data.audience === 'reviewers'}
+          onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
+          isDisabled={target.lock !== null}
+          description={
+            target.lock === 'parent' ? (
+              <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+                It is inside an element for reviewers only, so it is for them too.
+              </Trans>
+            ) : target.lock === 'published' ? (
+              <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+                It was published for reviewers only, and can no longer be opened to applicants.
+              </Trans>
+            ) : (
+              <Trans comment="Under the switch that keeps an element of a form to reviewers: what turning it on does">
+                Applicants neither see it nor fill it in.
+              </Trans>
+            )
+          }
+        >
+          <Trans comment="Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant">
+            For reviewers only
+          </Trans>
+        </Switch>
+      </PropertyGroup>
     </>
   );
 
@@ -579,6 +607,20 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
         </div>
       </form>
     </FormValidationContext.Provider>
+  );
+}
+
+/** The properties of a node that are about the same thing, under a heading that says what. */
+function PropertyGroup({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const id = useId();
+
+  return (
+    <Group aria-labelledby={id} className="flex flex-col gap-4 border-t border-line pt-4">
+      <h4 id={id} className="text-xs font-medium tracking-wide text-fg-subtle uppercase">
+        {title}
+      </h4>
+      {children}
+    </Group>
   );
 }
 
