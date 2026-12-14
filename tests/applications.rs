@@ -366,7 +366,7 @@ async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> l
     })
     .await?;
 
-    let page = format!("/organizations/{}/repositories/{}", organization.id, repository.id);
+    let page = format!("/repositories/{}", repository.id);
 
     app.get(format!("{page}/edit"))
         .acting_as(&manager)

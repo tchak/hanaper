@@ -40,7 +40,7 @@ export default function Index({ repositories }: Props) {
           {repositories.map((repository) => (
             <li key={repository.id} className="flex flex-col gap-1 p-4">
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
+                <Link href={`/repositories/${repository.id}/applications`}>{repository.name}</Link>
                 <span className="text-sm text-fg-muted">{repository.organization}</span>
                 <RepositoryStateBadge state={repository.state} />
                 <span className="ml-auto">

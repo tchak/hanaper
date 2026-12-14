@@ -1,4 +1,4 @@
-use app::http::handlers::organizations;
+use app::http::handlers::{organizations, repositories};
 use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position};
 use app::models::{Application as Submission, Organization, Repository, Team, TeamMembership, User};
 use laravel::model::create;
@@ -7,15 +7,12 @@ use serde_json::Value;
 
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 /// Where the members of the repository's teams review its applications.
 fn review(repository: &Repository) -> String {
-    format!("/repositories/{}", repository.id)
+    format!("/repositories/{}/applications", repository.id)
 }
 
 #[laravel::test]
@@ -79,7 +76,7 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
         .await?
         .expect("the repository is created");
 
-    response.assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
+    response.assert_redirect_to(route!(repositories::show, &repository)?);
 
     assert_eq!(repository.organization_id, organization.id);
     assert_eq!(repository.description.as_deref(), Some("Goes up."));
@@ -129,7 +126,7 @@ async fn organization_members_manage_a_repository(app: Application) -> laravel::
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Repositories/Show")
+        .component("Repositories/Show")
         .equals("repository.name", "engine")
         .equals("organization.name", "Acme")
         // Nobody is there yet to review its applications, and its form is empty.
@@ -141,12 +138,12 @@ async fn organization_members_manage_a_repository(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn a_repository_is_managed_from_its_own_organization(app: Application) -> laravel::Result<()> {
+async fn members_of_another_organization_cannot_manage_a_repository(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
-    let organization = Organization::factory().with_member(&manager).create().await?;
-    let elsewhere = Organization::factory().with_member(&manager).create().await?;
+    let organization = Organization::factory().create().await?;
+    Organization::factory().with_member(&manager).create().await?;
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    let path = format!("/organizations/{}/repositories/{}", elsewhere.id, repository.id);
+    let path = manage(&repository);
 
     app.get(&path).acting_as(&manager).await.assert_not_found();
     app.get(format!("{path}/edit"))
@@ -217,7 +214,7 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Show")
+        .component("Repositories/Applications")
         .equals("repository.name", "grant")
         .equals("repository.state", "published")
         .equals("organization.name", "Acme")
@@ -367,7 +364,11 @@ async fn team_members_cannot_manage_a_repository(app: Application) -> laravel::R
 
     let path = manage(&repository);
 
-    app.get(&path).acting_as(&member).await.assert_not_found();
+    // They are sent to what they review instead.
+    app.get(&path)
+        .acting_as(&member)
+        .await
+        .assert_redirect_to(route!(repositories::applications::index, &repository)?);
     app.get(format!("{path}/edit"))
         .acting_as(&member)
         .await
@@ -458,14 +459,14 @@ async fn organization_members_can_rename_and_describe_a_repository(app: Applicat
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Repositories/Edit")
+        .component("Repositories/Edit")
         .equals("repository.name", "engine");
 
     app.patch(&path)
         .acting_as(&user)
         .form([("name", "motor"), ("description", "Goes round."), ("path", "motor")])
         .await
-        .assert_redirect_to(route!(organizations::repositories::show, &organization, &repository)?);
+        .assert_redirect_to(route!(repositories::show, &repository)?);
 
     app.assert_database_has(
         "repositories",

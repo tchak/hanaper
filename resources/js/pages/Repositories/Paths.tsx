@@ -38,7 +38,7 @@ export default function Paths({ repository, organization, path, alternatives, re
   const { id, name } = repository;
   const organizationName = organization.name;
   const isDraft = repository.state === 'draft';
-  const manage = `/organizations/${organization.id}/repositories/${id}`;
+  const manage = `/repositories/${id}`;
   const [newPath, setNewPath] = useState('');
 
   return (

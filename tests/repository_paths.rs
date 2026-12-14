@@ -18,10 +18,7 @@ async fn fixture() -> laravel::Result<Fixture> {
 }
 
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 fn paths(repository: &Repository) -> String {
@@ -258,7 +255,7 @@ async fn the_path_of_a_draft_is_changed_with_its_details(app: Application) -> la
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Repositories/Edit")
+        .component("Repositories/Edit")
         .equals("path", "research-grant");
 
     // Saving the form without changing the path keeps it.

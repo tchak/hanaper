@@ -53,7 +53,7 @@ export default function Teams({ repository, organization, teams, available_teams
       })}
     >
       <div className="flex flex-col gap-2">
-        <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
+        <Link href={`/repositories/${id}`} className="self-start text-sm">
           {name}
         </Link>
         <h1 className="text-2xl font-heading">

@@ -23,10 +23,7 @@ async fn team_of(organization: &Organization, members: usize) -> laravel::Result
 }
 
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 fn assignment(repository: &Repository, team: &Team) -> String {

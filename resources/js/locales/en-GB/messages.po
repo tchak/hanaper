@@ -96,7 +96,7 @@ msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
 #. Why a form can't be published; {label} is one of its sections, or a block applicants fill in several times
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
 msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
 
@@ -106,7 +106,7 @@ msgid "{label} will be removed from the form."
 msgstr "{label} will be removed from the form."
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "{name} will be closed. You can reopen it later."
 msgstr "{name} will be closed. You can reopen it later."
 
@@ -116,12 +116,12 @@ msgid "{name} will be deleted. The applications stay as they are."
 msgstr "{name} will be deleted. The applications stay as they are."
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "{name} will be deleted. This can't be undone."
 msgstr "{name} will be deleted. This can't be undone."
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} will be published again, along with the changes made to its form since it was last published."
 
@@ -152,11 +152,11 @@ msgstr "A passkey signs in to your account, so we check it is you adding it."
 msgid "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
 msgstr "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "A repository that has applications can't be deleted."
 msgstr "A repository that has applications can't be deleted."
 
@@ -371,7 +371,7 @@ msgstr "At least 8 characters. Changing your password signs you out of your othe
 msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Build the form applicants fill in."
 msgstr "Build the form applicants fill in."
 
@@ -382,7 +382,7 @@ msgstr "Build the form applicants fill in."
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -423,7 +423,7 @@ msgid "Changed"
 msgstr "Changed"
 
 #. Heading above the list of what publishing a repository changes of the form applicants fill in
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Changes to the form"
 msgstr "Changes to the form"
 
@@ -450,7 +450,7 @@ msgstr "Choose a new password"
 msgid "Choose a team"
 msgstr "Choose a team"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the links applicants start their applications from."
 msgstr "Choose the links applicants start their applications from."
 
@@ -459,21 +459,21 @@ msgstr "Choose the links applicants start their applications from."
 msgid "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
 msgstr "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the teams whose members review the applications."
 msgstr "Choose the teams whose members review the applications."
 
 #. Button on a published repository's page that closes it; a verb
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Close"
 msgstr "Close"
 
 #. Button that confirms a published repository should be closed
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Close repository"
 msgstr "Close repository"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Close this repository?"
 msgstr "Close this repository?"
 
@@ -534,13 +534,13 @@ msgstr "Decimal number"
 
 #. Button that confirms a repository should be deleted
 #. Button that opens the confirmation before a repository is deleted
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgctxt "button"
 msgid "Delete repository"
 msgstr "Delete repository"
 
 #. Heading above the button that deletes a repository
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgctxt "heading"
 msgid "Delete repository"
 msgstr "Delete repository"
@@ -558,7 +558,7 @@ msgctxt "heading"
 msgid "Delete team"
 msgstr "Delete team"
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "Delete this repository?"
 msgstr "Delete this repository?"
 
@@ -576,7 +576,7 @@ msgstr "Delete this view?"
 msgid "Delete view"
 msgstr "Delete view"
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "Deleting a repository removes it for every team it is assigned to."
 msgstr "Deleting a repository removes it for every team it is assigned to."
 
@@ -625,7 +625,7 @@ msgstr "Draft"
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Title of a card on the page where a repository is managed; leads to the form that renames, describes or deletes the repository
 #: resources/js/layouts/OrganizationLayout.tsx
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -636,7 +636,7 @@ msgid "Edit organisation"
 msgstr "Edit organisation"
 
 #. Title of the page where a repository is renamed and described
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "Edit repository"
 msgstr "Edit repository"
 
@@ -646,7 +646,7 @@ msgid "Edit team"
 msgstr "Edit team"
 
 #. Link from the page where a publication is confirmed to the page where the form of the repository is built
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Edit the form"
 msgstr "Edit the form"
 
@@ -720,13 +720,13 @@ msgstr "Forgot your password?"
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
 #: resources/js/components/views/ViewToolbar.tsx
-#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Schema.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Form"
 msgstr "Form"
 
 #. Link on the page listing a repository's applications, to the list of what each publication changed of the form applicants fill in
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Form history"
 msgstr "Form history"
 
@@ -755,7 +755,7 @@ msgid "History of the form of {name}"
 msgstr "History of the form of {name}"
 
 #. Column of the applications table holding the identifier of each application
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "ID"
 msgstr "ID"
 
@@ -778,7 +778,7 @@ msgstr "Invitations"
 msgid "It is inside an element for reviewers only, so it is for them too."
 msgstr "It is inside an element for reviewers only, so it is for them too."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
 msgstr "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
 
@@ -787,7 +787,7 @@ msgstr "It needs a team with at least one member to review its applications. <0>
 msgid "It was published for reviewers only, and can no longer be opened to applicants."
 msgstr "It was published for reviewers only, and can no longer be opened to applicants."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Its form has no field to fill in. <0>Build the form</0>"
 msgstr "Its form has no field to fill in. <0>Build the form</0>"
 
@@ -862,11 +862,11 @@ msgid "Make this path canonical?"
 msgstr "Make this path canonical?"
 
 #. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Manage"
 msgstr "Manage"
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "Manage paths"
 msgstr "Manage paths"
 
@@ -982,7 +982,7 @@ msgstr "Next"
 msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
 
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "No application has been submitted to your teams yet."
 msgstr "No application has been submitted to your teams yet."
 
@@ -1050,7 +1050,7 @@ msgid "Now required"
 msgstr "Now required"
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 
@@ -1131,14 +1131,14 @@ msgstr "Password"
 #. Label next to the canonical path of a published repository, on the form that edits the repository
 #. Label of the field for the path of a repository: what the link applicants start from ends with
 #: resources/js/components/PathField.tsx
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "Path"
 msgstr "Path"
 
 #. Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from
 #. Title of the page listing the paths of a repository: what the links applicants start from end with
-#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Paths.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Paths"
 msgstr "Paths"
 
@@ -1180,32 +1180,32 @@ msgid "Properties of {label}"
 msgstr "Properties of {label}"
 
 #. On a draft repository's page: leads to the page where its publication is confirmed
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
 
 #. Browser tab title of the page where publishing a repository, or the changes to its form, is confirmed; {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Publish {name}"
 msgstr "Publish {name}"
 
 #. Button that confirms the changes made to the form of a published repository should be published
 #. On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Publish changes"
 msgstr "Publish changes"
 
 #. Button that confirms a draft repository should be published
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Publish repository"
 msgstr "Publish repository"
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Publish the changes to the form?"
 msgstr "Publish the changes to the form?"
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Publish this repository?"
 msgstr "Publish this repository?"
 
@@ -1331,7 +1331,7 @@ msgstr "Remove this team?"
 #. Marks a column of the applications table for something the form applicants fill in no longer asks for
 #. Marks an element of a form that the changes being published remove from it
 #: resources/js/components/schema/ChangeList.tsx
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Removed"
 msgstr "Removed"
 
@@ -1340,7 +1340,7 @@ msgstr "Removed"
 msgid "Rename"
 msgstr "Rename"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Rename the repository, change its description or delete it."
 msgstr "Rename the repository, change its description or delete it."
 
@@ -1351,21 +1351,21 @@ msgid "Rename view"
 msgstr "Rename view"
 
 #. On a closed repository's page: leads to the page where publishing it again is confirmed
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Reopen"
 msgstr "Reopen"
 
 #. Browser tab title of the page where reopening a closed repository is confirmed; {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen {name}"
 msgstr "Reopen {name}"
 
 #. Button that confirms a closed repository should be published again
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen repository"
 msgstr "Reopen repository"
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen this repository?"
 msgstr "Reopen this repository?"
 
@@ -1481,12 +1481,12 @@ msgid "Signing in with a passkey didn't work. Try again, or use your password."
 msgstr "Signing in with a passkey didn't work. Try again, or use your password."
 
 #. Next to the state of a closed repository; {closedOn} is the day it was last closed
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "since {closedOn}"
 msgstr "since {closedOn}"
 
 #. Next to the state of a published repository; {publishedOn} is the day it was last published or reopened
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
 
@@ -1512,7 +1512,7 @@ msgstr "Started on {startedOn}"
 #. Column of the applications table holding how far each application is in its review, such as submitted or approved
 #. Label next to the state of an application, such as Draft or Submitted
 #: resources/js/pages/Applications/Show.tsx
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "State"
 msgstr "State"
 
@@ -1541,17 +1541,17 @@ msgid "Submitted"
 msgstr "Submitted"
 
 #. Heading above the table of the applications, as for a job or a grant, that were submitted to a repository
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Submitted applications"
 msgstr "Submitted applications"
 
 #. Column of the applications table holding the date and time each application was submitted
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Submitted at"
 msgstr "Submitted at"
 
 #. Column of the applications table holding the email address of the user who submitted each application
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 msgid "Submitted by"
 msgstr "Submitted by"
 
@@ -1565,7 +1565,7 @@ msgstr "Submitted on"
 #. Label of the field that picks the team an application is submitted to
 #. Label of the field that picks the team to assign to a repository
 #: resources/js/pages/Applications/Show.tsx
-#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Team"
 msgstr "Team"
@@ -1578,8 +1578,8 @@ msgstr "Team"
 #. Title of the page listing the teams the user belongs to
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
-#: resources/js/pages/Organizations/Repositories/Show.tsx
 #: resources/js/pages/Organizations/Teams.tsx
+#: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 #: resources/js/pages/Teams/Index.tsx
 msgid "Teams"
@@ -1628,7 +1628,7 @@ msgid "The address has been removed."
 msgstr "The address has been removed."
 
 #. {name} is the repository's name
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
 msgstr "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
 
@@ -1674,15 +1674,15 @@ msgstr "The end of the link applicants start from, as in /start/research-grant"
 msgid "The form has not been published yet."
 msgstr "The form has not been published yet."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "The form hasn't changed since it was last published: there is nothing to publish."
 msgstr "The form hasn't changed since it was last published: there is nothing to publish."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "The form hasn't changed since it was last published."
 msgstr "The form hasn't changed since it was last published."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "The form is empty."
 msgstr "The form is empty."
 
@@ -1739,7 +1739,7 @@ msgstr "The path has been added to the repository."
 msgid "The path has been released."
 msgstr "The path has been released."
 
-#: resources/js/pages/Organizations/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
 msgid "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
 msgstr "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
 
@@ -1844,19 +1844,19 @@ msgstr "This path is already taken."
 msgid "This path is available. Applicants will start from /start/{value}"
 msgstr "This path is available. Applicants will start from /start/{value}"
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "This repository can't be published yet:"
 msgstr "This repository can't be published yet:"
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "This repository can't be published yet: it needs a team with at least one member to review its applications."
 msgstr "This repository can't be published yet: it needs a team with at least one member to review its applications."
 
-#: resources/js/pages/Organizations/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "This repository can't be published yet: its form is empty."
 msgstr "This repository can't be published yet: its form is empty."
 
-#: resources/js/pages/Organizations/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Publication.tsx
 msgid "This repository can't be reopened yet:"
 msgstr "This repository can't be reopened yet:"
 

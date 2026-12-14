@@ -29,7 +29,7 @@ export function ViewTabs({ repositoryId, views, current }: Props) {
       {views.map((view) => (
         <Link
           key={view.id}
-          href={`/repositories/${repositoryId}?view=${view.id}`}
+          href={`/repositories/${repositoryId}/applications?view=${view.id}`}
           variant="tab"
           aria-current={view.id === current.id ? 'page' : undefined}
           className="max-w-56 truncate"

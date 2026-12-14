@@ -4,8 +4,8 @@ use laravel::validation::InvalidInput;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::http::handlers::organizations::repositories;
-use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User};
+use crate::http::handlers::repositories;
+use crate::models::{PublicationChanged, Repository, RepositoryState, User};
 use crate::policies::RepositoryPolicy;
 
 /// The publication as the page that confirms it showed it.
@@ -18,21 +18,16 @@ pub struct Seen {
 
 /// Where a publication is confirmed, in view of what it changes of the form applicants fill in
 /// and of what stands in its way. Open to whoever manages the repository, so they see the latter.
-pub async fn create(
-    user: Authenticated<User>,
-    organization: Organization,
-    repository: Repository,
-) -> laravel::Result<Page> {
+pub async fn create(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
     let publication = repository.publication().await?;
     let can = json!({ "publish": publication.refusal().is_none() });
 
     Ok(inertia::render(
-        "Organizations/Repositories/Publication",
+        "Repositories/Publication",
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
-            organization => json!({ "id": organization.id, "name": organization.name }),
             changes => publication.changes,
             issues => publication.issues,
             has_reviewers => publication.has_reviewers,
@@ -63,7 +58,7 @@ pub async fn store(
         .map_err(for_the_confirmation)?;
     notice.flash()?;
 
-    Ok(redirect!(repositories::show, repository.organization_id, &repository))
+    Ok(redirect!(repositories::show, &repository))
 }
 
 /// A publication that is no longer the one that was confirmed goes back to the page that

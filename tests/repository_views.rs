@@ -23,7 +23,7 @@ async fn another_reviewer(repository: &Repository) -> laravel::Result<User> {
 }
 
 fn review(repository: &Repository) -> String {
-    format!("/repositories/{}", repository.id)
+    format!("/repositories/{}/applications", repository.id)
 }
 
 fn views(repository: &Repository) -> String {
@@ -34,11 +34,11 @@ fn view(view: &RepositoryView) -> String {
     format!("/repositories/{}/views/{}", view.repository_id, view.id)
 }
 
-/// The page of the repository on the view.
+/// The repository's applications, in the view.
 fn shown(view: &RepositoryView) -> laravel::Result<String> {
     Ok(format!(
         "{}?view={}",
-        route!(repositories::show, view.repository_id)?,
+        route!(repositories::applications::index, view.repository_id)?,
         view.id
     ))
 }
@@ -88,7 +88,7 @@ async fn reviewers_add_views_of_a_repository(app: Application) -> laravel::Resul
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Repositories/Show")
+        .component("Repositories/Applications")
         // The view they start from comes first, even when they never saw it.
         .has_count("views", 2)
         .equals("views.0.name", "Submitted")

@@ -16,10 +16,7 @@ async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
 
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 fn publication(repository: &Repository) -> String {
@@ -186,7 +183,10 @@ async fn only_organization_members_change_the_state(app: Application) -> laravel
         .await
         .assert_not_found();
 
-    app.get(manage(&draft)).acting_as(&member).await.assert_not_found();
+    app.get(format!("{}/publication/create", manage(&draft)))
+        .acting_as(&member)
+        .await
+        .assert_not_found();
 
     assert_eq!(fresh(&draft).await?.state, RepositoryState::Draft);
     assert_eq!(fresh(&published).await?.state, RepositoryState::Published);

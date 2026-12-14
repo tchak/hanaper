@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{Organization, Repository, RepositoryRevision, Schema, User};
+use crate::models::{Repository, RepositoryRevision, Schema, User};
 use crate::policies::RepositoryPolicy;
 
 /// Where the organization's members edit the form the repository asks for: the schema of its
@@ -10,7 +10,6 @@ use crate::policies::RepositoryPolicy;
 pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel::Result<Page> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
-    let organization = Organization::find_or_fail(repository.organization_id).await?;
     let draft = repository.draft_revision().first_or_fail().await?;
     let published = repository
         .published_revision()
@@ -22,7 +21,6 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
         "Repositories/Schema",
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
-            organization => json!({ "id": organization.id, "name": organization.name }),
             nodes => draft.schema.nodes(),
             // The nodes that were published for the reviewers only, which can't be opened to everyone.
             kept_to_reviewers => published.nodes_for_reviewers(),

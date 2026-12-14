@@ -53,7 +53,7 @@ export default function Revisions({ repository, revisions, can }: Props) {
             </Trans>
           </Link>
         ) : (
-          <Link href={`/repositories/${id}`} className="self-start text-sm">
+          <Link href={`/repositories/${id}/applications`} className="self-start text-sm">
             {name}
           </Link>
         )}

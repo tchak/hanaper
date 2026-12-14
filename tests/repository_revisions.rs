@@ -17,10 +17,7 @@ async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
 
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
@@ -466,7 +463,7 @@ async fn reviewers_see_the_history_of_a_form_too(app: Application) -> laravel::R
     published.teams().attach(&team).await?;
 
     // Where they review its applications, which leads there once there is a history.
-    let review = |repository: &Repository| format!("/repositories/{}", repository.id);
+    let review = |repository: &Repository| format!("/repositories/{}/applications", repository.id);
 
     app.get(review(&draft))
         .acting_as(&reviewer)

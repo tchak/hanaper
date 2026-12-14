@@ -166,7 +166,7 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
     let team = create!(Team::factory().with_member(&member) { organization: &organization }).await?;
     repository.teams().attach(&team).await?;
 
-    let path = format!("/repositories/{}", repository.id);
+    let path = format!("/repositories/{}/applications", repository.id);
 
     app.get(&path).acting_as(&member).await.assert_ok();
 

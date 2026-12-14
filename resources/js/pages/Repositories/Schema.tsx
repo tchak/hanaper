@@ -16,10 +16,6 @@ interface Props {
     name: string;
     state: RepositoryState;
   };
-  organization: {
-    id: string;
-    name: string;
-  };
   /** The schema of the repository's draft revision. */
   nodes: SchemaNode[];
   /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
@@ -31,7 +27,7 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Schema({ repository, organization, nodes, kept_to_reviewers, has_history, limits }: Props) {
+export default function Schema({ repository, nodes, kept_to_reviewers, has_history, limits }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
@@ -77,7 +73,7 @@ export default function Schema({ repository, organization, nodes, kept_to_review
       })}
     >
       <div className="flex flex-col gap-2">
-        <Link href={`/organizations/${organization.id}/repositories/${id}`} className="self-start text-sm">
+        <Link href={`/repositories/${id}`} className="self-start text-sm">
           {name}
         </Link>
         <div className="flex max-w-3xl flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

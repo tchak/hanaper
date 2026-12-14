@@ -1,27 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
 
-import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
-import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { CardLink } from '../../components/CardLink';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
-import type { AggregateFillable } from '../../components/schema/types';
-import { Section } from '../../components/Section';
-import { Cell, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
-import type { View } from '../../components/views/types';
-import { ViewTabs } from '../../components/views/ViewTabs';
-import { type ColumnChoice, ViewToolbar } from '../../components/views/ViewToolbar';
 import { AppLayout } from '../../layouts/AppLayout';
-
-interface Application {
-  id: string;
-  state: ApplicationState;
-  submitted_at: string;
-  /** The email address of the owner who submitted the application. */
-  submitted_by: string;
-  /** The name of the team the application was submitted to. */
-  team: string;
-}
 
 interface Props {
   repository: {
@@ -29,204 +13,163 @@ interface Props {
     name: string;
     description: string | null;
     state: RepositoryState;
+    /** When the repository was last published or reopened. */
+    published_at: string | null;
+    /** When the repository was last closed. */
+    closed_at: string | null;
   };
   organization: {
     id: string;
     name: string;
   };
-  /** The applications submitted to the user's teams, the latest first. Drafts are left out. */
-  applications: Application[];
-  /**
-   * What the form asks to be filled in, which the table has a column for. The applications answer the form as it
-   * was when they were started, so what it no longer asks for keeps its column.
-   */
-  columns: AggregateFillable[];
-  /** The views the user keeps of the table, in the order they added them: there is always one. */
-  views: View[];
-  /**
-   * The view being shown, and the columns it shows: `id`, `state`, `submitted_at`, `submitted_by` and `team` for
-   * what every application has, and `node:` followed by its id for what the form asks.
-   */
-  view: View & { columns: string[] };
-  /** Whether the form was ever published, and so has a history to show. */
-  has_history: boolean;
-  /** Members of the repository's teams review its applications; members of its organization manage it. */
+  /** Whether one of the repository's teams has a member, which it takes to publish a draft. */
+  has_reviewers: boolean;
+  /** Whether publishing would change the form applicants fill in: a draft has an empty one until it is published. */
+  has_changes: boolean;
   can: {
-    update: boolean;
+    close: boolean;
   };
-}
-
-/** A column of the table: how wide it is, and what it holds of an application. */
-interface TableColumn extends ColumnChoice {
-  isRowHeader?: boolean;
-  width?: number;
-  minWidth?: number;
-  cell: (application: Application) => ReactNode;
 }
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Show({
-  repository,
-  organization,
-  applications,
-  columns,
-  views,
-  view,
-  has_history,
-  can,
-}: Props) {
+export default function Show({ repository, organization, has_reviewers, has_changes, can }: Props) {
   const { t, i18n } = useLingui();
-  const { id, name } = repository;
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
-
-  const fixedColumns: TableColumn[] = [
-    {
-      id: 'id',
-      name: t({
-        comment: 'Column of the applications table holding the identifier of each application',
-        message: 'ID',
-      }),
-      // It names the rows, to assistive technology too.
-      isAlwaysShown: true,
-      isRowHeader: true,
-      minWidth: 300,
-      cell: (application) => <span className="font-mono text-xs">{application.id}</span>,
-    },
-    {
-      id: 'state',
-      name: t({
-        comment:
-          'Column of the applications table holding how far each application is in its review, such as submitted or approved',
-        message: 'State',
-      }),
-      width: 140,
-      cell: (application) => <ApplicationStateBadge state={application.state} />,
-    },
-    {
-      id: 'submitted_at',
-      name: t({
-        comment: 'Column of the applications table holding the date and time each application was submitted',
-        message: 'Submitted at',
-      }),
-      minWidth: 220,
-      cell: (application) => dates.format(new Date(application.submitted_at)),
-    },
-    {
-      id: 'submitted_by',
-      name: t({
-        comment:
-          'Column of the applications table holding the email address of the user who submitted each application',
-        message: 'Submitted by',
-      }),
-      minWidth: 220,
-      cell: (application) => application.submitted_by,
-    },
-    {
-      id: 'team',
-      name: t({
-        comment: 'Column of the applications table holding the name of the team each application was submitted to',
-        message: 'Team',
-      }),
-      minWidth: 140,
-      cell: (application) => application.team,
-    },
-  ];
-
-  const formColumns: TableColumn[] = columns.map((column) => ({
-    id: `node:${column.id}`,
-    name: column.label,
-    label: <FillableHeading column={column} />,
-    minWidth: column.removed ? 280 : 200,
-    // The applications don't hold what they were filled in with yet.
-    cell: () => null,
-  }));
-
-  const shownColumns = [...fixedColumns, ...formColumns].filter((column) => view.columns.includes(column.id));
+  const { id, name, state } = repository;
+  const path = `/repositories/${id}`;
+  const organizationName = organization.name;
+  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
+  const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
+  const needsReviewers = state === 'draft' && !has_reviewers;
+  const needsForm = state === 'draft' && !has_changes;
 
   return (
     <AppLayout title={name}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <span className={muted}>{organization.name}</span>
-          <h1 className="flex items-center gap-3 text-2xl font-heading">
-            {name}
-            <RepositoryStateBadge state={repository.state} />
-          </h1>
+          <Link href={`/organizations/${organization.id}`} className="self-start text-sm">
+            {organizationName}
+          </Link>
+          <h1 className="text-2xl font-heading">{name}</h1>
+          <p className={`${muted} flex items-center gap-2`}>
+            <RepositoryStateBadge state={state} />
+            {state === 'published' && publishedOn && (
+              <Trans comment="Next to the state of a published repository; {publishedOn} is the day it was last published or reopened">
+                since {publishedOn}
+              </Trans>
+            )}
+            {state === 'closed' && closedOn && (
+              <Trans comment="Next to the state of a closed repository; {closedOn} is the day it was last closed">
+                since {closedOn}
+              </Trans>
+            )}
+          </p>
           {repository.description && (
             <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {has_history && (
-            <Link href={`/repositories/${id}/revisions`} variant="secondary">
-              <Trans comment="Link on the page listing a repository's applications, to the list of what each publication changed of the form applicants fill in">
-                Form history
+        <div className="flex items-center gap-3">
+          {/* Where the publication is confirmed, in view of what it changes and of what stands in its way. */}
+          <Link href={`${path}/publication/create`} variant="primary" isDisabled={state !== 'closed' && !has_changes}>
+            {state === 'draft' && (
+              <Trans comment="On a draft repository's page: leads to the page where its publication is confirmed">
+                Publish
               </Trans>
-            </Link>
-          )}
-          {can.update && (
-            <Link href={`/organizations/${organization.id}/repositories/${id}`} variant="secondary">
-              <Trans comment="Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb">
-                Manage
+            )}
+            {state === 'published' && (
+              <Trans comment="On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes">
+                Publish changes
               </Trans>
-            </Link>
+            )}
+            {state === 'closed' && (
+              <Trans comment="On a closed repository's page: leads to the page where publishing it again is confirmed">
+                Reopen
+              </Trans>
+            )}
+          </Link>
+          {can.close && (
+            <ConfirmDialog
+              trigger={
+                <Button variant="secondary">
+                  <Trans comment="Button on a published repository's page that closes it; a verb">Close</Trans>
+                </Button>
+              }
+              title={t`Close this repository?`}
+              confirmLabel={t({
+                comment: 'Button that confirms a published repository should be closed',
+                message: 'Close repository',
+              })}
+              confirmVariant="primary"
+              action={`${path}/closure`}
+              method="post"
+            >
+              <Trans comment="{name} is the repository's name">{name} will be closed. You can reopen it later.</Trans>
+            </ConfirmDialog>
           )}
         </div>
       </div>
 
-      <Section
-        title={
-          <Trans comment="Heading above the table of the applications, as for a job or a grant, that were submitted to a repository">
-            Submitted applications
-          </Trans>
-        }
-      >
-        <ViewTabs repositoryId={id} views={views} current={view} />
-        {/* What a view's dialogs were left on isn't the next view's. */}
-        <ViewToolbar
-          key={view.id}
-          repositoryId={id}
-          view={view}
-          fixedColumns={fixedColumns}
-          formColumns={formColumns}
-          canDelete={views.length > 1}
-        />
-        <Table aria-label={t`Submitted applications`}>
-          <TableHeader columns={shownColumns}>
-            {(column) => (
-              <Column isRowHeader={column.isRowHeader} width={column.width} minWidth={column.minWidth}>
-                {column.label ?? column.name}
-              </Column>
-            )}
-          </TableHeader>
-          <TableBody
-            items={applications}
-            dependencies={[shownColumns]}
-            renderEmptyState={() => t`No application has been submitted to your teams yet.`}
-          >
-            {(application) => <Row columns={shownColumns}>{(column) => <Cell>{column.cell(application)}</Cell>}</Row>}
-          </TableBody>
-        </Table>
-      </Section>
-    </AppLayout>
-  );
-}
-
-/** What heads the column of something the form asks or asked for: its label, which the sections it is in go with. */
-function FillableHeading({ column }: { column: AggregateFillable }) {
-  const place = [...column.path, column.label].join(' › ');
-
-  return (
-    <span className="flex items-center gap-2" title={place}>
-      <span className={`truncate ${column.removed ? 'line-through' : ''}`}>{column.label}</span>
-      {column.removed && (
-        <Badge>
-          <Trans comment="Marks a column of the applications table for something the form applicants fill in no longer asks for">
-            Removed
-          </Trans>
-        </Badge>
+      {(needsForm || needsReviewers) && (
+        <div className="flex flex-col gap-1 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+          {needsForm && (
+            <p>
+              <Trans>This repository can't be published yet: its form is empty.</Trans>
+            </p>
+          )}
+          {needsReviewers && (
+            <p>
+              <Trans>
+                This repository can't be published yet: it needs a team with at least one member to review its
+                applications.
+              </Trans>
+            </p>
+          )}
+        </div>
       )}
-    </span>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <CardLink
+          href={`${path}/edit`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the form that renames, describes or deletes the repository">
+              Edit
+            </Trans>
+          }
+        >
+          <Trans>Rename the repository, change its description or delete it.</Trans>
+        </CardLink>
+        <CardLink
+          href={`/repositories/${id}/schema`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built">
+              Form
+            </Trans>
+          }
+        >
+          <Trans>Build the form applicants fill in.</Trans>
+        </CardLink>
+        <CardLink
+          href={`/repositories/${id}/teams`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the teams assigned to the repository">
+              Teams
+            </Trans>
+          }
+        >
+          <Trans>Choose the teams whose members review the applications.</Trans>
+        </CardLink>
+        <CardLink
+          href={`/repositories/${id}/paths`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from">
+              Paths
+            </Trans>
+          }
+        >
+          <Trans>Choose the links applicants start their applications from.</Trans>
+        </CardLink>
+      </div>
+    </AppLayout>
   );
 }

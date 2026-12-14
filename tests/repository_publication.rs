@@ -17,10 +17,7 @@ async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
 
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
-    format!(
-        "/organizations/{}/repositories/{}",
-        repository.organization_id, repository.id
-    )
+    format!("/repositories/{}", repository.id)
 }
 
 fn publication(repository: &Repository) -> String {
@@ -87,7 +84,7 @@ async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Applicat
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Organizations/Repositories/Publication")
+        .component("Repositories/Publication")
         .equals("repository.state", "draft")
         .has_count("changes", 2)
         .equals("changes.0.change", "added")

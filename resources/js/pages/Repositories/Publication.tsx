@@ -1,24 +1,20 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { Button } from '../../../components/Button';
-import { Form } from '../../../components/Form';
-import { Link } from '../../../components/Link';
-import { EmptyList } from '../../../components/List';
-import type { RepositoryState } from '../../../components/RepositoryStateBadge';
-import { Section } from '../../../components/Section';
-import { ChangeList } from '../../../components/schema/ChangeList';
-import type { NodeChange, SchemaIssue } from '../../../components/schema/types';
-import { AppLayout } from '../../../layouts/AppLayout';
+import { Button } from '../../components/Button';
+import { Form } from '../../components/Form';
+import { Link } from '../../components/Link';
+import { EmptyList } from '../../components/List';
+import type { RepositoryState } from '../../components/RepositoryStateBadge';
+import { Section } from '../../components/Section';
+import { ChangeList } from '../../components/schema/ChangeList';
+import type { NodeChange, SchemaIssue } from '../../components/schema/types';
+import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
   repository: {
     id: string;
     name: string;
     state: RepositoryState;
-  };
-  organization: {
-    id: string;
-    name: string;
   };
   /** What publishing changes of the form applicants fill in: from the published one, or from none, to the draft. */
   changes: NodeChange[];
@@ -36,10 +32,10 @@ interface Props {
 
 const muted = 'text-sm text-fg-muted';
 
-export default function Publication({ repository, organization, changes, issues, has_reviewers, version, can }: Props) {
+export default function Publication({ repository, changes, issues, has_reviewers, version, can }: Props) {
   const { t } = useLingui();
   const { id, name, state } = repository;
-  const manage = `/organizations/${organization.id}/repositories/${id}`;
+  const manage = `/repositories/${id}`;
   const form = `/repositories/${id}/schema`;
 
   return (

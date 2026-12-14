@@ -77,10 +77,10 @@ pub async fn destroy(
 
     Notice::ViewDeleted.flash()?;
 
-    Ok(redirect!(repositories::show, &repository))
+    Ok(redirect!(repositories::applications::index, &repository))
 }
 
-/// The repository's page, on the view.
+/// The repository's applications, in the view.
 fn shown(repository: &Repository, view: &RepositoryView) -> Redirect {
-    redirect!(repositories::show, repository).with_query([("view", view.id.to_string())])
+    redirect!(repositories::applications::index, repository).with_query([("view", view.id.to_string())])
 }
