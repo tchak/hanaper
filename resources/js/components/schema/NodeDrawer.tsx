@@ -257,7 +257,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           onSelectionChange={(key) => {
             if (key !== family.base) retype(key as NodeType);
           }}
-          options={families.map((option) => ({ id: option.base, name: t(option.name) }))}
+          options={families.map((option) => ({ id: option.base, name: t(option.name), icon: option.icon }))}
           description={optionsLost}
         />
       )}
