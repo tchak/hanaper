@@ -25,55 +25,75 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
       <div className="min-h-screen bg-canvas text-fg">
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 lg:px-8">
-            <Menu
-              label={t({
-                comment:
-                  'Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out',
-                message: 'Menu',
-              })}
-            >
-              <MenuItem href="/organizations">
-                {t({
-                  comment: 'Item of the header menu leading to the organisations the user belongs to',
-                  message: 'Organisations',
+            {auth.user && (
+              <Menu
+                label={t({
+                  comment:
+                    'Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out',
+                  message: 'Menu',
                 })}
-              </MenuItem>
-              <MenuItem href="/teams">
-                {t({ comment: 'Item of the header menu leading to the teams the user belongs to', message: 'Teams' })}
-              </MenuItem>
-              <MenuSeparator />
-              <MenuSection title={auth.user?.email ?? ''}>
-                <MenuItem href="/profile">
+              >
+                <MenuItem href="/organizations">
                   {t({
-                    comment:
-                      'Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions',
-                    message: 'Profile',
+                    comment: 'Item of the header menu leading to the organisations the user belongs to',
+                    message: 'Organisations',
                   })}
                 </MenuItem>
-                <MenuItem onAction={() => router.post('/signout')}>
-                  {t({ comment: "Item of the header menu that ends the user's session", message: 'Sign out' })}
+                <MenuItem href="/teams">
+                  {t({ comment: 'Item of the header menu leading to the teams the user belongs to', message: 'Teams' })}
                 </MenuItem>
-              </MenuSection>
-            </Menu>
+                <MenuSeparator />
+                <MenuSection title={auth.user.email}>
+                  <MenuItem href="/profile">
+                    {t({
+                      comment:
+                        'Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions',
+                      message: 'Profile',
+                    })}
+                  </MenuItem>
+                  <MenuItem onAction={() => router.post('/signout')}>
+                    {t({ comment: "Item of the header menu that ends the user's session", message: 'Sign out' })}
+                  </MenuItem>
+                </MenuSection>
+              </Menu>
+            )}
 
             <span className="truncate font-heading">{name}</span>
 
-            {(navigation.repositories || navigation.applications) && (
-              <nav className="flex items-center gap-4 text-sm">
-                {navigation.repositories && (
-                  <Link href="/repositories">
-                    <Trans comment="Link in the page header to the repositories assigned to the user's teams">
-                      Repositories
-                    </Trans>
-                  </Link>
-                )}
-                {navigation.applications && (
-                  <Link href="/applications">
-                    <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
-                      Applications
-                    </Trans>
-                  </Link>
-                )}
+            {auth.user ? (
+              (navigation.repositories || navigation.applications) && (
+                <nav className="flex items-center gap-4 text-sm">
+                  {navigation.repositories && (
+                    <Link href="/repositories">
+                      <Trans comment="Link in the page header to the repositories assigned to the user's teams">
+                        Repositories
+                      </Trans>
+                    </Link>
+                  )}
+                  {navigation.applications && (
+                    <Link href="/applications">
+                      <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
+                        Applications
+                      </Trans>
+                    </Link>
+                  )}
+                </nav>
+              )
+            ) : (
+              <nav className="ml-auto flex items-center gap-4 text-sm">
+                <Link href="/signin">
+                  <Trans
+                    context="button"
+                    comment="Link in the page header, shown to visitors who are not signed in, leading to the sign-in page"
+                  >
+                    Sign in
+                  </Trans>
+                </Link>
+                <Link href="/signup" variant="primary">
+                  <Trans comment="Link in the page header, shown to visitors who are not signed in, leading to the page where they create an account">
+                    Sign up
+                  </Trans>
+                </Link>
               </nav>
             )}
           </div>

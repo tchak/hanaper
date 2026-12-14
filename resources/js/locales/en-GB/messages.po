@@ -105,6 +105,10 @@ msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</
 msgid "{label} will be removed from the form."
 msgstr "{label} will be removed from the form."
 
+#: resources/js/pages/Welcome.tsx
+msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
+msgstr "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Show.tsx
 msgid "{name} will be closed. You can reopen it later."
@@ -342,6 +346,10 @@ msgstr "Applicants neither see it nor fill it in."
 msgid "Applicants start an application to {name} from a link that ends with one of these paths."
 msgstr "Applicants start an application to {name} from a link that ends with one of these paths."
 
+#: resources/js/pages/Welcome.tsx
+msgid "Applicants start from an address you choose. When the form has to change, you see what a new publication changes before you confirm it, and its history is kept."
+msgstr "Applicants start from an address you choose. When the form has to change, you see what a new publication changes before you confirm it, and its history is kept."
+
 #. Heading, in the list of the columns of the applications table, of the columns every application has: its identifier, its state, who submitted it and when
 #: resources/js/components/views/ViewToolbar.tsx
 msgid "Application"
@@ -381,6 +389,11 @@ msgstr "Breadcrumbs"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Build the form applicants fill in."
 msgstr "Build the form applicants fill in."
+
+#. Heading on the home page, above a description of the form editor
+#: resources/js/pages/Welcome.tsx
+msgid "Build your form"
+msgstr "Build your form"
 
 #. Button that closes a confirmation dialog without doing anything
 #. Button that closes the properties of an element of a form without saving them
@@ -587,11 +600,6 @@ msgstr "Delete view"
 msgid "Deleting a repository removes it for every team it is assigned to."
 msgstr "Deleting a repository removes it for every team it is assigned to."
 
-#. Link on the welcome page to the Laravel Cloud hosting service
-#: resources/js/pages/Welcome.tsx
-msgid "Deploy now"
-msgstr "Deploy now"
-
 #. Label of the field for the description of an organisation, a team or a repository
 #. Label of the field for the text that explains an element of a form to applicants
 #: resources/js/components/DetailsForm.tsx
@@ -627,6 +635,10 @@ msgstr "Dismissed"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Draft"
 msgstr "Draft"
+
+#: resources/js/pages/Welcome.tsx
+msgid "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
+msgstr "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
 
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
@@ -699,10 +711,6 @@ msgstr "Expired on {date}"
 msgid "Expires on {date}"
 msgstr "Expires on {date}"
 
-#: resources/js/pages/Welcome.tsx
-msgid "Explore <0>Laravel Rust</0>"
-msgstr "Explore <0>Laravel Rust</0>"
-
 #. Heading in the menu that adds an element to a form, above the elements applicants fill in
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Fields"
@@ -755,6 +763,15 @@ msgstr "Form of {name}"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "General"
 msgstr "General"
+
+#. Link on the home page, shown to signed-in users, leading to the organisations they belong to
+#: resources/js/pages/Welcome.tsx
+msgid "Go to your organisations"
+msgstr "Go to your organisations"
+
+#: resources/js/pages/Welcome.tsx
+msgid "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
+msgstr "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
 
 #. Breadcrumb of the page listing what each publication changed of the form of a repository
 #. Link from the page where a form is built to the list of what each of its publications changed of it
@@ -840,10 +857,6 @@ msgstr "Leave organisation"
 #: resources/js/pages/Organizations/Members.tsx
 msgid "Leave this organisation?"
 msgstr "Leave this organisation?"
-
-#: resources/js/pages/Welcome.tsx
-msgid "Let's get started"
-msgstr "Let's get started"
 
 #. Label of the field that says whether a notice of a form explains or warns
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -1216,6 +1229,11 @@ msgstr "Publish {name}"
 msgid "Publish changes"
 msgstr "Publish changes"
 
+#. Heading on the home page, above a description of how a form is published and changed
+#: resources/js/pages/Welcome.tsx
+msgid "Publish it at a link of your own"
+msgstr "Publish it at a link of your own"
+
 #. Button that confirms a draft repository should be published
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Publish repository"
@@ -1238,10 +1256,6 @@ msgstr "Published"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Published on {publishedOn}"
 msgstr "Published on {publishedOn}"
-
-#: resources/js/pages/Welcome.tsx
-msgid "Read the <0>Documentation</0>"
-msgstr "Read the <0>Documentation</0>"
 
 #. State of an application that was examined and refused
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -1429,6 +1443,11 @@ msgstr "Resend the confirmation link to {email}"
 msgid "Reset password"
 msgstr "Reset password"
 
+#. Heading on the home page, above a description of how teams review applications
+#: resources/js/pages/Welcome.tsx
+msgid "Review as teams"
+msgstr "Review as teams"
+
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
 #: resources/js/components/schema/NodeBadges.tsx
 msgid "Reviewers only"
@@ -1462,6 +1481,8 @@ msgid "Send reset link"
 msgstr "Send reset link"
 
 #. Button that submits the sign-in form
+#. Link in the page header, shown to visitors who are not signed in, leading to the sign-in page
+#: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Sessions/Create.tsx
 msgctxt "button"
 msgid "Sign in"
@@ -1496,7 +1517,11 @@ msgid "Sign out other sessions"
 msgstr "Sign out other sessions"
 
 #. Button that submits the sign-up form and creates the account
+#. Link in the page header, shown to visitors who are not signed in, leading to the page where they create an account
+#. Link on the home page, shown to visitors who are not signed in, leading to the page where they create an account
+#: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Welcome.tsx
 msgid "Sign up"
 msgstr "Sign up"
 
@@ -1583,6 +1608,11 @@ msgstr "Submitted by"
 #: resources/js/pages/Applications/Show.tsx
 msgid "Submitted on"
 msgstr "Submitted on"
+
+#. Heading of the home page, which presents the application to organisations
+#: resources/js/pages/Welcome.tsx
+msgid "Take applications in, and review them as a team"
+msgstr "Take applications in, and review them as a team"
 
 #. Column of the applications table holding the name of the team each application was submitted to
 #. Label next to the name of the team an application was submitted to
@@ -2002,10 +2032,6 @@ msgstr "What it holds"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Whole number"
 msgstr "Whole number"
-
-#: resources/js/pages/Welcome.tsx
-msgid "With so many options available to you,<lineBreak/> we suggest you start with the following:"
-msgstr "With so many options available to you,<lineBreak/> we suggest you start with the following:"
 
 #. Badge next to the signed-in user's own entry in a list of members
 #. Badge next to the signed-in user's own entry in a list of members
