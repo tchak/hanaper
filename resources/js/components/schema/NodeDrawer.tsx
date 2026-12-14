@@ -14,16 +14,16 @@ import { Select } from '../Select';
 import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
-import { nodeTypes } from './nodeTypes';
+import { familyOf, fieldFamilies, nodeTypes } from './nodeTypes';
 import type { AudienceLock, NodeType, SchemaLimits, SchemaNode } from './types';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
- * given. Its lock says whether it has to be for the reviewers only.
+ * given and the type it was published with, if it was. Its lock says whether it has to be for the reviewers only.
  */
 export type DrawerTarget = { lock: AudienceLock | null } & (
   | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
-  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[] }
+  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[]; published: NodeType | null }
 );
 
 interface OptionRow {
@@ -86,9 +86,6 @@ export function NodeDrawer({ repositoryId, limits, target, onClose }: Props) {
 
 const withoutDecimals = { maximumFractionDigits: 0 };
 
-/** The types of fields, which are the only ones a node can be given instead of its own, in the order they are offered. */
-const fieldTypes: NodeType[] = ['text', 'integer', 'float', 'date', 'datetime', 'boolean', 'choice'];
-
 function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: DrawerTarget }) {
   const { t } = useLingui();
   const form = useForm<NodeFormData>(initialData(target));
@@ -96,12 +93,19 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   const { data } = form;
   const type = data.kind;
   const { icon: Icon, name } = nodeTypes[type];
-  // The type the node has in the schema, and those it can be given instead.
+  // The type the node has in the schema, and the one it was published with.
   const saved = target.mode === 'edit' ? target.node.type : null;
-  const retypes = target.mode === 'edit' ? target.retypes : [];
+  const published = target.mode === 'edit' ? target.published : null;
 
-  // What applicants fill in, as opposed to what holds or explains other nodes.
-  const isField = !['section', 'repetition', 'notice'].includes(type);
+  // Only what applicants fill in has a family, as opposed to what holds or explains other nodes.
+  const family = familyOf(type);
+  const isField = family !== undefined;
+  // A field that was never published takes any family.
+  const families =
+    saved && !published ? fieldFamilies.filter((option) => option === family || allows(option.base)) : [];
+  // One that was only becomes text, and comes back from it until that is published: to the type it is back to.
+  const beforeText =
+    published && published !== 'text' && allows('text') ? (saved === 'text' ? published : saved) : null;
   const numberFormat = type === 'float' ? { maximumFractionDigits: limits.decimals } : withoutDecimals;
   const withTime = type === 'datetime';
   // A date in the past can't be bounded past today, or now.
@@ -113,6 +117,11 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
     form.clearErrors(field);
+  }
+
+  /** Whether the node can be given the type: any for a new one, and what the server allows another. */
+  function allows(kind: NodeType): boolean {
+    return target.mode === 'add' || kind === target.node.type || target.retypes.includes(kind);
   }
 
   function retype(kind: NodeType) {
@@ -132,8 +141,10 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
         options: kind === 'choice' && current.options.length === 0 ? [blankOption(0)] : current.options,
       };
       const bounds = boundsOf(kind) === 'number' ? [next.min, next.max] : [next.earliest, next.latest];
+      // A range that is being filled in stays open while the type keeps to numbers, or to dates.
+      const staysOpen = current.bounded && boundsOf(kind) === boundsOf(current.kind);
 
-      return { ...next, bounded: bounds.some((bound) => bound !== null) };
+      return { ...next, bounded: staysOpen || bounds.some((bound) => bound !== null) };
     });
     form.clearErrors('kind', 'min', 'max', 'earliest', 'latest');
   }
@@ -212,6 +223,12 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
     }
   }
 
+  const optionsLost = saved === 'choice' && type !== 'choice' && (
+    <Trans comment="Under the type of a choice field of a form, once another type is picked for it">
+      Its options will be removed.
+    </Trans>
+  );
+
   const general = (
     <>
       <TextField
@@ -232,24 +249,45 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
         onChange={(value) => set('description', value)}
         multiline
       />
-      {saved && retypes.length > 0 && (
+      {family && families.length > 1 && (
         <Select
           name="kind"
           label={t({ comment: 'Label of the field for the type of an element of a form', message: 'Type' })}
-          selectedKey={type}
-          onSelectionChange={(key) => retype(key as NodeType)}
-          options={fieldTypes
-            .filter((option) => option === saved || retypes.includes(option))
-            .map((option) => ({ id: option, name: t(nodeTypes[option].name) }))}
-          description={
-            saved === 'choice' &&
-            type !== 'choice' && (
-              <Trans comment="Under the type of a choice field of a form, once another type is picked for it">
-                Its options will be removed.
-              </Trans>
-            )
-          }
+          selectedKey={family.base}
+          onSelectionChange={(key) => {
+            if (key !== family.base) retype(key as NodeType);
+          }}
+          options={families.map((option) => ({ id: option.base, name: t(option.name) }))}
+          description={optionsLost}
         />
+      )}
+      {beforeText && (
+        <Switch
+          isSelected={type === 'text'}
+          onChange={(isSelected) => retype(isSelected ? 'text' : beforeText)}
+          description={
+            <>
+              <Trans comment="Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field">
+                The answers already given are kept as text. Once this is published, it stays a text field.
+              </Trans>{' '}
+              {optionsLost}
+            </>
+          }
+        >
+          <Trans comment="Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on">
+            Turn it into a text field
+          </Trans>
+        </Switch>
+      )}
+      {family?.variant && (
+        <Switch
+          isSelected={type === family.variant.type}
+          onChange={(isSelected) => retype(isSelected && family.variant ? family.variant.type : family.base)}
+          isDisabled={!allows(type === family.base ? family.variant.type : family.base)}
+          description={published === family.variant.type && type === family.base && t(family.variant.loss)}
+        >
+          {t(family.variant.setting)}
+        </Switch>
       )}
       {type === 'notice' && (
         <Select
@@ -316,7 +354,8 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
             </Trans>
           </Switch>
           {data.bounded && (
-            <div className={withTime ? 'flex flex-col gap-3' : 'grid grid-cols-2 gap-3'}>
+            // A date and a time fits half of the drawer at its full width, not half of a narrow screen.
+            <div className={`grid gap-3 ${withTime ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>
               <DatePicker
                 name="earliest"
                 label={t({

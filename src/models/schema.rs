@@ -380,6 +380,15 @@ impl Schema {
         issues
     }
 
+    /// The type of each node. Those of the published schema say what its nodes can become, and
+    /// what the answers given to them are cast from.
+    pub fn node_types(&self) -> HashMap<&NodeId, NodeType> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .map(|placed| (&placed.node.id, placed.node.attributes.kind.node_type()))
+            .collect()
+    }
+
     /// The other types each node can be given, for those that can be given any: see `retype`.
     pub fn retypes(&self, published: Option<&Schema>) -> HashMap<&NodeId, Vec<NodeType>> {
         Placed::all(&self.nodes)

@@ -319,7 +319,8 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .await
         .assert_inertia()
         .has_count(&format!("retypes.{age}"), 6)
-        .equals(&format!("retypes.{age}.0"), "text");
+        .equals(&format!("retypes.{age}.0"), "text")
+        .missing(&format!("published_types.{age}"));
 
     fixture.repository.publish().await?;
 
@@ -329,7 +330,8 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .assert_inertia()
         .has_count(&format!("retypes.{age}"), 2)
         .equals(&format!("retypes.{age}.0"), "text")
-        .equals(&format!("retypes.{age}.1"), "float");
+        .equals(&format!("retypes.{age}.1"), "float")
+        .equals(&format!("published_types.{age}"), "integer");
 
     app.put(node_seen(&fixture.repository, &age, 1))
         .acting_as(&fixture.manager)
@@ -350,6 +352,13 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
             max: None,
         }
     );
+
+    // It is still told as it was published, whatever it is by now.
+    app.get(page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("published_types.{age}"), "integer");
 
     Ok(())
 }

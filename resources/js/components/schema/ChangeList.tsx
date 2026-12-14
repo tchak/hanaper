@@ -4,7 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Badge } from '../Badge';
 import { List, ListItem } from '../List';
 import { NodeBadges } from './NodeBadges';
-import { nodeTypes } from './nodeTypes';
+import { familyOf, nodeTypes } from './nodeTypes';
 import type { Bound, NodeChange, PropertyChange } from './types';
 
 /** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
@@ -146,6 +146,13 @@ function ChangedProperty({ change }: { change: PropertyChange }) {
         <Trans comment="A change to an element of a form: applicants see it too from now on">Now for everyone</Trans>
       );
     case 'type': {
+      const variant = familyOf(change.before.type)?.variant;
+
+      // Within a family, the type follows a setting, which is what was changed.
+      if (variant && familyOf(change.after.type)?.variant === variant) {
+        return t(change.after.type === variant.type ? variant.turnedOn : variant.turnedOff);
+      }
+
       const before = t(nodeTypes[change.before.type].name);
       const after = t(nodeTypes[change.after.type].name);
 

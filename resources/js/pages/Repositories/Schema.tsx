@@ -27,6 +27,8 @@ interface Props {
   kept_to_reviewers: string[];
   /** The other types each node can be given, by id, for those that can be given any. */
   retypes: Record<string, NodeType[]>;
+  /** The type each node was published with, by id, for those that were. */
+  published_types: Record<string, NodeType>;
   /** Whether the form was ever published, and so has a history to show. */
   has_history: boolean;
   limits: SchemaLimits;
@@ -40,6 +42,7 @@ export default function Schema({
   nodes,
   kept_to_reviewers,
   retypes,
+  published_types,
   has_history,
   limits,
 }: Props) {
@@ -73,6 +76,7 @@ export default function Schema({
         mode: 'edit',
         node,
         retypes: retypes[node.id] ?? [],
+        published: published_types[node.id] ?? null,
         lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
       });
     },

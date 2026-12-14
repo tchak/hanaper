@@ -321,6 +321,11 @@ msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
 msgid "Added on {addedOn} · Never used"
 msgstr "Added on {addedOn} · Never used"
 
+#. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Allow decimals"
+msgstr "Allow decimals"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
@@ -370,6 +375,11 @@ msgstr "Applications"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Approved"
 msgstr "Approved"
+
+#. Switch in the properties of a date field of a form: applicants give a time of day along with the date
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Ask for a time too"
+msgstr "Ask for a time too"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "At least 8 characters."
@@ -1066,6 +1076,16 @@ msgstr "No changes to the form."
 msgid "No longer a warning"
 msgstr "No longer a warning"
 
+#. A change to a number field of a form: it only takes whole numbers from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer allows decimals"
+msgstr "No longer allows decimals"
+
+#. A change to a date field of a form: it only asks for a date from now on, without a time of day
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer asks for a time"
+msgstr "No longer asks for a time"
+
 #. A change to a date field of a form: it takes dates in the future too from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer has to be in the past"
@@ -1099,6 +1119,16 @@ msgstr "Notice"
 msgid "Now a warning"
 msgstr "Now a warning"
 
+#. A change to a number field of a form: it takes numbers with decimals from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now allows decimals"
+msgstr "Now allows decimals"
+
+#. A change to a date field of a form: it asks for a time of day along with the date from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now asks for a time too"
+msgstr "Now asks for a time too"
+
 #. A change to an element of a form: applicants see it too from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now for everyone"
@@ -1118,6 +1148,11 @@ msgstr "Now has to be in the past"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now required"
 msgstr "Now required"
+
+#. Type of form element: a field that takes a number, with or without decimals
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Number"
+msgstr "Number"
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
@@ -1729,6 +1764,21 @@ msgstr "The address has been added. We've sent it a link for you to confirm it."
 msgid "The address has been removed."
 msgstr "The address has been removed."
 
+#. Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "The answers already given are kept as text. Once this is published, it stays a text field."
+msgstr "The answers already given are kept as text. Once this is published, it stays a text field."
+
+#. Under the switch that lets a number field of a form take decimals, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will lose their decimals."
+msgstr "The answers already given will lose their decimals."
+
+#. Under the switch that makes a date field of a form ask for a time of day, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will lose their time."
+msgstr "The answers already given will lose their time."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
@@ -1983,6 +2033,11 @@ msgstr "This team has no members yet."
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
+
+#. Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Turn it into a text field"
+msgstr "Turn it into a text field"
 
 #. Label of the field for the type of an element of a form
 #: resources/js/components/schema/NodeDrawer.tsx

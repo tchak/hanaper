@@ -15,7 +15,7 @@ interface Props {
 export function Drawer({ isOpen, onOpenChange, title, children }: Props) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} className="fixed inset-0 z-10 bg-black/40">
-      <Modal className="fixed inset-y-0 right-0 w-full max-w-md border-l border-line bg-surface text-fg shadow-xl">
+      <Modal className="fixed inset-y-0 right-0 w-full max-w-lg border-l border-line bg-surface text-fg shadow-xl">
         <Dialog className="flex h-full flex-col gap-4 overflow-y-auto p-6 outline-none">
           <Heading slot="title" className="text-lg font-heading">
             {title}

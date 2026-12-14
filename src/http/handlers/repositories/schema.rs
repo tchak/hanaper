@@ -28,6 +28,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             kept_to_reviewers => published.nodes_for_reviewers(),
             // The other types each node can be given, for those that can be given any.
             retypes => draft.schema.retypes(Some(&published)),
+            // The type each node was published with, which the answers it was given have.
+            published_types => published.node_types(),
             has_history => repository.has_history(),
             limits => json!({
                 "nodes": Schema::MAX_NODES,
