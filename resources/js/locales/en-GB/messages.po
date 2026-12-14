@@ -326,6 +326,11 @@ msgstr "Added on {addedOn} · Never used"
 msgid "Allow decimals"
 msgstr "Allow decimals"
 
+#. Switch in the properties of a choice field of a form: applicants can pick several of its options, not only one
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Allow several options"
+msgstr "Allow several options"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
@@ -1024,6 +1029,11 @@ msgstr "Move option {position} up"
 msgid "Moved"
 msgstr "Moved"
 
+#. Type of form element: a field that takes several of a list of options
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Multiple choice"
+msgstr "Multiple choice"
+
 #. Label of the field for the name of an organisation, a team or a repository
 #. Label of the field for what a reviewer calls one of their views of a repository's applications table
 #: resources/js/components/DetailsForm.tsx
@@ -1096,6 +1106,11 @@ msgstr "No longer has to be in the past"
 msgid "No longer required"
 msgstr "No longer required"
 
+#. A change to a choice field of a form: applicants can only pick one of its options from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer takes several options"
+msgstr "No longer takes several options"
+
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
@@ -1148,6 +1163,11 @@ msgstr "Now has to be in the past"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now required"
 msgstr "Now required"
+
+#. A change to a choice field of a form: applicants can pick several of its options from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now takes several options"
+msgstr "Now takes several options"
 
 #. Type of form element: a field that takes a number, with or without decimals
 #: resources/js/components/schema/nodeTypes.ts
@@ -1768,6 +1788,11 @@ msgstr "The address has been removed."
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "The answers already given are kept as text. Once this is published, it stays a text field."
 msgstr "The answers already given are kept as text. Once this is published, it stays a text field."
+
+#. Under the switch that lets a choice field of a form take several options, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will keep one option only."
+msgstr "The answers already given will keep one option only."
 
 #. Under the switch that lets a number field of a form take decimals, once it is turned off for a field that was published with it on
 #: resources/js/components/schema/nodeTypes.ts

@@ -8,7 +8,8 @@ export type NodeType =
   | 'date'
   | 'datetime'
   | 'boolean'
-  | 'choice';
+  | 'choice'
+  | 'choice_list';
 
 export interface ChoiceOption {
   id: string;
@@ -86,6 +87,11 @@ export function fits(type: NodeType, place: Place, limits: SchemaLimits): boolea
   }
 
   return true;
+}
+
+/** Whether a node of the type has options to pick from: one of them, or several. */
+export function hasOptions(type: NodeType): boolean {
+  return type === 'choice' || type === 'choice_list';
 }
 
 export function holdsNodes(node: SchemaNode): boolean {

@@ -1,5 +1,5 @@
 use app::http::handlers::repositories::schema;
-use app::models::schema::{Audience, ChoiceOptions, Node, NodeId, NodeKind};
+use app::models::schema::{Audience, Node, NodeId, NodeKind};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -318,7 +318,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .has_count(&format!("retypes.{age}"), 6)
+        .has_count(&format!("retypes.{age}"), 7)
         .equals(&format!("retypes.{age}.0"), "text")
         .missing(&format!("published_types.{age}"));
 
@@ -359,6 +359,55 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .await
         .assert_inertia()
         .equals(&format!("published_types.{age}"), "integer");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let languages = add(
+        &app,
+        &fixture,
+        json!({ "kind": "choice", "label": "Languages", "options": [{ "label": "French" }, { "label": "Welsh" }] }),
+    )
+    .await?;
+    let [french, welsh] = options_of(&schema_of(&fixture.repository).await?[0]);
+    let several = json!({
+        "kind": "choice_list",
+        "label": "Languages",
+        "options": [{ "id": french.0, "label": "French" }, { "id": welsh.0, "label": "Welsh" }],
+    });
+
+    fixture.repository.publish().await?;
+
+    app.put(node_seen(&fixture.repository, &languages, 0))
+        .acting_as(&fixture.manager)
+        .json(several)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert!(matches!(schema[0].attributes.kind, NodeKind::ChoiceList { .. }));
+    assert_eq!(options_of(&schema[0]), [french, welsh]);
+
+    // It can go back to taking one, or become text, and nothing else.
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count(&format!("retypes.{languages}"), 2)
+        .equals(&format!("retypes.{languages}.0"), "text")
+        .equals(&format!("retypes.{languages}.1"), "choice")
+        .equals(&format!("published_types.{languages}"), "choice");
+
+    // A choice of several options needs its options as any choice does.
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice_list", "label": "Skills" }))
+        .await
+        .assert_invalid(&["options"]);
 
     Ok(())
 }
@@ -580,11 +629,7 @@ async fn a_node_the_schema_has_no_place_for_goes_back_to_its_form(app: Applicati
 
 /// The inline options of a choice, as `(id, label, value)`.
 fn options_of<const N: usize>(node: &Node) -> [(String, String, Option<String>); N] {
-    let NodeKind::Choice {
-        options: ChoiceOptions::Inline { items },
-        ..
-    } = &node.attributes.kind
-    else {
+    let Some(items) = node.attributes.kind.inline_options() else {
         panic!("expected a choice with inline options");
     };
 

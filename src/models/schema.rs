@@ -110,7 +110,13 @@ pub enum NodeKind {
     Boolean {
         required: bool,
     },
+    /// One of its options.
     Choice {
+        required: bool,
+        options: ChoiceOptions,
+    },
+    /// As many of its options as apply.
+    ChoiceList {
         required: bool,
         options: ChoiceOptions,
     },
@@ -131,6 +137,7 @@ pub enum NodeType {
     DateTime,
     Boolean,
     Choice,
+    ChoiceList,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -588,13 +595,9 @@ impl Default for Schema {
 
 impl Node {
     fn option_ids(&self) -> Vec<OptionId> {
-        match &self.attributes.kind {
-            NodeKind::Choice {
-                options: ChoiceOptions::Inline { items },
-                ..
-            } => items.iter().map(|item| item.id.clone()).collect(),
-            _ => Vec::new(),
-        }
+        let options = self.attributes.kind.inline_options().unwrap_or_default();
+
+        options.iter().map(|option| option.id.clone()).collect()
     }
 }
 
@@ -632,24 +635,46 @@ impl NodeKind {
 
     /// Takes the space from around the texts of the options, and the seconds from a moment.
     fn trim(&mut self) {
+        if let NodeKind::DateTime { min, max, .. } = self {
+            for bound in [min, max].into_iter().flatten() {
+                *bound = bound.date().at(bound.hour(), bound.minute(), 0, 0);
+            }
+        }
+
+        for option in self.inline_options_mut().into_iter().flatten() {
+            trim(&mut option.label);
+            if let Some(value) = &mut option.value {
+                trim(value);
+            }
+        }
+    }
+
+    /// The options a choice lists itself, whether it takes one of them or several.
+    pub fn inline_options(&self) -> Option<&[ChoiceOption]> {
         match self {
             NodeKind::Choice {
                 options: ChoiceOptions::Inline { items },
                 ..
-            } => {
-                for item in items {
-                    trim(&mut item.label);
-                    if let Some(value) = &mut item.value {
-                        trim(value);
-                    }
-                }
             }
-            NodeKind::DateTime { min, max, .. } => {
-                for bound in [min, max].into_iter().flatten() {
-                    *bound = bound.date().at(bound.hour(), bound.minute(), 0, 0);
-                }
+            | NodeKind::ChoiceList {
+                options: ChoiceOptions::Inline { items },
+                ..
+            } => Some(items),
+            _ => None,
+        }
+    }
+
+    fn inline_options_mut(&mut self) -> Option<&mut Vec<ChoiceOption>> {
+        match self {
+            NodeKind::Choice {
+                options: ChoiceOptions::Inline { items },
+                ..
             }
-            _ => {}
+            | NodeKind::ChoiceList {
+                options: ChoiceOptions::Inline { items },
+                ..
+            } => Some(items),
+            _ => None,
         }
     }
 
@@ -690,10 +715,15 @@ impl NodeKind {
             NodeKind::DateTime { .. } => NodeType::DateTime,
             NodeKind::Boolean { .. } => NodeType::Boolean,
             NodeKind::Choice { .. } => NodeType::Choice,
+            NodeKind::ChoiceList { .. } => NodeType::ChoiceList,
         }
     }
 
     fn check(&self) -> Result<(), SchemaError> {
+        if let Some(options) = self.inline_options() {
+            return check_options(options);
+        }
+
         match self {
             NodeKind::Text {
                 max_length: Some(0), ..
@@ -714,31 +744,13 @@ impl NodeKind {
             }
             NodeKind::Date { min, max, .. } => check_bounds(min, max, |_| true),
             NodeKind::DateTime { min, max, .. } => check_bounds(min, max, |_| true),
-            NodeKind::Choice {
-                options: ChoiceOptions::Inline { items },
-                ..
-            } => {
-                if items.is_empty() {
-                    return Err(SchemaError::NoOptions);
-                }
-
-                if items.len() > Schema::MAX_INLINE_OPTIONS {
-                    return Err(SchemaError::TooManyOptions);
-                }
-
-                let labels = items.iter().map(|item| item.label.as_str());
-                let values = items.iter().filter_map(|item| item.value.as_deref());
-
-                check_distinct(labels, SchemaError::BlankOptionLabel, SchemaError::DuplicateOptionLabel)?;
-                check_distinct(values, SchemaError::BlankOptionValue, SchemaError::DuplicateOptionValue)
-            }
             _ => Ok(()),
         }
     }
 }
 
 impl NodeType {
-    const ALL: [NodeType; 10] = [
+    const ALL: [NodeType; 11] = [
         NodeType::Section,
         NodeType::Repetition,
         NodeType::Notice,
@@ -749,6 +761,7 @@ impl NodeType {
         NodeType::DateTime,
         NodeType::Boolean,
         NodeType::Choice,
+        NodeType::ChoiceList,
     ];
 
     pub fn is_field(self) -> bool {
@@ -760,13 +773,16 @@ impl NodeType {
     /// loss. What a type can become never grows from one to the next it can become, so an answer
     /// is cast from the type it was given in to the latest at once.
     fn can_become(self, other: NodeType) -> bool {
-        use NodeType::{Boolean, Choice, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text};
+        use NodeType::{
+            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text,
+        };
 
         match self {
             Section | Repetition | Notice | Text => other == self,
             Integer | Float => matches!(other, Integer | Float | Text),
             Date | DateTime => matches!(other, Date | DateTime | Text),
-            Boolean | Choice => other == self || other == Text,
+            Choice | ChoiceList => matches!(other, Choice | ChoiceList | Text),
+            Boolean => other == self || other == Text,
         }
     }
 }
@@ -926,6 +942,23 @@ fn check_bounds<T: PartialOrd>(
     }
 }
 
+/// Checks the options a choice lists itself: there is one at least, and they are told apart.
+fn check_options(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+    if options.is_empty() {
+        return Err(SchemaError::NoOptions);
+    }
+
+    if options.len() > Schema::MAX_INLINE_OPTIONS {
+        return Err(SchemaError::TooManyOptions);
+    }
+
+    let labels = options.iter().map(|option| option.label.as_str());
+    let values = options.iter().filter_map(|option| option.value.as_deref());
+
+    check_distinct(labels, SchemaError::BlankOptionLabel, SchemaError::DuplicateOptionLabel)?;
+    check_distinct(values, SchemaError::BlankOptionValue, SchemaError::DuplicateOptionValue)
+}
+
 fn trim(text: &mut String) {
     if text.trim().len() < text.len() {
         *text = text.trim().to_owned();
@@ -972,11 +1005,7 @@ fn take_id(next_id: &mut u32) -> Result<String, SchemaError> {
 /// Gives the new inline options of a choice their ids. An option that comes with one has to be
 /// one of `known`, the options the node already has.
 fn identify_options(next_id: &mut u32, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
-    let NodeKind::Choice {
-        options: ChoiceOptions::Inline { items },
-        ..
-    } = kind
-    else {
+    let Some(items) = kind.inline_options_mut() else {
         return Ok(());
     };
 

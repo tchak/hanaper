@@ -103,6 +103,16 @@ fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
     )
 }
 
+fn choice_list(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
+    labelled(
+        label,
+        NodeKind::ChoiceList {
+            required: false,
+            options: ChoiceOptions::Inline { items },
+        },
+    )
+}
+
 fn new_option(label: &str) -> ChoiceOption {
     ChoiceOption {
         id: OptionId::default(),
@@ -150,12 +160,11 @@ fn outline(nodes: &[Node]) -> String {
 }
 
 fn options_of(schema: &Schema, id: &NodeId) -> Vec<ChoiceOption> {
-    match &schema.node(id).expect("the node exists").attributes.kind {
-        NodeKind::Choice {
-            options: ChoiceOptions::Inline { items },
-            ..
-        } => items.clone(),
-        kind => panic!("expected a choice with inline options, got {kind:?}"),
+    let kind = &schema.node(id).expect("the node exists").attributes.kind;
+
+    match kind.inline_options() {
+        Some(options) => options.to_vec(),
+        None => panic!("expected a choice with inline options, got {kind:?}"),
     }
 }
 
@@ -819,6 +828,76 @@ fn a_published_date_only_becomes_text_or_a_date_with_a_time() -> Result<(), Sche
 }
 
 #[test]
+fn a_choice_of_several_options_lists_them_as_a_choice_of_one_does() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+
+    assert_eq!(
+        schema.add_node(choice_list("Languages", Vec::new()), first()),
+        Err(SchemaError::NoOptions)
+    );
+    assert_eq!(
+        schema.add_node(
+            choice_list("Languages", vec![new_option("French"), new_option(" French ")]),
+            first()
+        ),
+        Err(SchemaError::DuplicateOptionLabel("French".to_owned()))
+    );
+
+    let languages = schema.add_node(
+        choice_list("Languages", vec![new_option(" French "), new_option("Welsh")]),
+        first(),
+    )?;
+    let [french, welsh] = options_of(&schema, &languages).try_into().expect("two options");
+
+    assert_eq!(french.label, "French");
+    assert_ne!(french.id, OptionId::default());
+    assert_ne!(french.id, welsh.id);
+
+    let written = serde_json::to_value(schema.nodes()).expect("the schema is written");
+
+    assert_eq!(written[0]["type"], "choice_list");
+    assert_eq!(written[0]["options"]["items"][1]["label"], "Welsh");
+
+    Ok(())
+}
+
+#[test]
+fn a_published_choice_only_becomes_text_or_the_other_type_of_choice() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let languages = published.add_node(choice("Languages", vec![new_option("French")]), first())?;
+    let status = published.add_node(choice_list("Status", vec![new_option("Single")]), first())?;
+    let adult = published.add_node(labelled("Adult", NodeKind::Boolean { required: false }), first())?;
+
+    let mut draft = published.clone();
+    let published = Some(&published);
+    let [french] = options_of(&draft, &languages).try_into().expect("one option");
+
+    // Its options stay the ones they were.
+    draft.update_node(
+        &languages,
+        choice_list("Languages", vec![french.clone(), new_option("Welsh")]),
+        published,
+    )?;
+    assert_eq!(options_of(&draft, &languages)[0], french);
+
+    draft.update_node(&languages, text("Languages"), published)?;
+    draft.update_node(&languages, choice("Languages", vec![new_option("French")]), published)?;
+    assert_eq!(
+        draft.update_node(&languages, integer("Languages", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    draft.update_node(&status, choice("Status", vec![new_option("Single")]), published)?;
+
+    assert_eq!(
+        draft.update_node(&adult, choice_list("Adult", vec![new_option("Yes")]), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    Ok(())
+}
+
+#[test]
 fn the_bounds_of_a_date_keep_their_order() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
     let born = schema.add_node(date("Born", Some("1900-01-01"), Some("2000-12-31")), first())?;
@@ -892,7 +971,15 @@ fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result
     );
     assert_eq!(
         serde_json::to_value(&retypes[&height]).expect("types serialize"),
-        json!(["integer", "float", "date", "datetime", "boolean", "choice"])
+        json!([
+            "integer",
+            "float",
+            "date",
+            "datetime",
+            "boolean",
+            "choice",
+            "choice_list"
+        ])
     );
     assert!(!retypes.contains_key(&name));
     assert!(!retypes.contains_key(&identity));

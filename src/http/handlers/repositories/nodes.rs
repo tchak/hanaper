@@ -188,14 +188,11 @@ impl NodeInput {
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {
                 required,
-                options: ChoiceOptions::Inline {
-                    items: self
-                        .options
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(OptionInput::into_option)
-                        .collect(),
-                },
+                options: inline(self.options),
+            },
+            NodeType::ChoiceList => NodeKind::ChoiceList {
+                required,
+                options: inline(self.options),
             },
         };
 
@@ -217,6 +214,17 @@ impl OptionInput {
             label: self.label,
             value: self.value,
         }
+    }
+}
+
+/// The options of a choice, which its form lists.
+fn inline(options: Option<Vec<OptionInput>>) -> ChoiceOptions {
+    ChoiceOptions::Inline {
+        items: options
+            .unwrap_or_default()
+            .into_iter()
+            .map(OptionInput::into_option)
+            .collect(),
     }
 }
 

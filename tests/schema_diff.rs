@@ -404,6 +404,50 @@ fn a_date_given_a_time_keeps_its_bounds_compared() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn a_choice_given_several_options_keeps_its_options_compared() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let languages = published.add_node(choice("Languages", vec![option("French"), option("Welsh")]), first())?;
+
+    let Some([french, welsh]) = published
+        .node(&languages)
+        .and_then(|node| node.attributes.kind.inline_options())
+    else {
+        panic!("expected a choice with two inline options");
+    };
+    let several = NodeKind::ChoiceList {
+        required: true,
+        options: ChoiceOptions::Inline {
+            items: vec![french.clone(), option("Breton")],
+        },
+    };
+    let before = published
+        .node(&languages)
+        .expect("the node exists")
+        .attributes
+        .kind
+        .clone();
+    let welsh = welsh.label.clone();
+
+    let mut draft = published.clone();
+    draft.update_node(&languages, labelled("Languages", several), None)?;
+    let after = draft.node(&languages).expect("the node exists").attributes.kind.clone();
+
+    assert_eq!(
+        properties_of(&published.diff(&draft), &languages),
+        [
+            PropertyChange::Type(values(before, after)),
+            PropertyChange::Required(values(false, true)),
+            PropertyChange::OptionAdded {
+                label: "Breton".to_owned()
+            },
+            PropertyChange::OptionRemoved { label: welsh },
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
 fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let colour = published.add_node(

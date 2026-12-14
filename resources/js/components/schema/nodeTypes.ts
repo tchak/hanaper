@@ -6,6 +6,7 @@ import {
   DecimalsArrowRight,
   Hash,
   Info,
+  ListCheck,
   ListChecks,
   type LucideIcon,
   Repeat,
@@ -71,8 +72,15 @@ export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescri
     name: msg({ comment: 'Type of form element: a field that is ticked or not', message: 'Checkbox' }),
   },
   choice: {
-    icon: ListChecks,
+    icon: ListCheck,
     name: msg({ comment: 'Type of form element: a field that takes one of a list of options', message: 'Choice' }),
+  },
+  choice_list: {
+    icon: ListChecks,
+    name: msg({
+      comment: 'Type of form element: a field that takes several of a list of options',
+      message: 'Multiple choice',
+    }),
   },
 };
 
@@ -156,7 +164,31 @@ export const fieldFamilies: FieldFamily[] = [
     },
   },
   { base: 'boolean', ...nodeTypes.boolean },
-  { base: 'choice', ...nodeTypes.choice },
+  {
+    base: 'choice',
+    ...nodeTypes.choice,
+    variant: {
+      type: 'choice_list',
+      setting: msg({
+        comment:
+          'Switch in the properties of a choice field of a form: applicants can pick several of its options, not only one',
+        message: 'Allow several options',
+      }),
+      loss: msg({
+        comment:
+          'Under the switch that lets a choice field of a form take several options, once it is turned off for a field that was published with it on',
+        message: 'The answers already given will keep one option only.',
+      }),
+      turnedOn: msg({
+        comment: 'A change to a choice field of a form: applicants can pick several of its options from now on',
+        message: 'Now takes several options',
+      }),
+      turnedOff: msg({
+        comment: 'A change to a choice field of a form: applicants can only pick one of its options from now on',
+        message: 'No longer takes several options',
+      }),
+    },
+  },
 ];
 
 /** The family a type of field is in. Only a field has one. */

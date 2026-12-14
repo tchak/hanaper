@@ -15,7 +15,7 @@ import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
 import { familyOf, fieldFamilies, nodeTypes } from './nodeTypes';
-import type { AudienceLock, NodeType, SchemaLimits, SchemaNode } from './types';
+import { type AudienceLock, hasOptions, type NodeType, type SchemaLimits, type SchemaNode } from './types';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
@@ -138,7 +138,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           : {}),
         ...castDates(current, kind),
         // A choice needs at least one option.
-        options: kind === 'choice' && current.options.length === 0 ? [blankOption(0)] : current.options,
+        options: hasOptions(kind) && current.options.length === 0 ? [blankOption(0)] : current.options,
       };
       const bounds = boundsOf(kind) === 'number' ? [next.min, next.max] : [next.earliest, next.latest];
       // A range that is being filled in stays open while the type keeps to numbers, or to dates.
@@ -223,7 +223,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
     }
   }
 
-  const optionsLost = saved === 'choice' && type !== 'choice' && (
+  const optionsLost = saved && hasOptions(saved) && !hasOptions(type) && (
     <Trans comment="Under the type of a choice field of a form, once another type is picked for it">
       Its options will be removed.
     </Trans>
@@ -543,7 +543,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           </p>
         )}
 
-        {type === 'choice' ? (
+        {hasOptions(type) ? (
           <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
             <TabList
               label={t({
@@ -591,7 +591,7 @@ function initialData(target: DrawerTarget): NodeFormData {
   const node = target.mode === 'edit' ? target.node : null;
   const options = node?.options?.source === 'inline' ? node.options.items : [];
   // A choice needs at least one option, so a new one starts with one to fill in.
-  const blank = target.mode === 'add' && target.type === 'choice' ? [blankOption(0)] : [];
+  const blank = target.mode === 'add' && hasOptions(target.type) ? [blankOption(0)] : [];
 
   return {
     kind: target.mode === 'add' ? target.type : target.node.type,

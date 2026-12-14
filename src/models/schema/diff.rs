@@ -47,8 +47,8 @@ pub enum PropertyChange {
     Label(Values<String>),
     Description(Values<Option<String>>),
     Audience(Values<Audience>),
-    /// The properties of two types don't compare, but for the two types of numbers and the two
-    /// types of dates: otherwise only the types are told.
+    /// The properties of two types don't compare, but for the two types of numbers, of dates
+    /// and of choices: otherwise only the types are told.
     Type(Values<NodeKind>),
     Required(Values<bool>),
     MaxLength(Values<Option<u32>>),
@@ -217,7 +217,7 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
-    use NodeKind::{Boolean, Choice, Notice, Repetition, Section, Text};
+    use NodeKind::{Boolean, Notice, Repetition, Section, Text};
 
     let mut changes = Vec::new();
     let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
@@ -234,6 +234,16 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         }
         changes.extend(values(&was.min, &is.min).map(PropertyChange::Min));
         changes.extend(values(&was.max, &is.max).map(PropertyChange::Max));
+
+        return changes;
+    }
+
+    if let (Some((was_required, was_options)), Some((is_required, options))) = (choice(before), choice(after)) {
+        if before.node_type() != after.node_type() {
+            changes.extend(values(before, after).map(PropertyChange::Type));
+        }
+        changes.extend(required(was_required, is_required));
+        changes.extend(option_changes(was_options, options));
 
         return changes;
     }
@@ -256,19 +266,6 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         }
         (Boolean { required: was_required }, Boolean { required: is_required }) => {
             changes.extend(required(was_required, is_required));
-        }
-        (
-            Choice {
-                required: was_required,
-                options: was_options,
-            },
-            Choice {
-                required: is_required,
-                options,
-            },
-        ) => {
-            changes.extend(required(was_required, is_required));
-            changes.extend(option_changes(was_options, options));
         }
         _ => changes.extend(values(before, after).map(PropertyChange::Type)),
     }
@@ -322,6 +319,16 @@ impl Bounded {
 
     fn is_date(&self) -> bool {
         self.past.is_some()
+    }
+}
+
+/// What the types of choices have in common, which compares from one type to the other.
+fn choice(kind: &NodeKind) -> Option<(&bool, &ChoiceOptions)> {
+    match kind {
+        NodeKind::Choice { required, options } | NodeKind::ChoiceList { required, options } => {
+            Some((required, options))
+        }
+        _ => None,
     }
 }
 
