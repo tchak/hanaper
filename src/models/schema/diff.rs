@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
 
+use laravel::time::civil;
 use serde::Serialize;
 
 use super::{
@@ -46,13 +47,13 @@ pub enum PropertyChange {
     Label(Values<String>),
     Description(Values<Option<String>>),
     Audience(Values<Audience>),
-    /// The properties of two types don't compare, but for the two types of numbers: otherwise
-    /// only the types are told.
+    /// The properties of two types don't compare, but for the two types of numbers and the two
+    /// types of dates: otherwise only the types are told.
     Type(Values<NodeKind>),
     Required(Values<bool>),
     MaxLength(Values<Option<u32>>),
-    Min(Values<Option<f64>>),
-    Max(Values<Option<f64>>),
+    Min(Values<Option<Bound>>),
+    Max(Values<Option<Bound>>),
     Past(Values<bool>),
     Level(Values<NoticeLevel>),
     OptionAdded {
@@ -70,6 +71,16 @@ pub enum PropertyChange {
     OptionsReordered,
     /// The options come from another list, or no longer from the schema itself.
     OptionsSource,
+}
+
+/// A bound of a number or of a date. One of a date is written out, `2024-05-10`, and one of a
+/// moment as well, `2024-05-10T14:30:00`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Bound {
+    Number(f64),
+    Date(civil::Date),
+    DateTime(civil::DateTime),
 }
 
 /// What a property was and what it is.
@@ -206,16 +217,21 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
-    use NodeKind::{Boolean, Choice, Date, Notice, Repetition, Section, Text};
+    use NodeKind::{Boolean, Choice, Notice, Repetition, Section, Text};
 
     let mut changes = Vec::new();
     let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
 
-    if let (Some(was), Some(is)) = (Number::of(before), Number::of(after)) {
+    if let (Some(was), Some(is)) = (Bounded::of(before), Bounded::of(after))
+        && was.is_date() == is.is_date()
+    {
         if before.node_type() != after.node_type() {
             changes.extend(values(before, after).map(PropertyChange::Type));
         }
         changes.extend(required(&was.required, &is.required));
+        if let (Some(was_past), Some(past)) = (was.past, is.past) {
+            changes.extend(values(&was_past, &past).map(PropertyChange::Past));
+        }
         changes.extend(values(&was.min, &is.min).map(PropertyChange::Min));
         changes.extend(values(&was.max, &is.max).map(PropertyChange::Max));
 
@@ -237,19 +253,6 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         ) => {
             changes.extend(required(was_required, is_required));
             changes.extend(values(was_max_length, max_length).map(PropertyChange::MaxLength));
-        }
-        (
-            Date {
-                required: was_required,
-                past: was_past,
-            },
-            Date {
-                required: is_required,
-                past,
-            },
-        ) => {
-            changes.extend(required(was_required, is_required));
-            changes.extend(values(was_past, past).map(PropertyChange::Past));
         }
         (Boolean { required: was_required }, Boolean { required: is_required }) => {
             changes.extend(required(was_required, is_required));
@@ -273,31 +276,52 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
     changes
 }
 
-/// What an integer and a decimal number both have, which compare from one to the other.
-struct Number {
+/// What the types of numbers have in common, and what the types of dates have: those of one kind
+/// compare from one type to the other.
+struct Bounded {
     required: bool,
-    min: Option<f64>,
-    max: Option<f64>,
+    /// None for a number.
+    past: Option<bool>,
+    min: Option<Bound>,
+    max: Option<Bound>,
 }
 
-impl Number {
-    fn of(kind: &NodeKind) -> Option<Number> {
+impl Bounded {
+    fn of(kind: &NodeKind) -> Option<Bounded> {
         // Exact: the bounds of an integer are ones a browser's numbers hold.
-        let decimal = |bound: &Option<i64>| bound.map(|bound| bound as f64);
+        let whole = |bound: &Option<i64>| bound.map(|bound| Bound::Number(bound as f64));
+        let decimal = |bound: &Option<f64>| bound.map(Bound::Number);
+        let date = |bound: &Option<civil::Date>| bound.map(Bound::Date);
+        let moment = |bound: &Option<civil::DateTime>| bound.map(Bound::DateTime);
 
-        match kind {
-            NodeKind::Integer { required, min, max } => Some(Number {
-                required: *required,
-                min: decimal(min),
-                max: decimal(max),
-            }),
-            NodeKind::Float { required, min, max } => Some(Number {
-                required: *required,
-                min: *min,
-                max: *max,
-            }),
-            _ => None,
-        }
+        let (required, past, min, max) = match kind {
+            NodeKind::Integer { required, min, max } => (required, None, whole(min), whole(max)),
+            NodeKind::Float { required, min, max } => (required, None, decimal(min), decimal(max)),
+            NodeKind::Date {
+                required,
+                past,
+                min,
+                max,
+            } => (required, Some(*past), date(min), date(max)),
+            NodeKind::DateTime {
+                required,
+                past,
+                min,
+                max,
+            } => (required, Some(*past), moment(min), moment(max)),
+            _ => return None,
+        };
+
+        Some(Bounded {
+            required: *required,
+            past,
+            min,
+            max,
+        })
+    }
+
+    fn is_date(&self) -> bool {
+        self.past.is_some()
     }
 }
 

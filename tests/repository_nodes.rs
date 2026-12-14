@@ -318,7 +318,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .has_count(&format!("retypes.{age}"), 5)
+        .has_count(&format!("retypes.{age}"), 6)
         .equals(&format!("retypes.{age}.0"), "text");
 
     fixture.repository.publish().await?;
@@ -369,6 +369,8 @@ async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Applicatio
         NodeKind::Date {
             required: false,
             past: true,
+            min: None,
+            max: None,
         }
     );
 
@@ -391,6 +393,95 @@ async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Applicatio
         NodeKind::Date {
             required: true,
             past: false,
+            min: None,
+            max: None,
+        }
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_date_in_the_past_is_bounded_in_the_past(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let birth = add(&app, &fixture, json!({ "kind": "date", "label": "Date of birth" })).await?;
+    let today = laravel::time::today();
+
+    app.put(node_seen(&fixture.repository, &birth, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Date of birth", "past": true, "earliest": "1900-01-01", "latest": "2999-01-01" }))
+        .await
+        .assert_invalid(&["latest"]);
+    app.put(node_seen(&fixture.repository, &birth, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Date of birth", "earliest": "the first of May" }))
+        .await
+        .assert_invalid(&["earliest"]);
+    app.put(node_seen(&fixture.repository, &birth, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Date of birth", "earliest": "2000-01-02", "latest": "2000-01-01" }))
+        .await
+        .assert_invalid(&["earliest"]);
+
+    // Today is in the past already.
+    app.put(node_seen(&fixture.repository, &birth, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "date", "label": "Date of birth", "past": true, "earliest": "1900-01-01", "latest": today }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::Date {
+            required: false,
+            past: true,
+            min: Some("1900-01-01".parse()?),
+            max: Some(today),
+        }
+    );
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals("nodes.0.min", "1900-01-01");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_date_and_time_is_kept_to_the_minute(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let arrival = add(&app, &fixture, json!({ "kind": "datetime", "label": "Arrival" })).await?;
+    let in_a_year = laravel::now()
+        .datetime()
+        .saturating_add(laravel::time::ToSpan::days(365));
+
+    app.put(node_seen(&fixture.repository, &arrival, 0))
+        .acting_as(&fixture.manager)
+        .json(
+            json!({ "kind": "datetime", "label": "Arrival", "past": true, "earliest": in_a_year, "latest": in_a_year }),
+        )
+        .await
+        .assert_invalid(&["earliest", "latest"]);
+    app.put(node_seen(&fixture.repository, &arrival, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "datetime", "label": "Arrival", "latest": "10 May at noon" }))
+        .await
+        .assert_invalid(&["latest"]);
+    app.put(node_seen(&fixture.repository, &arrival, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "datetime", "label": "Arrival", "past": true, "earliest": "2024-05-10T14:30:45" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::DateTime {
+            required: false,
+            past: true,
+            min: Some("2024-05-10T14:30".parse()?),
+            max: None,
         }
     );
 

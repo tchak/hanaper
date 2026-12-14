@@ -1,7 +1,7 @@
 use app::models::Schema;
 use app::models::schema::{
-    Audience, Change, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position,
-    PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Values,
+    Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId,
+    Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Values,
 };
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
@@ -61,6 +61,10 @@ fn after(sibling: &NodeId) -> Position {
         parent: None,
         after: Some(sibling.clone()),
     }
+}
+
+fn number(number: f64) -> Option<Bound> {
+    Some(Bound::Number(number))
 }
 
 fn values<T>(before: T, after: T) -> Values<T> {
@@ -264,13 +268,13 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
     assert_eq!(
         properties_of(&diff, &children),
         [
-            PropertyChange::Min(values(Some(0.0), Some(1.0))),
-            PropertyChange::Max(values(None, Some(12.0))),
+            PropertyChange::Min(values(number(0.0), number(1.0))),
+            PropertyChange::Max(values(None, number(12.0))),
         ]
     );
     assert_eq!(
         properties_of(&diff, &income),
-        [PropertyChange::Max(values(Some(99.5), None))]
+        [PropertyChange::Max(values(number(99.5), None))]
     );
 
     Ok(())
@@ -310,11 +314,91 @@ fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result
                 float,
             )),
             PropertyChange::Required(values(false, true)),
-            PropertyChange::Max(values(Some(10.0), Some(10.5))),
+            PropertyChange::Max(values(number(10.0), number(10.5))),
         ]
     );
     // The properties of other types don't compare.
     assert!(matches!(properties_of(&diff, &name)[..], [PropertyChange::Type(_)]));
+
+    Ok(())
+}
+
+#[test]
+fn a_date_given_a_time_keeps_its_bounds_compared() -> Result<(), SchemaError> {
+    let day = |written: &str| written.parse().expect("the date is written out");
+    let moment = |written: &str| written.parse().expect("the moment is written out");
+
+    let mut published = Schema::default();
+    let born = published.add_node(
+        labelled(
+            "Born",
+            NodeKind::Date {
+                required: false,
+                past: false,
+                min: Some(day("1900-01-01")),
+                max: None,
+            },
+        ),
+        first(),
+    )?;
+    let arrival = published.add_node(
+        labelled(
+            "Arrival",
+            NodeKind::Date {
+                required: false,
+                past: false,
+                min: None,
+                max: None,
+            },
+        ),
+        first(),
+    )?;
+
+    let mut draft = published.clone();
+    draft.update_node(
+        &born,
+        labelled(
+            "Born",
+            NodeKind::Date {
+                required: false,
+                past: true,
+                min: Some(day("1900-01-01")),
+                max: Some(day("2000-12-31")),
+            },
+        ),
+        None,
+    )?;
+    draft.update_node(
+        &arrival,
+        labelled(
+            "Arrival",
+            NodeKind::DateTime {
+                required: false,
+                past: false,
+                min: Some(moment("2024-05-10T09:00")),
+                max: None,
+            },
+        ),
+        None,
+    )?;
+
+    let diff = published.diff(&draft);
+
+    assert_eq!(
+        properties_of(&diff, &born),
+        [
+            PropertyChange::Past(values(false, true)),
+            PropertyChange::Max(values(None, Some(Bound::Date(day("2000-12-31"))))),
+        ]
+    );
+    assert!(matches!(
+        properties_of(&diff, &arrival)[..],
+        [PropertyChange::Type(_), PropertyChange::Min(_)]
+    ));
+    assert_eq!(
+        serde_json::to_value(&properties_of(&diff, &arrival)[1]).expect("the change is written"),
+        serde_json::json!({ "property": "min", "before": null, "after": "2024-05-10T09:00:00" })
+    );
 
     Ok(())
 }

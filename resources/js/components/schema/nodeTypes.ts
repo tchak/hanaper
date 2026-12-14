@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import {
   Calendar,
+  CalendarClock,
   DecimalsArrowRight,
   Hash,
   Info,
@@ -58,6 +59,13 @@ export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescri
     icon: Calendar,
     name: msg({ comment: 'Type of form element: a field that takes a date', message: 'Date' }),
   },
+  datetime: {
+    icon: CalendarClock,
+    name: msg({
+      comment: 'Type of form element: a field that takes a date and a time of day',
+      message: 'Date and time',
+    }),
+  },
   boolean: {
     icon: SquareCheck,
     name: msg({ comment: 'Type of form element: a field that is ticked or not', message: 'Checkbox' }),
@@ -82,7 +90,7 @@ export const nodeTypeGroups: { title: MessageDescriptor; types: NodeType[] }[] =
       comment: 'Heading in the menu that adds an element to a form, above the elements applicants fill in',
       message: 'Fields',
     }),
-    types: ['text', 'integer', 'float', 'date', 'boolean', 'choice'],
+    types: ['text', 'integer', 'float', 'date', 'datetime', 'boolean', 'choice'],
   },
   {
     title: msg({

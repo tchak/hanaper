@@ -1,10 +1,12 @@
 import { useForm } from '@inertiajs/react';
+import { now, toCalendarDateTime, today } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { Button } from '../Button';
+import { DatePicker } from '../DatePicker';
 import { Drawer } from '../Drawer';
 import { IconButton } from '../IconButton';
 import { NumberField } from '../NumberField';
@@ -39,10 +41,13 @@ interface NodeFormData {
   audience: SchemaNode['audience'];
   required: boolean;
   max_length: number | null;
-  /** Whether the number has bounds: without, neither is sent. */
+  /** Whether the number or the date has bounds. Turned off, they are emptied. */
   bounded: boolean;
   min: number | null;
   max: number | null;
+  /** The bounds of a date, written out: `2024-05-10`, or `2024-05-10T14:30:00` with a time. */
+  earliest: string | null;
+  latest: string | null;
   past: boolean;
   level: 'info' | 'warning';
   options: OptionRow[];
@@ -82,7 +87,7 @@ export function NodeDrawer({ repositoryId, limits, target, onClose }: Props) {
 const withoutDecimals = { maximumFractionDigits: 0 };
 
 /** The types of fields, which are the only ones a node can be given instead of its own, in the order they are offered. */
-const fieldTypes: NodeType[] = ['text', 'integer', 'float', 'date', 'boolean', 'choice'];
+const fieldTypes: NodeType[] = ['text', 'integer', 'float', 'date', 'datetime', 'boolean', 'choice'];
 
 function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: DrawerTarget }) {
   const { t } = useLingui();
@@ -98,6 +103,9 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   // What applicants fill in, as opposed to what holds or explains other nodes.
   const isField = !['section', 'repetition', 'notice'].includes(type);
   const numberFormat = type === 'float' ? { maximumFractionDigits: limits.decimals } : withoutDecimals;
+  const withTime = type === 'datetime';
+  // A date in the past can't be bounded past today, or now.
+  const pastLimit = data.past ? present(withTime) : null;
   // The server also says, under `node`, what it refuses that no field can correct.
   const errors: Record<string, string> = form.errors;
   const fields = Object.keys(errors).filter((field) => field !== 'node');
@@ -108,25 +116,35 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   }
 
   function retype(kind: NodeType) {
-    form.setData((current) => ({
-      ...current,
-      kind,
-      // An integer keeps within the bounds the decimal number had.
-      ...(current.kind === 'float' && kind === 'integer'
-        ? {
-            min: current.min === null ? null : Math.ceil(current.min),
-            max: current.max === null ? null : Math.floor(current.max),
-          }
-        : {}),
-      // A choice needs at least one option.
-      options: kind === 'choice' && current.options.length === 0 ? [blankOption(0)] : current.options,
-    }));
-    form.clearErrors('kind', 'min', 'max');
+    form.setData((current) => {
+      const next = {
+        ...current,
+        kind,
+        // An integer keeps within the bounds the decimal number had.
+        ...(current.kind === 'float' && kind === 'integer'
+          ? {
+              min: current.min === null ? null : Math.ceil(current.min),
+              max: current.max === null ? null : Math.floor(current.max),
+            }
+          : {}),
+        ...castDates(current, kind),
+        // A choice needs at least one option.
+        options: kind === 'choice' && current.options.length === 0 ? [blankOption(0)] : current.options,
+      };
+      const bounds = boundsOf(kind) === 'number' ? [next.min, next.max] : [next.earliest, next.latest];
+
+      return { ...next, bounded: bounds.some((bound) => bound !== null) };
+    });
+    form.clearErrors('kind', 'min', 'max', 'earliest', 'latest');
   }
 
   function setBounded(bounded: boolean) {
-    form.setData((current) => ({ ...current, bounded, ...(bounded ? {} : { min: null, max: null }) }));
-    form.clearErrors('min', 'max');
+    form.setData((current) => ({
+      ...current,
+      bounded,
+      ...(bounded ? {} : { min: null, max: null, earliest: null, latest: null }),
+    }));
+    form.clearErrors('min', 'max', 'earliest', 'latest');
   }
 
   function setOptions(options: OptionRow[]) {
@@ -172,6 +190,8 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       max_length: values.max_length,
       min: values.min,
       max: values.max,
+      earliest: values.earliest,
+      latest: values.latest,
       past: values.past,
       level: values.level,
       options: values.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
@@ -274,14 +294,57 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
           </Trans>
         </Switch>
       )}
-      {type === 'date' && (
-        <Switch name="past" isSelected={data.past} onChange={(isSelected) => set('past', isSelected)}>
+      {boundsOf(type) === 'date' && (
+        <Switch
+          name="past"
+          isSelected={data.past}
+          onChange={(isSelected) => {
+            set('past', isSelected);
+            form.clearErrors('earliest', 'latest');
+          }}
+        >
           <Trans comment="Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth">
             The date has to be in the past
           </Trans>
         </Switch>
       )}
-      {(type === 'integer' || type === 'float') && (
+      {boundsOf(type) === 'date' && (
+        <>
+          <Switch isSelected={data.bounded} onChange={setBounded}>
+            <Trans comment="Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date">
+              Limit the date to a range
+            </Trans>
+          </Switch>
+          {data.bounded && (
+            <div className={withTime ? 'flex flex-col gap-3' : 'grid grid-cols-2 gap-3'}>
+              <DatePicker
+                name="earliest"
+                label={t({
+                  comment: 'Label of the field for the earliest date a date field of a form takes',
+                  message: 'Earliest',
+                })}
+                value={data.earliest}
+                onChange={(value) => set('earliest', value)}
+                withTime={withTime}
+                maxValue={earlier(data.latest, pastLimit)}
+              />
+              <DatePicker
+                name="latest"
+                label={t({
+                  comment: 'Label of the field for the latest date a date field of a form takes',
+                  message: 'Latest',
+                })}
+                value={data.latest}
+                onChange={(value) => set('latest', value)}
+                withTime={withTime}
+                minValue={data.earliest}
+                maxValue={pastLimit}
+              />
+            </div>
+          )}
+        </>
+      )}
+      {boundsOf(type) === 'number' && (
         <>
           <Switch isSelected={data.bounded} onChange={setBounded}>
             <Trans comment="Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum">
@@ -499,12 +562,58 @@ function initialData(target: DrawerTarget): NodeFormData {
     required: node?.required ?? false,
     max_length: node?.max_length ?? null,
     bounded: node?.min != null || node?.max != null,
-    min: node?.min ?? null,
-    max: node?.max ?? null,
+    // A number's bounds are numbers, and a date's are written out.
+    min: typeof node?.min === 'number' ? node.min : null,
+    max: typeof node?.max === 'number' ? node.max : null,
+    earliest: typeof node?.min === 'string' ? node.min : null,
+    latest: typeof node?.max === 'string' ? node.max : null,
     past: node?.past ?? false,
     level: node?.level ?? 'info',
     options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
   };
+}
+
+/** What a type takes as bounds, if anything. */
+function boundsOf(type: NodeType): 'number' | 'date' | null {
+  if (type === 'integer' || type === 'float') return 'number';
+  if (type === 'date' || type === 'datetime') return 'date';
+
+  return null;
+}
+
+/** Today, or now to the minute, written out in no time zone: the server tells the past by its clock, in UTC. */
+function present(withTime: boolean): string {
+  return withTime
+    ? toCalendarDateTime(now('UTC')).set({ second: 0, millisecond: 0 }).toString()
+    : today('UTC').toString();
+}
+
+/**
+ * The bounds of a date given the other type of date. A date and a time spans the days the date did, as far as now when
+ * it has to be in the past, and a date keeps the days the moments were on.
+ */
+function castDates(current: NodeFormData, kind: NodeType): Partial<NodeFormData> {
+  if (current.kind === 'date' && kind === 'datetime') {
+    const latest = current.latest && `${current.latest}T23:59:00`;
+
+    return {
+      earliest: current.earliest && `${current.earliest}T00:00:00`,
+      latest: latest && current.past ? earlier(latest, present(true)) : latest,
+    };
+  }
+
+  if (current.kind === 'datetime' && kind === 'date') {
+    return { earliest: current.earliest?.slice(0, 10) ?? null, latest: current.latest?.slice(0, 10) ?? null };
+  }
+
+  return {};
+}
+
+/** The earlier of two dates written out the same way, either of which may be missing. */
+function earlier(one: string | null, other: string | null): string | null {
+  if (one === null || other === null) return one ?? other;
+
+  return one < other ? one : other;
 }
 
 function blankOption(key: number): OptionRow {

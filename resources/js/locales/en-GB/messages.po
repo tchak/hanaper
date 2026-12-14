@@ -90,6 +90,8 @@ msgstr "{held, plural, one {{label} will be removed from the form, with the elem
 
 #. Form field label, followed by a marker saying the field may be left empty
 #. Form field label, followed by a marker saying the field may be left empty
+#. Form field label, followed by a marker saying the field may be left empty
+#: resources/js/components/DatePicker.tsx
 #: resources/js/components/NumberField.tsx
 #: resources/js/components/TextField.tsx
 msgid "{label} <0>(optional)</0>"
@@ -547,6 +549,11 @@ msgstr "Current password"
 msgid "Date"
 msgstr "Date"
 
+#. Type of form element: a field that takes a date and a time of day
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Date and time"
+msgstr "Date and time"
+
 #. Type of form element: a field that takes a number that can have decimals
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Decimal number"
@@ -639,6 +646,16 @@ msgstr "Draft"
 #: resources/js/pages/Welcome.tsx
 msgid "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
 msgstr "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
+
+#. Label of the field for the earliest date a date field of a form takes
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Earliest"
+msgstr "Earliest"
+
+#. A change to a date field of a form: the earliest date it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Earliest: {before} → {after}"
+msgstr "Earliest: {before} → {after}"
 
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
@@ -849,6 +866,16 @@ msgstr "Label: {before} → {after}"
 msgid "Last active on {lastActiveAt}"
 msgstr "Last active on {lastActiveAt}"
 
+#. Label of the field for the latest date a date field of a form takes
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Latest"
+msgstr "Latest"
+
+#. A change to a date field of a form: the latest date it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Latest: {before} → {after}"
+msgstr "Latest: {before} → {after}"
+
 #. Button next to the user's own entry in the list of members; removes them from the organisation
 #: resources/js/pages/Organizations/Members.tsx
 msgid "Leave"
@@ -867,6 +894,11 @@ msgstr "Leave this organisation?"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Level"
 msgstr "Level"
+
+#. Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Limit the date to a range"
+msgstr "Limit the date to a range"
 
 #. Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum
 #: resources/js/components/schema/NodeDrawer.tsx

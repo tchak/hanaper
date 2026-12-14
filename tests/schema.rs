@@ -65,6 +65,34 @@ fn float(label: &str, min: Option<f64>, max: Option<f64>) -> NodeAttributes {
     )
 }
 
+fn date(label: &str, min: Option<&str>, max: Option<&str>) -> NodeAttributes {
+    let day = |written: &str| written.parse().expect("the date is written out");
+
+    labelled(
+        label,
+        NodeKind::Date {
+            required: false,
+            past: false,
+            min: min.map(day),
+            max: max.map(day),
+        },
+    )
+}
+
+fn datetime(label: &str, min: Option<&str>, max: Option<&str>) -> NodeAttributes {
+    let moment = |written: &str| written.parse().expect("the moment is written out");
+
+    labelled(
+        label,
+        NodeKind::DateTime {
+            required: false,
+            past: false,
+            min: min.map(moment),
+            max: max.map(moment),
+        },
+    )
+}
+
 fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
     labelled(
         label,
@@ -734,6 +762,8 @@ fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(
             NodeKind::Date {
                 required: false,
                 past: true,
+                min: None,
+                max: None,
             },
         ),
         first(),
@@ -767,6 +797,84 @@ fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(
 }
 
 #[test]
+fn a_published_date_only_becomes_text_or_a_date_with_a_time() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let born = published.add_node(date("Born", Some("1900-01-01"), None), first())?;
+    let arrival = published.add_node(datetime("Arrival", None, None), first())?;
+
+    let mut draft = published.clone();
+    let published = Some(&published);
+
+    draft.update_node(&born, datetime("Born", Some("1900-01-01T00:00"), None), published)?;
+    draft.update_node(&born, text("Born"), published)?;
+    draft.update_node(&born, date("Born", None, None), published)?;
+    assert_eq!(
+        draft.update_node(&born, integer("Born", None, None), published),
+        Err(SchemaError::RetypeNotAllowed)
+    );
+
+    draft.update_node(&arrival, date("Arrival", None, None), published)?;
+
+    Ok(())
+}
+
+#[test]
+fn the_bounds_of_a_date_keep_their_order() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let born = schema.add_node(date("Born", Some("1900-01-01"), Some("2000-12-31")), first())?;
+    let arrival = schema.add_node(datetime("Arrival", None, Some("2024-05-10T14:30")), first())?;
+
+    assert_eq!(
+        schema.update_node(&born, date("Born", Some("2001-01-01"), Some("2000-12-31")), None),
+        Err(SchemaError::MinAboveMax)
+    );
+    assert_eq!(
+        schema.update_node(
+            &arrival,
+            datetime("Arrival", Some("2024-05-10T14:31"), Some("2024-05-10T14:30")),
+            None
+        ),
+        Err(SchemaError::MinAboveMax)
+    );
+
+    schema.update_node(&born, date("Born", Some("2000-12-31"), Some("2000-12-31")), None)?;
+
+    Ok(())
+}
+
+#[test]
+fn a_moment_is_kept_to_the_minute_in_no_time_zone() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let arrival = schema.add_node(datetime("Arrival", Some("2024-05-10T14:30:45.5"), None), first())?;
+    let node = schema.node(&arrival).expect("the node exists");
+
+    let written = serde_json::to_value(&node.attributes).expect("the node is written");
+
+    assert_eq!(written["type"], "datetime");
+    assert_eq!(written["min"], "2024-05-10T14:30:00");
+    assert_eq!(written["max"], json!(null));
+
+    Ok(())
+}
+
+#[test]
+fn a_date_written_before_dates_had_bounds_has_none() {
+    let born: NodeAttributes =
+        serde_json::from_value(json!({ "label": "Born", "type": "date", "required": false, "past": true }))
+            .expect("the date reads");
+
+    assert_eq!(
+        born.kind,
+        NodeKind::Date {
+            required: false,
+            past: true,
+            min: None,
+            max: None,
+        }
+    );
+}
+
+#[test]
 fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let age = published.add_node(integer("Age", None, None), first())?;
@@ -784,7 +892,7 @@ fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result
     );
     assert_eq!(
         serde_json::to_value(&retypes[&height]).expect("types serialize"),
-        json!(["integer", "float", "date", "boolean", "choice"])
+        json!(["integer", "float", "date", "datetime", "boolean", "choice"])
     );
     assert!(!retypes.contains_key(&name));
     assert!(!retypes.contains_key(&identity));

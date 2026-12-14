@@ -5,6 +5,7 @@ use std::mem;
 use laravel::db;
 use laravel::errors::Status;
 use laravel::str::Uuid;
+use laravel::time::civil;
 use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,7 @@ mod aggregate;
 mod diff;
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
-pub use diff::{Change, NodeChange, PropertyChange, SchemaDiff, Values};
+pub use diff::{Bound, Change, NodeChange, PropertyChange, SchemaDiff, Values};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
 /// fields. A schema is only changed through its mutations, each of which either leaves it valid
@@ -90,8 +91,21 @@ pub enum NodeKind {
     },
     Date {
         required: bool,
-        /// Whether the date has to be in the past.
+        /// Whether the date has to be in the past, today included.
         past: bool,
+        #[serde(default)]
+        min: Option<civil::Date>,
+        #[serde(default)]
+        max: Option<civil::Date>,
+    },
+    /// A date and a time of day, to the minute, in no time zone.
+    #[serde(rename = "datetime")]
+    DateTime {
+        required: bool,
+        /// Whether the moment has to be in the past.
+        past: bool,
+        min: Option<civil::DateTime>,
+        max: Option<civil::DateTime>,
     },
     Boolean {
         required: bool,
@@ -113,6 +127,8 @@ pub enum NodeType {
     Integer,
     Float,
     Date,
+    #[serde(rename = "datetime")]
+    DateTime,
     Boolean,
     Choice,
 }
@@ -605,20 +621,26 @@ impl NodeKind {
     /// The largest integer a browser's numbers hold exactly, which the bounds go through.
     pub const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
+    /// Takes the space from around the texts of the options, and the seconds from a moment.
     fn trim(&mut self) {
-        let NodeKind::Choice {
-            options: ChoiceOptions::Inline { items },
-            ..
-        } = self
-        else {
-            return;
-        };
-
-        for item in items {
-            trim(&mut item.label);
-            if let Some(value) = &mut item.value {
-                trim(value);
+        match self {
+            NodeKind::Choice {
+                options: ChoiceOptions::Inline { items },
+                ..
+            } => {
+                for item in items {
+                    trim(&mut item.label);
+                    if let Some(value) = &mut item.value {
+                        trim(value);
+                    }
+                }
             }
+            NodeKind::DateTime { min, max, .. } => {
+                for bound in [min, max].into_iter().flatten() {
+                    *bound = bound.date().at(bound.hour(), bound.minute(), 0, 0);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -656,6 +678,7 @@ impl NodeKind {
             NodeKind::Integer { .. } => NodeType::Integer,
             NodeKind::Float { .. } => NodeType::Float,
             NodeKind::Date { .. } => NodeType::Date,
+            NodeKind::DateTime { .. } => NodeType::DateTime,
             NodeKind::Boolean { .. } => NodeType::Boolean,
             NodeKind::Choice { .. } => NodeType::Choice,
         }
@@ -680,6 +703,8 @@ impl NodeKind {
 
                 Ok(())
             }
+            NodeKind::Date { min, max, .. } => check_bounds(min, max, |_| true),
+            NodeKind::DateTime { min, max, .. } => check_bounds(min, max, |_| true),
             NodeKind::Choice {
                 options: ChoiceOptions::Inline { items },
                 ..
@@ -704,7 +729,7 @@ impl NodeKind {
 }
 
 impl NodeType {
-    const ALL: [NodeType; 9] = [
+    const ALL: [NodeType; 10] = [
         NodeType::Section,
         NodeType::Repetition,
         NodeType::Notice,
@@ -712,6 +737,7 @@ impl NodeType {
         NodeType::Integer,
         NodeType::Float,
         NodeType::Date,
+        NodeType::DateTime,
         NodeType::Boolean,
         NodeType::Choice,
     ];
@@ -725,12 +751,13 @@ impl NodeType {
     /// loss. What a type can become never grows from one to the next it can become, so an answer
     /// is cast from the type it was given in to the latest at once.
     fn can_become(self, other: NodeType) -> bool {
-        use NodeType::{Boolean, Choice, Date, Float, Integer, Notice, Repetition, Section, Text};
+        use NodeType::{Boolean, Choice, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text};
 
         match self {
             Section | Repetition | Notice | Text => other == self,
             Integer | Float => matches!(other, Integer | Float | Text),
-            Date | Boolean | Choice => other == self || other == Text,
+            Date | DateTime => matches!(other, Date | DateTime | Text),
+            Boolean | Choice => other == self || other == Text,
         }
     }
 }

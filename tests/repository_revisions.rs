@@ -254,6 +254,8 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
     let date = NodeKind::Date {
         required: false,
         past: false,
+        min: None,
+        max: None,
     };
 
     let retyped = repository

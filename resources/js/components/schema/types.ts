@@ -6,6 +6,7 @@ export type NodeType =
   | 'integer'
   | 'float'
   | 'date'
+  | 'datetime'
   | 'boolean'
   | 'choice';
 
@@ -28,13 +29,16 @@ export interface SchemaNode {
   children: SchemaNode[];
   required?: boolean;
   max_length?: number | null;
-  min?: number | null;
-  max?: number | null;
+  /** A number for a number, and written out for a date (`2024-05-10`) or a date and a time (`2024-05-10T14:30:00`). */
+  min?: Bound | null;
+  max?: Bound | null;
   /** Whether a date has to be in the past. */
   past?: boolean;
   level?: 'info' | 'warning';
   options?: { source: 'inline'; items: ChoiceOption[] } | { source: 'list'; list_id: string };
 }
+
+export type Bound = number | string;
 
 export interface SchemaLimits {
   /** How many nodes a schema holds in all. */
@@ -106,7 +110,8 @@ export type PropertyChange =
   | ({ property: 'audience' } & Values<SchemaNode['audience']>)
   | ({ property: 'type' } & Values<{ type: NodeType }>)
   | ({ property: 'required' | 'past' } & Values<boolean>)
-  | ({ property: 'max_length' | 'min' | 'max' } & Values<number | null>)
+  | ({ property: 'max_length' } & Values<number | null>)
+  | ({ property: 'min' | 'max' } & Values<Bound | null>)
   | ({ property: 'level' } & Values<NonNullable<SchemaNode['level']>>)
   | { property: 'option_added' | 'option_removed'; label: string }
   | ({ property: 'option_label' } & Values<string>)

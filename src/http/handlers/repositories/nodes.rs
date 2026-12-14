@@ -1,5 +1,7 @@
 pub mod position;
 
+use std::str::FromStr;
+
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use serde::Deserialize;
@@ -31,6 +33,11 @@ pub struct NodeInput {
     min: Option<f64>,
     #[validate(label = "maximum")]
     max: Option<f64>,
+    /// The bounds of a date, or of a date and a time: `2024-05-10`, or `2024-05-10T14:30`.
+    #[validate(max_length(40), label = "earliest date")]
+    earliest: Option<String>,
+    #[validate(max_length(40), label = "latest date")]
+    latest: Option<String>,
     past: Option<bool>,
     level: Option<NoticeLevel>,
     options: Option<Vec<OptionInput>>,
@@ -78,6 +85,7 @@ pub async fn store(
     Query(place): Query<Place>,
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
+    let node_type = input.kind;
     let attributes = input.into_attributes()?;
     let position = Position {
         parent: place.parent,
@@ -87,7 +95,7 @@ pub async fn store(
     repository
         .edit_schema(|schema| schema.add_node(attributes, position))
         .await
-        .map_err(for_the_form)?;
+        .map_err(|error| for_the_form(error, node_type))?;
 
     Notice::NodeAdded.flash()?;
 
@@ -101,6 +109,7 @@ pub async fn update(
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let audience = input.audience;
+    let node_type = input.kind;
     let mut attributes = input.into_attributes()?;
 
     repository
@@ -114,7 +123,7 @@ pub async fn update(
             schema.update_node(&params.node, attributes, published)
         })
         .await
-        .map_err(for_the_form)?;
+        .map_err(|error| for_the_form(error, node_type))?;
 
     Notice::NodeUpdated.flash()?;
 
@@ -167,6 +176,14 @@ impl NodeInput {
             NodeType::Date => NodeKind::Date {
                 required,
                 past: self.past.unwrap_or(false),
+                min: written("earliest", self.earliest, "This has to be a date.")?,
+                max: written("latest", self.latest, "This has to be a date.")?,
+            },
+            NodeType::DateTime => NodeKind::DateTime {
+                required,
+                past: self.past.unwrap_or(false),
+                min: written("earliest", self.earliest, "This has to be a date and a time.")?,
+                max: written("latest", self.latest, "This has to be a date and a time.")?,
             },
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {
@@ -181,6 +198,8 @@ impl NodeInput {
                 },
             },
         };
+
+        check_past(&kind)?;
 
         Ok(NodeAttributes {
             label: self.label,
@@ -199,6 +218,53 @@ impl OptionInput {
             value: self.value,
         }
     }
+}
+
+/// The bound of a date or of a moment, which the form writes out.
+fn written<T: FromStr>(field: &str, bound: Option<String>, message: &str) -> laravel::Result<Option<T>> {
+    let Some(bound) = bound else {
+        return Ok(None);
+    };
+
+    match bound.parse() {
+        Ok(bound) => Ok(Some(bound)),
+        Err(_) => invalid!(field.to_owned() => message.to_owned()),
+    }
+}
+
+/// Refuses a bound in the future to a date that has to be in the past, which no answer could
+/// reach. Both bounds are told of. A bound in the past stays there, so the schema is checked
+/// against the time only when a node is changed.
+fn check_past(kind: &NodeKind) -> laravel::Result<()> {
+    let future = match kind {
+        NodeKind::Date {
+            past: true, min, max, ..
+        } => after(min, max, &laravel::time::today()),
+        NodeKind::DateTime {
+            past: true, min, max, ..
+        } => after(min, max, &laravel::now().datetime()),
+        _ => Vec::new(),
+    };
+
+    if future.is_empty() {
+        return Ok(());
+    }
+
+    let mut errors = InvalidInput::new();
+    for field in future {
+        errors.add(field, "This can't be in the future, as the date has to be in the past.");
+    }
+
+    Err(errors.into())
+}
+
+/// The bounds that come after the limit, by the names of their fields.
+fn after<T: PartialOrd>(min: &Option<T>, max: &Option<T>, limit: &T) -> Vec<&'static str> {
+    [("earliest", min), ("latest", max)]
+        .into_iter()
+        .filter(|(_, bound)| bound.as_ref().is_some_and(|bound| bound > limit))
+        .map(|(field, _)| field)
+        .collect()
 }
 
 /// The bound of an integer, which the form sends as any number.
@@ -228,8 +294,9 @@ fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
 
 /// What the schema refuses of a node goes back to its form, which stays open with what was
 /// typed: under the field to correct when it is one of the node's attributes, and under `node`
-/// when it comes of what the schema has become meanwhile.
-fn for_the_form(error: laravel::Error) -> laravel::Error {
+/// when it comes of what the schema has become meanwhile. The bounds of a date are fields of their
+/// own.
+fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
     let Some(refusal) = error.downcast_ref::<SchemaError>() else {
         return error;
     };
@@ -239,6 +306,7 @@ fn for_the_form(error: laravel::Error) -> laravel::Error {
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",
         SchemaError::ZeroMaxLength => "max_length",
+        SchemaError::MinAboveMax if matches!(node_type, NodeType::Date | NodeType::DateTime) => "earliest",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",
         SchemaError::BlankOptionLabel
         | SchemaError::DuplicateOptionLabel(_)

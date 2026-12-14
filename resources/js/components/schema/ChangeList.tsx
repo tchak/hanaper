@@ -1,10 +1,11 @@
+import { parseDate, parseDateTime } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Badge } from '../Badge';
 import { List, ListItem } from '../List';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
-import type { NodeChange, PropertyChange } from './types';
+import type { Bound, NodeChange, PropertyChange } from './types';
 
 /** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
 export function ChangeList({ changes }: { changes: NodeChange[] }) {
@@ -105,6 +106,15 @@ function ChangedProperty({ change }: { change: PropertyChange }) {
     message: 'none',
   });
   const number = (value: number | null) => (value === null ? none : i18n.number(value));
+  // A date or a date and a time comes written out, in no time zone: it is shown as written.
+  const bound = (value: Bound | null) => {
+    if (typeof value !== 'string') return number(value);
+
+    return value.includes('T')
+      ? i18n.date(parseDateTime(value).toDate('UTC'), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
+      : i18n.date(parseDate(value).toDate('UTC'), { dateStyle: 'medium', timeZone: 'UTC' });
+  };
+  const isDate = 'before' in change && (typeof change.before === 'string' || typeof change.after === 'string');
 
   switch (change.property) {
     case 'label': {
@@ -164,20 +174,28 @@ function ChangedProperty({ change }: { change: PropertyChange }) {
       );
     }
     case 'min': {
-      const before = number(change.before);
-      const after = number(change.after);
+      const before = bound(change.before);
+      const after = bound(change.after);
 
-      return (
+      return isDate ? (
+        <Trans comment="A change to a date field of a form: the earliest date it took, and takes now">
+          Earliest: {before} → {after}
+        </Trans>
+      ) : (
         <Trans comment="A change to a number field of a form: the smallest number it took, and takes now">
           Minimum: {before} → {after}
         </Trans>
       );
     }
     case 'max': {
-      const before = number(change.before);
-      const after = number(change.after);
+      const before = bound(change.before);
+      const after = bound(change.after);
 
-      return (
+      return isDate ? (
+        <Trans comment="A change to a date field of a form: the latest date it took, and takes now">
+          Latest: {before} → {after}
+        </Trans>
+      ) : (
         <Trans comment="A change to a number field of a form: the largest number it took, and takes now">
           Maximum: {before} → {after}
         </Trans>
