@@ -8,6 +8,7 @@ use super::{NodeId, NodeType, Schema};
 
 mod check;
 mod eval;
+mod repair;
 mod wire;
 
 pub use check::{ConditionIssue, RuleIssue, Scope};
@@ -96,6 +97,16 @@ impl Condition {
     pub const MAX_VALUES: usize = Schema::MAX_INLINE_OPTIONS;
     /// How long a value written as a text is at most.
     pub const MAX_VALUE_LENGTH: usize = 100;
+
+    /// The columns its rules look at, in its order, each as often as it is looked at.
+    pub fn sources(&self) -> Vec<&Column> {
+        match self {
+            Condition::All(operands) | Condition::Any(operands) => {
+                operands.iter().flat_map(Condition::sources).collect()
+            }
+            Condition::Rule(rule) => rule.source.iter().collect(),
+        }
+    }
 }
 
 impl Operator {

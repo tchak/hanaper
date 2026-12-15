@@ -1,7 +1,8 @@
-use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeKind, Position};
 use app::models::{self, ApplicationState, Decision, Organization, Repository, RepositoryState, Team, User, UserAgent};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 /// An organization and one of its members, who gets to manage its repositories.
 async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
@@ -41,6 +42,7 @@ fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind,
     }
 }
@@ -172,6 +174,56 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
         .assert_redirect();
 
     assert_eq!(fresh(&repository).await?.state, RepositoryState::Published);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    let notes = repository
+        .edit_schema(|schema| {
+            let age = schema.add_node(text("Age"), Position::default())?;
+            let after_age = Position {
+                parent: None,
+                after: Some(age.clone()),
+            };
+            let on_age = Condition::parse(&json!(["present?", format!("node:{age}")])).ok();
+            let notes = NodeAttributes {
+                condition: on_age,
+                ..text("Notes")
+            };
+
+            let notes = schema.add_node(notes, after_age)?;
+            schema.move_node(
+                &age,
+                Position {
+                    parent: None,
+                    after: Some(notes.clone()),
+                },
+            )?;
+
+            Ok(notes)
+        })
+        .await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "incomplete_condition")
+        .equals("issues.0.id", notes.as_str())
+        .equals("issues.0.label", "Notes")
+        .equals("can.publish", false);
+
+    let refused = repository.publish().await.expect_err("a condition lacks its source");
+
+    assert_eq!(refused.status().as_u16(), 409);
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
 
     Ok(())
 }

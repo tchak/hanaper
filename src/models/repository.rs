@@ -565,6 +565,7 @@ impl RepositoryFactory {
                 label: "Name".to_owned(),
                 description: None,
                 audience: Audience::Everyone,
+                condition: None,
                 kind: NodeKind::Text {
                     required: true,
                     max_length: None,

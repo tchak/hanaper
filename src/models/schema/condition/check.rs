@@ -51,6 +51,15 @@ impl Schema {
             .iter()
             .position(|placed| placed.node.id == *target)
             .ok_or_else(|| SchemaError::NodeNotFound(target.clone()))?;
+
+        Ok(Scope::at(&placed, index))
+    }
+}
+
+impl<'a> Scope<'a> {
+    /// What a condition may refer to on the node at the index among those of its schema, which
+    /// are in its order.
+    pub(in crate::models::schema) fn at(placed: &[Placed<'a>], index: usize) -> Self {
         let target = &placed[index];
 
         let sources = placed[..index]
@@ -65,11 +74,9 @@ impl Schema {
             .map(|source| source.node)
             .collect();
 
-        Ok(Scope { sources })
+        Scope { sources }
     }
-}
 
-impl<'a> Scope<'a> {
     pub fn sources(&self) -> &[&'a Node] {
         &self.sources
     }
@@ -133,7 +140,7 @@ impl Condition {
 }
 
 impl Rule {
-    fn resolve(&self, scope: &Scope<'_>) -> Result<Test, Vec<RuleIssue>> {
+    pub(super) fn resolve(&self, scope: &Scope<'_>) -> Result<Test, Vec<RuleIssue>> {
         let source = match &self.source {
             None => Err(RuleIssue::NoSource),
             Some(column) => match scope.source(column) {

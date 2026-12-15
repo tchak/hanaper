@@ -10,6 +10,7 @@ fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind,
     }
 }
@@ -239,7 +240,7 @@ fn a_node_is_only_added_where_there_is_a_place_for_it() -> Result<(), SchemaErro
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
     let notes = schema.add_node(text("Notes"), first())?;
-    let gone = schema.remove_node(&notes, Children::Restrict)?.id;
+    let gone = schema.remove_node(&notes, Children::Restrict)?.0.id;
 
     assert_eq!(
         schema.add_node(text("Age"), first_in(&name)),
@@ -1225,7 +1226,7 @@ fn removing_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
     let name = schema.add_node(text("Name"), first_in(&identity))?;
     schema.add_node(text("Notes"), after(&identity))?;
 
-    let removed = schema.remove_node(&identity, Children::Remove)?;
+    let (removed, _) = schema.remove_node(&identity, Children::Remove)?;
 
     assert_eq!(outline(&[removed]), "Identity[Name]");
     assert_eq!(outline(schema.nodes()), "Notes");
@@ -1248,7 +1249,7 @@ fn removing_a_section_can_lift_what_it_holds_into_its_place() -> Result<(), Sche
     schema.add_node(section("Address"), after_in(&identity, &name))?;
     schema.add_node(text("Notes"), after_in(&form, &identity))?;
 
-    let removed = schema.remove_node(&identity, Children::Lift)?;
+    let (removed, _) = schema.remove_node(&identity, Children::Lift)?;
 
     assert_eq!(outline(&[removed]), "Identity");
     assert_eq!(outline(schema.nodes()), "Form[Welcome Name Address Notes]");

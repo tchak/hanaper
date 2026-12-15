@@ -1,14 +1,16 @@
 use app::models::Schema;
 use app::models::schema::{
-    Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId,
-    Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit, Values,
+    Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind,
+    OptionId, Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit, Values,
 };
+use serde_json::json;
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind,
     }
 }
@@ -654,6 +656,44 @@ fn moving_a_node_past_many_moves_it_alone() -> Result<(), SchemaError> {
     draft.move_node(&last, first())?;
 
     assert_eq!(outline(&published.diff(&draft)), ["Field 5 moved"]);
+
+    Ok(())
+}
+
+#[test]
+fn a_condition_that_is_given_or_left_to_complete_is_a_change() -> Result<(), SchemaError> {
+    let (published, [_, name, _, notes]) = form()?;
+    let condition = |written| Condition::parse(&written).expect("the condition is well written");
+    let named = condition(json!(["present?", format!("node:{name}")]));
+
+    let mut draft = published.clone();
+    draft.update_node(
+        &notes,
+        NodeAttributes {
+            condition: Some(named.clone()),
+            ..text("Notes")
+        },
+        None,
+    )?;
+
+    assert_eq!(
+        properties_of(&published.diff(&draft), &notes),
+        [PropertyChange::Condition(values(None, Some(named.clone())))]
+    );
+
+    let published = draft.clone();
+    draft.remove_node(&name, Children::Restrict)?;
+    let diff = published.diff(&draft);
+
+    // The node that lost its source changed with the removal, though nothing changed it.
+    assert_eq!(outline(&diff), ["Notes changed", "Identity/Name removed"]);
+    assert_eq!(
+        properties_of(&diff, &notes),
+        [PropertyChange::Condition(values(
+            Some(named),
+            Some(condition(json!(["present?", null])))
+        ))]
+    );
 
     Ok(())
 }

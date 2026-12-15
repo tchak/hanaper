@@ -306,6 +306,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
         label: "Jobs".to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind: NodeKind::Repetition,
     };
     let title = NodeAttributes {

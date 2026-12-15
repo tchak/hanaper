@@ -5,7 +5,8 @@ use laravel::time::civil;
 use serde::Serialize;
 
 use super::{
-    Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed, Schema, Unit,
+    Audience, ChoiceOption, ChoiceOptions, Condition, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed,
+    Schema, Unit,
 };
 
 /// What changed from one schema to another, a node at a time: the nodes of the new schema that
@@ -74,6 +75,8 @@ pub enum PropertyChange {
     OptionsReordered,
     /// The options come from another list, or no longer from the schema itself.
     OptionsSource,
+    /// When the node is shown, each written the way a condition is: see `Condition`.
+    Condition(Values<Option<Condition>>),
 }
 
 /// A bound of a number or of a date. One of a date is written out, `2024-05-10`, and one of a
@@ -215,6 +218,7 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
     changes.extend(values(&before.description, &after.description).map(PropertyChange::Description));
     changes.extend(values(&before.audience, &after.audience).map(PropertyChange::Audience));
     changes.extend(kind_changes(&before.kind, &after.kind));
+    changes.extend(values(&before.condition, &after.condition).map(PropertyChange::Condition));
 
     changes
 }

@@ -14,6 +14,8 @@ pub mod condition;
 mod diff;
 mod unit;
 
+use condition::{ConditionIssue, ParseError, Scope};
+
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use condition::Condition;
 pub use diff::{Bound, Change, NodeChange, PropertyChange, SchemaDiff, Values};
@@ -53,6 +55,9 @@ pub struct NodeAttributes {
     pub description: Option<String>,
     #[serde(default)]
     pub audience: Audience,
+    /// When the node is shown, for one that isn't always. It hides what the node holds with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Condition>,
     #[serde(flatten)]
     pub kind: NodeKind,
 }
@@ -324,6 +329,13 @@ pub enum SchemaError {
     #[error("The schema has no ids left.")]
     #[status(409)]
     OutOfIds,
+    #[error("{0}")]
+    #[status(422)]
+    ConditionMalformed(ParseError),
+    /// With what the schema refuses of the condition: what it only lacks is left to complete.
+    #[error("A condition can't refer to this, or not this way.")]
+    #[status(422)]
+    ConditionRefused(Vec<ConditionIssue>),
 }
 
 /// What a schema lacks to be published. Its changes leave it valid, not complete: a form in the
@@ -335,6 +347,8 @@ pub enum SchemaIssue {
     NoFields,
     /// A section or a repetition holds nothing.
     EmptyContainer { id: NodeId, label: String },
+    /// The condition of a node lacks something: a source, an operator or a value.
+    IncompleteCondition { id: NodeId, label: String },
 }
 
 impl Schema {
@@ -383,27 +397,26 @@ impl Schema {
 
     /// What keeps the schema from being published, in its order.
     pub fn issues(&self) -> Vec<SchemaIssue> {
-        fn collect(nodes: &[Node], has_fields: &mut bool, issues: &mut Vec<SchemaIssue>) {
-            for node in nodes {
-                *has_fields |= node.attributes.kind.is_field();
+        let placed = Placed::all(&self.nodes);
+        let mut issues = Vec::new();
 
-                if node.attributes.kind.is_container() && node.children.is_empty() {
-                    issues.push(SchemaIssue::EmptyContainer {
-                        id: node.id.clone(),
-                        label: node.attributes.label.clone(),
-                    });
-                }
-
-                collect(&node.children, has_fields, issues);
-            }
+        if !placed.iter().any(|placed| placed.node.attributes.kind.is_field()) {
+            issues.push(SchemaIssue::NoFields);
         }
 
-        let mut has_fields = false;
-        let mut issues = Vec::new();
-        collect(&self.nodes, &mut has_fields, &mut issues);
+        for (index, Placed { node, .. }) in placed.iter().enumerate() {
+            let named = || (node.id.clone(), node.attributes.label.clone());
 
-        if !has_fields {
-            issues.insert(0, SchemaIssue::NoFields);
+            if node.attributes.kind.is_container() && node.children.is_empty() {
+                let (id, label) = named();
+                issues.push(SchemaIssue::EmptyContainer { id, label });
+            }
+
+            let condition = node.attributes.condition.as_ref();
+            if condition.is_some_and(|condition| condition.check(&Scope::at(&placed, index)).is_err()) {
+                let (id, label) = named();
+                issues.push(SchemaIssue::IncompleteCondition { id, label });
+            }
         }
 
         issues
@@ -460,7 +473,8 @@ impl Schema {
     }
 
     pub fn add_node(&mut self, mut attributes: NodeAttributes, at: Position) -> Result<NodeId, SchemaError> {
-        self.edit(|schema| {
+        // A node that comes takes nothing from the others, so no condition is left to complete.
+        let (id, _) = self.edit(|schema| {
             let id = NodeId(take_id(&mut schema.next_id)?);
 
             attributes.trim();
@@ -476,18 +490,21 @@ impl Schema {
             )?;
 
             Ok(id)
-        })
+        })?;
+
+        Ok(id)
     }
 
     /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
     /// published schema keeps to the reviewers stays theirs, and a number it counts in a unit
-    /// keeps to what `check_unit` allows.
+    /// keeps to what `check_unit` allows. Like moving or removing a node, it returns the nodes
+    /// whose conditions it left to complete: see `settle_conditions`.
     pub fn update_node(
         &mut self,
         id: &NodeId,
         mut attributes: NodeAttributes,
         published: Option<&Schema>,
-    ) -> Result<(), SchemaError> {
+    ) -> Result<Vec<NodeId>, SchemaError> {
         self.edit(|schema| {
             let node = node_mut(&mut schema.nodes, id)?;
             let published = published.and_then(|published| published.node(id));
@@ -513,11 +530,12 @@ impl Schema {
 
             Ok(())
         })
+        .map(|((), incomplete)| incomplete)
     }
 
     /// Moves the node, with what it holds. It stays in the repetition it was created in, or out
     /// of any.
-    pub fn move_node(&mut self, id: &NodeId, to: Position) -> Result<(), SchemaError> {
+    pub fn move_node(&mut self, id: &NodeId, to: Position) -> Result<Vec<NodeId>, SchemaError> {
         self.edit(|schema| {
             let origin = schema.ancestors(id)?;
             let destination = match &to.parent {
@@ -540,22 +558,29 @@ impl Schema {
 
             schema.insert(node, &to)
         })
+        .map(|((), incomplete)| incomplete)
     }
 
-    /// Removes the node. `children` says what becomes of what it holds.
-    pub fn remove_node(&mut self, id: &NodeId, children: Children) -> Result<Node, SchemaError> {
-        let (siblings, index) = locate(&mut self.nodes, id)?;
+    /// Removes the node, which it returns. `children` says what becomes of what it holds.
+    pub fn remove_node(&mut self, id: &NodeId, children: Children) -> Result<(Node, Vec<NodeId>), SchemaError> {
+        self.edit(|schema| {
+            let (siblings, index) = locate(&mut schema.nodes, id)?;
 
-        if children != Children::Remove {
-            empty(siblings, index, children)?;
-        }
+            if children != Children::Remove {
+                empty(siblings, index, children)?;
+            }
 
-        Ok(siblings.remove(index))
+            Ok(siblings.remove(index))
+        })
     }
 
     /// Applies the change to a copy, which replaces the schema only if the change succeeds and
-    /// leaves it valid.
-    fn edit<T>(&mut self, change: impl FnOnce(&mut Schema) -> Result<T, SchemaError>) -> Result<T, SchemaError> {
+    /// leaves it valid. Along with what the change returns come the nodes whose conditions it
+    /// left to complete.
+    fn edit<T>(
+        &mut self,
+        change: impl FnOnce(&mut Schema) -> Result<T, SchemaError>,
+    ) -> Result<(T, Vec<NodeId>), SchemaError> {
         let mut edited = self.clone();
         let outcome = change(&mut edited)?;
 
@@ -566,9 +591,11 @@ impl Schema {
             return Err(SchemaError::TooManyNodes);
         }
 
+        let incomplete = edited.settle_conditions(self)?;
+
         *self = edited;
 
-        Ok(outcome)
+        Ok((outcome, incomplete))
     }
 
     fn insert(&mut self, node: Node, at: &Position) -> Result<(), SchemaError> {

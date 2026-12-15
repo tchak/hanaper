@@ -1,5 +1,5 @@
 use app::http::handlers::repositories::schema;
-use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
+use app::models::schema::{Audience, Condition, Node, NodeId, NodeKind, Unit};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -947,6 +947,61 @@ async fn a_node_is_for_whom_its_form_says_as_far_as_the_schema_lets_it(app: Appl
         schema_of(&fixture.repository).await?[1].attributes.audience,
         Audience::Reviewers
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_node_keeps_its_condition_through_the_changes_to_the_form(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let age = add(&app, &fixture, json!({ "kind": "integer", "label": "Age" })).await?;
+    let notes = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Notes", "after": age.as_str() }),
+    )
+    .await?;
+    let adult: Condition = serde_json::from_value(json!([">=", format!("node:{age}"), 18]))?;
+    let without_source: Condition = serde_json::from_value(json!([">=", null, 18]))?;
+
+    fixture
+        .repository
+        .edit_schema(|schema| {
+            let mut attributes = schema.node(&notes).expect("the node was added").attributes.clone();
+            attributes.condition = Some(adult.clone());
+
+            schema.update_node(&notes, attributes, None)
+        })
+        .await?;
+
+    // The form of a node doesn't say what its condition is.
+    app.put(node_seen(&fixture.repository, &notes, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Remarks" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert_eq!(schema[1].attributes.label, "Remarks");
+    assert_eq!(schema[1].attributes.condition, Some(adult));
+
+    app.delete(node(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert_eq!(outline(&schema), "Remarks");
+    assert_eq!(schema[0].attributes.condition, Some(without_source));
+
+    // The node changed with the removal: a form that opened it before doesn't save it as it was.
+    app.put(node_seen(&fixture.repository, &notes, 2))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Notes" }))
+        .await
+        .assert_invalid_messages(&[("node", "has been changed")]);
 
     Ok(())
 }

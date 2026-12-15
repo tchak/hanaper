@@ -3,10 +3,11 @@ use std::iter;
 
 use app::models::Schema;
 use app::models::schema::condition::{
-    Column, Condition, Constant, Malformed, Operator, ParseError, Rule, RuleIssue, Value, ValueType,
+    Column, Condition, ConditionIssue, Constant, Malformed, Operator, ParseError, Rule, RuleIssue, Value, ValueType,
 };
 use app::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, OptionId, Position, SchemaError,
+    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, OptionId, Position,
+    SchemaError, SchemaIssue,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -95,6 +96,7 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind,
     }
 }
@@ -179,6 +181,75 @@ fn after(sibling: &NodeId) -> Position {
         parent: None,
         after: Some(sibling.clone()),
     }
+}
+
+fn first_in(parent: &NodeId) -> Position {
+    Position {
+        parent: Some(parent.clone()),
+        after: None,
+    }
+}
+
+fn section(label: &str) -> NodeAttributes {
+    field(label, NodeKind::Section)
+}
+
+fn for_reviewers(attributes: NodeAttributes) -> NodeAttributes {
+    NodeAttributes {
+        audience: Audience::Reviewers,
+        ..attributes
+    }
+}
+
+/// A choice between options of these labels, or of these ids for those the schema gave one.
+fn choice(label: &str, options: &[&str], known: &[OptionId]) -> NodeAttributes {
+    let items = options.iter().map(|option| {
+        let known = known.iter().find(|known| known.as_str() == *option);
+
+        ChoiceOption {
+            id: known.cloned().unwrap_or_default(),
+            label: option.to_string(),
+            value: None,
+        }
+    });
+    let kind = NodeKind::Choice {
+        required: false,
+        options: ChoiceOptions::Inline { items: items.collect() },
+    };
+
+    field(label, kind)
+}
+
+fn options_of(schema: &Schema, id: &NodeId) -> Vec<OptionId> {
+    let kind = &schema.node(id).expect("the node exists").attributes.kind;
+    let options = kind.inline_options().expect("the node lists its options");
+
+    options.iter().map(|option| option.id.clone()).collect()
+}
+
+/// The node, shown when the condition written this way holds.
+fn shown_when(attributes: NodeAttributes, condition: Json) -> NodeAttributes {
+    NodeAttributes {
+        condition: Some(parsed(condition)),
+        ..attributes
+    }
+}
+
+/// How a rule writes the node as its source.
+fn column(id: &NodeId) -> String {
+    Column::Node(id.clone()).to_string()
+}
+
+/// The condition of the node as it is written, `null` for a node that has none.
+fn condition_of(schema: &Schema, id: &NodeId) -> Json {
+    json!(schema.node(id).expect("the node exists").attributes.condition)
+}
+
+fn refused(rule: &[usize], issue: RuleIssue) -> SchemaError {
+    SchemaError::ConditionRefused(vec![ConditionIssue {
+        rule: rule.to_vec(),
+        issue,
+    }])
 }
 
 fn issues_of(condition: &Condition, schema: &Schema, target: &NodeId) -> Result<Vec<RuleIssue>, SchemaError> {
@@ -373,11 +444,6 @@ fn a_condition_follows_its_node_and_its_sources_around_the_schema() -> Result<()
     schema.move_node(&notes, after(&age))?;
     assert_eq!(issues_of(&adult, &schema, &notes)?, []);
 
-    let for_reviewers = |attributes: NodeAttributes| NodeAttributes {
-        audience: Audience::Reviewers,
-        ..attributes
-    };
-
     schema.update_node(&age, for_reviewers(integer("Age")), None)?;
     assert_eq!(issues_of(&adult, &schema, &notes)?, [RuleIssue::SourceOutOfScope]);
 
@@ -502,6 +568,377 @@ fn the_options_of_a_list_of_its_own_are_taken_as_they_are_written() -> Result<()
 
     assert_eq!(issues_of(&condition, &schema, &notes)?, []);
     assert_eq!(issues_of(&mistaken, &schema, &notes)?, [RuleIssue::ValueMismatch]);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_given_a_condition_which_its_schema_keeps() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let adult = json!([">=", column(&age), 18]);
+    let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&age))?;
+
+    assert_eq!(condition_of(&schema, &notes), adult);
+    assert_eq!(condition_of(&schema, &age), json!(null));
+
+    let stored = json!(schema);
+
+    assert_eq!(stored["nodes"][1]["condition"], adult);
+    assert!(stored["nodes"][0].get("condition").is_none());
+    assert_eq!(serde_json::from_value::<Schema>(stored).ok(), Some(schema.clone()));
+
+    schema.update_node(&notes, text("Notes"), None)?;
+
+    assert_eq!(condition_of(&schema, &notes), json!(null));
+
+    Ok(())
+}
+
+#[test]
+fn a_condition_in_the_making_is_given_to_a_node_as_it_is() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let lacking = json!([
+        "or",
+        [null, null],
+        ["=", null, 2],
+        [null, column(&age)],
+        [">", column(&age)]
+    ]);
+
+    let notes = schema.add_node(shown_when(text("Notes"), lacking.clone()), after(&age))?;
+
+    assert_eq!(condition_of(&schema, &notes), lacking);
+
+    Ok(())
+}
+
+#[test]
+fn a_condition_the_schema_refuses_is_not_given_to_a_node() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let notes = schema.add_node(text("Notes"), after(&age))?;
+    let before = schema.clone();
+
+    let on_itself = shown_when(text("Notes"), json!(["blank?", column(&notes)]));
+    let included = shown_when(text("Notes"), json!(["includes", column(&age), 18]));
+    let mistaken = shown_when(text("Notes"), json!(["or", [null, null], [">", column(&age), "18"]]));
+    let ahead = shown_when(integer("Age"), json!(["present?", column(&notes)]));
+    let unknown = shown_when(text("Closing"), json!(["blank?", "node:b3k9m"]));
+
+    assert_eq!(
+        schema.update_node(&notes, on_itself, None),
+        Err(refused(&[], RuleIssue::SourceOutOfScope))
+    );
+    assert_eq!(
+        schema.update_node(&notes, included, None),
+        Err(refused(&[], RuleIssue::OperatorNotApplicable))
+    );
+    // What a rule only lacks is no reason to refuse it.
+    assert_eq!(
+        schema.update_node(&notes, mistaken, None),
+        Err(refused(&[1], RuleIssue::ValueMismatch))
+    );
+    assert_eq!(
+        schema.update_node(&age, ahead, None),
+        Err(refused(&[], RuleIssue::SourceOutOfScope))
+    );
+    assert_eq!(
+        schema.add_node(unknown, after(&notes)),
+        Err(refused(&[], RuleIssue::SourceOutOfScope))
+    );
+    assert_eq!(schema, before);
+
+    Ok(())
+}
+
+#[test]
+fn a_condition_that_would_not_be_read_back_is_not_given_to_a_node() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let with = |condition| NodeAttributes {
+        condition: Some(condition),
+        ..text("Notes")
+    };
+    let malformed = |path: &[usize], reason| {
+        Err(SchemaError::ConditionMalformed(ParseError {
+            path: path.to_vec(),
+            reason,
+        }))
+    };
+
+    let empty = Condition::All(Vec::new());
+    let without_operator = Condition::Any(vec![Condition::Rule(Rule {
+        operator: None,
+        source: Some(Column::Node(age.clone())),
+        values: vec![Constant::Number(18.0)],
+    })]);
+
+    assert_eq!(
+        schema.add_node(with(empty), after(&age)),
+        malformed(&[], Malformed::EmptyGroup)
+    );
+    assert_eq!(
+        schema.add_node(with(without_operator), after(&age)),
+        malformed(&[1], Malformed::ValuesWithoutOperator)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn removing_a_source_leaves_the_conditions_on_it_to_complete() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let name = schema.add_node(text("Name"), after(&age))?;
+    let on_both = json!(["and", [">=", column(&age), 18], ["present?", column(&name)]]);
+    let notes = schema.add_node(shown_when(text("Notes"), on_both), after(&name))?;
+    let on_name = json!(["blank?", column(&name)]);
+    let closing = schema.add_node(shown_when(text("Closing"), on_name.clone()), after(&notes))?;
+
+    let (_, incomplete) = schema.remove_node(&age, Children::Restrict)?;
+
+    assert_eq!(incomplete, std::slice::from_ref(&notes));
+    assert_eq!(
+        condition_of(&schema, &notes),
+        json!(["and", [">=", null, 18], ["present?", column(&name)]])
+    );
+    assert_eq!(condition_of(&schema, &closing), on_name);
+
+    // A form that opened the node before doesn't save it over the condition it has now.
+    assert_eq!(schema.check_edits(&notes, 0), Err(SchemaError::NodeChanged));
+    schema.check_edits(&notes, 1)?;
+    schema.check_edits(&closing, 0)?;
+
+    Ok(())
+}
+
+#[test]
+fn removing_a_section_takes_the_sources_it_holds_unless_they_stay() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let age = schema.add_node(integer("Age"), first_in(&identity))?;
+    let adult = json!([">=", column(&age), 18]);
+    let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&identity))?;
+    let mut lifted = schema.clone();
+
+    let (_, incomplete) = lifted.remove_node(&identity, Children::Lift)?;
+
+    assert_eq!(incomplete, []);
+    assert_eq!(condition_of(&lifted, &notes), adult);
+
+    let (_, incomplete) = schema.remove_node(&identity, Children::Remove)?;
+
+    assert_eq!(incomplete, std::slice::from_ref(&notes));
+    assert_eq!(condition_of(&schema, &notes), json!([">=", null, 18]));
+
+    Ok(())
+}
+
+#[test]
+fn moving_a_node_or_its_source_past_the_other_leaves_its_condition_to_complete() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let age = schema.add_node(integer("Age"), after(&identity))?;
+    let adult = json!([">=", column(&age), 18]);
+    let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&age))?;
+    let without_source = json!([">=", null, 18]);
+
+    // The source is still ahead of the node, wherever it went.
+    assert_eq!(schema.move_node(&age, first_in(&identity))?, []);
+    assert_eq!(condition_of(&schema, &notes), adult);
+
+    let mut moved = schema.clone();
+
+    assert_eq!(
+        moved.move_node(&notes, Position::default())?,
+        std::slice::from_ref(&notes)
+    );
+    assert_eq!(condition_of(&moved, &notes), without_source);
+
+    assert_eq!(schema.move_node(&age, after(&notes))?, std::slice::from_ref(&notes));
+    assert_eq!(condition_of(&schema, &notes), without_source);
+
+    // Nothing brings the source back to the rule.
+    assert_eq!(schema.move_node(&age, Position::default())?, []);
+    assert_eq!(condition_of(&schema, &notes), without_source);
+
+    Ok(())
+}
+
+#[test]
+fn a_source_that_changes_type_keeps_the_rules_its_new_type_takes() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let born = schema.add_node(field("Born", of_type(NodeType::Date)), after(&age))?;
+    let on_age = json!(["or", [">=", column(&age), 18], ["present?", column(&age)]]);
+    let notes = schema.add_node(shown_when(text("Notes"), on_age.clone()), after(&born))?;
+    let on_born = json!(["<", column(&born), "2008-01-01"]);
+    let closing = schema.add_node(shown_when(text("Closing"), on_born), after(&notes))?;
+
+    // A decimal number compares like a whole one.
+    assert_eq!(
+        schema.update_node(&age, field("Age", of_type(NodeType::Float)), None)?,
+        []
+    );
+    assert_eq!(condition_of(&schema, &notes), on_age);
+
+    // A text is only there or not: the operator goes, with the value that was its own.
+    assert_eq!(
+        schema.update_node(&age, text("Age"), None)?,
+        std::slice::from_ref(&notes)
+    );
+    assert_eq!(
+        condition_of(&schema, &notes),
+        json!(["or", [null, column(&age)], ["present?", column(&age)]])
+    );
+
+    // A date and a time compares like a date, to values that are written with a time.
+    let moment = field("Born", of_type(NodeType::DateTime));
+
+    assert_eq!(schema.update_node(&born, moment, None)?, std::slice::from_ref(&closing));
+    assert_eq!(condition_of(&schema, &closing), json!(["<", column(&born)]));
+
+    Ok(())
+}
+
+#[test]
+fn a_rule_loses_the_options_its_source_no_longer_has() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let country = schema.add_node(
+        choice("Country", &["France", "Belgium", "Canada"], &[]),
+        Position::default(),
+    )?;
+    let options = options_of(&schema, &country);
+    let [france, belgium, canada] = options.as_slice() else {
+        panic!("the choice has three options");
+    };
+    let (france, belgium, canada) = (france.as_str(), belgium.as_str(), canada.as_str());
+
+    let nearby = json!(["in", column(&country), france, belgium]);
+    let notes = schema.add_node(shown_when(text("Notes"), nearby), after(&country))?;
+    let abroad = json!([
+        "and",
+        ["!=", column(&country), belgium],
+        ["not-in", column(&country), canada]
+    ]);
+    let closing = schema.add_node(shown_when(text("Closing"), abroad), after(&notes))?;
+
+    let without_belgium = choice("Country", &[france, canada], &options);
+
+    // One option among several goes without leaving anything to complete.
+    assert_eq!(
+        schema.update_node(&country, without_belgium, None)?,
+        std::slice::from_ref(&closing)
+    );
+    assert_eq!(condition_of(&schema, &notes), json!(["in", column(&country), france]));
+    assert_eq!(
+        condition_of(&schema, &closing),
+        json!(["and", ["!=", column(&country)], ["not-in", column(&country), canada]])
+    );
+    assert_eq!(schema.check_edits(&notes, 0), Err(SchemaError::NodeChanged));
+
+    Ok(())
+}
+
+#[test]
+fn a_source_kept_to_the_reviewers_is_taken_from_the_conditions_of_the_nodes_for_everyone() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let age = schema.add_node(integer("Age"), first_in(&identity))?;
+    let adult = json!([">=", column(&age), 18]);
+    let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&identity))?;
+    let review = schema.add_node(for_reviewers(shown_when(text("Review"), adult.clone())), after(&notes))?;
+
+    // What a section for the reviewers holds is theirs with it.
+    let incomplete = schema.update_node(&identity, for_reviewers(section("Identity")), None)?;
+
+    assert_eq!(incomplete, std::slice::from_ref(&notes));
+    assert_eq!(condition_of(&schema, &notes), json!([">=", null, 18]));
+    assert_eq!(condition_of(&schema, &review), adult);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_that_changes_keeps_its_condition_unless_it_is_given_another() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(for_reviewers(integer("Age")), Position::default())?;
+    let adult = json!([">=", column(&age), 18]);
+    let review = schema.add_node(for_reviewers(shown_when(text("Review"), adult.clone())), after(&age))?;
+
+    // Opened to everyone with the condition it had, the node loses what it can no longer refer to.
+    let opened = shown_when(text("Review"), adult.clone());
+
+    assert_eq!(
+        schema.clone().update_node(&review, opened, None)?,
+        std::slice::from_ref(&review)
+    );
+
+    // Given another condition as it is opened, it is refused the one it can't have.
+    let minor = shown_when(text("Review"), json!(["<", column(&age), 18]));
+
+    assert_eq!(
+        schema.update_node(&review, minor, None),
+        Err(refused(&[], RuleIssue::SourceOutOfScope))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_nodes_that_depend_on_a_node_are_those_its_removal_would_leave_to_complete() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let age = schema.add_node(integer("Age"), first_in(&identity))?;
+    let adult = json!([">=", column(&age), 18]);
+    let partner = schema.add_node(
+        shown_when(text("Partner"), adult.clone()),
+        Position {
+            parent: Some(identity.clone()),
+            after: Some(age.clone()),
+        },
+    )?;
+    let notes = schema.add_node(shown_when(text("Notes"), adult), after(&identity))?;
+    let either = json!([
+        "or",
+        ["blank?", column(&partner)],
+        ["<", column(&age), 18],
+        ["=", null, 2]
+    ]);
+    let closing = schema.add_node(shown_when(text("Closing"), either), after(&notes))?;
+    let gone = NodeId::from("b3k9m".to_owned());
+
+    assert_eq!(schema.dependents_of(&age)?, [&partner, &notes, &closing]);
+    assert_eq!(schema.dependents_of(&partner)?, [&closing]);
+    assert_eq!(schema.dependents_of(&closing)?, [] as [&NodeId; 0]);
+    // What the section holds goes with it, so only what is outside of it is left to complete.
+    assert_eq!(schema.dependents_of(&identity)?, [&notes, &closing]);
+    assert_eq!(schema.dependents_of(&gone), Err(SchemaError::NodeNotFound(gone)));
+
+    Ok(())
+}
+
+#[test]
+fn a_schema_is_not_complete_while_a_condition_lacks_something() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let age = schema.add_node(integer("Age"), Position::default())?;
+    let notes = schema.add_node(shown_when(text("Notes"), json!([">=", column(&age)])), after(&age))?;
+    let incomplete = SchemaIssue::IncompleteCondition {
+        id: notes.clone(),
+        label: "Notes".to_owned(),
+    };
+
+    assert_eq!(schema.issues(), std::slice::from_ref(&incomplete));
+
+    schema.update_node(&notes, shown_when(text("Notes"), json!([">=", column(&age), 18])), None)?;
+
+    assert_eq!(schema.issues(), []);
+
+    schema.remove_node(&age, Children::Restrict)?;
+
+    assert_eq!(schema.issues(), [incomplete]);
 
     Ok(())
 }

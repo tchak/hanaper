@@ -8,6 +8,7 @@ fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        condition: None,
         kind,
     }
 }

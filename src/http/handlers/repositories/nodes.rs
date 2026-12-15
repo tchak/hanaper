@@ -118,8 +118,13 @@ pub async fn update(
         .edit_schema_against_published(|schema, published| {
             schema.check_edits(&params.node, seen.edits)?;
 
-            if let (None, Some(node)) = (audience, schema.node(&params.node)) {
-                attributes.audience = node.attributes.audience;
+            if let Some(node) = schema.node(&params.node) {
+                if audience.is_none() {
+                    attributes.audience = node.attributes.audience;
+                }
+
+                // The form doesn't send the condition, which the node keeps.
+                attributes.condition = node.attributes.condition.clone();
             }
 
             schema.update_node(&params.node, attributes, published)
@@ -210,6 +215,7 @@ impl NodeInput {
             label: self.label,
             description: self.description,
             audience: self.audience.unwrap_or_default(),
+            condition: None,
             kind,
         })
     }
