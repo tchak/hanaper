@@ -408,6 +408,44 @@ async fn publishing_changes_moves_the_pending_applications_to_the_new_revision(
 }
 
 #[laravel::test]
+async fn a_reopened_application_moves_to_the_revision_published_since_its_decision(
+    app: Application,
+) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let first = repository.active_revision_id().await?;
+    let mut application = application_in(&repository, ApplicationState::Rejected).await?;
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    let second = fresh(&repository).await?.active_revision_id().await?;
+    assert_ne!(second, first);
+    assert_eq!(revision_of(&application).await?, first);
+
+    app.travel(1.day());
+    application.reopen_review(&manager, &UserAgent::new("Firefox")).await?;
+
+    let reopened = application.fresh().await?.expect("the application exists");
+    assert_eq!(reopened.repository_revision_id, second);
+    assert_eq!(reopened.submitted_repository_revision_id, Some(first));
+
+    let transition = application
+        .transitions()
+        .order_by(models::ApplicationTransition::created_at.desc())
+        .first_or_fail()
+        .await?;
+    assert_eq!(transition.repository_revision_id, second);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;

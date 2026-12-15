@@ -28,6 +28,19 @@ impl ApplicationState {
         ApplicationState::Submitted,
         ApplicationState::UnderReview,
     ];
+
+    /// Whether an application in this state may go to the other one. Past its draft, each step
+    /// can be taken back: a review to the submission, and a decision to the review.
+    pub fn can_become(self, other: ApplicationState) -> bool {
+        use ApplicationState::{Approved, Dismissed, Draft, Rejected, Submitted, UnderReview};
+
+        match self {
+            Draft => other == Submitted,
+            Submitted => other == UnderReview,
+            UnderReview => matches!(other, Submitted | Approved | Rejected | Dismissed),
+            Approved | Rejected | Dismissed => other == UnderReview,
+        }
+    }
 }
 
 /// How the review of an application ends.
@@ -39,7 +52,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// The state the decision leaves the application in, for good.
+    /// The state the decision leaves the application in.
     pub fn state(self) -> ApplicationState {
         match self {
             Decision::Approved => ApplicationState::Approved,
@@ -286,6 +299,37 @@ impl Application {
         .await
     }
 
+    pub fn can_have_its_review_cancelled(&self) -> bool {
+        self.state == ApplicationState::UnderReview
+    }
+
+    /// Takes an application under review back to submitted, in the name of the user, as if its
+    /// review had not started. Its transitions keep that it had.
+    pub async fn cancel_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let current = self.locked().await?;
+
+            if !current.can_have_its_review_cancelled() {
+                return Err(laravel::abort_with(
+                    409,
+                    "Only an application under review can have its review cancelled.",
+                ));
+            }
+
+            update!(self {
+                state: ApplicationState::Submitted,
+                review_started_at: None::<Timestamp>,
+                review_started_by_id: None::<Uuid>,
+                repository_revision_id: current.repository_revision_id,
+            })
+            .await?;
+
+            self.record_transition(current.state, user, user_agent, laravel::now().into())
+                .await
+        })
+        .await
+    }
+
     pub fn can_be_decided_on(&self) -> bool {
         self.state == ApplicationState::UnderReview
     }
@@ -319,6 +363,53 @@ impl Application {
         .await
     }
 
+    pub fn can_be_reopened(&self) -> bool {
+        matches!(
+            self.state,
+            ApplicationState::Approved | ApplicationState::Rejected | ApplicationState::Dismissed
+        )
+    }
+
+    /// Takes back the decision made on an application, in the name of the user, and puts it under
+    /// review again. The review is the one that was started before the decision. The application
+    /// is pending again, so it moves to the revision that is published by now.
+    pub async fn reopen_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // A publication waits here, and is waited for: it would miss an application that
+            // becomes pending meanwhile. The repository is locked before the application, as a
+            // publication does.
+            let repository = Repository::query()
+                .has_where(
+                    Repository::revisions,
+                    RepositoryRevision::id.eq(self.repository_revision_id),
+                )
+                .shared_lock()
+                .first_or_fail()
+                .await?;
+
+            let current = self.locked().await?;
+
+            if !current.can_be_reopened() {
+                return Err(laravel::abort_with(
+                    409,
+                    "Only an application that was approved, rejected or dismissed can be reopened.",
+                ));
+            }
+
+            update!(self {
+                state: ApplicationState::UnderReview,
+                decided_at: None::<Timestamp>,
+                decided_by_id: None::<Uuid>,
+                repository_revision_id: repository.active_revision_id().await?,
+            })
+            .await?;
+
+            self.record_transition(current.state, user, user_agent, laravel::now().into())
+                .await
+        })
+        .await
+    }
+
     /// The application as it is now, locked until the transaction ends. What changes its state
     /// waits here for whatever else is changing it, a publication that moves it to another
     /// revision included.
@@ -332,7 +423,8 @@ impl Application {
 
     /// Adds to the log that the application left a state for the one it is in now. What changes
     /// its state calls it in the same transaction, with the application locked: every transition
-    /// is in the log, in the order it was made.
+    /// is in the log, in the order it was made. One that `ApplicationState::can_become` doesn't
+    /// allow is refused, which undoes the change.
     async fn record_transition(
         &self,
         from_state: ApplicationState,
@@ -340,6 +432,13 @@ impl Application {
         user_agent: &UserAgent,
         at: Timestamp,
     ) -> laravel::Result<()> {
+        if !from_state.can_become(self.state) {
+            return Err(laravel::abort_with(
+                409,
+                "This application can't go from the state it is in to this one.",
+            ));
+        }
+
         create!(ApplicationTransition {
             application: self,
             from_state,
