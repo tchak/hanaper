@@ -18,6 +18,7 @@ import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
 import { useSchemaEditor } from './SchemaEditorContext';
 import { count, holdsNodes, type Place, type SchemaNode, within } from './types';
+import { symbolOf } from './units';
 
 interface Props {
   nodes: SchemaNode[];
@@ -59,7 +60,7 @@ interface CardProps extends Omit<Props, 'nodes'> {
 }
 
 function NodeCard({ node, siblings, index, parent, place }: CardProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { isBusy, isFull, isFolded, setFolded, edit, move } = useSchemaEditor();
 
   const { label } = node;
@@ -73,7 +74,10 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
       <div className="flex items-start gap-3">
         <Icon className="mt-0.5 size-4 shrink-0 text-fg-muted" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-xs text-fg-subtle">{t(name)}</span>
+          <span className="text-xs text-fg-subtle">
+            {t(name)}
+            {node.unit && ` · ${symbolOf(i18n, node.unit)}`}
+          </span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere">{label}</span>
             <NodeBadges node={node} />

@@ -9,6 +9,7 @@ import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawe
 import { NodeList } from '../../components/schema/NodeList';
 import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
 import { count, type NodeType, type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
+import type { Unit, UnitRatio } from '../../components/schema/units';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -29,6 +30,10 @@ interface Props {
   retypes: Record<string, NodeType[]>;
   /** The type each node was published with, by id, for those that were. */
   published_types: Record<string, NodeType>;
+  /** The unit each number was published with, by id, for those that were published with one. */
+  published_units: Record<string, Unit>;
+  /** The units a number can be counted in, each dimension's together. */
+  units: UnitRatio[];
   /** Whether the form was ever published, and so has a history to show. */
   has_history: boolean;
   limits: SchemaLimits;
@@ -43,6 +48,8 @@ export default function Schema({
   kept_to_reviewers,
   retypes,
   published_types,
+  published_units,
+  units,
   has_history,
   limits,
 }: Props) {
@@ -77,6 +84,7 @@ export default function Schema({
         node,
         retypes: retypes[node.id] ?? [],
         published: published_types[node.id] ?? null,
+        publishedUnit: published_units[node.id] ?? null,
         lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
       });
     },
@@ -152,7 +160,7 @@ export default function Schema({
         </div>
       </SchemaEditorContext.Provider>
 
-      <NodeDrawer repositoryId={id} limits={limits} target={target} onClose={() => setTarget(null)} />
+      <NodeDrawer repositoryId={id} limits={limits} units={units} target={target} onClose={() => setTarget(null)} />
     </AppLayout>
   );
 }

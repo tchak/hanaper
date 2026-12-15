@@ -1,7 +1,7 @@
 use app::models::Schema;
 use app::models::schema::{
     Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId,
-    Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Values,
+    Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit, Values,
 };
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
@@ -241,6 +241,7 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
                 required: false,
                 min,
                 max,
+                unit: None,
             },
         )
     };
@@ -251,6 +252,7 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
                 required: false,
                 min,
                 max,
+                unit: None,
             },
         )
     };
@@ -275,6 +277,45 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
     assert_eq!(
         properties_of(&diff, &income),
         [PropertyChange::Max(values(number(99.5), None))]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_number_given_another_unit_has_it_told_ahead_of_its_bounds() -> Result<(), SchemaError> {
+    let height = |min, unit| {
+        labelled(
+            "Height",
+            NodeKind::Integer {
+                required: false,
+                min,
+                max: None,
+                unit,
+            },
+        )
+    };
+
+    let mut published = Schema::default();
+    let converted = published.add_node(height(Some(100), Some(Unit::Centimetre)), first())?;
+    let counted = published.add_node(height(Some(100), None), first())?;
+
+    let mut draft = published.clone();
+    draft.update_node(&converted, height(Some(1), Some(Unit::Metre)), Some(&published))?;
+    draft.update_node(&counted, height(Some(100), Some(Unit::Centimetre)), Some(&published))?;
+
+    let diff = published.diff(&draft);
+
+    assert_eq!(
+        properties_of(&diff, &converted),
+        [
+            PropertyChange::Unit(values(Some(Unit::Centimetre), Some(Unit::Metre))),
+            PropertyChange::Min(values(number(100.0), number(1.0))),
+        ]
+    );
+    assert_eq!(
+        properties_of(&diff, &counted),
+        [PropertyChange::Unit(values(None, Some(Unit::Centimetre)))]
     );
 
     Ok(())
@@ -314,11 +355,13 @@ fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result
         required: false,
         min: Some(0),
         max: Some(10),
+        unit: None,
     };
     let float = NodeKind::Float {
         required: true,
         min: Some(0.0),
         max: Some(10.5),
+        unit: None,
     };
     let age = published.add_node(labelled("Age", integer.clone()), first())?;
     let name = published.add_node(text("Name"), first())?;
@@ -337,6 +380,7 @@ fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result
                     required: false,
                     min: Some(0),
                     max: Some(10),
+                    unit: None,
                 },
                 float,
             )),

@@ -1,3 +1,5 @@
+import type { Unit } from './units';
+
 export type NodeType =
   | 'section'
   | 'repetition'
@@ -34,6 +36,8 @@ export interface SchemaNode {
   /** A number for a number, and written out for a date (`2024-05-10`) or a date and a time (`2024-05-10T14:30:00`). */
   min?: Bound | null;
   max?: Bound | null;
+  /** What a number and its bounds are counted in, if anything. */
+  unit?: Unit | null;
   /** Whether a date has to be in the past. */
   past?: boolean;
   level?: 'info' | 'warning';
@@ -123,6 +127,7 @@ export type PropertyChange =
   | ({ property: 'type' } & Values<{ type: NodeType }>)
   | ({ property: 'required' | 'past' } & Values<boolean>)
   | ({ property: 'max_length' } & Values<number | null>)
+  | ({ property: 'unit' } & Values<Unit | null>)
   | ({ property: 'min' | 'max' } & Values<Bound | null>)
   | ({ property: 'level' } & Values<NonNullable<SchemaNode['level']>>)
   | { property: 'option_added' | 'option_removed'; label: string }

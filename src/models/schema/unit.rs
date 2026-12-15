@@ -1,0 +1,115 @@
+use laravel::Enum;
+use serde::{Deserialize, Serialize};
+
+/// What a number is counted in. The units of a dimension are worth each other by exact ratios,
+/// so what was counted in one can be counted in another: see `Schema::update_node`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Unit {
+    #[serde(rename = "mm")]
+    Millimetre,
+    #[serde(rename = "cm")]
+    Centimetre,
+    #[serde(rename = "m")]
+    Metre,
+    #[serde(rename = "km")]
+    Kilometre,
+    #[serde(rename = "g")]
+    Gram,
+    #[serde(rename = "kg")]
+    Kilogram,
+    #[serde(rename = "t")]
+    Tonne,
+    Minute,
+    Hour,
+    Day,
+    Week,
+    Month,
+    Year,
+    #[serde(rename = "m2")]
+    SquareMetre,
+    #[serde(rename = "ha")]
+    Hectare,
+    #[serde(rename = "km2")]
+    SquareKilometre,
+    #[serde(rename = "l")]
+    Litre,
+    #[serde(rename = "m3")]
+    CubicMetre,
+    Percent,
+}
+
+/// What a unit measures. A time counted in months or years is none counted in days: a month
+/// is not worth a set number of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dimension {
+    Length,
+    Mass,
+    Duration,
+    CalendarDuration,
+    Area,
+    Volume,
+    Percent,
+}
+
+impl Unit {
+    /// The units, each dimension's together, from the smallest to the largest.
+    pub const ALL: [Unit; 19] = [
+        Unit::Millimetre,
+        Unit::Centimetre,
+        Unit::Metre,
+        Unit::Kilometre,
+        Unit::Gram,
+        Unit::Kilogram,
+        Unit::Tonne,
+        Unit::Minute,
+        Unit::Hour,
+        Unit::Day,
+        Unit::Week,
+        Unit::Month,
+        Unit::Year,
+        Unit::SquareMetre,
+        Unit::Hectare,
+        Unit::SquareKilometre,
+        Unit::Litre,
+        Unit::CubicMetre,
+        Unit::Percent,
+    ];
+
+    pub fn dimension(self) -> Dimension {
+        use Unit::*;
+
+        match self {
+            Millimetre | Centimetre | Metre | Kilometre => Dimension::Length,
+            Gram | Kilogram | Tonne => Dimension::Mass,
+            Minute | Hour | Day | Week => Dimension::Duration,
+            Month | Year => Dimension::CalendarDuration,
+            SquareMetre | Hectare | SquareKilometre => Dimension::Area,
+            Litre | CubicMetre => Dimension::Volume,
+            Percent => Dimension::Percent,
+        }
+    }
+
+    /// How many of the smallest unit of its dimension it is worth.
+    pub fn ratio(self) -> u32 {
+        use Unit::*;
+
+        match self {
+            Millimetre | Gram | Minute | Month | SquareMetre | Litre | Percent => 1,
+            Centimetre => 10,
+            Metre | Kilogram | CubicMetre => 1_000,
+            Kilometre | Tonne | SquareKilometre => 1_000_000,
+            Hour => 60,
+            Day => 60 * 24,
+            Week => 60 * 24 * 7,
+            Year => 12,
+            Hectare => 10_000,
+        }
+    }
+
+    /// Whether what is counted in it can be counted in the other.
+    pub fn converts_to(self, other: Unit) -> bool {
+        self.dimension() == other.dimension()
+    }
+}

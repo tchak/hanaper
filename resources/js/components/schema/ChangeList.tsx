@@ -6,6 +6,7 @@ import { List, ListItem } from '../List';
 import { NodeBadges } from './NodeBadges';
 import { familyOf, nodeTypes } from './nodeTypes';
 import type { Bound, NodeChange, PropertyChange } from './types';
+import { quantity, symbolOf, type Unit } from './units';
 
 /** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
 export function ChangeList({ changes }: { changes: NodeChange[] }) {
@@ -24,6 +25,10 @@ function ChangedNode({ node }: { node: NodeChange }) {
   const typeName = t(name);
   const place = node.path.join(' › ');
   const properties = node.change === 'changed' ? node.properties : [];
+  // What the bounds of a number are counted in: the unit it has, and the one it had when that changed too.
+  const unit = node.unit ?? null;
+  const units = { before: unit, after: unit };
+  for (const property of properties) if (property.property === 'unit') units.before = property.before;
 
   return (
     <ListItem nowrap>
@@ -53,7 +58,7 @@ function ChangedNode({ node }: { node: NodeChange }) {
             <ul className="flex flex-col gap-0.5 text-sm text-fg-muted">
               {properties.map((property) => (
                 <li key={keyOf(property)} className="wrap-anywhere">
-                  <ChangedProperty change={property} />
+                  <ChangedProperty change={property} units={units} />
                 </li>
               ))}
             </ul>
@@ -98,17 +103,24 @@ function keyOf(change: PropertyChange): string {
   return change.property;
 }
 
-function ChangedProperty({ change }: { change: PropertyChange }) {
+function ChangedProperty({
+  change,
+  units,
+}: {
+  change: PropertyChange;
+  units: Record<'before' | 'after', Unit | null>;
+}) {
   const { t, i18n } = useLingui();
   const none = t({
     comment:
-      'Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit that is not set, or an option without a value',
+      'Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit or a unit that is not set, or an option without a value',
     message: 'none',
   });
   const number = (value: number | null) => (value === null ? none : i18n.number(value));
   // A date or a date and a time comes written out, in no time zone: it is shown as written.
-  const bound = (value: Bound | null) => {
-    if (typeof value !== 'string') return number(value);
+  const bound = (value: Bound | null, unit: Unit | null) => {
+    if (value === null) return none;
+    if (typeof value !== 'string') return quantity(i18n, value, unit);
 
     return value.includes('T')
       ? i18n.date(parseDateTime(value).toDate('UTC'), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
@@ -180,9 +192,19 @@ function ChangedProperty({ change }: { change: PropertyChange }) {
         </Trans>
       );
     }
+    case 'unit': {
+      const before = change.before ? symbolOf(i18n, change.before) : none;
+      const after = change.after ? symbolOf(i18n, change.after) : none;
+
+      return (
+        <Trans comment="A change to a number field of a form: {before} is what its answers were counted in, such as cm or hours, and {after} what they are counted in now">
+          Unit: {before} → {after}
+        </Trans>
+      );
+    }
     case 'min': {
-      const before = bound(change.before);
-      const after = bound(change.after);
+      const before = bound(change.before, units.before);
+      const after = bound(change.after, units.after);
 
       return isDate ? (
         <Trans comment="A change to a date field of a form: the earliest date it took, and takes now">
@@ -195,8 +217,8 @@ function ChangedProperty({ change }: { change: PropertyChange }) {
       );
     }
     case 'max': {
-      const before = bound(change.before);
-      const after = bound(change.after);
+      const before = bound(change.before, units.before);
+      const after = bound(change.after, units.after);
 
       return isDate ? (
         <Trans comment="A change to a date field of a form: the latest date it took, and takes now">

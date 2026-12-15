@@ -391,6 +391,11 @@ msgstr "Applications"
 msgid "Approved"
 msgstr "Approved"
 
+#. Heading above the units of area, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Area"
+msgstr "Area"
+
 #. Switch in the properties of a date field of a form: applicants give a time of day along with the date
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Ask for a time too"
@@ -422,6 +427,11 @@ msgstr "Build the form applicants fill in."
 msgid "Build your form"
 msgstr "Build your form"
 
+#. Heading above months and years, in the list of units of a number field: they are apart from the shorter units of time, as a month has no set number of days
+#: resources/js/components/schema/units.ts
+msgid "Calendar duration"
+msgstr "Calendar duration"
+
 #. Button that closes a confirmation dialog without doing anything
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
@@ -447,6 +457,11 @@ msgstr "Cancel the invitation of {email}"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Canonical"
 msgstr "Canonical"
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Centimetres"
+msgstr "Centimetres"
 
 #. Button that saves the user's new password
 #: resources/js/pages/Profile/Show.tsx
@@ -556,6 +571,11 @@ msgstr "Content"
 msgid "Create your account"
 msgstr "Create your account"
 
+#. Unit of volume a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Cubic metres"
+msgstr "Cubic metres"
+
 #. Marks the revision of a form that applicants fill in at the moment, in its history
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Current"
@@ -578,6 +598,16 @@ msgstr "Date"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Date and time"
 msgstr "Date and time"
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "days"
+msgstr "days"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Days"
+msgstr "Days"
 
 #. Type of form element: a field that takes a number that can have decimals
 #: resources/js/components/schema/nodeTypes.ts
@@ -667,6 +697,11 @@ msgstr "Dismissed"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Draft"
 msgstr "Draft"
+
+#. Heading above the units of time from minutes to weeks, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Duration"
+msgstr "Duration"
 
 #: resources/js/pages/Welcome.tsx
 msgid "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
@@ -811,9 +846,19 @@ msgstr "General"
 msgid "Go to your organisations"
 msgstr "Go to your organisations"
 
+#. Unit of mass a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Grams"
+msgstr "Grams"
+
 #: resources/js/pages/Welcome.tsx
 msgid "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
 msgstr "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
+
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Hectares"
+msgstr "Hectares"
 
 #. Breadcrumb of the page listing what each publication changed of the form of a repository
 #. Link from the page where a form is built to the list of what each of its publications changed of it
@@ -827,6 +872,16 @@ msgstr "History"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "History of the form of {name}"
 msgstr "History of the form of {name}"
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "hours"
+msgstr "hours"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Hours"
+msgstr "Hours"
 
 #. Column of the applications table holding the identifier of each application
 #: resources/js/pages/Repositories/Applications.tsx
@@ -861,6 +916,16 @@ msgstr "It needs a team with at least one member to review its applications. <0>
 msgid "It was published for reviewers only, and can no longer be opened to applicants."
 msgstr "It was published for reviewers only, and can no longer be opened to applicants."
 
+#. Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "It was published with a unit, so it only takes one the answers already given convert to."
+msgstr "It was published with a unit, so it only takes one the answers already given convert to."
+
+#. Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "It was published with this unit, which converts to no other."
+msgstr "It was published with this unit, which converts to no other."
+
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Its form has no field to fill in. <0>Build the form</0>"
 msgstr "Its form has no field to fill in. <0>Build the form</0>"
@@ -874,6 +939,16 @@ msgstr "Its options will be removed."
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Keep it in the form"
 msgstr "Keep it in the form"
+
+#. Unit of mass a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Kilograms"
+msgstr "Kilograms"
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Kilometres"
+msgstr "Kilometres"
 
 #. Label of the field for the label of an element of a form
 #. Label of the field for what applicants read for an option of a choice field
@@ -915,6 +990,11 @@ msgstr "Leave organisation"
 msgid "Leave this organisation?"
 msgstr "Leave this organisation?"
 
+#. Heading above the units of length, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Length"
+msgstr "Length"
+
 #. Label of the field that says whether a notice of a form explains or warns
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Level"
@@ -929,6 +1009,11 @@ msgstr "Limit the date to a range"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Limit the number to a range"
 msgstr "Limit the number to a range"
+
+#. Unit of volume a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Litres"
+msgstr "Litres"
 
 #. Type of form element: a field that takes text over several lines
 #: resources/js/components/schema/nodeTypes.ts
@@ -970,6 +1055,11 @@ msgstr "Manage"
 msgid "Manage paths"
 msgstr "Manage paths"
 
+#. Heading above the units of mass, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Mass"
+msgstr "Mass"
+
 #. Label of the field for the largest number a field of a form takes
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Maximum"
@@ -1009,6 +1099,16 @@ msgstr "Members of {name}"
 msgid "Menu"
 msgstr "Menu"
 
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Metres"
+msgstr "Metres"
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Millimetres"
+msgstr "Millimetres"
+
 #. Label of the field for the smallest number a field of a form takes
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Minimum"
@@ -1018,6 +1118,26 @@ msgstr "Minimum"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Minimum: {before} → {after}"
 msgstr "Minimum: {before} → {after}"
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "minutes"
+msgstr "minutes"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Minutes"
+msgstr "Minutes"
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "months"
+msgstr "months"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Months"
+msgstr "Months"
 
 #. Accessible name of the button on an element of a form that moves it after the next one; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
@@ -1135,7 +1255,12 @@ msgstr "No longer takes several options"
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
 
-#. Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit that is not set, or an option without a value
+#. First option of the list of units of a number field of a form: the number is counted in nothing
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "No unit"
+msgstr "No unit"
+
+#. Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit or a unit that is not set, or an option without a value
 #: resources/js/components/schema/ChangeList.tsx
 msgid "none"
 msgstr "none"
@@ -1305,6 +1430,11 @@ msgstr "Paths of {name}"
 msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
 
+#. Unit a number field of a form can be given: its answers are percentages
+#: resources/js/components/schema/units.ts
+msgid "Percent"
+msgstr "Percent"
+
 #. Link under a long list, to the page of it that comes before the one shown
 #: resources/js/components/Pagination.tsx
 msgid "Previous"
@@ -1332,6 +1462,11 @@ msgstr "Properties"
 #: resources/js/components/schema/NodeList.tsx
 msgid "Properties of {label}"
 msgstr "Properties of {label}"
+
+#. Heading above the percent unit, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Proportion"
+msgstr "Proportion"
 
 #. Breadcrumb of the page where publishing a repository, or the changes to its form, is confirmed
 #. On a draft repository's page: leads to the page where its publication is confirmed
@@ -1671,6 +1806,16 @@ msgstr "since {publishedOn}"
 msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 msgstr "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Square kilometres"
+msgstr "Square kilometres"
+
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Square metres"
+msgstr "Square metres"
+
 #. Button on a repository's start page that creates a new application to it, as for a job or a grant
 #: resources/js/pages/Applications/Create.tsx
 msgid "Start a new application"
@@ -1818,6 +1963,11 @@ msgstr "The address has been removed."
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "The answers already given are kept as text. Once this is published, it stays a text field."
 msgstr "The answers already given are kept as text. Once this is published, it stays a text field."
+
+#. Under the unit of a number field of a form that was already published without a unit, once one is picked for it
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "The answers already given will be counted in this unit, as they are."
+msgstr "The answers already given will be counted in this unit, as they are."
 
 #. Under the switch that lets a text field of a form take several lines, once it is turned off for a field that was published with it on
 #: resources/js/components/schema/nodeTypes.ts
@@ -2090,6 +2240,11 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
 
+#. Unit of mass a number field of a form can be given: 1,000 kilograms
+#: resources/js/components/schema/units.ts
+msgid "Tonnes"
+msgstr "Tonnes"
+
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
@@ -2124,6 +2279,16 @@ msgstr "Under review"
 msgid "Unfold {label}"
 msgstr "Unfold {label}"
 
+#. Label of the field for what the answers to a number field of a form are counted in, such as centimetres or hours
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Unit"
+msgstr "Unit"
+
+#. A change to a number field of a form: {before} is what its answers were counted in, such as cm or hours, and {after} what they are counted in now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Unit: {before} → {after}"
+msgstr "Unit: {before} → {after}"
+
 #: resources/js/pages/Profile/Show.tsx
 msgid "Unknown browser"
 msgstr "Unknown browser"
@@ -2157,6 +2322,11 @@ msgstr "Views"
 msgid "Visibility"
 msgstr "Visibility"
 
+#. Heading above the units of volume, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Volume"
+msgstr "Volume"
+
 #. Level of a notice of a form that warns of something
 #. Marks a notice of a form that warns, rather than explains
 #: resources/js/components/schema/NodeBadges.tsx
@@ -2181,6 +2351,16 @@ msgstr "We've sent a confirmation link to <bold>{email}</bold>. Open it to start
 msgid "We've sent you a new confirmation link."
 msgstr "We've sent you a new confirmation link."
 
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "weeks"
+msgstr "weeks"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Weeks"
+msgstr "Weeks"
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "What applicants to {name} are asked to fill in, once it is published."
@@ -2200,6 +2380,16 @@ msgstr "What it holds"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Whole number"
 msgstr "Whole number"
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "years"
+msgstr "years"
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Years"
+msgstr "Years"
 
 #. Badge next to the signed-in user's own entry in a list of members
 #. Badge next to the signed-in user's own entry in a list of members

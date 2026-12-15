@@ -1,5 +1,5 @@
 use app::http::handlers::repositories::schema;
-use app::models::schema::{Audience, Node, NodeId, NodeKind};
+use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -195,6 +195,7 @@ async fn a_node_is_added_where_it_is_asked_for(app: Application) -> laravel::Res
             required: false,
             min: Some(0),
             max: Some(150),
+            unit: None,
         }
     );
 
@@ -314,6 +315,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
             required: true,
             min: Some(0),
             max: Some(120),
+            unit: None,
         }
     );
 
@@ -355,6 +357,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
             required: false,
             min: Some(0.5),
             max: None,
+            unit: None,
         }
     );
 
@@ -364,6 +367,81 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .await
         .assert_inertia()
         .equals(&format!("published_types.{age}"), "integer");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let page = |repository: &Repository| format!("/repositories/{}/schema", repository.id);
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "integer", "label": "Height", "unit": "furlong" }))
+        .await
+        .assert_invalid(&["unit"]);
+
+    let height = add(
+        &app,
+        &fixture,
+        json!({ "kind": "integer", "label": "Height", "min": 50, "max": 250, "unit": "kg" }),
+    )
+    .await?;
+
+    // Until it is published, it takes any unit.
+    app.put(node_seen(&fixture.repository, &height, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "integer", "label": "Height", "min": 50, "max": 250, "unit": "cm" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    // The page is told what the units are worth, to count the bounds of a number in another.
+    app.get(page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count("units", 19)
+        .equals("units.3.unit", "km")
+        .equals("units.3.dimension", "length")
+        .equals("units.3.ratio", 1_000_000)
+        .equals("nodes.0.unit", "cm")
+        .missing(&format!("published_units.{height}"));
+
+    fixture.repository.publish().await?;
+
+    app.put(node_seen(&fixture.repository, &height, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "integer", "label": "Height", "unit": "kg" }))
+        .await
+        .assert_invalid(&["unit"]);
+    app.put(node_seen(&fixture.repository, &height, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "integer", "label": "Height" }))
+        .await
+        .assert_invalid(&["unit"]);
+    app.put(node_seen(&fixture.repository, &height, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "float", "label": "Height", "min": 0.5, "max": 2.5, "unit": "m" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::Float {
+            required: false,
+            min: Some(0.5),
+            max: Some(2.5),
+            unit: Some(Unit::Metre),
+        }
+    );
+
+    // It is still told as it was published, whatever its unit is by now.
+    app.get(page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("published_units.{height}"), "cm");
 
     Ok(())
 }

@@ -1,7 +1,7 @@
 use app::models::Schema;
 use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId,
-    Position, SchemaError,
+    Position, SchemaError, Unit,
 };
 use serde_json::json;
 
@@ -60,6 +60,7 @@ fn integer(label: &str, min: Option<i64>, max: Option<i64>) -> NodeAttributes {
             required: false,
             min,
             max,
+            unit: None,
         },
     )
 }
@@ -71,8 +72,18 @@ fn float(label: &str, min: Option<f64>, max: Option<f64>) -> NodeAttributes {
             required: false,
             min,
             max,
+            unit: None,
         },
     )
+}
+
+/// The number, counted in the unit.
+fn counted_in(unit: Unit, mut number: NodeAttributes) -> NodeAttributes {
+    if let NodeKind::Integer { unit: counted, .. } | NodeKind::Float { unit: counted, .. } = &mut number.kind {
+        *counted = Some(unit);
+    }
+
+    number
 }
 
 fn date(label: &str, min: Option<&str>, max: Option<&str>) -> NodeAttributes {
@@ -848,6 +859,154 @@ fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(
         draft.update_node(&name, integer("Name", None, None), published),
         Err(SchemaError::RetypeNotAllowed)
     );
+
+    Ok(())
+}
+
+#[test]
+fn a_number_takes_any_unit_or_none_until_it_is_published_with_one() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let height = published.add_node(integer("Height", Some(50), Some(250)), first())?;
+
+    let mut draft = published.clone();
+    let weight = draft.add_node(counted_in(Unit::Kilogram, float("Weight", None, None)), first())?;
+    let published = Some(&published);
+
+    draft.update_node(
+        &weight,
+        counted_in(Unit::Percent, float("Weight", None, None)),
+        published,
+    )?;
+    draft.update_node(&weight, float("Weight", None, None), published)?;
+
+    draft.update_node(
+        &height,
+        counted_in(Unit::Centimetre, integer("Height", None, None)),
+        published,
+    )?;
+    // Held to what it was published with, not to what it has by now.
+    draft.update_node(
+        &height,
+        counted_in(Unit::Year, integer("Height", None, None)),
+        published,
+    )?;
+    draft.update_node(&height, integer("Height", Some(50), Some(250)), published)?;
+
+    assert_eq!(
+        draft.node(&height).map(|node| &node.attributes),
+        Some(&integer("Height", Some(50), Some(250)))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_number_published_with_a_unit_keeps_one_it_converts_to() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let height = published.add_node(counted_in(Unit::Centimetre, integer("Height", Some(50), None)), first())?;
+    let share = published.add_node(counted_in(Unit::Percent, float("Share", None, None)), first())?;
+    let stay = published.add_node(counted_in(Unit::Month, integer("Stay", None, None)), first())?;
+
+    let mut draft = published.clone();
+    let published = Some(&published);
+
+    draft.update_node(
+        &height,
+        counted_in(Unit::Metre, integer("Height", Some(1), None)),
+        published,
+    )?;
+    draft.update_node(
+        &height,
+        counted_in(Unit::Kilometre, float("Height", None, None)),
+        published,
+    )?;
+    assert_eq!(
+        draft.update_node(
+            &height,
+            counted_in(Unit::Kilogram, integer("Height", None, None)),
+            published
+        ),
+        Err(SchemaError::UnitNotConvertible)
+    );
+    assert_eq!(
+        draft.update_node(&height, integer("Height", None, None), published),
+        Err(SchemaError::UnitRemoved)
+    );
+
+    // A text has no unit to keep, and the number it goes back to has.
+    draft.update_node(&height, text("Height"), published)?;
+    assert_eq!(
+        draft.update_node(&height, float("Height", None, None), published),
+        Err(SchemaError::UnitRemoved)
+    );
+    draft.update_node(
+        &height,
+        counted_in(Unit::Millimetre, float("Height", None, None)),
+        published,
+    )?;
+
+    assert_eq!(
+        draft.update_node(
+            &share,
+            counted_in(Unit::Centimetre, float("Share", None, None)),
+            published
+        ),
+        Err(SchemaError::UnitNotConvertible)
+    );
+
+    draft.update_node(&stay, counted_in(Unit::Year, integer("Stay", None, None)), published)?;
+    // A month is not worth a set number of days.
+    assert_eq!(
+        draft.update_node(&stay, counted_in(Unit::Day, integer("Stay", None, None)), published),
+        Err(SchemaError::UnitNotConvertible)
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_units_of_a_dimension_are_worth_each_other() {
+    let worth = |unit: Unit, other: Unit| {
+        assert!(unit.converts_to(other) && other.converts_to(unit));
+
+        unit.ratio() / other.ratio()
+    };
+
+    assert_eq!(worth(Unit::Centimetre, Unit::Millimetre), 10);
+    assert_eq!(worth(Unit::Metre, Unit::Centimetre), 100);
+    assert_eq!(worth(Unit::Kilometre, Unit::Metre), 1000);
+    assert_eq!(worth(Unit::Kilogram, Unit::Gram), 1000);
+    assert_eq!(worth(Unit::Tonne, Unit::Kilogram), 1000);
+    assert_eq!(worth(Unit::Hour, Unit::Minute), 60);
+    assert_eq!(worth(Unit::Day, Unit::Hour), 24);
+    assert_eq!(worth(Unit::Week, Unit::Day), 7);
+    assert_eq!(worth(Unit::Year, Unit::Month), 12);
+    assert_eq!(worth(Unit::Hectare, Unit::SquareMetre), 10_000);
+    assert_eq!(worth(Unit::SquareKilometre, Unit::Hectare), 100);
+    assert_eq!(worth(Unit::CubicMetre, Unit::Litre), 1000);
+
+    for unit in Unit::ALL {
+        let convertible = Unit::ALL.into_iter().filter(|other| unit.converts_to(*other));
+
+        assert!(convertible.clone().all(|other| other.dimension() == unit.dimension()));
+        // A percentage converts to nothing else.
+        assert_eq!(convertible.count() == 1, unit == Unit::Percent);
+    }
+}
+
+#[test]
+fn a_number_is_written_with_its_unit_and_reads_without_one() -> Result<(), serde_json::Error> {
+    let area = counted_in(Unit::SquareMetre, float("Area", None, Some(120.5)));
+    let written = serde_json::to_value(&area)?;
+
+    assert_eq!(written["unit"], "m2");
+    assert_eq!(serde_json::from_value::<NodeAttributes>(written)?, area);
+
+    // As numbers were written before they had units.
+    let age: NodeAttributes =
+        serde_json::from_value(json!({ "label": "Age", "type": "integer", "required": false, "min": 0, "max": null }))?;
+
+    assert_eq!(age, integer("Age", Some(0), None));
 
     Ok(())
 }

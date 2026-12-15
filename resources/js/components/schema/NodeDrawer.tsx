@@ -10,20 +10,22 @@ import { DatePicker } from '../DatePicker';
 import { Drawer } from '../Drawer';
 import { IconButton } from '../IconButton';
 import { NumberField } from '../NumberField';
-import { Select } from '../Select';
+import { Select, type SelectOption, type SelectSection } from '../Select';
 import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
 import { familyOf, fieldFamilies, nodeTypes } from './nodeTypes';
 import { type AudienceLock, hasOptions, isText, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import { convert, dimensions, nameOf, symbolOf, type Unit, type UnitRatio } from './units';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
- * given and the type it was published with, if it was. Its lock says whether it has to be for the reviewers only.
+ * given, and the type and the unit it was published with, if it was. Its lock says whether it has to be for the
+ * reviewers only.
  */
 export type DrawerTarget = { lock: AudienceLock | null } & (
   | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
-  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[]; published: NodeType | null }
+  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[]; published: NodeType | null; publishedUnit: Unit | null }
 );
 
 interface OptionRow {
@@ -45,6 +47,8 @@ interface NodeFormData {
   bounded: boolean;
   min: number | null;
   max: number | null;
+  /** What a number and its bounds are counted in, if anything. */
+  unit: Unit | null;
   /** The bounds of a date, written out: `2024-05-10`, or `2024-05-10T14:30:00` with a time. */
   earliest: string | null;
   latest: string | null;
@@ -56,13 +60,15 @@ interface NodeFormData {
 interface Props {
   repositoryId: string;
   limits: SchemaLimits;
+  /** The units a number can be counted in. */
+  units: UnitRatio[];
   /** None while the drawer is closed. */
   target: DrawerTarget | null;
   onClose: () => void;
 }
 
 /** The drawer that holds the properties of a node. Nothing is saved until its form is submitted. */
-export function NodeDrawer({ repositoryId, limits, target, onClose }: Props) {
+export function NodeDrawer({ repositoryId, limits, units, target, onClose }: Props) {
   return (
     <Drawer
       isOpen={target !== null}
@@ -79,15 +85,17 @@ export function NodeDrawer({ repositoryId, limits, target, onClose }: Props) {
         )
       }
     >
-      {target && <NodeForm repositoryId={repositoryId} limits={limits} target={target} onClose={onClose} />}
+      {target && (
+        <NodeForm repositoryId={repositoryId} limits={limits} units={units} target={target} onClose={onClose} />
+      )}
     </Drawer>
   );
 }
 
 const withoutDecimals = { maximumFractionDigits: 0 };
 
-function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: DrawerTarget }) {
-  const { t } = useLingui();
+function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { target: DrawerTarget }) {
+  const { t, i18n } = useLingui();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState('general');
   const { data } = form;
@@ -109,6 +117,23 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   // Whether there is anything to say of the kind of answer the field takes: another type, or its family's setting.
   const hasTypeSettings = families.length > 1 || beforeText !== null || family?.variant !== undefined;
   const numberFormat = type === 'float' ? { maximumFractionDigits: limits.decimals } : withoutDecimals;
+  const ratioOf = (unit: Unit | null) => units.find((ratio) => ratio.unit === unit);
+  // A number that was published with a unit keeps one of its dimension, which the answers it was given convert to.
+  const publishedUnit = target.mode === 'edit' ? target.publishedUnit : null;
+  const keptDimension = ratioOf(publishedUnit)?.dimension;
+  const unitOptions = keptDimension
+    ? units.filter(({ dimension }) => dimension === keptDimension).map(({ unit }) => unitOption(unit))
+    : [
+        {
+          id: 'none',
+          name: t({
+            comment: 'First option of the list of units of a number field of a form: the number is counted in nothing',
+            message: 'No unit',
+          }),
+        },
+        ...unitSections(),
+      ];
+  const boundUnit = data.unit ? symbolOf(i18n, data.unit) : undefined;
   const withTime = type === 'datetime';
   // A date in the past can't be bounded past today, or now.
   const pastLimit = data.past ? present(withTime) : null;
@@ -119,6 +144,24 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
     form.clearErrors(field);
+  }
+
+  function unitOption(unit: Unit): SelectOption {
+    return { id: unit, name: nameOf(i18n, unit) };
+  }
+
+  /** The units, each dimension's under its heading. */
+  function unitSections(): SelectSection[] {
+    const sections: SelectSection[] = [];
+
+    for (const { unit, dimension } of units) {
+      const id = `dimension:${dimension}`;
+      if (sections.at(-1)?.id !== id) sections.push({ id, title: t(dimensions[dimension]), options: [] });
+
+      sections.at(-1)?.options.push(unitOption(unit));
+    }
+
+    return sections;
   }
 
   /** Whether the node can be given the type: any for a new one, and what the server allows another. */
@@ -149,6 +192,23 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       return { ...next, bounded: staysOpen || bounds.some((bound) => bound !== null) };
     });
     form.clearErrors('kind', 'min', 'max', 'earliest', 'latest');
+  }
+
+  /** Counts the bounds in the unit when the one they were counted in converts to it, and leaves them be otherwise. */
+  function setUnit(unit: Unit | null) {
+    form.setData((current) => {
+      const from = ratioOf(current.unit);
+      const to = ratioOf(unit);
+
+      if (!from || !to || from.dimension !== to.dimension) return { ...current, unit };
+
+      const decimals = current.kind === 'float' ? limits.decimals : 0;
+      const counted = (bound: number | null, round: 'up' | 'down') =>
+        bound === null ? null : convert(bound, from, to, { precision: limits.decimals, decimals, round });
+
+      return { ...current, unit, min: counted(current.min, 'up'), max: counted(current.max, 'down') };
+    });
+    form.clearErrors('unit', 'min', 'max');
   }
 
   function setBounded(bounded: boolean) {
@@ -203,6 +263,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
       max_length: values.max_length,
       min: values.min,
       max: values.max,
+      unit: values.unit,
       earliest: values.earliest,
       latest: values.latest,
       past: values.past,
@@ -322,6 +383,40 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
               {t(family.variant.setting)}
             </Switch>
           )}
+          {boundsOf(type) === 'number' && (
+            <Select
+              name="unit"
+              label={t({
+                comment:
+                  'Label of the field for what the answers to a number field of a form are counted in, such as centimetres or hours',
+                message: 'Unit',
+              })}
+              selectedKey={data.unit ?? 'none'}
+              onSelectionChange={(key) => setUnit(key === 'none' ? null : (key as Unit))}
+              options={unitOptions}
+              isDisabled={keptDimension !== undefined && unitOptions.length === 1}
+              description={
+                keptDimension ? (
+                  unitOptions.length === 1 ? (
+                    <Trans comment="Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other">
+                      It was published with this unit, which converts to no other.
+                    </Trans>
+                  ) : (
+                    <Trans comment="Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres">
+                      It was published with a unit, so it only takes one the answers already given convert to.
+                    </Trans>
+                  )
+                ) : (
+                  published &&
+                  data.unit && (
+                    <Trans comment="Under the unit of a number field of a form that was already published without a unit, once one is picked for it">
+                      The answers already given will be counted in this unit, as they are.
+                    </Trans>
+                  )
+                )
+              }
+            />
+          )}
         </PropertyGroup>
       )}
       {isField && (
@@ -419,6 +514,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
                     value={data.min}
                     onChange={(value) => set('min', value)}
                     formatOptions={numberFormat}
+                    unit={boundUnit}
                   />
                   <NumberField
                     name="max"
@@ -429,6 +525,7 @@ function NodeForm({ repositoryId, limits, target, onClose }: Props & { target: D
                     value={data.max}
                     onChange={(value) => set('max', value)}
                     formatOptions={numberFormat}
+                    unit={boundUnit}
                   />
                 </div>
               )}
@@ -646,6 +743,8 @@ function initialData(target: DrawerTarget): NodeFormData {
     // A number's bounds are numbers, and a date's are written out.
     min: typeof node?.min === 'number' ? node.min : null,
     max: typeof node?.max === 'number' ? node.max : null,
+    // A number that was turned into a text goes back to the unit it was published with.
+    unit: node?.unit ?? (target.mode === 'edit' ? target.publishedUnit : null),
     earliest: typeof node?.min === 'string' ? node.min : null,
     latest: typeof node?.max === 'string' ? node.max : null,
     past: node?.past ?? false,

@@ -10,7 +10,7 @@ use crate::http::Notice;
 use crate::http::handlers::repositories::schema;
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, NoticeLevel, OptionId,
-    Position, SchemaError,
+    Position, SchemaError, Unit,
 };
 use crate::models::{Repository, User};
 use crate::policies::RepositoryPolicy;
@@ -33,6 +33,8 @@ pub struct NodeInput {
     min: Option<f64>,
     #[validate(label = "maximum")]
     max: Option<f64>,
+    /// What a number is counted in, if anything.
+    unit: Option<Unit>,
     /// The bounds of a date, or of a date and a time: `2024-05-10`, or `2024-05-10T14:30`.
     #[validate(max_length(40), label = "earliest date")]
     earliest: Option<String>,
@@ -171,11 +173,13 @@ impl NodeInput {
                 required,
                 min: whole("min", self.min)?,
                 max: whole("max", self.max)?,
+                unit: self.unit,
             },
             NodeType::Float => NodeKind::Float {
                 required,
                 min: decimal("min", self.min)?,
                 max: decimal("max", self.max)?,
+                unit: self.unit,
             },
             NodeType::Date => NodeKind::Date {
                 required,
@@ -317,6 +321,7 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",
+        SchemaError::UnitRemoved | SchemaError::UnitNotConvertible => "unit",
         SchemaError::ZeroMaxLength => "max_length",
         SchemaError::MinAboveMax if matches!(node_type, NodeType::Date | NodeType::DateTime) => "earliest",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",

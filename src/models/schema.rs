@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 
 mod aggregate;
 mod diff;
+mod unit;
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use diff::{Bound, Change, NodeChange, PropertyChange, SchemaDiff, Values};
+pub use unit::{Dimension, Unit};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
 /// fields. A schema is only changed through its mutations, each of which either leaves it valid
@@ -89,11 +91,16 @@ pub enum NodeKind {
         required: bool,
         min: Option<i64>,
         max: Option<i64>,
+        /// What the number and its bounds are counted in, if anything.
+        #[serde(default)]
+        unit: Option<Unit>,
     },
     Float {
         required: bool,
         min: Option<f64>,
         max: Option<f64>,
+        #[serde(default)]
+        unit: Option<Unit>,
     },
     Date {
         required: bool,
@@ -267,6 +274,12 @@ pub enum SchemaError {
     #[error("A node that has been published for the reviewers only can't be opened to everyone.")]
     #[status(409)]
     AudienceWidened,
+    #[error("A number that has been published with a unit can't go without one.")]
+    #[status(409)]
+    UnitRemoved,
+    #[error("A number that has been published with a unit can only be given one that it converts to.")]
+    #[status(409)]
+    UnitNotConvertible,
     #[error("A node needs a label.")]
     #[status(422)]
     BlankLabel,
@@ -403,6 +416,15 @@ impl Schema {
             .collect()
     }
 
+    /// The unit of each number that has one. Those of the published schema say what units its
+    /// numbers can be given: see `check_unit`.
+    pub fn units(&self) -> HashMap<&NodeId, Unit> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .filter_map(|placed| Some((&placed.node.id, placed.node.attributes.kind.unit()?)))
+            .collect()
+    }
+
     /// The other types each node can be given, for those that can be given any: see `retype`.
     pub fn retypes(&self, published: Option<&Schema>) -> HashMap<&NodeId, Vec<NodeType>> {
         Placed::all(&self.nodes)
@@ -456,7 +478,8 @@ impl Schema {
     }
 
     /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
-    /// published schema keeps to the reviewers stays theirs.
+    /// published schema keeps to the reviewers stays theirs, and a number it counts in a unit
+    /// keeps to what `check_unit` allows.
     pub fn update_node(
         &mut self,
         id: &NodeId,
@@ -475,6 +498,10 @@ impl Schema {
 
             if published.is_some_and(|published| published.attributes.audience.is_narrower_than(attributes.audience)) {
                 return Err(SchemaError::AudienceWidened);
+            }
+
+            if let NodeKind::Integer { unit, .. } | NodeKind::Float { unit, .. } = attributes.kind {
+                check_unit(unit, published.and_then(|published| published.attributes.kind.unit()))?;
             }
 
             attributes.trim();
@@ -693,6 +720,14 @@ impl NodeKind {
         written
             .split_once('.')
             .is_none_or(|(_, decimals)| decimals.len() <= Schema::MAX_DECIMALS)
+    }
+
+    /// What a number is counted in, when it is counted in anything.
+    pub fn unit(&self) -> Option<Unit> {
+        match self {
+            NodeKind::Integer { unit, .. } | NodeKind::Float { unit, .. } => *unit,
+            _ => None,
+        }
     }
 
     pub fn is_container(&self) -> bool {
@@ -1084,6 +1119,19 @@ fn retype(from: NodeType, to: NodeType, published: Option<NodeType>) -> Result<(
     match published {
         Some(published) if !published.can_become(to) => Err(SchemaError::RetypeNotAllowed),
         _ => Ok(()),
+    }
+}
+
+/// Whether a number can be counted in the unit, or go without one. One that was published with a
+/// unit keeps one that it converts to, as the answers it was given then do, whatever its unit is
+/// by now. Any other number takes any unit, or none: a unit it is given is the one its answers
+/// were counted in all along.
+fn check_unit(unit: Option<Unit>, published: Option<Unit>) -> Result<(), SchemaError> {
+    match (published, unit) {
+        (None, _) => Ok(()),
+        (Some(_), None) => Err(SchemaError::UnitRemoved),
+        (Some(published), Some(unit)) if !published.converts_to(unit) => Err(SchemaError::UnitNotConvertible),
+        (Some(_), Some(_)) => Ok(()),
     }
 }
 
