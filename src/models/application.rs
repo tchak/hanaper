@@ -30,6 +30,25 @@ impl ApplicationState {
     ];
 }
 
+/// How the review of an application ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decision {
+    Approved,
+    Rejected,
+    Dismissed,
+}
+
+impl Decision {
+    /// The state the decision leaves the application in, for good.
+    pub fn state(self) -> ApplicationState {
+        match self {
+            Decision::Approved => ApplicationState::Approved,
+            Decision::Rejected => ApplicationState::Rejected,
+            Decision::Dismissed => ApplicationState::Dismissed,
+        }
+    }
+}
+
 /// What a user sends in answer to a repository, such as an application for a job or a grant. Not
 /// to be confused with `laravel::Application`, the framework's own.
 #[model]
@@ -42,6 +61,13 @@ pub struct Application {
     pub submitted_by_id: Option<Uuid>,
     pub submitted_repository_revision_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
+    /// When the application was put under review. Like what follows, it tells how the application
+    /// came to the state it is in: its transitions tell the rest.
+    pub review_started_at: Option<Timestamp>,
+    pub review_started_by_id: Option<Uuid>,
+    /// When the application was approved, rejected or dismissed.
+    pub decided_at: Option<Timestamp>,
+    pub decided_by_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -59,6 +85,12 @@ pub struct Application {
     /// The team of the repository the application was submitted to, which reviews it.
     #[belongs_to]
     pub team: BelongsTo<Option<Team>>,
+    /// The reviewer who put the application under review.
+    #[belongs_to]
+    pub review_started_by: BelongsTo<Option<User>>,
+    /// The reviewer who approved, rejected or dismissed the application.
+    #[belongs_to]
+    pub decided_by: BelongsTo<Option<User>>,
     #[has_many]
     pub ownerships: HasMany<ApplicationOwnership>,
     /// Each change of its state since it was started, as it was made.
@@ -182,11 +214,7 @@ impl Application {
 
             // Submissions of the same application wait for each other here, so that it keeps the
             // date, the author and the team of the first one.
-            let current = Application::query()
-                .filter(Application::id.eq(self.id))
-                .lock_for_update()
-                .first_or_fail()
-                .await?;
+            let current = self.locked().await?;
 
             if !current.can_be_submitted() {
                 return Err(laravel::abort_with(409, "This application has already been submitted."));
@@ -224,6 +252,82 @@ impl Application {
                 .await
         })
         .await
+    }
+
+    pub fn can_be_put_under_review(&self) -> bool {
+        self.state == ApplicationState::Submitted
+    }
+
+    /// Puts a submitted application under review, in the name of the user.
+    pub async fn start_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let current = self.locked().await?;
+
+            if !current.can_be_put_under_review() {
+                return Err(laravel::abort_with(
+                    409,
+                    "Only an application that was submitted can be put under review.",
+                ));
+            }
+
+            let review_started_at: Timestamp = laravel::now().into();
+
+            update!(self {
+                state: ApplicationState::UnderReview,
+                review_started_at,
+                review_started_by: user,
+                repository_revision_id: current.repository_revision_id,
+            })
+            .await?;
+
+            self.record_transition(current.state, user, user_agent, review_started_at)
+                .await
+        })
+        .await
+    }
+
+    pub fn can_be_decided_on(&self) -> bool {
+        self.state == ApplicationState::UnderReview
+    }
+
+    /// Ends the review of the application with the decision, in the name of the user. A decision
+    /// is only made on an application under review.
+    pub async fn decide(&mut self, decision: Decision, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let current = self.locked().await?;
+
+            if !current.can_be_decided_on() {
+                return Err(laravel::abort_with(
+                    409,
+                    "Only an application under review can be approved, rejected or dismissed.",
+                ));
+            }
+
+            let decided_at: Timestamp = laravel::now().into();
+
+            update!(self {
+                state: decision.state(),
+                decided_at,
+                decided_by: user,
+                repository_revision_id: current.repository_revision_id,
+            })
+            .await?;
+
+            self.record_transition(current.state, user, user_agent, decided_at)
+                .await
+        })
+        .await
+    }
+
+    /// The application as it is now, locked until the transaction ends. What changes its state
+    /// waits here for whatever else is changing it, a publication that moves it to another
+    /// revision included.
+    async fn locked(&self) -> laravel::Result<Application> {
+        Application::query()
+            .filter(Application::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
     }
 
     /// Adds to the log that the application left a state for the one it is in now. What changes

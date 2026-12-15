@@ -1,5 +1,5 @@
 use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
-use app::models::{self, ApplicationState, Organization, Repository, RepositoryState, Team, User, UserAgent};
+use app::models::{self, ApplicationState, Decision, Organization, Repository, RepositoryState, Team, User, UserAgent};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -319,12 +319,34 @@ async fn a_closed_repository_reopens_with_or_without_changes_to_its_form(app: Ap
     Ok(())
 }
 
-/// An application to the repository, left in the state.
+/// An application to the repository, brought to the state the way applications are.
 async fn application_in(repository: &Repository, state: ApplicationState) -> laravel::Result<models::Application> {
     let applicant = User::factory().create().await?;
+    let reviewer = User::factory().create().await?;
+    let browser = UserAgent::new("Firefox");
     let mut application = models::Application::start(repository, &applicant).await?;
 
-    update!(application { state }).await?;
+    if state == ApplicationState::Draft {
+        return Ok(application);
+    }
+
+    let team = repository.teams().query().first_or_fail().await?;
+    application.submit(&applicant, &browser, &team).await?;
+
+    if state == ApplicationState::Submitted {
+        return Ok(application);
+    }
+
+    application.start_review(&reviewer, &browser).await?;
+
+    let decision = match state {
+        ApplicationState::Approved => Decision::Approved,
+        ApplicationState::Rejected => Decision::Rejected,
+        ApplicationState::Dismissed => Decision::Dismissed,
+        _ => return Ok(application),
+    };
+
+    application.decide(decision, &reviewer, &browser).await?;
 
     Ok(application)
 }

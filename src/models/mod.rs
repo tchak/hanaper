@@ -12,7 +12,7 @@ mod user_agent;
 mod user_email;
 mod user_session;
 
-pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition};
+pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
 pub use invitation::{Invitation, Invites, Welcome};
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
