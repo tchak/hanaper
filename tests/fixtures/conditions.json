@@ -1,0 +1,386 @@
+{
+  "about": "What conditions are, by example: which fields one may refer to, how it is written, what a schema refuses of it, and when it holds. Whatever reads, checks or evaluates conditions, in any language, is held to these.",
+  "schema": {
+    "version": 1,
+    "next_id": 0,
+    "nodes": [
+      { "id": "age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
+      { "id": "height", "type": "float", "label": "Height", "required": false, "min": null, "max": null, "unit": "cm" },
+      { "id": "member", "type": "boolean", "label": "Already a member", "required": false },
+      {
+        "id": "country",
+        "type": "choice",
+        "label": "Country",
+        "required": false,
+        "options": {
+          "source": "inline",
+          "items": [
+            { "id": "france", "label": "France" },
+            { "id": "belgium", "label": "Belgium" },
+            { "id": "canada", "label": "Canada" }
+          ]
+        }
+      },
+      {
+        "id": "languages",
+        "type": "choice_list",
+        "label": "Languages",
+        "required": false,
+        "options": {
+          "source": "inline",
+          "items": [
+            { "id": "english", "label": "English" },
+            { "id": "french", "label": "French" },
+            { "id": "german", "label": "German" }
+          ]
+        }
+      },
+      { "id": "born", "type": "date", "label": "Date of birth", "required": false, "past": true, "min": null, "max": null },
+      { "id": "arrival", "type": "datetime", "label": "Arrival", "required": false, "past": false, "min": null, "max": null },
+      { "id": "name", "type": "text", "label": "Name", "required": false, "max_length": null },
+      {
+        "id": "household",
+        "type": "section",
+        "label": "Household",
+        "children": [
+          { "id": "partner", "type": "text", "label": "Partner", "required": false, "max_length": null },
+          { "id": "advice", "type": "notice", "label": "Advice", "level": "info" }
+        ]
+      },
+      {
+        "id": "children",
+        "type": "repetition",
+        "label": "Children",
+        "children": [
+          { "id": "child_name", "type": "text", "label": "Name", "required": false, "max_length": null },
+          { "id": "child_age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
+          { "id": "child_note", "type": "text_long", "label": "Note", "required": false, "max_length": null }
+        ]
+      },
+      { "id": "notes", "type": "text_long", "label": "Notes", "required": false, "max_length": null },
+      {
+        "id": "review",
+        "type": "section",
+        "label": "Review",
+        "audience": "reviewers",
+        "children": [
+          { "id": "score", "type": "integer", "label": "Score", "audience": "reviewers", "required": false, "min": null, "max": null },
+          { "id": "verdict", "type": "text", "label": "Verdict", "audience": "reviewers", "required": false, "max_length": null }
+        ]
+      },
+      { "id": "closing", "type": "notice", "label": "Closing", "level": "info" }
+    ]
+  },
+  "scope": [
+    { "name": "the first node has nothing to depend on", "target": "age", "sources": [] },
+    {
+      "name": "a node depends on the fields ahead of it, wherever they are",
+      "target": "advice",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner"]
+    },
+    {
+      "name": "a repetition depends on what is ahead of it, not on what it holds",
+      "target": "children",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner"]
+    },
+    {
+      "name": "the first node of a repetition depends on what is ahead of the repetition",
+      "target": "child_name",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner"]
+    },
+    {
+      "name": "a node of a repetition also depends on the fields ahead of it in the repetition",
+      "target": "child_note",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner", "child_name", "child_age"]
+    },
+    {
+      "name": "a node outside a repetition depends on none of its fields",
+      "target": "notes",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner"]
+    },
+    {
+      "name": "a node for the reviewers depends on their fields too",
+      "target": "verdict",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner", "notes", "score"]
+    },
+    {
+      "name": "a node for everyone depends on no field for the reviewers",
+      "target": "closing",
+      "sources": ["age", "height", "member", "country", "languages", "born", "arrival", "name", "partner", "notes"]
+    }
+  ],
+  "parse": [
+    { "name": "a rule on its own", "written": [">=", "node:age", 18] },
+    { "name": "all of several rules", "written": ["and", [">=", "node:age", 18], ["=", "node:member", true]] },
+    { "name": "any of several rules", "written": ["or", ["=", "node:age", 2], ["blank?", "node:name"]] },
+    { "name": "one rule in a group", "written": ["or", ["present?", "node:name"]] },
+    { "name": "a rule with several values", "written": ["in", "node:country", "france", "belgium"] },
+    { "name": "every operator", "written": ["and",
+      ["=", "node:a", 1], ["!=", "node:a", 1], ["<", "node:a", 1], ["<=", "node:a", 1], [">", "node:a", 1], [">=", "node:a", 1],
+      ["in", "node:a", "x"], ["not-in", "node:a", "x"], ["includes", "node:a", "x"], ["excludes", "node:a", "x"],
+      ["blank?", "node:a"], ["present?", "node:a"]
+    ] },
+    { "name": "a decimal and a negative number", "written": ["and", ["<", "node:height", 172.5], [">", "node:age", -3]] },
+    { "name": "a whole number is written as one", "written": ["=", "node:age", 2.0], "canonical": ["=", "node:age", 2] },
+    { "name": "a node no schema has is still a column", "written": ["=", "node:gone", 1] },
+    { "name": "a rule that lacks everything", "written": [null, null] },
+    { "name": "a rule that lacks its source", "written": ["=", null, 2] },
+    { "name": "a rule that lacks its operator", "written": [null, "node:age"] },
+    { "name": "a rule that lacks its value", "written": ["=", "node:age"] },
+    { "name": "a rule that lacks its values", "written": ["in", "node:country"] },
+
+    { "name": "a text is not a condition", "written": "age > 18", "error": { "path": [], "reason": "not_a_list" } },
+    { "name": "an object is not a condition", "written": { "and": [] }, "error": { "path": [], "reason": "not_a_list" } },
+    { "name": "a rule in a group has to be a list too", "written": ["and", "node:age"], "error": { "path": [1], "reason": "not_a_list" } },
+    { "name": "an empty list is no rule", "written": [], "error": { "path": [], "reason": "short_rule" } },
+    { "name": "a rule has a place for its source", "written": ["blank?"], "error": { "path": [], "reason": "short_rule" } },
+    { "name": "a group holds something", "written": ["and"], "error": { "path": [], "reason": "empty_group" } },
+    { "name": "a group holds no group", "written": ["and", ["or", ["blank?", "node:age"]]], "error": { "path": [1], "reason": "too_deep" } },
+    { "name": "an operator nobody knows", "written": ["~", "node:age", 1], "error": { "path": [0], "reason": "unknown_operator" } },
+    { "name": "operators are written in lower case", "written": ["AND", ["blank?", "node:age"]], "error": { "path": [0], "reason": "unknown_operator" } },
+    { "name": "an operator is a text", "written": [1, "node:age"], "error": { "path": [0], "reason": "unknown_operator" } },
+    { "name": "a source says what kind of column it is", "written": ["=", "age", 1], "error": { "path": [1], "reason": "unknown_column" } },
+    { "name": "a source names its node", "written": ["=", "node:", 1], "error": { "path": [1], "reason": "unknown_column" } },
+    { "name": "a source is a text", "written": ["=", 3, 1], "error": { "path": [1], "reason": "unknown_column" } },
+    { "name": "a value that lacks is left out", "written": ["=", "node:age", null], "error": { "path": [2], "reason": "not_a_value" } },
+    { "name": "values are not listed apart", "written": ["in", "node:country", ["france", "belgium"]], "error": { "path": [2], "reason": "not_a_value" } },
+    { "name": "the place of a mistake in a group", "written": ["or", [">", "node:age", 1], ["=", "node:age", {}]], "error": { "path": [2, 2], "reason": "not_a_value" } },
+    { "name": "one value is enough to compare to", "written": ["=", "node:age", 1, 2], "error": { "path": [], "reason": "too_many_values" } },
+    { "name": "being blank takes no value", "written": ["blank?", "node:age", 1], "error": { "path": [], "reason": "too_many_values" } },
+    { "name": "values come with an operator", "written": [null, "node:age", 1], "error": { "path": [], "reason": "values_without_operator" } }
+  ],
+  "check": [
+    { "name": "a rule on a number", "target": "notes", "condition": [">=", "node:age", 18], "issues": [] },
+    { "name": "a whole number is compared to a decimal one", "target": "notes", "condition": ["<", "node:age", 17.5], "issues": [] },
+    { "name": "a rule on every type", "target": "notes", "condition": ["and",
+      ["!=", "node:height", 172.5], ["=", "node:member", false], ["=", "node:country", "france"], ["not-in", "node:country", "belgium", "canada"],
+      ["includes", "node:languages", "french"], ["excludes", "node:languages", "german"], ["<", "node:born", "2008-01-01"],
+      [">=", "node:arrival", "2026-06-01T14:30"], ["present?", "node:name"], ["blank?", "node:partner"]
+    ], "issues": [] },
+    { "name": "any field is there or not", "target": "notes", "condition": ["or",
+      ["blank?", "node:age"], ["blank?", "node:height"], ["blank?", "node:member"], ["blank?", "node:country"],
+      ["present?", "node:languages"], ["present?", "node:born"], ["present?", "node:arrival"], ["present?", "node:name"]
+    ], "issues": [] },
+    { "name": "a field of the same row", "target": "child_note", "condition": ["and", [">", "node:child_age", 3], [">", "node:age", 30]], "issues": [] },
+    { "name": "a field of the reviewers for one of theirs", "target": "verdict", "condition": [">", "node:score", 10], "issues": [] },
+
+    { "name": "a rule that lacks everything", "target": "notes", "condition": [null, null], "issues": [
+      { "rule": [], "issue": "no_source" }, { "rule": [], "issue": "no_operator" }
+    ] },
+    { "name": "a rule that lacks its source", "target": "notes", "condition": ["=", null, 2], "issues": [{ "rule": [], "issue": "no_source" }] },
+    { "name": "a rule that lacks its source and its value", "target": "notes", "condition": ["=", null], "issues": [
+      { "rule": [], "issue": "no_source" }, { "rule": [], "issue": "no_value" }
+    ] },
+    { "name": "a rule that lacks its operator", "target": "notes", "condition": [null, "node:age"], "issues": [{ "rule": [], "issue": "no_operator" }] },
+    { "name": "a rule that lacks its value", "target": "notes", "condition": ["=", "node:age"], "issues": [{ "rule": [], "issue": "no_value" }] },
+    { "name": "a rule that lacks its values", "target": "notes", "condition": ["in", "node:country"], "issues": [{ "rule": [], "issue": "no_value" }] },
+    { "name": "the rules that lack something, among others", "target": "notes", "condition": ["or", [">", "node:age", 1], [null, "node:age"], ["blank?", "node:name"], ["=", null, 1]], "issues": [
+      { "rule": [1], "issue": "no_operator" }, { "rule": [3], "issue": "no_source" }
+    ] },
+
+    { "name": "a node the schema doesn't have", "target": "notes", "condition": ["=", "node:gone", 1], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a node the schema doesn't have, and no value", "target": "notes", "condition": ["=", "node:gone"], "issues": [
+      { "rule": [], "issue": "source_out_of_scope" }, { "rule": [], "issue": "no_value" }
+    ] },
+    { "name": "the node itself", "target": "name", "condition": ["blank?", "node:name"], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a field after the node", "target": "age", "condition": ["present?", "node:name"], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a section", "target": "notes", "condition": ["present?", "node:household"], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a notice", "target": "notes", "condition": ["blank?", "node:advice"], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a repetition", "target": "notes", "condition": ["present?", "node:children"], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a field of a repetition, from outside", "target": "notes", "condition": [">", "node:child_age", 3], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a field after the node in its repetition", "target": "child_name", "condition": [">", "node:child_age", 3], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+    { "name": "a field of the reviewers for a node for everyone", "target": "closing", "condition": [">", "node:score", 10], "issues": [{ "rule": [], "issue": "source_out_of_scope" }] },
+
+    { "name": "a choice is not ordered", "target": "notes", "condition": ["<", "node:country", "france"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "a number includes nothing", "target": "notes", "condition": ["includes", "node:age", 1], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "a number is not one of several", "target": "notes", "condition": ["in", "node:age", 1], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "a text is not compared", "target": "notes", "condition": ["=", "node:name", "Ada"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "a boolean is true or false, not other than one", "target": "notes", "condition": ["!=", "node:member", true], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "a date is not other than one", "target": "notes", "condition": ["!=", "node:born", "2008-01-01"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "several choices are not one", "target": "notes", "condition": ["=", "node:languages", "french"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "one choice includes nothing", "target": "notes", "condition": ["includes", "node:country", "france"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+    { "name": "an operator that doesn't apply, whatever its values", "target": "notes", "condition": ["<", "node:country"], "issues": [{ "rule": [], "issue": "operator_not_applicable" }] },
+
+    { "name": "a number written as a text", "target": "notes", "condition": ["=", "node:age", "18"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a boolean written as a number", "target": "notes", "condition": ["=", "node:member", 1], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "an option written as a number", "target": "notes", "condition": ["=", "node:country", 2], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a date that is none", "target": "notes", "condition": ["<", "node:born", "yesterday"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a date that doesn't exist", "target": "notes", "condition": ["<", "node:born", "2025-02-30"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a date written with a time", "target": "notes", "condition": ["<", "node:born", "2008-01-01T10:00"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a date written as a number", "target": "notes", "condition": ["<", "node:born", 2008], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a moment written without its time", "target": "notes", "condition": ["<", "node:arrival", "2026-06-01"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a moment written to the second", "target": "notes", "condition": ["<", "node:arrival", "2026-06-01T14:30:00"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+    { "name": "a moment written in a time zone", "target": "notes", "condition": ["<", "node:arrival", "2026-06-01T14:30Z"], "issues": [{ "rule": [], "issue": "value_mismatch" }] },
+
+    { "name": "an option of another choice", "target": "notes", "condition": ["=", "node:country", "german"], "issues": [{ "rule": [], "issue": "unknown_option", "option": "german" }] },
+    { "name": "an option the choice doesn't have, among those it has", "target": "notes", "condition": ["in", "node:country", "france", "spain"], "issues": [{ "rule": [], "issue": "unknown_option", "option": "spain" }] },
+    { "name": "an option written as its label", "target": "notes", "condition": ["includes", "node:languages", "French"], "issues": [{ "rule": [], "issue": "unknown_option", "option": "French" }] },
+    { "name": "every rule the schema refuses", "target": "notes", "condition": ["and", ["=", "node:gone", 1], [">", "node:age", 1], ["<", "node:name", 1], ["=", "node:age", true]], "issues": [
+      { "rule": [0], "issue": "source_out_of_scope" }, { "rule": [2], "issue": "operator_not_applicable" }, { "rule": [3], "issue": "value_mismatch" }
+    ] }
+  ],
+  "evaluate": [
+    { "name": "a number equal to another", "target": "notes", "condition": ["=", "node:age", 18], "cases": [
+      { "values": { "age": 18 }, "holds": true },
+      { "values": { "age": 17 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a number other than another, which no answer is not", "target": "notes", "condition": ["!=", "node:age", 18], "cases": [
+      { "values": { "age": 17 }, "holds": true },
+      { "values": { "age": 18 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a number below another", "target": "notes", "condition": ["<", "node:age", 18], "cases": [
+      { "values": { "age": 17 }, "holds": true },
+      { "values": { "age": 18 }, "holds": false },
+      { "values": { "age": 19 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a number up to another", "target": "notes", "condition": ["<=", "node:age", 18], "cases": [
+      { "values": { "age": 17 }, "holds": true },
+      { "values": { "age": 18 }, "holds": true },
+      { "values": { "age": 19 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a number above another", "target": "notes", "condition": [">", "node:age", 18], "cases": [
+      { "values": { "age": 19 }, "holds": true },
+      { "values": { "age": 18 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a number from another up", "target": "notes", "condition": [">=", "node:age", 18], "cases": [
+      { "values": { "age": 19 }, "holds": true },
+      { "values": { "age": 18 }, "holds": true },
+      { "values": { "age": 17 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "zero is a number like another", "target": "notes", "condition": ["<", "node:age", 1], "cases": [
+      { "values": { "age": 0 }, "holds": true },
+      { "values": { "age": -4 }, "holds": true },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "whole and decimal numbers compare", "target": "notes", "condition": ["and", [">", "node:age", 17.5], ["<=", "node:height", 180]], "cases": [
+      { "values": { "age": 18, "height": 179.5 }, "holds": true },
+      { "values": { "age": 18, "height": 180 }, "holds": true },
+      { "values": { "age": 17, "height": 179.5 }, "holds": false },
+      { "values": { "age": 18, "height": 180.001 }, "holds": false }
+    ] },
+    { "name": "a boolean that is true", "target": "notes", "condition": ["=", "node:member", true], "cases": [
+      { "values": { "member": true }, "holds": true },
+      { "values": { "member": false }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a boolean that is false, which no answer is not", "target": "notes", "condition": ["=", "node:member", false], "cases": [
+      { "values": { "member": false }, "holds": true },
+      { "values": { "member": true }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a choice that is an option", "target": "notes", "condition": ["=", "node:country", "france"], "cases": [
+      { "values": { "country": "france" }, "holds": true },
+      { "values": { "country": "belgium" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a choice that is another option", "target": "notes", "condition": ["!=", "node:country", "france"], "cases": [
+      { "values": { "country": "belgium" }, "holds": true },
+      { "values": { "country": "france" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a choice that is one of several options", "target": "notes", "condition": ["in", "node:country", "france", "belgium"], "cases": [
+      { "values": { "country": "france" }, "holds": true },
+      { "values": { "country": "belgium" }, "holds": true },
+      { "values": { "country": "canada" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a choice that is none of several options", "target": "notes", "condition": ["not-in", "node:country", "france", "belgium"], "cases": [
+      { "values": { "country": "canada" }, "holds": true },
+      { "values": { "country": "france" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "choices that include an option", "target": "notes", "condition": ["includes", "node:languages", "french"], "cases": [
+      { "values": { "languages": ["french"] }, "holds": true },
+      { "values": { "languages": ["english", "french"] }, "holds": true },
+      { "values": { "languages": ["english", "german"] }, "holds": false },
+      { "values": { "languages": [] }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "choices that leave an option out, which no choice does not", "target": "notes", "condition": ["excludes", "node:languages", "french"], "cases": [
+      { "values": { "languages": ["english", "german"] }, "holds": true },
+      { "values": { "languages": ["english", "french"] }, "holds": false },
+      { "values": { "languages": [] }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a date before another", "target": "notes", "condition": ["<", "node:born", "2008-01-01"], "cases": [
+      { "values": { "born": "2007-12-31" }, "holds": true },
+      { "values": { "born": "1999-06-15" }, "holds": true },
+      { "values": { "born": "2008-01-01" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a date from another on", "target": "notes", "condition": [">=", "node:born", "2008-01-01"], "cases": [
+      { "values": { "born": "2008-01-01" }, "holds": true },
+      { "values": { "born": "2010-03-02" }, "holds": true },
+      { "values": { "born": "2007-12-31" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a date that is another", "target": "notes", "condition": ["=", "node:born", "2008-01-01"], "cases": [
+      { "values": { "born": "2008-01-01" }, "holds": true },
+      { "values": { "born": "2008-01-02" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a moment after another", "target": "notes", "condition": [">", "node:arrival", "2026-06-01T14:30"], "cases": [
+      { "values": { "arrival": "2026-06-01T14:31" }, "holds": true },
+      { "values": { "arrival": "2026-06-02T08:00" }, "holds": true },
+      { "values": { "arrival": "2026-06-01T14:30" }, "holds": false },
+      { "values": { "arrival": "2026-05-31T23:59" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a moment up to another", "target": "notes", "condition": ["<=", "node:arrival", "2026-06-01T14:30"], "cases": [
+      { "values": { "arrival": "2026-06-01T14:30" }, "holds": true },
+      { "values": { "arrival": "2026-06-01T14:31" }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a text that is blank", "target": "notes", "condition": ["blank?", "node:name"], "cases": [
+      { "values": {}, "holds": true },
+      { "values": { "name": "" }, "holds": true },
+      { "values": { "name": "   " }, "holds": true },
+      { "values": { "name": "Ada" }, "holds": false }
+    ] },
+    { "name": "a text that is there", "target": "notes", "condition": ["present?", "node:name"], "cases": [
+      { "values": { "name": "Ada" }, "holds": true },
+      { "values": { "name": " " }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "false and zero are answers", "target": "notes", "condition": ["and", ["present?", "node:member"], ["present?", "node:age"]], "cases": [
+      { "values": { "member": false, "age": 0 }, "holds": true },
+      { "values": { "member": false }, "holds": false },
+      { "values": { "age": 0 }, "holds": false }
+    ] },
+    { "name": "choices that are blank", "target": "notes", "condition": ["or", ["blank?", "node:languages"], ["blank?", "node:country"]], "cases": [
+      { "values": { "languages": [], "country": "france" }, "holds": true },
+      { "values": { "languages": ["german"] }, "holds": true },
+      { "values": { "languages": ["german"], "country": "france" }, "holds": false }
+    ] },
+    { "name": "all of the rules", "target": "notes", "condition": ["and", [">=", "node:age", 18], ["=", "node:country", "france"], ["blank?", "node:partner"]], "cases": [
+      { "values": { "age": 30, "country": "france" }, "holds": true },
+      { "values": { "age": 30, "country": "france", "partner": "Grace" }, "holds": false },
+      { "values": { "age": 12, "country": "france" }, "holds": false },
+      { "values": { "age": 30 }, "holds": false },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "any of the rules", "target": "notes", "condition": ["or", [">=", "node:age", 18], ["=", "node:country", "france"], ["blank?", "node:partner"]], "cases": [
+      { "values": { "age": 12, "country": "canada", "partner": "Grace" }, "holds": false },
+      { "values": { "age": 30, "country": "canada", "partner": "Grace" }, "holds": true },
+      { "values": { "age": 12, "country": "france", "partner": "Grace" }, "holds": true },
+      { "values": { "partner": "Grace" }, "holds": false },
+      { "values": {}, "holds": true }
+    ] },
+    { "name": "one rule in a group", "target": "notes", "condition": ["or", [">", "node:age", 1]], "cases": [
+      { "values": { "age": 2 }, "holds": true },
+      { "values": {}, "holds": false }
+    ] },
+    { "name": "a field of the row and one of the application", "target": "child_note", "condition": ["and", ["<", "node:child_age", 3], ["=", "node:country", "france"]], "cases": [
+      { "values": { "country": "france", "child_age": 2 }, "holds": true },
+      { "values": { "country": "france", "child_age": 7 }, "holds": false },
+      { "values": { "country": "france" }, "holds": false },
+      { "values": { "child_age": 2 }, "holds": false }
+    ] }
+  ]
+}

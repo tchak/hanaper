@@ -10,10 +10,12 @@ use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
 mod aggregate;
+pub mod condition;
 mod diff;
 mod unit;
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
+pub use condition::Condition;
 pub use diff::{Bound, Change, NodeChange, PropertyChange, SchemaDiff, Values};
 pub use unit::{Dimension, Unit};
 
