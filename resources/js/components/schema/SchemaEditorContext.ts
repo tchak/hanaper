@@ -1,10 +1,17 @@
 import { createContext, useContext } from 'react';
 
+import type { SourceLookup } from './conditionWording';
 import type { NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
 /** What the cards of a schema share: the repository they edit, and what the page does for them. */
 export interface SchemaEditor {
   repositoryId: string;
+  /** The whole schema, from its top. */
+  nodes: SchemaNode[];
+  /** A node of the schema by its id, for the conditions that look at it. */
+  nodeOf: SourceLookup;
+  /** Whether the condition of the node lacks something, which keeps the form from being published. */
+  hasConditionToComplete: (node: SchemaNode) => boolean;
   limits: SchemaLimits;
   /** Whether a change is on its way to the server, during which no other is sent. */
   isBusy: boolean;

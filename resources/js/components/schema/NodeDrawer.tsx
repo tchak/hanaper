@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { now, toCalendarDateTime, today } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useMemo, useState } from 'react';
 import { FormValidationContext, Group } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -14,6 +14,17 @@ import { Select, type SelectOption, type SelectSection } from '../Select';
 import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
+import { ConditionEditor } from './ConditionEditor';
+import {
+  type ConditionCatalogue,
+  type ConditionForm,
+  conditionOf,
+  formOf,
+  isIncomplete,
+  isSameCondition,
+  nodesById,
+  placementOf,
+} from './conditions';
 import { familyOf, fieldFamilies, nodeTypes } from './nodeTypes';
 import { type AudienceLock, hasOptions, isText, type NodeType, type SchemaLimits, type SchemaNode } from './types';
 import { convert, dimensions, nameOf, symbolOf, type Unit, type UnitRatio } from './units';
@@ -55,11 +66,16 @@ interface NodeFormData {
   past: boolean;
   level: 'info' | 'warning';
   options: OptionRow[];
+  condition: ConditionForm;
 }
 
 interface Props {
   repositoryId: string;
+  /** The schema the node is in, or is added to. */
+  nodes: SchemaNode[];
   limits: SchemaLimits;
+  /** What a condition can be. */
+  conditions: ConditionCatalogue;
   /** The units a number can be counted in. */
   units: UnitRatio[];
   /** None while the drawer is closed. */
@@ -68,7 +84,7 @@ interface Props {
 }
 
 /** The drawer that holds the properties of a node. Nothing is saved until its form is submitted. */
-export function NodeDrawer({ repositoryId, limits, units, target, onClose }: Props) {
+export function NodeDrawer({ target, onClose, ...props }: Props) {
   return (
     <Drawer
       isOpen={target !== null}
@@ -85,16 +101,22 @@ export function NodeDrawer({ repositoryId, limits, units, target, onClose }: Pro
         )
       }
     >
-      {target && (
-        <NodeForm repositoryId={repositoryId} limits={limits} units={units} target={target} onClose={onClose} />
-      )}
+      {target && <NodeForm {...props} target={target} onClose={onClose} />}
     </Drawer>
   );
 }
 
 const withoutDecimals = { maximumFractionDigits: 0 };
 
-function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { target: DrawerTarget }) {
+function NodeForm({
+  repositoryId,
+  nodes,
+  limits,
+  conditions,
+  units,
+  target,
+  onClose,
+}: Props & { target: DrawerTarget }) {
   const { t, i18n } = useLingui();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState('general');
@@ -140,6 +162,16 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
   // The server also says, under `node`, what it refuses that no field can correct.
   const errors: Record<string, string> = form.errors;
   const fields = Object.keys(errors).filter((field) => field !== 'node');
+  const byId = useMemo(() => nodesById(nodes), [nodes]);
+  const placement = placementOf(
+    nodes,
+    target.mode === 'edit' ? { id: target.node.id } : { parent: target.parent, after: target.after },
+    data.audience,
+    conditions,
+  );
+  // Only a node with a field ahead of it to look at can be given a condition, and one that has one keeps it at hand.
+  const isConditional = placement.sources.length > 0 || placement.conditioned.length > 0 || data.condition.enabled;
+  const hasRuleToComplete = data.condition.enabled && data.condition.rows.some((row) => isIncomplete(row, conditions));
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
@@ -222,11 +254,20 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
 
   function setOptions(options: OptionRow[]) {
     form.setData('options', options);
-    // Only what the server said of the options: it names the field of one by its place in the list.
-    const stale = Object.keys(errors).filter((field) => field === 'options' || field.startsWith('options.'));
+    clearErrorsOf('options');
+  }
+
+  function setCondition(condition: ConditionForm) {
+    form.setData('condition', condition);
+    clearErrorsOf('condition');
+  }
+
+  /** Clears what the server said of the tab: it names the field of an option or of a rule by its place in the list. */
+  function clearErrorsOf(tab: 'options' | 'condition') {
+    const stale = Object.keys(errors).filter((field) => tabOf(field) === tab);
 
     // Without a field to clear, every error would be.
-    if (stale.length > 0) form.clearErrors(...(stale as 'options'[]));
+    if (stale.length > 0) form.clearErrors(...(stale as (typeof tab)[]));
   }
 
   function setOption(index: number, changes: Partial<OptionRow>) {
@@ -247,12 +288,15 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
       onSuccess: onClose,
       // Shows the tab that holds the first field to correct, when there is one.
       onError: (failures: Record<string, string>) => {
-        const fields = Object.keys(failures).filter((field) => field !== 'node');
+        const failed = Object.keys(failures)
+          .filter((field) => field !== 'node')
+          .map(tabOf);
+        const first = tabs.find((tab) => failed.includes(tab));
 
-        if (fields.some((field) => !isOption(field))) setTab('general');
-        else if (fields.length > 0) setTab('options');
+        if (first) setTab(first);
       },
     };
+    const condition = formOf(target.mode === 'edit' ? target.node.condition : undefined);
 
     form.transform((values) => ({
       kind: values.kind,
@@ -269,6 +313,8 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
       past: values.past,
       level: values.level,
       options: values.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
+      // A condition that wasn't touched stays as the server has it, which may be written another way.
+      ...(isSameCondition(values.condition, condition) ? {} : { condition: conditionOf(values.condition) }),
     }));
 
     const nodes = `/repositories/${repositoryId}/nodes`;
@@ -668,7 +714,7 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
           </p>
         )}
 
-        {hasOptions(type) ? (
+        {hasOptions(type) || isConditional ? (
           <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
             <TabList
               label={t({
@@ -676,17 +722,42 @@ function NodeForm({ repositoryId, limits, units, target, onClose }: Props & { ta
                 message: 'Properties',
               })}
             >
-              <Tab id="general" isInvalid={fields.some((field) => !isOption(field))}>
+              <Tab id="general" isInvalid={fields.some((field) => tabOf(field) === 'general')}>
                 <Trans comment="Tab of the properties of an element of a form: its label, its description and its settings">
                   General
                 </Trans>
               </Tab>
-              <Tab id="options" isInvalid={fields.some(isOption)}>
-                <Trans comment="Tab of the options applicants pick from in a choice field of a form">Options</Trans>
-              </Tab>
+              {hasOptions(type) && (
+                <Tab id="options" isInvalid={fields.some((field) => tabOf(field) === 'options')}>
+                  <Trans comment="Tab of the options applicants pick from in a choice field of a form">Options</Trans>
+                </Tab>
+              )}
+              {isConditional && (
+                <Tab
+                  id="condition"
+                  isInvalid={hasRuleToComplete || fields.some((field) => tabOf(field) === 'condition')}
+                >
+                  <Trans comment="Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it">
+                    Condition
+                  </Trans>
+                </Tab>
+              )}
             </TabList>
             <TabPanel id="general">{general}</TabPanel>
-            <TabPanel id="options">{optionList}</TabPanel>
+            {hasOptions(type) && <TabPanel id="options">{optionList}</TabPanel>}
+            {isConditional && (
+              <TabPanel id="condition">
+                <ConditionEditor
+                  value={data.condition}
+                  onChange={setCondition}
+                  placement={placement}
+                  nodes={byId}
+                  catalogue={conditions}
+                  decimals={limits.decimals}
+                  errors={errors}
+                />
+              </TabPanel>
+            )}
           </Tabs>
         ) : (
           general
@@ -721,9 +792,14 @@ function PropertyGroup({ title, children }: { title: ReactNode; children: ReactN
   );
 }
 
-/** Whether the field is in the tab of a choice's options. Any other field is in the general tab. */
-function isOption(field: string): boolean {
-  return field === 'options' || field.startsWith('options.');
+/** The tabs of the properties, in their order. */
+const tabs = ['general', 'options', 'condition'] as const;
+
+/** The tab a field is in: that of a choice's options, that of the condition, or the general one for any other. */
+function tabOf(field: string): (typeof tabs)[number] {
+  const [name] = field.split('.');
+
+  return name === 'options' || name === 'condition' ? name : 'general';
 }
 
 function initialData(target: DrawerTarget): NodeFormData {
@@ -750,6 +826,7 @@ function initialData(target: DrawerTarget): NodeFormData {
     past: node?.past ?? false,
     level: node?.level ?? 'info',
     options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
+    condition: formOf(node?.condition),
   };
 }
 

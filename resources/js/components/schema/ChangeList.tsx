@@ -1,11 +1,13 @@
 import { parseDate, parseDateTime } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
 
 import { Badge } from '../Badge';
 import { List, ListItem } from '../List';
+import { ConditionSummary } from './ConditionSummary';
 import { NodeBadges } from './NodeBadges';
 import { familyOf, nodeTypes } from './nodeTypes';
-import type { Bound, NodeChange, PropertyChange } from './types';
+import type { Bound, DescribedCondition, NodeChange, PropertyChange } from './types';
 import { quantity, symbolOf, type Unit } from './units';
 
 /** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
@@ -54,10 +56,17 @@ function ChangedNode({ node }: { node: NodeChange }) {
             </span>
             <NodeBadges node={node} />
           </span>
+          {/* What changed of the condition of a node that was there is among its properties. */}
+          {node.change === 'added' && node.condition && (
+            <ConditionSummary
+              condition={node.condition}
+              lookup={(id) => node.condition_sources?.find((source) => source.id === id)}
+            />
+          )}
           {properties.length > 0 && (
             <ul className="flex flex-col gap-0.5 text-sm text-fg-muted">
               {properties.map((property) => (
-                <li key={keyOf(property)} className="wrap-anywhere">
+                <li key={keyOf(property)} className="flex flex-col items-start wrap-anywhere">
                   <ChangedProperty change={property} units={units} />
                 </li>
               ))}
@@ -296,26 +305,69 @@ function ChangedProperty({
           Options taken from another list
         </Trans>
       );
-    case 'condition':
-      if (change.before === null) {
+    case 'condition': {
+      const { before, after } = change;
+
+      if (before === null) {
         return (
-          <Trans comment="A change to an element of a form: it is now shown only when a condition holds">
-            Condition added
-          </Trans>
+          <Described
+            condition={after}
+            lead={
+              <Trans comment="A change to an element of a form, which is no longer always shown; ahead of the first of the rules it is shown under from now on, as in “Now only shown when Age is at least 18”">
+                Now only shown when
+              </Trans>
+            }
+          />
         );
       }
-      if (change.after === null) {
+      if (after === null) {
         return (
-          <Trans comment="A change to an element of a form: it is now always shown, no longer on a condition">
-            Condition removed
-          </Trans>
+          <Described
+            condition={before}
+            lead={
+              <Trans comment="A change to an element of a form, which is always shown from now on; ahead of the first of the rules it was shown under, as in “No longer only shown when Age is at least 18”">
+                No longer only shown when
+              </Trans>
+            }
+          />
         );
       }
 
       return (
-        <Trans comment="A change to an element of a form: the condition on which it is shown is another">
-          Condition changed
-        </Trans>
+        <>
+          <Described
+            condition={before}
+            lead={
+              <Trans comment="A change to an element of a form, whose condition is another one; ahead of the first of the rules it was shown under, as in “Was shown when Age is at least 18”, with the rules it is shown under now right below">
+                Was shown when
+              </Trans>
+            }
+          />
+          <Described
+            condition={after}
+            lead={
+              <Trans comment="A change to an element of a form, whose condition is another one; ahead of the first of the rules it is shown under from now on, as in “Now shown when Age is at least 21”, with the rules it was shown under right above">
+                Now shown when
+              </Trans>
+            }
+          />
+        </>
       );
+    }
   }
+}
+
+/** A condition as it reads, with the fields it looks at as the schema it is from has them. */
+function Described({ condition, lead }: { condition: DescribedCondition | null; lead: ReactNode }) {
+  if (condition === null) return null;
+
+  const { sources } = condition;
+
+  return (
+    <ConditionSummary
+      condition={condition.condition}
+      lookup={(id) => sources.find((source) => source.id === id)}
+      lead={lead}
+    />
+  );
 }

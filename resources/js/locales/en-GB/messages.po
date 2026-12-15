@@ -18,6 +18,11 @@ msgstr "{0, plural, one {The form is full: it holds # element at most. Remove on
 msgid "{browser} on {system}"
 msgstr "{browser} on {system}"
 
+#. Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
+msgstr "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
+
 #. Next to a repository's name in the list of repositories a user reviews: how many applications, as for a job or a grant, were submitted to the user's teams
 #: resources/js/components/ApplicationsCount.tsx
 msgid "{count, plural, =0 {No applications} one {# application} other {# applications}}"
@@ -62,6 +67,11 @@ msgstr "{count, plural, other {# moved}}"
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, other {# removed}}"
 msgstr "{count, plural, other {# removed}}"
+
+#. In the dialog that removes an element of a form, when the conditions of other elements look at it or at what it holds
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"
+msgstr "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"
 
 #. {email} is the member's address, {name} the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
@@ -145,6 +155,101 @@ msgstr "/start/{slug} will become the canonical path, and /start/{path} an alter
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "/start/{slug} will no longer lead to {name}. The path stays with {organizationName}, whose repositories can add it again."
 msgstr "/start/{slug} will no longer lead to {name}. The path stays with {organizationName}, whose repositories can add it again."
+
+#. {label} is a section of a form, and the element that follows the condition it is shown under, as in “Age is at least 18 and Country is France”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "<0>{label}</0> is shown when <1/>"
+msgstr "<0>{label}</0> is shown when <1/>"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form where several options are picked and {value} one of them, as in "Languages doesn't include French"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> doesn't include <1>{value}</1>"
+msgstr "<0>{source}</0> doesn't include <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form where several options are picked and {value} one of them, as in "Languages includes French"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> includes <1>{value}</1>"
+msgstr "<0>{source}</0> includes <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form and {value} a number, a date or one of its options, as in "Country is France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is <1>{value}</1>"
+msgstr "<0>{source}</0> is <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is after <1>{value}</1>"
+msgstr "<0>{source}</0> is after <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is at least <1>{value}</1>"
+msgstr "<0>{source}</0> is at least <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is at most <1>{value}</1>"
+msgstr "<0>{source}</0> is at most <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is before <1>{value}</1>"
+msgstr "<0>{source}</0> is before <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is empty"
+msgstr "<0>{source}</0> is empty"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is filled in"
+msgstr "<0>{source}</0> is filled in"
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is less than <1>{value}</1>"
+msgstr "<0>{source}</0> is less than <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is more than <1>{value}</1>"
+msgstr "<0>{source}</0> is more than <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is no earlier than <1>{value}</1>"
+msgstr "<0>{source}</0> is no earlier than <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is no later than <1>{value}</1>"
+msgstr "<0>{source}</0> is no later than <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a choice field of the form and the element that follows some of its options, as in "Country is none of France or Belgium"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is none of <1/>"
+msgstr "<0>{source}</0> is none of <1/>"
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form and {value} a number or one of its options, as in "Country is not France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is not <1>{value}</1>"
+msgstr "<0>{source}</0> is not <1>{value}</1>"
+
+#. Rule that shows an element of a form; {source} is the label of a checkbox of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is not ticked"
+msgstr "<0>{source}</0> is not ticked"
+
+#. Rule that shows an element of a form; {source} is the label of a choice field of the form and the element that follows some of its options, as in "Country is one of France or Belgium"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is one of <1/>"
+msgstr "<0>{source}</0> is one of <1/>"
+
+#. Rule that shows an element of a form; {source} is the label of a checkbox of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is ticked"
+msgstr "<0>{source}</0> is ticked"
 
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
@@ -279,6 +384,11 @@ msgctxt "page title"
 msgid "Add repository"
 msgstr "Add repository"
 
+#. Button that adds a rule to those that show an element of a form
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Add rule"
+msgstr "Add rule"
+
 #. Button that assigns the chosen team to a repository
 #. Button that submits the new team form
 #. Link above an organisation's teams that opens the new team form
@@ -347,6 +457,11 @@ msgstr "Alternative paths redirect to the canonical one. Any of them can take it
 #: resources/js/components/Notice.tsx
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
+
+#. Joins the rules that show an element of a form when all of them have to hold, as in "Age is at least 18 and Country is France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "and"
+msgstr "and"
 
 #. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -549,20 +664,20 @@ msgstr "Closed"
 msgid "Columns"
 msgstr "Columns"
 
-#. A change to an element of a form: it is now shown only when a condition holds
-#: resources/js/components/schema/ChangeList.tsx
-msgid "Condition added"
-msgstr "Condition added"
+#. Label of the field for what a rule checks of the answer to a field of a form, such as “is at least” or “is empty”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Comparison"
+msgstr "Comparison"
 
-#. A change to an element of a form: the condition on which it is shown is another
-#: resources/js/components/schema/ChangeList.tsx
-msgid "Condition changed"
-msgstr "Condition changed"
+#. Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Condition"
+msgstr "Condition"
 
-#. A change to an element of a form: it is now always shown, no longer on a condition
-#: resources/js/components/schema/ChangeList.tsx
-msgid "Condition removed"
-msgstr "Condition removed"
+#. Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed
+#: resources/js/components/schema/NodeList.tsx
+msgid "Condition to complete"
+msgstr "Condition to complete"
 
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
@@ -604,7 +719,9 @@ msgstr "Current"
 msgid "Current password"
 msgstr "Current password"
 
+#. Label of the field for the date a rule compares the answer to a date field of a form to
 #. Type of form element: a field that takes a date
+#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Date"
 msgstr "Date"
@@ -703,6 +820,11 @@ msgstr "Description removed"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Dismissed"
 msgstr "Dismissed"
+
+#. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "doesn't include" French
+#: resources/js/components/schema/conditionWording.tsx
+msgid "doesn't include"
+msgstr "doesn't include"
 
 #. Marks the path of a draft repository, which can still be changed
 #. State of a repository that has never been published
@@ -803,6 +925,11 @@ msgstr "Expired on {date}"
 msgid "Expires on {date}"
 msgstr "Expires on {date}"
 
+#. Label of the field for the field of a form whose answer a rule looks at
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Field"
+msgstr "Field"
+
 #. Heading in the menu that adds an element to a form, above the elements applicants fill in
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Fields"
@@ -898,6 +1025,11 @@ msgstr "hours"
 msgid "Hours"
 msgstr "Hours"
 
+#. Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "How the rules are joined"
+msgstr "How the rules are joined"
+
 #. Column of the applications table holding the identifier of each application
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "ID"
@@ -906,6 +1038,11 @@ msgstr "ID"
 #: resources/js/components/Notice.tsx
 msgid "If an account signs in with that address, we've sent it a link to choose a new password."
 msgstr "If an account signs in with that address, we've sent it a link to choose a new password."
+
+#. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "includes" French
+#: resources/js/components/schema/conditionWording.tsx
+msgid "includes"
+msgstr "includes"
 
 #. Level of a notice of a form that explains something
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -917,10 +1054,85 @@ msgstr "Information"
 msgid "Invitations"
 msgstr "Invitations"
 
+#. Operator of a rule that shows an element of a form, between a field and a value: Country "is" France
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is"
+msgstr "is"
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is after" 10 May 2024
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is after"
+msgstr "is after"
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is at least" 18, 18 included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is at least"
+msgstr "is at least"
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is at most" 18, 18 included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is at most"
+msgstr "is at most"
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is before" 10 May 2024
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is before"
+msgstr "is before"
+
+#. Operator of a rule that shows an element of a form, after a field: Name "is empty"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is empty"
+msgstr "is empty"
+
+#. Operator of a rule that shows an element of a form, after a field: Name "is filled in"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is filled in"
+msgstr "is filled in"
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is less than" 18
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is less than"
+msgstr "is less than"
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is more than" 18
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is more than"
+msgstr "is more than"
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is no earlier than" 10 May 2024, that day included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is no earlier than"
+msgstr "is no earlier than"
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is no later than" 10 May 2024, that day included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is no later than"
+msgstr "is no later than"
+
+#. Operator of a rule that shows an element of a form, between a choice field and several of its options: Country "is none of" France, Belgium
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is none of"
+msgstr "is none of"
+
+#. Operator of a rule that shows an element of a form, between a field and a value: Country "is not" France
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is not"
+msgstr "is not"
+
+#. Operator of a rule that shows an element of a form, between a choice field and several of its options: Country "is one of" France, Belgium
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is one of"
+msgstr "is one of"
+
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "It is inside an element for reviewers only, so it is for them too."
 msgstr "It is inside an element for reviewers only, so it is for them too."
+
+#. In the properties of an element of a form, above the list of the sections that hold it and are themselves only shown under a condition
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "It is only shown when what holds it is:"
+msgstr "It is only shown when what holds it is:"
 
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
@@ -949,6 +1161,11 @@ msgstr "Its form has no field to fill in. <0>Build the form</0>"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Its options will be removed."
 msgstr "Its options will be removed."
+
+#. Under the switch that gives an element of a form a condition, when the sections that hold it have one already
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Its rules come on top of those above."
+msgstr "Its rules come on top of those above."
 
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -1251,6 +1468,11 @@ msgstr "No longer asks for a time"
 msgid "No longer has to be in the past"
 msgstr "No longer has to be in the past"
 
+#. A change to an element of a form, which is always shown from now on; ahead of the first of the rules it was shown under, as in “No longer only shown when Age is at least 18”
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer only shown when"
+msgstr "No longer only shown when"
+
 #. A change to a field of a form: applicants may leave it empty from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer required"
@@ -1283,6 +1505,11 @@ msgstr "none"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
+
+#. What a rule wants a checkbox of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "not ticked"
+msgstr "not ticked"
 
 #. Type of form element: an explanation or a warning shown in the form, with nothing to fill in
 #: resources/js/components/schema/nodeTypes.ts
@@ -1319,10 +1546,20 @@ msgstr "Now for the reviewers only"
 msgid "Now has to be in the past"
 msgstr "Now has to be in the past"
 
+#. A change to an element of a form, which is no longer always shown; ahead of the first of the rules it is shown under from now on, as in “Now only shown when Age is at least 18”
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now only shown when"
+msgstr "Now only shown when"
+
 #. A change to a field of a form: applicants have to fill it in from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now required"
 msgstr "Now required"
+
+#. A change to an element of a form, whose condition is another one; ahead of the first of the rules it is shown under from now on, as in “Now shown when Age is at least 21”, with the rules it was shown under right above
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now shown when"
+msgstr "Now shown when"
 
 #. A change to a text field of a form: applicants can write over several lines from now on
 #: resources/js/components/schema/nodeTypes.ts
@@ -1334,7 +1571,9 @@ msgstr "Now takes several lines"
 msgid "Now takes several options"
 msgstr "Now takes several options"
 
+#. Label of the field for the number a rule compares the answer to a field of a form to
 #. Type of form element: a field that takes a number, with or without decimals
+#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Number"
 msgstr "Number"
@@ -1343,6 +1582,16 @@ msgstr "Number"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+
+#. Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Only reviewers see this field, so what applicants see can't depend on it."
+msgstr "Only reviewers see this field, so what applicants see can't depend on it."
+
+#. Label of the field for the option of a choice field of a form a rule compares its answer to
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Option"
+msgstr "Option"
 
 #. A change to a choice field of a form; {label} is the new option
 #: resources/js/components/schema/ChangeList.tsx
@@ -1360,7 +1609,9 @@ msgid "Option renamed: {before} → {after}"
 msgstr "Option renamed: {before} → {after}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
+#. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Tab of the options applicants pick from in a choice field of a form
+#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Options"
 msgstr "Options"
@@ -1375,8 +1626,10 @@ msgstr "Options reordered"
 msgid "Options taken from another list"
 msgstr "Options taken from another list"
 
+#. Joins the rules that show an element of a form when any of them is enough, as in "Age is at least 18 or Country is France"
 #. Separator between the password sign-in form and the button to sign in with a passkey instead
 #: resources/js/components/PasskeySignIn.tsx
+#: resources/js/components/schema/conditionWording.tsx
 msgid "or"
 msgstr "or"
 
@@ -1613,6 +1866,11 @@ msgstr "Remove member"
 msgid "Remove option {position}"
 msgstr "Remove option {position}"
 
+#. Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Remove rule {position}"
+msgstr "Remove rule {position}"
+
 #. Button that confirms a team should no longer be assigned to a repository
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove team"
@@ -1731,7 +1989,9 @@ msgstr "Reviewers only"
 msgid "Revision {number}"
 msgstr "Revision {number}"
 
+#. Heading above the rules that show an element of a form
 #. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
+#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Rules"
 msgstr "Rules"
@@ -1757,6 +2017,16 @@ msgstr "Send a new link"
 #: resources/js/pages/PasswordResetLinks/Create.tsx
 msgid "Send reset link"
 msgstr "Send reset link"
+
+#. Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Show it only under a condition"
+msgstr "Show it only under a condition"
+
+#. On an element of a form that is not always shown, ahead of the first of the rules it is shown under, as in “Shown when Age is at least 18”; the other rules follow on lines of their own, after “and” or “or”
+#: resources/js/components/schema/ConditionSummary.tsx
+msgid "Shown when"
+msgstr "Shown when"
 
 #. Button that submits the sign-in form
 #. Link in the page header, shown to visitors who are not signed in, leading to the sign-in page
@@ -1848,6 +2118,8 @@ msgstr "Started on {startedOn}"
 
 #. Column of the applications table holding how far each application is in its review, such as submitted or approved
 #. Label next to the state of an application, such as Draft or Submitted
+#. Label of the field for whether a rule wants a checkbox of a form ticked or not
+#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "State"
@@ -2272,6 +2544,16 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
 
+#. What a rule wants a checkbox of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "ticked"
+msgstr "ticked"
+
+#. On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "To complete"
+msgstr "To complete"
+
 #. Unit of mass a number field of a form can be given: 1,000 kilograms
 #: resources/js/components/schema/units.ts
 msgid "Tonnes"
@@ -2366,6 +2648,11 @@ msgstr "Volume"
 msgid "Warning"
 msgstr "Warning"
 
+#. A change to an element of a form, whose condition is another one; ahead of the first of the rules it was shown under, as in “Was shown when Age is at least 18”, with the rules it is shown under now right below
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Was shown when"
+msgstr "Was shown when"
+
 #: resources/js/components/PasskeySignIn.tsx
 msgid "We don't know this passkey. It may have been removed from your account."
 msgstr "We don't know this passkey. It may have been removed from your account."
@@ -2408,10 +2695,25 @@ msgstr "What each publication changed of the form applicants to {name} fill in. 
 msgid "What it holds"
 msgstr "What it holds"
 
+#. In the dialog that removes a section of a form that is shown under a condition, when what it holds stays in the form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "What it holds will no longer depend on its condition."
+msgstr "What it holds will no longer depend on its condition."
+
+#. To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "When"
+msgstr "When"
+
 #. Type of form element: a field that takes a number without decimals
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Whole number"
 msgstr "Whole number"
+
+#. Under the switch that gives an element of a form a condition
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Without one, it is always shown."
+msgstr "Without one, it is always shown."
 
 #. Unit of time, after the field for a number counted in it
 #: resources/js/components/schema/units.ts

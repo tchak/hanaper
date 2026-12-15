@@ -1,7 +1,8 @@
 use app::models::Schema;
 use app::models::schema::{
-    Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind,
-    OptionId, Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit, Values,
+    Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, Condition, ConditionSource, DescribedCondition,
+    NodeAttributes, NodeId, NodeKind, OptionId, Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit,
+    Values,
 };
 use serde_json::json;
 
@@ -664,13 +665,20 @@ fn moving_a_node_past_many_moves_it_alone() -> Result<(), SchemaError> {
 fn a_condition_that_is_given_or_left_to_complete_is_a_change() -> Result<(), SchemaError> {
     let (published, [_, name, _, notes]) = form()?;
     let condition = |written| Condition::parse(&written).expect("the condition is well written");
-    let named = condition(json!(["present?", format!("node:{name}")]));
+    let named = DescribedCondition {
+        condition: condition(json!(["present?", format!("node:{name}")])),
+        sources: vec![ConditionSource {
+            id: name.clone(),
+            label: "Name".to_owned(),
+            kind: text("Name").kind,
+        }],
+    };
 
     let mut draft = published.clone();
     draft.update_node(
         &notes,
         NodeAttributes {
-            condition: Some(named.clone()),
+            condition: Some(named.condition.clone()),
             ..text("Notes")
         },
         None,
@@ -690,10 +698,33 @@ fn a_condition_that_is_given_or_left_to_complete_is_a_change() -> Result<(), Sch
     assert_eq!(
         properties_of(&diff, &notes),
         [PropertyChange::Condition(values(
-            Some(named),
-            Some(condition(json!(["present?", null])))
+            Some(named.clone()),
+            Some(DescribedCondition {
+                condition: condition(json!(["present?", null])),
+                sources: Vec::new(),
+            })
         ))]
     );
+
+    // Its source under another name is the same condition: the field is what changed.
+    let mut renamed = published.clone();
+    renamed.update_node(&name, text("Full name"), None)?;
+
+    assert_eq!(outline(&published.diff(&renamed)), ["Identity/Full name changed"]);
+
+    // A node that comes with a condition comes with the fields it looks at.
+    let mut extended = published.clone();
+    let closing = extended.add_node(
+        NodeAttributes {
+            condition: Some(named.condition.clone()),
+            ..text("Closing")
+        },
+        after(&notes),
+    )?;
+    let diff = published.diff(&extended);
+    let added = diff.changes().iter().find(|change| change.id == closing);
+
+    assert_eq!(added.map(|change| &change.condition_sources), Some(&named.sources));
 
     Ok(())
 }

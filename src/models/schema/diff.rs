@@ -4,6 +4,7 @@ use std::iter;
 use laravel::time::civil;
 use serde::Serialize;
 
+use super::condition::Column;
 use super::{
     Audience, ChoiceOption, ChoiceOptions, Condition, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed,
     Schema, Unit,
@@ -24,6 +25,9 @@ pub struct NodeChange {
     /// The node as the new schema has it, or as the old one had it once it is gone.
     #[serde(flatten)]
     pub attributes: NodeAttributes,
+    /// The fields its condition looks at, as the schema it is told from has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub condition_sources: Vec<ConditionSource>,
     #[serde(flatten)]
     pub change: Change,
 }
@@ -75,8 +79,23 @@ pub enum PropertyChange {
     OptionsReordered,
     /// The options come from another list, or no longer from the schema itself.
     OptionsSource,
-    /// When the node is shown, each written the way a condition is: see `Condition`.
-    Condition(Values<Option<Condition>>),
+    Condition(Values<Option<DescribedCondition>>),
+}
+
+/// When a node is shown, with the fields its rules look at as its schema has them, in the order
+/// the rules have them: what it takes to spell the condition out.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DescribedCondition {
+    pub condition: Condition,
+    pub sources: Vec<ConditionSource>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ConditionSource {
+    pub id: NodeId,
+    pub label: String,
+    #[serde(flatten)]
+    pub kind: NodeKind,
 }
 
 /// A bound of a number or of a date. One of a date is written out, `2024-05-10`, and one of a
@@ -107,7 +126,7 @@ impl Schema {
         reorder(&after.nodes, &self.nodes, &was, &mut reordered);
 
         let after = Placed::all(&after.nodes);
-        let is: HashSet<&NodeId> = after.iter().map(|placed| &placed.node.id).collect();
+        let is: HashMap<&NodeId, &Placed> = after.iter().map(|placed| (&placed.node.id, placed)).collect();
 
         let mut changes = Vec::new();
 
@@ -116,7 +135,15 @@ impl Schema {
                 None => Change::Added,
                 Some(then) => {
                     let moved = then.parent != now.parent || reordered.contains(&now.node.id);
-                    let properties = property_changes(&then.node.attributes, &now.node.attributes);
+                    let mut properties = property_changes(&then.node.attributes, &now.node.attributes);
+                    // A field that was only renamed, or given other options, makes for no other condition.
+                    let conditions = values(&then.node.attributes.condition, &now.node.attributes.condition);
+                    properties.extend(conditions.map(|Values { before, after }| {
+                        PropertyChange::Condition(Values {
+                            before: before.map(|condition| described(condition, &was)),
+                            after: after.map(|condition| described(condition, &is)),
+                        })
+                    }));
 
                     if !moved && properties.is_empty() {
                         continue;
@@ -126,11 +153,11 @@ impl Schema {
                 }
             };
 
-            changes.push(now.changed(change));
+            changes.push(now.changed(change, &is));
         }
 
-        let removed = before.iter().filter(|then| !is.contains(&then.node.id));
-        changes.extend(removed.map(|then| then.changed(Change::Removed)));
+        let removed = before.iter().filter(|then| !is.contains_key(&then.node.id));
+        changes.extend(removed.map(|then| then.changed(Change::Removed, &was)));
 
         SchemaDiff(changes)
     }
@@ -147,11 +174,15 @@ impl SchemaDiff {
 }
 
 impl Placed<'_> {
-    fn changed(&self, change: Change) -> NodeChange {
+    /// The change to the node, told among the nodes of the schema it is in.
+    fn changed(&self, change: Change, nodes: &HashMap<&NodeId, &Placed>) -> NodeChange {
+        let condition = self.node.attributes.condition.as_ref();
+
         NodeChange {
             id: self.node.id.clone(),
             path: self.path.iter().map(|&label| label.to_owned()).collect(),
             attributes: self.node.attributes.clone(),
+            condition_sources: condition.map(|condition| sources(condition, nodes)).unwrap_or_default(),
             change,
         }
     }
@@ -218,9 +249,34 @@ fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<Prop
     changes.extend(values(&before.description, &after.description).map(PropertyChange::Description));
     changes.extend(values(&before.audience, &after.audience).map(PropertyChange::Audience));
     changes.extend(kind_changes(&before.kind, &after.kind));
-    changes.extend(values(&before.condition, &after.condition).map(PropertyChange::Condition));
 
     changes
+}
+
+/// The condition with the fields it looks at, among the nodes of the schema it is from.
+fn described(condition: Condition, nodes: &HashMap<&NodeId, &Placed>) -> DescribedCondition {
+    let sources = sources(&condition, nodes);
+
+    DescribedCondition { condition, sources }
+}
+
+/// The fields the condition looks at, each once, as the schema of the nodes has them.
+fn sources(condition: &Condition, nodes: &HashMap<&NodeId, &Placed>) -> Vec<ConditionSource> {
+    let mut sources: Vec<ConditionSource> = Vec::new();
+
+    for Column::Node(id) in condition.sources() {
+        if let Some(placed) = nodes.get(id)
+            && !sources.iter().any(|source| source.id == *id)
+        {
+            sources.push(ConditionSource {
+                id: id.clone(),
+                label: placed.node.attributes.label.clone(),
+                kind: placed.node.attributes.kind.clone(),
+            });
+        }
+    }
+
+    sources
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {

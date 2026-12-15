@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
+import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { AddNodeMenu } from './AddNodeMenu';
+import { ConditionSummary } from './ConditionSummary';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
@@ -61,7 +63,7 @@ interface CardProps extends Omit<Props, 'nodes'> {
 
 function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
-  const { isBusy, isFull, isFolded, setFolded, edit, move } = useSchemaEditor();
+  const { isBusy, isFull, isFolded, setFolded, edit, move, nodeOf, hasConditionToComplete } = useSchemaEditor();
 
   const { label } = node;
   const { icon: Icon, name } = nodeTypes[node.type];
@@ -81,10 +83,18 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere">{label}</span>
             <NodeBadges node={node} />
+            {hasConditionToComplete(node) && (
+              <Badge tone="warning">
+                <Trans comment="Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed">
+                  Condition to complete
+                </Trans>
+              </Badge>
+            )}
           </span>
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>
           )}
+          {node.condition && <ConditionSummary condition={node.condition} lookup={nodeOf} />}
           {isContainer && folded && (
             <span className="text-sm text-fg-subtle">
               <Plural

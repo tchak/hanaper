@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   Select as AriaSelect,
@@ -30,18 +30,41 @@ export interface SelectSection {
   options: SelectOption[];
 }
 
-export interface SelectProps extends Omit<AriaSelectProps<SelectOption | SelectSection>, 'className' | 'children'> {
+type SelectionMode = 'single' | 'multiple';
+
+export interface SelectProps<M extends SelectionMode = 'single'> extends Omit<
+  AriaSelectProps<SelectOption | SelectSection, M>,
+  'className' | 'children'
+> {
   label: string;
+  /** Leaves the label to assistive technology, where what is around the select already says what it is for. */
+  isLabelHidden?: boolean;
   options: (SelectOption | SelectSection)[];
   description?: ReactNode;
 }
 
-export function Select({ label, options, description, ...props }: SelectProps) {
+/** One of a list of options or, with `selectionMode="multiple"`, several of them. */
+export function Select<M extends SelectionMode = 'single'>({
+  label,
+  isLabelHidden = false,
+  options,
+  description,
+  ...props
+}: SelectProps<M>) {
   return (
-    <AriaSelect validationBehavior="aria" {...props} className="group flex flex-col gap-1.5">
-      <Label className="text-sm font-medium text-fg">{label}</Label>
+    <AriaSelect<SelectOption | SelectSection, M>
+      validationBehavior="aria"
+      {...props}
+      className="group flex flex-col gap-1.5"
+    >
+      <Label className={isLabelHidden ? 'sr-only' : 'text-sm font-medium text-fg'}>{label}</Label>
       <Button className="flex items-center justify-between gap-4 rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
-        <SelectValue className="flex items-center gap-2 data-placeholder:text-fg-subtle" />
+        <SelectValue className="flex items-center gap-2 data-placeholder:text-fg-subtle">
+          {({ defaultChildren, isPlaceholder, selectedText }) =>
+            // Several options are told as one text, not as the words of it set apart.
+            props.selectionMode === 'multiple' && !isPlaceholder ? <span>{selectedText}</span> : defaultChildren
+          }
+        </SelectValue>
         <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
           <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -79,8 +102,14 @@ function Option({ id, name, icon: Icon }: SelectOption) {
       textValue={name}
       className="flex cursor-default items-center gap-2 rounded-item px-3 py-1.5 text-sm text-fg outline-none data-focused:bg-subtle data-selected:font-medium"
     >
-      {Icon && <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />}
-      {name}
+      {({ isSelected, selectionMode }) => (
+        <>
+          {Icon && <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+          <span className="flex-1">{name}</span>
+          {/* Where several are picked, each has to tell that it is, more than by its weight. */}
+          {selectionMode === 'multiple' && isSelected && <Check aria-hidden className="size-4 shrink-0" />}
+        </>
+      )}
     </ListBoxItem>
   );
 }

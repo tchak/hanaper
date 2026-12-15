@@ -1,0 +1,340 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+import { Trash2 } from 'lucide-react';
+
+import { Button } from '../Button';
+import { DatePicker } from '../DatePicker';
+import { IconButton } from '../IconButton';
+import { NumberField } from '../NumberField';
+import { Select, type SelectOption } from '../Select';
+import { Switch } from '../Switch';
+import {
+  arityOf,
+  blankRow,
+  type ConditionCatalogue,
+  type ConditionForm,
+  fieldOf,
+  isIncomplete,
+  type Placement,
+  type RuleRow,
+  withOperator,
+  withSource,
+} from './conditions';
+import { ConditionSentence } from './ConditionSummary';
+import { type SourceLookup, useConditionWording } from './conditionWording';
+import { nodeTypes } from './nodeTypes';
+import type { ConditionValue, Operator, SchemaNode } from './types';
+import { symbolOf } from './units';
+
+interface Props {
+  value: ConditionForm;
+  onChange: (value: ConditionForm) => void;
+  /** What the rules can look at from where the node is, and what it is shown under already. */
+  placement: Placement;
+  /** Every node of the schema, by its id. */
+  nodes: ReadonlyMap<string, SchemaNode>;
+  catalogue: ConditionCatalogue;
+  /** How many decimals a decimal number keeps. */
+  decimals: number;
+  /** What the server refused: of the condition under `condition`, and of a rule under its place, as `condition.0`. */
+  errors: Record<string, string>;
+}
+
+/**
+ * When a node is shown: the conditions of the nodes that hold it, which it can't change, then its own, as rules that
+ * all have to hold or any of which is enough.
+ */
+export function ConditionEditor({ value, onChange, placement, nodes, catalogue, decimals, errors }: Props) {
+  const { t } = useLingui();
+  const { combinatorName } = useConditionWording();
+  const { rows, combinator } = value;
+  const lookup: SourceLookup = (id) => nodes.get(id);
+
+  function setRow(index: number, row: RuleRow) {
+    onChange({ ...value, rows: rows.map((current, at) => (at === index ? row : current)) });
+  }
+
+  return (
+    <>
+      {placement.conditioned.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-box bg-subtle px-4 py-3 text-sm text-fg-muted">
+          <p>
+            <Trans comment="In the properties of an element of a form, above the list of the sections that hold it and are themselves only shown under a condition">
+              It is only shown when what holds it is:
+            </Trans>
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            {placement.conditioned.map(
+              ({ id, label, condition }) =>
+                condition && (
+                  <li key={id} className="wrap-anywhere">
+                    <Trans comment="{label} is a section of a form, and the element that follows the condition it is shown under, as in “Age is at least 18 and Country is France”">
+                      <span className="font-medium text-fg">{label}</span> is shown when{' '}
+                      <ConditionSentence condition={condition} lookup={lookup} />
+                    </Trans>
+                  </li>
+                ),
+            )}
+          </ul>
+        </div>
+      )}
+
+      <Switch
+        isSelected={value.enabled}
+        onChange={(enabled) =>
+          onChange({ ...value, enabled, rows: enabled && rows.length === 0 ? [blankRow(0)] : rows })
+        }
+        description={
+          placement.conditioned.length > 0 ? (
+            <Trans comment="Under the switch that gives an element of a form a condition, when the sections that hold it have one already">
+              Its rules come on top of those above.
+            </Trans>
+          ) : (
+            <Trans comment="Under the switch that gives an element of a form a condition">
+              Without one, it is always shown.
+            </Trans>
+          )
+        }
+      >
+        <Trans comment="Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules">
+          Show it only under a condition
+        </Trans>
+      </Switch>
+
+      {errors.condition && (
+        <p role="alert" className="text-sm text-error">
+          {errors.condition}
+        </p>
+      )}
+
+      {value.enabled && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="sr-only">
+            <Trans comment="Heading above the rules that show an element of a form">Rules</Trans>
+          </legend>
+          {rows.map((row, index) => (
+            <div key={row.key} className="grid grid-cols-[5.5rem_1fr] items-start gap-2">
+              {index === 1 ? (
+                <Select
+                  label={t({
+                    comment:
+                      'Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them',
+                    message: 'How the rules are joined',
+                  })}
+                  isLabelHidden
+                  selectedKey={combinator}
+                  onSelectionChange={(key) => onChange({ ...value, combinator: key === 'or' ? 'or' : 'and' })}
+                  options={[
+                    { id: 'and', name: combinatorName('and') },
+                    { id: 'or', name: combinatorName('or') },
+                  ]}
+                />
+              ) : (
+                <span className="px-3 py-2 text-sm text-fg-muted">
+                  {index === 0 ? (
+                    <Trans comment="To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds">
+                      When
+                    </Trans>
+                  ) : (
+                    combinatorName(combinator)
+                  )}
+                </span>
+              )}
+              <Rule
+                row={row}
+                position={index + 1}
+                onChange={(next) => setRow(index, next)}
+                onRemove={
+                  rows.length > 1 ? () => onChange({ ...value, rows: rows.filter((_, at) => at !== index) }) : null
+                }
+                placement={placement}
+                nodes={nodes}
+                catalogue={catalogue}
+                decimals={decimals}
+                error={errors[`condition.${index}`]}
+              />
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            className="self-start"
+            isDisabled={rows.length >= catalogue.max_rules}
+            onPress={() =>
+              onChange({ ...value, rows: [...rows, blankRow(Math.max(-1, ...rows.map((row) => row.key)) + 1)] })
+            }
+          >
+            <Trans comment="Button that adds a rule to those that show an element of a form">Add rule</Trans>
+          </Button>
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+interface RuleProps extends Pick<Props, 'placement' | 'nodes' | 'catalogue' | 'decimals'> {
+  row: RuleRow;
+  /** Its place among the rules, counted from one. */
+  position: number;
+  onChange: (row: RuleRow) => void;
+  /** None for the only rule of a condition, which is removed by turning the condition off. */
+  onRemove: (() => void) | null;
+  error: string | undefined;
+}
+
+/** A rule: the field it looks at, what it checks of its answer, and what it compares it to when it does. */
+function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, decimals, error }: RuleProps) {
+  const { t, i18n } = useLingui();
+  const { operatorName } = useConditionWording();
+  const source = row.source === null ? undefined : nodes.get(row.source);
+  const field = fieldOf(catalogue, source);
+  const arity = arityOf(catalogue, row.operator);
+  const isInScope = source === undefined || placement.sources.some(({ node }) => node.id === source.id);
+  const incomplete = isIncomplete(row, catalogue);
+
+  const sources: SelectOption[] = placement.sources.map(({ node, path }) => option(node, path));
+  // A field the rule can no longer look at is still what it looks at, until another is picked.
+  if (source && !isInScope) sources.push(option(source, []));
+
+  const setValues = (values: ConditionValue[]) => onChange({ ...row, values });
+  const [value] = row.values;
+  const choices = source?.options?.source === 'inline' ? source.options.items : [];
+  const options = choices.map(({ id, label }) => ({ id, name: label }));
+  // A date and a time, or several options, take the width of the rule.
+  const isWide = field?.value_type === 'datetime' || arity.max > 1;
+
+  return (
+    <div
+      className={`flex min-w-0 flex-col gap-3 rounded-box border p-3 ${error || !isInScope ? 'border-error' : incomplete ? 'border-warning-line' : 'border-line'}`}
+    >
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Select
+            label={t({
+              comment: 'Label of the field for the field of a form whose answer a rule looks at',
+              message: 'Field',
+            })}
+            selectedKey={row.source}
+            onSelectionChange={(key) => onChange(withSource(row, nodes.get(String(key)), catalogue))}
+            options={sources}
+            isInvalid={!isInScope}
+          />
+        </div>
+        <IconButton
+          isDisabled={onRemove === null}
+          onPress={() => onRemove?.()}
+          label={t({
+            comment:
+              'Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list',
+            message: `Remove rule ${position}`,
+          })}
+        >
+          <Trash2 className="size-4" />
+        </IconButton>
+      </div>
+      {!isInScope && (
+        <p className="text-sm text-error">
+          <Trans comment="Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field">
+            Only reviewers see this field, so what applicants see can't depend on it.
+          </Trans>
+        </p>
+      )}
+      {source && field && (
+        <div className={`grid gap-3 ${isWide ? '' : 'grid-cols-2'}`}>
+          <div className={arity.max === 0 ? 'col-span-full' : undefined}>
+            <Select
+              label={t({
+                comment:
+                  'Label of the field for what a rule checks of the answer to a field of a form, such as “is at least” or “is empty”',
+                message: 'Comparison',
+              })}
+              selectedKey={row.operator}
+              onSelectionChange={(key) => onChange(withOperator(row, key as Operator, catalogue))}
+              options={field.operators.map((operator) => ({ id: operator, name: operatorName(operator, source.type) }))}
+            />
+          </div>
+          {arity.max > 0 && field.value_type === 'number' && (
+            <NumberField
+              label={t({
+                comment: 'Label of the field for the number a rule compares the answer to a field of a form to',
+                message: 'Number',
+              })}
+              value={typeof value === 'number' ? value : null}
+              onChange={(number) => setValues(number === null ? [] : [number])}
+              formatOptions={{ maximumFractionDigits: source.type === 'float' ? decimals : 0 }}
+              unit={source.unit ? symbolOf(i18n, source.unit) : undefined}
+              isRequired
+            />
+          )}
+          {arity.max > 0 && field.value_type === 'boolean' && (
+            <Select
+              label={t({
+                comment: 'Label of the field for whether a rule wants a checkbox of a form ticked or not',
+                message: 'State',
+              })}
+              selectedKey={typeof value === 'boolean' ? String(value) : null}
+              onSelectionChange={(key) => setValues(key === null ? [] : [key === 'true'])}
+              options={[
+                {
+                  id: 'true',
+                  name: t({ comment: 'What a rule wants a checkbox of a form to be', message: 'ticked' }),
+                },
+                {
+                  id: 'false',
+                  name: t({ comment: 'What a rule wants a checkbox of a form to be', message: 'not ticked' }),
+                },
+              ]}
+            />
+          )}
+          {arity.max === 1 && (field.value_type === 'choice' || field.value_type === 'choices') && (
+            <Select
+              label={t({
+                comment: 'Label of the field for the option of a choice field of a form a rule compares its answer to',
+                message: 'Option',
+              })}
+              selectedKey={typeof value === 'string' ? value : null}
+              onSelectionChange={(key) => setValues(key === null ? [] : [String(key)])}
+              options={options}
+            />
+          )}
+          {arity.max > 1 && (
+            <Select
+              selectionMode="multiple"
+              label={t({
+                comment: 'Label of the field for the options of a choice field of a form a rule compares its answer to',
+                message: 'Options',
+              })}
+              value={row.values.map(String)}
+              onChange={(keys) => setValues(keys.map(String))}
+              options={options}
+            />
+          )}
+          {arity.max > 0 && (field.value_type === 'date' || field.value_type === 'datetime') && (
+            <DatePicker
+              label={t({
+                comment: 'Label of the field for the date a rule compares the answer to a date field of a form to',
+                message: 'Date',
+              })}
+              value={typeof value === 'string' ? value : null}
+              // A rule tells a time to the minute, which is all of it that is picked.
+              onChange={(date) => setValues(date === null ? [] : [date.slice(0, 16)])}
+              withTime={field.value_type === 'datetime'}
+              isRequired
+            />
+          )}
+        </div>
+      )}
+      {error && isInScope && <p className="text-sm text-error">{error}</p>}
+      {incomplete && (
+        <p className="text-sm text-warning-soft-fg">
+          <Trans comment="On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule">
+            To complete
+          </Trans>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A field as it is picked: by its label, after those of the sections that hold it. */
+function option(node: SchemaNode, path: string[]): SelectOption {
+  return { id: node.id, name: [...path, node.label].join(' › '), icon: nodeTypes[node.type].icon };
+}

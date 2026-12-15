@@ -21,7 +21,35 @@ export type NodeType =
  */
 export type Condition = ['and' | 'or', ...Condition[]] | ConditionRule;
 
-export type ConditionRule = [operator: string | null, source: string | null, ...values: (number | boolean | string)[]];
+export type ConditionRule = [operator: Operator | null, source: string | null, ...values: ConditionValue[]];
+
+export type Operator =
+  | '='
+  | '!='
+  | '<'
+  | '<='
+  | '>'
+  | '>='
+  | 'in'
+  | 'not-in'
+  | 'includes'
+  | 'excludes'
+  | 'blank?'
+  | 'present?';
+
+/**
+ * What a rule compares the answer to its source to: a number, whether a checkbox is ticked, the id of an option, or a
+ * date written out as `2024-05-10`, with a time as `2024-05-10T14:30`.
+ */
+export type ConditionValue = number | boolean | string;
+
+/** A condition with the fields its rules look at, as the schema it is from has them. */
+export interface DescribedCondition {
+  condition: Condition;
+  sources: ConditionSource[];
+}
+
+export type ConditionSource = Pick<SchemaNode, 'id' | 'label' | 'type' | 'unit' | 'options'>;
 
 export interface ChoiceOption {
   id: string;
@@ -145,7 +173,7 @@ export type PropertyChange =
   | ({ property: 'option_label' } & Values<string>)
   | ({ property: 'option_value'; label: string } & Values<string | null>)
   | { property: 'options_reordered' | 'options_source' }
-  | ({ property: 'condition' } & Values<Condition | null>);
+  | ({ property: 'condition' } & Values<DescribedCondition | null>);
 
 /**
  * A node that one schema has and the other doesn't, or has otherwise: the node as the new schema has it, or as the
@@ -154,6 +182,8 @@ export type PropertyChange =
 export type NodeChange = Omit<SchemaNode, 'edits' | 'children'> & {
   /** The labels of the nodes that hold it, from the top of the schema. */
   path: string[];
+  /** The fields its condition looks at, as the schema it is told from has them. */
+  condition_sources?: ConditionSource[];
 } & (
     | { change: 'added' | 'removed' }
     | {

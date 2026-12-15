@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { IconButton } from '../IconButton';
 import { Radio, RadioGroup } from '../RadioGroup';
+import { dependentsOf } from './conditions';
 import { useSchemaEditor } from './SchemaEditorContext';
 import { count, type SchemaNode } from './types';
 
@@ -14,13 +15,14 @@ import { count, type SchemaNode } from './types';
  */
 export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
   const { t } = useLingui();
-  const { repositoryId, isBusy } = useSchemaEditor();
+  const { repositoryId, nodes, isBusy } = useSchemaEditor();
   const [children, setChildren] = useState('lift');
 
   const { label } = node;
   const held = count(node.children);
   const canKeep = held > 0 && node.type === 'section';
   const fate = held === 0 ? 'restrict' : canKeep ? children : 'remove';
+  const dependents = dependentsOf(nodes, node, fate !== 'lift').length;
 
   return (
     <ConfirmDialog
@@ -84,6 +86,25 @@ export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
           other={`${label} will be removed from the form, with the # elements it holds.`}
           comment="{label} is the repetition of a form being removed"
         />
+      )}
+      {node.condition && fate === 'lift' && (
+        <>
+          {' '}
+          <Trans comment="In the dialog that removes a section of a form that is shown under a condition, when what it holds stays in the form">
+            What it holds will no longer depend on its condition.
+          </Trans>
+        </>
+      )}
+      {dependents > 0 && (
+        <>
+          {' '}
+          <Plural
+            value={dependents}
+            one="# other element is shown depending on what is removed: its condition will be left to complete."
+            other="# other elements are shown depending on what is removed: their conditions will be left to complete."
+            comment="In the dialog that removes an element of a form, when the conditions of other elements look at it or at what it holds"
+          />
+        </>
       )}
     </ConfirmDialog>
   );

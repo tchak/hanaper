@@ -6,9 +6,17 @@ import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs'
 import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
+import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
 import { NodeList } from '../../components/schema/NodeList';
 import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
-import { count, type NodeType, type SchemaLimits, type SchemaNode, top } from '../../components/schema/types';
+import {
+  count,
+  type NodeType,
+  type SchemaIssue,
+  type SchemaLimits,
+  type SchemaNode,
+  top,
+} from '../../components/schema/types';
 import type { Unit, UnitRatio } from '../../components/schema/units';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -37,6 +45,10 @@ interface Props {
   /** Whether the form was ever published, and so has a history to show. */
   has_history: boolean;
   limits: SchemaLimits;
+  /** What keeps the form from being published. */
+  issues: SchemaIssue[];
+  /** What a condition can be. */
+  conditions: ConditionCatalogue;
 }
 
 const muted = 'text-sm text-fg-muted';
@@ -52,6 +64,8 @@ export default function Schema({
   units,
   has_history,
   limits,
+  issues,
+  conditions,
 }: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
@@ -59,9 +73,15 @@ export default function Schema({
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [isBusy, setBusy] = useState(false);
   const isFull = count(nodes) >= limits.nodes;
+  const byId = nodesById(nodes);
+  const toComplete = new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : [])));
+  const conditionsToComplete = toComplete.size;
 
   const editor: SchemaEditor = {
     repositoryId: id,
+    nodes,
+    nodeOf: (node) => byId.get(node),
+    hasConditionToComplete: (node) => toComplete.has(node.id),
     limits,
     isBusy,
     isFull,
@@ -156,11 +176,29 @@ export default function Schema({
               />
             </p>
           )}
+          {conditionsToComplete > 0 && (
+            <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+              <Plural
+                value={conditionsToComplete}
+                one="# element has a condition to complete: the form can't be published until it is."
+                other="# elements have a condition to complete: the form can't be published until they are."
+                comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
+              />
+            </p>
+          )}
           <NodeList nodes={nodes} parent={null} place={top} />
         </div>
       </SchemaEditorContext.Provider>
 
-      <NodeDrawer repositoryId={id} limits={limits} units={units} target={target} onClose={() => setTarget(null)} />
+      <NodeDrawer
+        repositoryId={id}
+        nodes={nodes}
+        limits={limits}
+        conditions={conditions}
+        units={units}
+        target={target}
+        onClose={() => setTarget(null)}
+      />
     </AppLayout>
   );
 }
