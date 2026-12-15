@@ -2,7 +2,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::schema::Unit;
+use crate::models::schema::condition::Operator;
+use crate::models::schema::{Condition, NodeType, Unit};
 use crate::models::{Organization, Repository, RepositoryRevision, Schema, User};
 use crate::policies::RepositoryPolicy;
 
@@ -25,6 +26,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             nodes => draft.schema.nodes(),
+            // What the form lacks to be published, which the editor marks the nodes with.
+            issues => draft.schema.issues(),
+            conditions => conditions(),
             // The nodes that were published for the reviewers only, which can't be opened to everyone.
             kept_to_reviewers => published.nodes_for_reviewers(),
             // The other types each node can be given, for those that can be given any.
@@ -45,4 +49,23 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             }),
         },
     ))
+}
+
+/// What the editor of a condition goes by: the operators a rule takes on a field of each type,
+/// how many values each of them takes, and how many rules a condition holds.
+fn conditions() -> serde_json::Value {
+    let fields: Vec<_> = NodeType::ALL
+        .into_iter()
+        .filter_map(|node_type| Some((node_type, node_type.value_type()?)))
+        .map(|(node_type, value_type)| {
+            json!({ "type": node_type, "value_type": value_type, "operators": value_type.operators() })
+        })
+        .collect();
+    let operators = Operator::ALL.map(|operator| {
+        let values = operator.values();
+
+        json!({ "operator": operator, "min_values": values.start(), "max_values": values.end() })
+    });
+
+    json!({ "fields": fields, "operators": operators, "max_rules": Condition::MAX_RULES })
 }

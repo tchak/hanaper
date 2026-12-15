@@ -124,8 +124,12 @@ export default function Publication({ repository, organization, changes, issues,
                   </Trans>
                 </li>
               ) : (
-                <li key={issue.id}>
-                  <EmptyContainer label={issue.label} form={form} />
+                <li key={`${issue.issue}:${issue.id}`}>
+                  {issue.issue === 'empty_container' ? (
+                    <EmptyContainer label={issue.label} form={form} />
+                  ) : (
+                    <IncompleteCondition label={issue.label} form={form} />
+                  )}
                 </li>
               ),
             )}
@@ -198,6 +202,14 @@ export default function Publication({ repository, organization, changes, issues,
         )}
       </Form>
     </AppLayout>
+  );
+}
+
+function IncompleteCondition({ label, form }: { label: string; form: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds">
+      The condition of {label} is not complete: complete it, or remove it. <Link href={form}>Edit the form</Link>
+    </Trans>
   );
 }
 

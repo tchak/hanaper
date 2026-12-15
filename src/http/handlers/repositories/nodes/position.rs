@@ -25,11 +25,14 @@ pub async fn update(
         after: input.after,
     };
 
-    repository
+    let incomplete = repository
         .edit_schema(|schema| schema.move_node(&params.node, position))
         .await?;
 
-    Notice::NodeMoved.flash()?;
+    match incomplete.is_empty() {
+        true => Notice::NodeMoved.flash()?,
+        false => Notice::NodeMovedConditionsIncomplete.flash()?,
+    }
 
     Ok(redirect!(schema::show, &repository))
 }

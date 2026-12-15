@@ -1,5 +1,5 @@
 use app::http::handlers::repositories::schema;
-use app::models::schema::{Audience, Condition, Node, NodeId, NodeKind, Unit};
+use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -951,8 +951,68 @@ async fn a_node_is_for_whom_its_form_says_as_far_as_the_schema_lets_it(app: Appl
     Ok(())
 }
 
+/// The condition of the node, as it is written.
+async fn condition_of(repository: &Repository, index: usize) -> laravel::Result<serde_json::Value> {
+    Ok(json!(schema_of(repository).await?[index].attributes.condition))
+}
+
 #[laravel::test]
-async fn a_node_keeps_its_condition_through_the_changes_to_the_form(app: Application) -> laravel::Result<()> {
+async fn a_node_is_given_a_condition_which_it_keeps_until_told_otherwise(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let age = add(&app, &fixture, json!({ "kind": "integer", "label": "Age" })).await?;
+    let adult = json!([">=", format!("node:{age}"), 18]);
+    let notes = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Notes", "after": age.as_str(), "condition": adult }),
+    )
+    .await?;
+    let save = |edits: u32, node: serde_json::Value| {
+        app.put(node_seen(&fixture.repository, &notes, edits))
+            .acting_as(&fixture.manager)
+            .json(node)
+    };
+
+    assert_eq!(condition_of(&fixture.repository, 1).await?, adult);
+
+    // A form that leaves the condition out changes the rest.
+    save(0, json!({ "kind": "text", "label": "Remarks" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = schema_of(&fixture.repository).await?;
+
+    assert_eq!(schema[1].attributes.label, "Remarks");
+    assert_eq!(json!(schema[1].attributes.condition), adult);
+
+    // A condition in the making is one.
+    let minor = json!(["or", ["<", format!("node:{age}"), 18], [null, null]]);
+
+    save(1, json!({ "kind": "text", "label": "Remarks", "condition": minor }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(condition_of(&fixture.repository, 1).await?, minor);
+
+    save(2, json!({ "kind": "text", "label": "Remarks", "condition": null }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(condition_of(&fixture.repository, 1).await?, json!(null));
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("issues", 0)
+        .missing("nodes.1.condition");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_a_condition_cannot_be_goes_back_to_the_form(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let age = add(&app, &fixture, json!({ "kind": "integer", "label": "Age" })).await?;
     let notes = add(
@@ -961,47 +1021,166 @@ async fn a_node_keeps_its_condition_through_the_changes_to_the_form(app: Applica
         json!({ "kind": "text", "label": "Notes", "after": age.as_str() }),
     )
     .await?;
-    let adult: Condition = serde_json::from_value(json!([">=", format!("node:{age}"), 18]))?;
-    let without_source: Condition = serde_json::from_value(json!([">=", null, 18]))?;
+    let source = format!("node:{age}");
+    let saved_with = |condition: serde_json::Value| {
+        app.put(node_seen(&fixture.repository, &notes, 0))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": "text", "label": "Notes", "condition": condition }))
+    };
 
-    fixture
-        .repository
-        .edit_schema(|schema| {
-            let mut attributes = schema.node(&notes).expect("the node was added").attributes.clone();
-            attributes.condition = Some(adult.clone());
-
-            schema.update_node(&notes, attributes, None)
-        })
-        .await?;
-
-    // The form of a node doesn't say what its condition is.
-    app.put(node_seen(&fixture.repository, &notes, 1))
-        .acting_as(&fixture.manager)
-        .json(json!({ "kind": "text", "label": "Remarks" }))
+    saved_with(json!({ "and": [] }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
-
-    let schema = schema_of(&fixture.repository).await?;
-
-    assert_eq!(schema[1].attributes.label, "Remarks");
-    assert_eq!(schema[1].attributes.condition, Some(adult));
-
-    app.delete(node(&fixture.repository, &age))
-        .acting_as(&fixture.manager)
+        .assert_invalid_messages(&[("condition", "written as a list")]);
+    saved_with(json!(["or", [">", source, 1], ["~", source, 1]]))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_invalid_messages(&[("condition", "See `/2/0`.")]);
 
-    let schema = schema_of(&fixture.repository).await?;
+    // A rule on its own is the first one.
+    saved_with(json!(["blank?", format!("node:{notes}")]))
+        .await
+        .assert_invalid_messages(&[("condition.0", "not a field the element can depend on")]);
+    saved_with(json!([
+        "or",
+        [null, null],
+        ["includes", source, 1],
+        [">", source, "18"]
+    ]))
+    .await
+    .assert_invalid_messages(&[
+        ("condition.1", "not one its source takes"),
+        ("condition.2", "not one its source can have"),
+    ]);
 
-    assert_eq!(outline(&schema), "Remarks");
-    assert_eq!(schema[0].attributes.condition, Some(without_source));
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Welcome", "condition": ["present?", source] }))
+        .await
+        .assert_invalid(&["condition.0"]);
 
-    // The node changed with the removal: a form that opened it before doesn't save it as it was.
-    app.put(node_seen(&fixture.repository, &notes, 2))
+    assert_eq!(outline(&schema_of(&fixture.repository).await?), "Age Notes");
+    assert_eq!(condition_of(&fixture.repository, 1).await?, json!(null));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let age = add(&app, &fixture, json!({ "kind": "integer", "label": "Age" })).await?;
+    let adult = json!([">=", format!("node:{age}"), 18]);
+    let notes = add(
+        &app,
+        &fixture,
+        json!({ "kind": "text", "label": "Notes", "after": age.as_str(), "condition": adult }),
+    )
+    .await?;
+
+    // A text is not compared to a number.
+    app.put(node_seen(&fixture.repository, &age, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Age" }))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "node_updated_conditions_incomplete")
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "incomplete_condition")
+        .equals("issues.0.id", notes.as_str())
+        .equals("issues.0.label", "Notes")
+        .equals("nodes.1.condition.0", serde_json::Value::Null)
+        .equals("nodes.1.condition.1", format!("node:{age}"));
+
+    // The node changed with its source: a form that opened it before doesn't save it as it was.
+    app.put(node_seen(&fixture.repository, &notes, 0))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Notes" }))
         .await
         .assert_invalid_messages(&[("node", "has been changed")]);
+
+    let answered = json!(["present?", format!("node:{age}")]);
+
+    app.put(node_seen(&fixture.repository, &notes, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Notes", "condition": answered }))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "node_updated")
+        .has_count("issues", 0);
+
+    app.put(position(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .json(json!({ "after": notes }))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "node_moved_conditions_incomplete")
+        .has_count("issues", 1);
+
+    assert_eq!(condition_of(&fixture.repository, 0).await?, json!(["present?", null]));
+
+    app.put(position(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .json(json!({}))
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "node_moved");
+    app.put(node_seen(&fixture.repository, &notes, 3))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Notes", "condition": answered }))
+        .await
+        .assert_redirect();
+
+    app.delete(node(&fixture.repository, &age))
+        .acting_as(&fixture.manager)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("notice", "node_removed_conditions_incomplete")
+        .has_count("nodes", 1)
+        .has_count("issues", 1);
+
+    assert_eq!(condition_of(&fixture.repository, 0).await?, json!(["present?", null]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_schema_comes_with_what_its_conditions_can_be(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("conditions.max_rules", 20)
+        .has_count("conditions.fields", 9)
+        .equals("conditions.fields.0.type", "text")
+        .equals("conditions.fields.0.value_type", "text")
+        .equals("conditions.fields.0.operators", json!(["blank?", "present?"]))
+        .equals("conditions.fields.2.type", "integer")
+        .equals("conditions.fields.2.value_type", "number")
+        .equals("conditions.fields.2.operators.0", "=")
+        .has_count("conditions.operators", 12)
+        .equals(
+            "conditions.operators.0",
+            json!({ "operator": "=", "min_values": 1, "max_values": 1 }),
+        )
+        .equals(
+            "conditions.operators.6",
+            json!({ "operator": "in", "min_values": 1, "max_values": 100 }),
+        )
+        .equals(
+            "conditions.operators.10",
+            json!({ "operator": "blank?", "min_values": 0, "max_values": 0 }),
+        );
 
     Ok(())
 }

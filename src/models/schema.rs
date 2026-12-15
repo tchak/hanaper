@@ -825,7 +825,7 @@ impl NodeKind {
 }
 
 impl NodeType {
-    const ALL: [NodeType; 12] = [
+    pub const ALL: [NodeType; 12] = [
         NodeType::Section,
         NodeType::Repetition,
         NodeType::Notice,

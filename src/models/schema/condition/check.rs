@@ -25,22 +25,27 @@ pub struct ConditionIssue {
     pub issue: RuleIssue,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, thiserror::Error)]
 #[serde(tag = "issue", rename_all = "snake_case")]
 pub enum RuleIssue {
+    #[error("The rule has no source.")]
     NoSource,
+    #[error("The rule has no operator.")]
     NoOperator,
+    #[error("The rule has no value.")]
     NoValue,
     /// The source is not a field the condition may refer to: see `Scope`.
+    #[error("The source of the rule is not a field the element can depend on.")]
     SourceOutOfScope,
     /// The operator is not one the type of the source takes.
+    #[error("The operator of the rule is not one its source takes.")]
     OperatorNotApplicable,
     /// A value is not written the way the type of the source takes it.
+    #[error("The value of the rule is not one its source can have.")]
     ValueMismatch,
     /// A value is not one of the options of the source.
-    UnknownOption {
-        option: String,
-    },
+    #[error("`{option}` is not an option of the source of the rule.")]
+    UnknownOption { option: String },
 }
 
 impl Schema {

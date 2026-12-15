@@ -549,6 +549,21 @@ msgstr "Closed"
 msgid "Columns"
 msgstr "Columns"
 
+#. A change to an element of a form: it is now shown only when a condition holds
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Condition added"
+msgstr "Condition added"
+
+#. A change to an element of a form: the condition on which it is shown is another
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Condition changed"
+msgstr "Condition changed"
+
+#. A change to an element of a form: it is now always shown, no longer on a condition
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Condition removed"
+msgstr "Condition removed"
+
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
@@ -2007,6 +2022,11 @@ msgstr "The changes made here are kept as a draft: applicants to {name} still fi
 msgid "The changes to the form have been published."
 msgstr "The changes to the form have been published."
 
+#. Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
+msgstr "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
+
 #. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "The date has to be in the past"
@@ -2021,12 +2041,24 @@ msgid "The element has been moved."
 msgstr "The element has been moved."
 
 #: resources/js/components/Notice.tsx
+msgid "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
+msgstr "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
+
+#: resources/js/components/Notice.tsx
 msgid "The element has been removed from the form."
 msgstr "The element has been removed from the form."
 
 #: resources/js/components/Notice.tsx
+msgid "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
+msgstr "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
+
+#: resources/js/components/Notice.tsx
 msgid "The element has been updated."
 msgstr "The element has been updated."
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
+msgstr "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
 
 #: resources/js/components/PathField.tsx
 msgid "The end of the link applicants start from, as in /start/research-grant"

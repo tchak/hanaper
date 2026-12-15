@@ -296,5 +296,26 @@ function ChangedProperty({
           Options taken from another list
         </Trans>
       );
+    case 'condition':
+      if (change.before === null) {
+        return (
+          <Trans comment="A change to an element of a form: it is now shown only when a condition holds">
+            Condition added
+          </Trans>
+        );
+      }
+      if (change.after === null) {
+        return (
+          <Trans comment="A change to an element of a form: it is now always shown, no longer on a condition">
+            Condition removed
+          </Trans>
+        );
+      }
+
+      return (
+        <Trans comment="A change to an element of a form: the condition on which it is shown is another">
+          Condition changed
+        </Trans>
+      );
   }
 }

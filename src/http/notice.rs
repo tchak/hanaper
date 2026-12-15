@@ -29,6 +29,10 @@ pub enum Notice {
     NodeUpdated,
     NodeMoved,
     NodeRemoved,
+    /// The change left conditions that depended on the node to complete, like the two that follow.
+    NodeUpdatedConditionsIncomplete,
+    NodeMovedConditionsIncomplete,
+    NodeRemovedConditionsIncomplete,
     ViewAdded,
     ViewRenamed,
     ViewDeleted,

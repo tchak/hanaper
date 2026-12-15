@@ -3,14 +3,14 @@ pub mod position;
 use std::str::FromStr;
 
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, invalid};
+use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories::schema;
 use crate::models::schema::{
-    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, NoticeLevel, OptionId,
-    Position, SchemaError, Unit,
+    Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
+    NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
 use crate::models::{Repository, User};
 use crate::policies::RepositoryPolicy;
@@ -43,6 +43,9 @@ pub struct NodeInput {
     past: Option<bool>,
     level: Option<NoticeLevel>,
     options: Option<Vec<OptionInput>>,
+    /// When the node is shown, the way a condition is written: `[">=", "node:jqbms", 18]`. Sent
+    /// as `null`, the node is always shown. Left out, a node that is updated keeps the one it has.
+    condition: Sometimes<Option<serde_json::Value>>,
 }
 
 #[laravel::input]
@@ -111,10 +114,11 @@ pub async fn update(
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let audience = input.audience;
+    let keeps_condition = input.condition.is_missing();
     let node_type = input.kind;
     let mut attributes = input.into_attributes()?;
 
-    repository
+    let incomplete = repository
         .edit_schema_against_published(|schema, published| {
             schema.check_edits(&params.node, seen.edits)?;
 
@@ -123,8 +127,9 @@ pub async fn update(
                     attributes.audience = node.attributes.audience;
                 }
 
-                // The form doesn't send the condition, which the node keeps.
-                attributes.condition = node.attributes.condition.clone();
+                if keeps_condition {
+                    attributes.condition = node.attributes.condition.clone();
+                }
             }
 
             schema.update_node(&params.node, attributes, published)
@@ -132,7 +137,10 @@ pub async fn update(
         .await
         .map_err(|error| for_the_form(error, node_type))?;
 
-    Notice::NodeUpdated.flash()?;
+    match incomplete.is_empty() {
+        true => Notice::NodeUpdated.flash()?,
+        false => Notice::NodeUpdatedConditionsIncomplete.flash()?,
+    }
 
     Ok(redirect!(schema::show, &repository))
 }
@@ -147,11 +155,14 @@ pub async fn destroy(
 
     let children = removal.children.unwrap_or_default();
 
-    repository
+    let (_, incomplete) = repository
         .edit_schema(|schema| schema.remove_node(&params.node, children))
         .await?;
 
-    Notice::NodeRemoved.flash()?;
+    match incomplete.is_empty() {
+        true => Notice::NodeRemoved.flash()?,
+        false => Notice::NodeRemovedConditionsIncomplete.flash()?,
+    }
 
     Ok(redirect!(schema::show, &repository))
 }
@@ -215,7 +226,7 @@ impl NodeInput {
             label: self.label,
             description: self.description,
             audience: self.audience.unwrap_or_default(),
-            condition: None,
+            condition: condition(&self.condition)?,
             kind,
         })
     }
@@ -239,6 +250,18 @@ fn inline(options: Option<Vec<OptionInput>>) -> ChoiceOptions {
             .into_iter()
             .map(OptionInput::into_option)
             .collect(),
+    }
+}
+
+/// The condition the form sent, if it sent one, read from the lists it is written as.
+fn condition(sent: &Sometimes<Option<serde_json::Value>>) -> laravel::Result<Option<Condition>> {
+    let Some(Some(written)) = sent.present() else {
+        return Ok(None);
+    };
+
+    match Condition::parse(written) {
+        Ok(condition) => Ok(Some(condition)),
+        Err(error) => invalid!("condition" => error.to_string()),
     }
 }
 
@@ -317,13 +340,26 @@ fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
 /// What the schema refuses of a node goes back to its form, which stays open with what was
 /// typed: under the field to correct when it is one of the node's attributes, and under `node`
 /// when it comes of what the schema has become meanwhile. The bounds of a date are fields of their
-/// own.
+/// own, and so are the rules of a condition: `condition.1` for its second one.
 fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
     let Some(refusal) = error.downcast_ref::<SchemaError>() else {
         return error;
     };
 
     let field = match refusal {
+        SchemaError::ConditionRefused(issues) => {
+            let mut errors = InvalidInput::new();
+
+            for issue in issues {
+                // A rule on its own is the first one, as it would be among others.
+                let rule = issue.rule.last().copied().unwrap_or(0);
+
+                errors.add(format!("condition.{rule}"), issue.issue.to_string());
+            }
+
+            return errors.into();
+        }
+        SchemaError::ConditionMalformed(_) => "condition",
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",

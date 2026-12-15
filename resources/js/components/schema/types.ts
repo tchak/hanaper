@@ -14,6 +14,15 @@ export type NodeType =
   | 'choice'
   | 'choice_list';
 
+/**
+ * When a node is shown, as the server writes it: `and` or `or` over rules, or a rule on its own. A rule is its
+ * operator, its source (`node:` followed by the id of a field), then its values. One in the making has `null` for
+ * the operator or the source it lacks, and no value.
+ */
+export type Condition = ['and' | 'or', ...Condition[]] | ConditionRule;
+
+export type ConditionRule = [operator: string | null, source: string | null, ...values: (number | boolean | string)[]];
+
 export interface ChoiceOption {
   id: string;
   label: string;
@@ -29,6 +38,8 @@ export interface SchemaNode {
   label: string;
   description: string | null;
   audience: 'everyone' | 'reviewers';
+  /** Left out for a node that is always shown. */
+  condition?: Condition;
   /** Only a section or a repetition has any. */
   children: SchemaNode[];
   required?: boolean;
@@ -133,7 +144,8 @@ export type PropertyChange =
   | { property: 'option_added' | 'option_removed'; label: string }
   | ({ property: 'option_label' } & Values<string>)
   | ({ property: 'option_value'; label: string } & Values<string | null>)
-  | { property: 'options_reordered' | 'options_source' };
+  | { property: 'options_reordered' | 'options_source' }
+  | ({ property: 'condition' } & Values<Condition | null>);
 
 /**
  * A node that one schema has and the other doesn't, or has otherwise: the node as the new schema has it, or as the
@@ -166,4 +178,6 @@ export type AggregateFillable = Omit<SchemaNode, 'edits' | 'children'> & {
 };
 
 /** What a schema lacks to be published. */
-export type SchemaIssue = { issue: 'no_fields' } | { issue: 'empty_container'; id: string; label: string };
+export type SchemaIssue =
+  | { issue: 'no_fields' }
+  | { issue: 'empty_container' | 'incomplete_condition'; id: string; label: string };

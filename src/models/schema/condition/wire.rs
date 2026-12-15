@@ -206,13 +206,19 @@ impl<'de> Deserialize<'de> for Condition {
 impl Serialize for Rule {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut list = serializer.serialize_seq(Some(self.values.len() + 2))?;
-        list.serialize_element(&self.operator.map(Operator::symbol))?;
+        list.serialize_element(&self.operator)?;
         list.serialize_element(&self.source.as_ref().map(Column::to_string))?;
         for value in &self.values {
             list.serialize_element(value)?;
         }
 
         list.end()
+    }
+}
+
+impl Serialize for Operator {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.symbol())
     }
 }
 
