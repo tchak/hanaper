@@ -4,7 +4,7 @@ use laravel::validation::invalid;
 
 use crate::http::Notice;
 use crate::http::handlers::applications;
-use crate::models::{Application, Team, User};
+use crate::models::{Application, Team, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
 #[laravel::input]
@@ -18,6 +18,7 @@ pub struct Submission {
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     mut application: Application,
+    user_agent: UserAgent,
     Valid(input): Valid<Submission>,
 ) -> laravel::Result<Redirect> {
     let team = application
@@ -33,7 +34,7 @@ pub async fn store(
         invalid!(team_id => "Choose one of the repository's teams.");
     };
 
-    application.submit(&user, &team).await?;
+    application.submit(&user, &user_agent, &team).await?;
 
     Notice::ApplicationSubmitted.flash()?;
 

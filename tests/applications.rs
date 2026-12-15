@@ -1,6 +1,6 @@
 use app::http::handlers::{applications, sessions};
 use app::models::{
-    self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User,
+    self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User, UserAgent,
 };
 use laravel::mail;
 use laravel::model::{create, update};
@@ -482,6 +482,66 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn a_submission_is_logged_as_a_transition(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let mut application = models::Application::start(&repository, &user).await?;
+    let team = reviewers(&repository).await?;
+
+    // Starting an application is no transition.
+    assert_eq!(application.transitions().count().await?, 0);
+
+    app.travel(1.day());
+
+    app.post(submission(&application))
+        .acting_as(&user)
+        .header("user-agent", "Mozilla/5.0 (Macintosh) Firefox/140.0")
+        .form([("team_id", team.id.to_string())])
+        .await
+        .assert_redirect();
+
+    let submitted = application.fresh().await?.unwrap();
+    let transitions = application.transitions().get().await?;
+
+    assert_eq!(transitions.len(), 1);
+    assert_eq!(transitions[0].from_state, ApplicationState::Draft);
+    assert_eq!(transitions[0].to_state, ApplicationState::Submitted);
+    assert_eq!(transitions[0].user_id, Some(user.id));
+    assert_eq!(transitions[0].repository_revision_id, submitted.repository_revision_id);
+    assert_eq!(transitions[0].user_agent, "Mozilla/5.0 (Macintosh) Firefox/140.0");
+    assert_eq!(Some(transitions[0].created_at), submitted.submitted_at);
+
+    // A submission that is refused is none either.
+    assert!(
+        application
+            .submit(&user, &UserAgent::new("Firefox"), &team)
+            .await
+            .is_err()
+    );
+    assert_eq!(application.transitions().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_transition_made_from_who_knows_what_says_so(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let application = models::Application::start(&repository, &user).await?;
+    let team = reviewers(&repository).await?;
+
+    app.post(submission(&application))
+        .acting_as(&user)
+        .form([("team_id", team.id.to_string())])
+        .await
+        .assert_redirect();
+
+    assert_eq!(application.transitions().first_or_fail().await?.user_agent, "unknown");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_application_is_submitted_only_once(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
@@ -507,7 +567,12 @@ async fn an_application_is_submitted_only_once(app: Application) -> laravel::Res
     assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
 
     // Past the policy, as two submissions sent at once would be.
-    assert!(application.submit(&user, &team).await.is_err());
+    assert!(
+        application
+            .submit(&user, &UserAgent::new("Firefox"), &team)
+            .await
+            .is_err()
+    );
 
     assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
 
@@ -552,7 +617,9 @@ async fn a_user_who_submitted_an_application_cannot_be_deleted(app: Application)
     let draft = models::Application::start(&repository, &user).await?;
     let mut submitted = models::Application::start(&repository, &user).await?;
 
-    submitted.submit(&user, &reviewers(&repository).await?).await?;
+    submitted
+        .submit(&user, &UserAgent::new("Firefox"), &reviewers(&repository).await?)
+        .await?;
 
     assert!(user.clone().delete().await.is_err());
     app.assert_model_exists(&user).await;
@@ -640,7 +707,9 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
     repository.teams().attach(&rockets).await?;
 
     let mut application = models::Application::start(&repository, &applicant).await?;
-    application.submit(&applicant, &rockets).await?;
+    application
+        .submit(&applicant, &UserAgent::new("Firefox"), &rockets)
+        .await?;
 
     let teams = format!("/repositories/{}/teams", repository.id);
 

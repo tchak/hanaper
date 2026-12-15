@@ -7,7 +7,7 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Repository, RepositoryRevision, Team, TeamMembership, User};
+use crate::models::{Repository, RepositoryRevision, Team, TeamMembership, User, UserAgent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -61,6 +61,9 @@ pub struct Application {
     pub team: BelongsTo<Option<Team>>,
     #[has_many]
     pub ownerships: HasMany<ApplicationOwnership>,
+    /// Each change of its state since it was started, as it was made.
+    #[has_many]
+    pub transitions: HasMany<ApplicationTransition>,
 }
 
 impl Application {
@@ -163,7 +166,7 @@ impl Application {
 
     /// Submits a draft in the name of the user, who is one of its owners, to one of the teams
     /// assigned to its repository.
-    pub async fn submit(&mut self, user: &User, team: &Team) -> laravel::Result<()> {
+    pub async fn submit(&mut self, user: &User, user_agent: &UserAgent, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Unassigning the team waits here, so it can't leave while an application reaches it.
             // The repository is locked before the application, as a publication does: it moves the
@@ -205,9 +208,11 @@ impl Application {
 
             // The revision is the one the application answers now: a publication may have moved
             // it since it was read.
+            let submitted_at: Timestamp = laravel::now().into();
+
             update!(self {
                 state: ApplicationState::Submitted,
-                submitted_at: laravel::now(),
+                submitted_at,
                 submitted_by: user,
                 submitted_repository_revision_id: current.repository_revision_id,
                 repository_revision_id: current.repository_revision_id,
@@ -215,10 +220,60 @@ impl Application {
             })
             .await?;
 
-            Ok(())
+            self.record_transition(current.state, user, user_agent, submitted_at)
+                .await
         })
         .await
     }
+
+    /// Adds to the log that the application left a state for the one it is in now. What changes
+    /// its state calls it in the same transaction, with the application locked: every transition
+    /// is in the log, in the order it was made.
+    async fn record_transition(
+        &self,
+        from_state: ApplicationState,
+        user: &User,
+        user_agent: &UserAgent,
+        at: Timestamp,
+    ) -> laravel::Result<()> {
+        create!(ApplicationTransition {
+            application: self,
+            from_state,
+            to_state: self.state,
+            user,
+            repository_revision_id: self.repository_revision_id,
+            user_agent: user_agent.as_str(),
+            created_at: at,
+        })
+        .await?;
+
+        Ok(())
+    }
+}
+
+/// A change of state of an application: from which state to which, when, by whom and from
+/// where. The transitions of an application are its log, which is only ever added to.
+#[model]
+pub struct ApplicationTransition {
+    pub id: Uuid,
+    pub application_id: Uuid,
+    pub from_state: ApplicationState,
+    pub to_state: ApplicationState,
+    /// None when no user made the transition, such as a job of the application's own.
+    pub user_id: Option<Uuid>,
+    /// The revision the application answered at the time.
+    pub repository_revision_id: Uuid,
+    /// What the transition was made from: the browser of the user, or the name the application
+    /// gives itself when it makes one on its own.
+    pub user_agent: String,
+    pub created_at: Timestamp,
+
+    #[belongs_to]
+    pub application: BelongsTo<Application>,
+    #[belongs_to]
+    pub user: BelongsTo<Option<User>>,
+    #[belongs_to]
+    pub repository_revision: BelongsTo<RepositoryRevision>,
 }
 
 #[model]

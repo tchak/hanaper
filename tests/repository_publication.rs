@@ -1,5 +1,5 @@
 use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
-use app::models::{self, ApplicationState, Organization, Repository, RepositoryState, Team, User};
+use app::models::{self, ApplicationState, Organization, Repository, RepositoryState, Team, User, UserAgent};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -394,7 +394,7 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
 
     let applicant = User::factory().create().await?;
     let mut before = models::Application::start(&repository, &applicant).await?;
-    before.submit(&applicant, &team).await?;
+    before.submit(&applicant, &UserAgent::new("Firefox"), &team).await?;
     // Read before the publication, and submitted after it.
     let mut after = models::Application::start(&repository, &applicant).await?;
 
@@ -408,7 +408,7 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
         .assert_redirect();
 
     let second = fresh(&repository).await?.active_revision_id().await?;
-    after.submit(&applicant, &team).await?;
+    after.submit(&applicant, &UserAgent::new("Firefox"), &team).await?;
 
     let before = before.fresh().await?.expect("the application exists");
 

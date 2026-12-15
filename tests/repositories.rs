@@ -1,6 +1,6 @@
 use app::http::handlers::{organizations, repositories};
 use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position};
-use app::models::{Application as Submission, Organization, Repository, Team, TeamMembership, User};
+use app::models::{Application as Submission, Organization, Repository, Team, TeamMembership, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -190,7 +190,7 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
     let others = elsewhere.teams().query().first_or_fail().await?;
     Submission::start(&elsewhere, &taylor)
         .await?
-        .submit(&taylor, &others)
+        .submit(&taylor, &UserAgent::new("Firefox"), &others)
         .await?;
 
     // Nor what was submitted to a team of the repository the reviewer isn't in.
@@ -202,12 +202,12 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .await?;
     Submission::start(&repository, &jordan)
         .await?
-        .submit(&jordan, &another)
+        .submit(&jordan, &UserAgent::new("Firefox"), &another)
         .await?;
 
-    first.submit(&taylor, &team).await?;
+    first.submit(&taylor, &UserAgent::new("Firefox"), &team).await?;
     app.travel(1.hour());
-    second.submit(&jordan, &team).await?;
+    second.submit(&jordan, &UserAgent::new("Firefox"), &team).await?;
 
     app.get(review(&repository))
         .acting_as(&reviewer)
@@ -250,12 +250,12 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     // Made to the first revision, before the repository is published and gets a second one.
     Submission::start(&repository, &applicant)
         .await?
-        .submit(&applicant, &team)
+        .submit(&applicant, &UserAgent::new("Firefox"), &team)
         .await?;
     repository.publish().await?;
     Submission::start(&repository, &applicant)
         .await?
-        .submit(&applicant, &team)
+        .submit(&applicant, &UserAgent::new("Firefox"), &team)
         .await?;
 
     app.get(review(&repository))

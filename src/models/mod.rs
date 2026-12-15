@@ -8,10 +8,11 @@ mod repository_view;
 pub mod schema;
 mod team;
 mod user;
+mod user_agent;
 mod user_email;
 mod user_session;
 
-pub use application::{Application, ApplicationOwnership, ApplicationState};
+pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition};
 pub use invitation::{Invitation, Invites, Welcome};
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
@@ -27,5 +28,6 @@ pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
 pub use schema::Schema;
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};
+pub use user_agent::UserAgent;
 pub use user_email::UserEmail;
 pub use user_session::{Device, UserSession};
