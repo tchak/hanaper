@@ -20,6 +20,16 @@ pub enum ApplicationState {
     Dismissed,
 }
 
+impl ApplicationState {
+    /// The states of an application that still awaits a decision. It answers the form as it is
+    /// published until then, and keeps the one it was decided on.
+    pub const PENDING: [ApplicationState; 3] = [
+        ApplicationState::Draft,
+        ApplicationState::Submitted,
+        ApplicationState::UnderReview,
+    ];
+}
+
 /// What a user sends in answer to a repository, such as an application for a job or a grant. Not
 /// to be confused with `laravel::Application`, the framework's own.
 #[model]
@@ -30,16 +40,22 @@ pub struct Application {
     pub state: ApplicationState,
     pub submitted_at: Option<Timestamp>,
     pub submitted_by_id: Option<Uuid>,
+    pub submitted_repository_revision_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
-    /// The revision of the repository the application answers.
+    /// The revision of the repository the application answers: the one that is published for as
+    /// long as the application is pending, see `ApplicationState::PENDING`.
     #[belongs_to]
     pub repository_revision: BelongsTo<RepositoryRevision>,
     /// The owner who submitted the application.
     #[belongs_to]
     pub submitted_by: BelongsTo<Option<User>>,
+    /// The revision the application answered when it was submitted. It stays, while the revision
+    /// the application answers follows what is published.
+    #[belongs_to]
+    pub submitted_repository_revision: BelongsTo<Option<RepositoryRevision>>,
     /// The team of the repository the application was submitted to, which reviews it.
     #[belongs_to]
     pub team: BelongsTo<Option<Team>>,
@@ -59,6 +75,14 @@ impl Application {
         }
 
         db::transaction(async |_| {
+            // A publication waits here, and is waited for: it moves the pending applications to
+            // the revision it publishes, and would miss one started meanwhile on the one before.
+            Repository::query()
+                .filter(Repository::id.eq(repository.id))
+                .shared_lock()
+                .first_or_fail()
+                .await?;
+
             let application = create!(Application {
                 repository_revision_id: repository.active_revision_id().await?
             })
@@ -141,6 +165,18 @@ impl Application {
     /// assigned to its repository.
     pub async fn submit(&mut self, user: &User, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
+            // Unassigning the team waits here, so it can't leave while an application reaches it.
+            // The repository is locked before the application, as a publication does: it moves the
+            // pending applications to the revision it publishes.
+            let repository = Repository::query()
+                .has_where(
+                    Repository::revisions,
+                    RepositoryRevision::id.eq(self.repository_revision_id),
+                )
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
             // Submissions of the same application wait for each other here, so that it keeps the
             // date, the author and the team of the first one.
             let current = Application::query()
@@ -152,16 +188,6 @@ impl Application {
             if !current.can_be_submitted() {
                 return Err(laravel::abort_with(409, "This application has already been submitted."));
             }
-
-            // Unassigning the team waits here too, so it can't leave while an application reaches it.
-            let repository = Repository::query()
-                .has_where(
-                    Repository::revisions,
-                    RepositoryRevision::id.eq(self.repository_revision_id),
-                )
-                .lock_for_update()
-                .first_or_fail()
-                .await?;
 
             if !repository.accepts_applications() {
                 return Err(laravel::abort_with(
@@ -177,10 +203,14 @@ impl Application {
                 ));
             }
 
+            // The revision is the one the application answers now: a publication may have moved
+            // it since it was read.
             update!(self {
                 state: ApplicationState::Submitted,
                 submitted_at: laravel::now(),
                 submitted_by: user,
+                submitted_repository_revision_id: current.repository_revision_id,
+                repository_revision_id: current.repository_revision_id,
                 team,
             })
             .await?;

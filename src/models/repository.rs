@@ -13,7 +13,8 @@ use crate::models::schema::{
     AggregateSchema, Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, Organization, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User,
+    Application, ApplicationState, Organization, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team,
+    TeamMembership, User,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -332,9 +333,10 @@ impl Repository {
         Ok(history)
     }
 
-    /// The forms the repository's applications answer, as one. An application answers the revision
-    /// that was published when it was started, or the draft of a repository that never was: the
-    /// changes being prepared to a published form are no part of it.
+    /// The forms the repository's applications answer, as one. A pending application answers the
+    /// revision that is published and a decided one the revision that was when it was decided, or
+    /// the draft of a repository that never was published: the changes being prepared to a
+    /// published form are no part of it.
     pub async fn aggregate_schema(&self) -> laravel::Result<AggregateSchema> {
         let mut schemas = self
             .revisions()
@@ -352,7 +354,8 @@ impl Repository {
 
     /// Publishes a draft, the changes made to the form of a published repository, or reopens a
     /// closed one. Its draft revision becomes the active one and a new draft takes its place,
-    /// which starts from the schema that was published. A draft's path becomes its canonical one.
+    /// which starts from the schema that was published. The applications that are pending move
+    /// to the revision that is published. A draft's path becomes its canonical one.
     pub async fn publish(&mut self) -> laravel::Result<()> {
         self.publish_when(None).await
     }
@@ -391,7 +394,8 @@ impl Repository {
             }
 
             self.publish_draft_path().await?;
-            self.publish_draft_revision(published_at).await
+            let published = self.publish_draft_revision(published_at).await?;
+            self.move_pending_applications_to(published).await
         })
         .await
     }
@@ -477,7 +481,8 @@ impl Repository {
         Ok(())
     }
 
-    async fn publish_draft_revision(&self, published_at: Timestamp) -> laravel::Result<()> {
+    /// Publishes the draft revision, and tells which one it was.
+    async fn publish_draft_revision(&self, published_at: Timestamp) -> laravel::Result<Uuid> {
         let mut draft = self.draft_revision().first_or_fail().await?;
 
         // The draft has to be published before its successor is created: a repository can't have two.
@@ -487,6 +492,22 @@ impl Repository {
         create!(RepositoryRevision {
             repository: self,
             schema
+        })
+        .await?;
+
+        Ok(draft.id)
+    }
+
+    /// Has the applications that still await a decision answer the revision, which was just
+    /// published. Those that were decided on keep the revision they answered.
+    async fn move_pending_applications_to(&self, revision: Uuid) -> laravel::Result<()> {
+        let pending = Application::query()
+            .filter(Application::state.is_in(ApplicationState::PENDING))
+            .filter(Application::repository_revision_id.ne(revision))
+            .filter(Application::repository_revision.exists_where(RepositoryRevision::repository_id.eq(self.id)));
+
+        update!(pending {
+            repository_revision_id: revision
         })
         .await?;
 
@@ -530,7 +551,9 @@ impl RepositoryFactory {
             let published_at = repository.published_at.expect("the state dates the publication");
 
             repository.publish_draft_path().await?;
-            repository.publish_draft_revision(published_at).await
+            repository.publish_draft_revision(published_at).await?;
+
+            Ok(())
         })
         .with_reviewers()
     }

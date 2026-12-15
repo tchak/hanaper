@@ -1,6 +1,6 @@
 use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
-use app::models::{Organization, Repository, RepositoryState, Team, User};
-use laravel::model::create;
+use app::models::{self, ApplicationState, Organization, Repository, RepositoryState, Team, User};
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 /// An organization and one of its members, who gets to manage its repositories.
@@ -315,6 +315,142 @@ async fn a_closed_repository_reopens_with_or_without_changes_to_its_form(app: Ap
         .assert_inertia()
         .equals("repository.state", "published")
         .flash("notice", "repository_reopened");
+
+    Ok(())
+}
+
+/// An application to the repository, left in the state.
+async fn application_in(repository: &Repository, state: ApplicationState) -> laravel::Result<models::Application> {
+    let applicant = User::factory().create().await?;
+    let mut application = models::Application::start(repository, &applicant).await?;
+
+    update!(application { state }).await?;
+
+    Ok(application)
+}
+
+async fn revision_of(application: &models::Application) -> laravel::Result<laravel::str::Uuid> {
+    Ok(application
+        .fresh()
+        .await?
+        .expect("the application exists")
+        .repository_revision_id)
+}
+
+#[laravel::test]
+async fn publishing_changes_moves_the_pending_applications_to_the_new_revision(
+    app: Application,
+) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let first = repository.active_revision_id().await?;
+
+    let draft = application_in(&repository, ApplicationState::Draft).await?;
+    let submitted = application_in(&repository, ApplicationState::Submitted).await?;
+    let under_review = application_in(&repository, ApplicationState::UnderReview).await?;
+    let approved = application_in(&repository, ApplicationState::Approved).await?;
+    let rejected = application_in(&repository, ApplicationState::Rejected).await?;
+    let dismissed = application_in(&repository, ApplicationState::Dismissed).await?;
+
+    let elsewhere = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let unrelated = application_in(&elsewhere, ApplicationState::Draft).await?;
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+    let second = repository.draft_revision().first_or_fail().await?.id;
+
+    // Changes that are only being prepared move nothing.
+    assert_eq!(revision_of(&draft).await?, first);
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(fresh(&repository).await?.active_revision_id().await?, second);
+
+    for pending in [&draft, &submitted, &under_review] {
+        assert_eq!(revision_of(pending).await?, second);
+    }
+
+    // An application that was decided on keeps the form it answered.
+    for decided in [&approved, &rejected, &dismissed] {
+        assert_eq!(revision_of(decided).await?, first);
+    }
+
+    // Another repository's applications follow its own publications.
+    assert_eq!(revision_of(&unrelated).await?, elsewhere.active_revision_id().await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let team = repository.teams().query().first_or_fail().await?;
+    let first = repository.active_revision_id().await?;
+
+    let applicant = User::factory().create().await?;
+    let mut before = models::Application::start(&repository, &applicant).await?;
+    before.submit(&applicant, &team).await?;
+    // Read before the publication, and submitted after it.
+    let mut after = models::Application::start(&repository, &applicant).await?;
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    let second = fresh(&repository).await?.active_revision_id().await?;
+    after.submit(&applicant, &team).await?;
+
+    let before = before.fresh().await?.expect("the application exists");
+
+    assert_ne!(second, first);
+    assert_eq!(before.repository_revision_id, second);
+    assert_eq!(before.submitted_repository_revision_id, Some(first));
+
+    for application in [after.fresh().await?.expect("the application exists"), after] {
+        assert_eq!(application.repository_revision_id, second);
+        assert_eq!(application.submitted_repository_revision_id, Some(second));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reopening_a_repository_moves_the_pending_applications_to_the_new_revision(
+    app: Application,
+) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let mut repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let first = repository.active_revision_id().await?;
+
+    let submitted = application_in(&repository, ApplicationState::Submitted).await?;
+    let approved = application_in(&repository, ApplicationState::Approved).await?;
+
+    update!(repository {
+        state: RepositoryState::Closed,
+        closed_at: laravel::now(),
+    })
+    .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    let reopened = fresh(&repository).await?.active_revision_id().await?;
+
+    assert_ne!(reopened, first);
+    assert_eq!(revision_of(&submitted).await?, reopened);
+    assert_eq!(revision_of(&approved).await?, first);
 
     Ok(())
 }

@@ -471,6 +471,12 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
     assert_eq!(submitted.team_id, Some(rockets.id));
     assert_eq!(submitted.submitted_by_id, Some(user.id));
     assert!(submitted.submitted_at.unwrap() > submitted.created_at);
+    // A draft isn't submitted on any revision; once submitted, on the one it answers.
+    assert_eq!(application.submitted_repository_revision_id, None);
+    assert_eq!(
+        submitted.submitted_repository_revision_id,
+        Some(submitted.repository_revision_id)
+    );
 
     Ok(())
 }
