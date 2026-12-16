@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
 import { Link } from '../../components/Link';
@@ -93,7 +94,7 @@ export default function Edit({ repository, organization, path: currentPath, has_
           </Trans>
         }
       >
-        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-box border border-line bg-surface p-6">
+        <Card className="flex max-w-2xl flex-wrap items-center justify-between gap-4">
           {can.delete ? (
             <>
               <p className="text-sm text-fg-muted">
@@ -128,7 +129,7 @@ export default function Edit({ repository, organization, path: currentPath, has_
               )}
             </p>
           )}
-        </div>
+        </Card>
       </Section>
     </AppLayout>
   );

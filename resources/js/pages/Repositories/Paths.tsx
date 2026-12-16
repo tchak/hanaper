@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '../../components/Badge';
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
@@ -11,7 +12,7 @@ import { List, ListItem } from '../../components/List';
 import { PathField } from '../../components/PathField';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
-import { card, muted } from '../../components/styles';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -174,24 +175,29 @@ export default function Paths({ repository, organization, path, alternatives, re
               </Trans>
             }
           >
-            <Form
-              action={`/repositories/${id}/paths`}
-              method="post"
-              onSuccess={() => setNewPath('')}
-              options={{ preserveScroll: true }}
-              className={`${card} flex max-w-2xl flex-col gap-4`}
-            >
-              {({ processing }) => (
-                <>
-                  <PathField organizationId={organization.id} value={newPath} onChange={setNewPath} />
-                  <Button type="submit" isPending={processing} className="self-start">
-                    <Trans context="button" comment="Button that adds the typed path to a repository as an alternative">
-                      Add path
-                    </Trans>
-                  </Button>
-                </>
-              )}
-            </Form>
+            <Card className="max-w-2xl">
+              <Form
+                action={`/repositories/${id}/paths`}
+                method="post"
+                onSuccess={() => setNewPath('')}
+                options={{ preserveScroll: true }}
+                className="flex flex-col gap-4"
+              >
+                {({ processing }) => (
+                  <>
+                    <PathField organizationId={organization.id} value={newPath} onChange={setNewPath} />
+                    <Button type="submit" isPending={processing} className="self-start">
+                      <Trans
+                        context="button"
+                        comment="Button that adds the typed path to a repository as an alternative"
+                      >
+                        Add path
+                      </Trans>
+                    </Button>
+                  </>
+                )}
+              </Form>
+            </Card>
           </Section>
 
           {released.length > 0 && (

@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Button } from './Button';
+import { Card } from './Card';
 import { Form } from './Form';
 import { Section } from './Section';
 import { TextField } from './TextField';
@@ -21,33 +22,38 @@ export function AddMemberForm({ action }: Props) {
         </Trans>
       }
     >
-      <Form
-        action={action}
-        method="post"
-        resetOnSuccess
-        options={{ preserveScroll: true }}
-        className="flex max-w-2xl flex-col gap-4 rounded-box border border-line bg-surface p-6"
-      >
-        {({ processing }) => (
-          <>
-            <TextField
-              label={t({ comment: 'Label of the field for the email address of the person to add', message: 'Email' })}
-              description={t`People with a confirmed account join straight away. Anyone else gets an invitation by email.`}
-              name="email"
-              type="email"
-              isRequired
-            />
-            <Button type="submit" isPending={processing} className="self-start">
-              <Trans
-                context="button"
-                comment="Button that submits the form adding a member to an organisation or a team"
-              >
-                Add member
-              </Trans>
-            </Button>
-          </>
-        )}
-      </Form>
+      <Card className="max-w-2xl">
+        <Form
+          action={action}
+          method="post"
+          resetOnSuccess
+          options={{ preserveScroll: true }}
+          className="flex flex-col gap-4"
+        >
+          {({ processing }) => (
+            <>
+              <TextField
+                label={t({
+                  comment: 'Label of the field for the email address of the person to add',
+                  message: 'Email',
+                })}
+                description={t`People with a confirmed account join straight away. Anyone else gets an invitation by email.`}
+                name="email"
+                type="email"
+                isRequired
+              />
+              <Button type="submit" isPending={processing} className="self-start">
+                <Trans
+                  context="button"
+                  comment="Button that submits the form adding a member to an organisation or a team"
+                >
+                  Add member
+                </Trans>
+              </Button>
+            </>
+          )}
+        </Form>
+      </Card>
     </Section>
   );
 }

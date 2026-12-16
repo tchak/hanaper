@@ -3,11 +3,12 @@ import type { ReactNode } from 'react';
 
 import { Badge } from '../Badge';
 import { Button } from '../Button';
+import { Card } from '../Card';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
-import { card, muted } from '../styles';
+import { muted } from '../styles';
 import { TextField } from '../TextField';
 
 export interface Email {
@@ -139,34 +140,36 @@ export function EmailAddresses({ emails }: { emails: Email[] }) {
         ))}
       </List>
 
-      <Form
-        action="/profile/emails"
-        method="post"
-        resetOnSuccess
-        options={{ preserveScroll: true }}
-        className={`${card} flex max-w-2xl flex-col gap-4`}
-      >
-        {({ processing }) => (
-          <>
-            <TextField
-              label={t({
-                comment: 'Label of the field for an email address the user adds to their account',
-                message: 'New email address',
-              })}
-              description={t`We'll send a link to this address for you to confirm it.`}
-              name="email"
-              type="email"
-              autoComplete="email"
-              isRequired
-            />
-            <Button type="submit" isPending={processing} className="self-start">
-              <Trans comment="Button that adds the email address typed in the field to the user's account">
-                Add address
-              </Trans>
-            </Button>
-          </>
-        )}
-      </Form>
+      <Card className="max-w-2xl">
+        <Form
+          action="/profile/emails"
+          method="post"
+          resetOnSuccess
+          options={{ preserveScroll: true }}
+          className="flex flex-col gap-4"
+        >
+          {({ processing }) => (
+            <>
+              <TextField
+                label={t({
+                  comment: 'Label of the field for an email address the user adds to their account',
+                  message: 'New email address',
+                })}
+                description={t`We'll send a link to this address for you to confirm it.`}
+                name="email"
+                type="email"
+                autoComplete="email"
+                isRequired
+              />
+              <Button type="submit" isPending={processing} className="self-start">
+                <Trans comment="Button that adds the email address typed in the field to the user's account">
+                  Add address
+                </Trans>
+              </Button>
+            </>
+          )}
+        </Form>
+      </Card>
     </Section>
   );
 }

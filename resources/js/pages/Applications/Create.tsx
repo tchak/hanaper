@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { Form } from '../../components/Form';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -36,9 +37,11 @@ export default function Create({ path, accepts_applications, repository }: Props
           )}
         </Form>
       ) : (
-        <p className="rounded-box border border-line bg-surface p-6 text-sm text-fg-muted">
-          <Trans>This repository is closed and no longer accepts applications.</Trans>
-        </p>
+        <Card>
+          <p className="text-sm text-fg-muted">
+            <Trans>This repository is closed and no longer accepts applications.</Trans>
+          </p>
+        </Card>
       )}
     </AppLayout>
   );

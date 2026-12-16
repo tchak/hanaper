@@ -5,6 +5,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { Button } from './Button';
+import { Card } from './Card';
 import { Form } from './Form';
 import { TextField } from './TextField';
 
@@ -49,58 +50,60 @@ export function AddPasskeyForm() {
   }
 
   return (
-    <Form
-      action="/profile/password-confirmation"
-      method="post"
-      // The password is cleared whatever the answer. The name stays: it is needed once the password
-      // is confirmed, and worth keeping when it isn't.
-      onFinish={() => setPassword('')}
-      options={{ preserveScroll: true }}
-      onSuccess={() => register(name.trim())}
-      className="flex max-w-2xl flex-col gap-4 rounded-box border border-line bg-surface p-6"
-    >
-      {({ processing }) => (
-        <>
-          <TextField
-            label={t({
-              comment: 'Label of the field where users name a passkey they are adding, to tell it from their others',
-              message: 'Passkey name',
-            })}
-            description={t`Something that tells you where it is kept, like "MacBook" or "Password manager".`}
-            value={name}
-            onChange={setName}
-            maxLength={100}
-            autoComplete="off"
-            isRequired
-          />
-          <TextField
-            label={t({
-              comment: 'Label of the field for the password the user has now, on the form that adds a passkey',
-              message: 'Current password',
-            })}
-            description={t`A passkey signs in to your account, so we check it is you adding it.`}
-            name="current_password"
-            value={password}
-            onChange={setPassword}
-            type="password"
-            autoComplete="current-password"
-            isRequired
-          />
-          {error && (
-            <p role="alert" className="text-sm text-error">
-              {error}
-            </p>
-          )}
-          <Button
-            type="submit"
-            isPending={processing || isLoading}
-            isDisabled={name.trim() === ''}
-            className="self-start"
-          >
-            <Trans comment="Button that starts adding a passkey to the user's account">Add passkey</Trans>
-          </Button>
-        </>
-      )}
-    </Form>
+    <Card className="max-w-2xl">
+      <Form
+        action="/profile/password-confirmation"
+        method="post"
+        // The password is cleared whatever the answer. The name stays: it is needed once the password
+        // is confirmed, and worth keeping when it isn't.
+        onFinish={() => setPassword('')}
+        options={{ preserveScroll: true }}
+        onSuccess={() => register(name.trim())}
+        className="flex flex-col gap-4"
+      >
+        {({ processing }) => (
+          <>
+            <TextField
+              label={t({
+                comment: 'Label of the field where users name a passkey they are adding, to tell it from their others',
+                message: 'Passkey name',
+              })}
+              description={t`Something that tells you where it is kept, like "MacBook" or "Password manager".`}
+              value={name}
+              onChange={setName}
+              maxLength={100}
+              autoComplete="off"
+              isRequired
+            />
+            <TextField
+              label={t({
+                comment: 'Label of the field for the password the user has now, on the form that adds a passkey',
+                message: 'Current password',
+              })}
+              description={t`A passkey signs in to your account, so we check it is you adding it.`}
+              name="current_password"
+              value={password}
+              onChange={setPassword}
+              type="password"
+              autoComplete="current-password"
+              isRequired
+            />
+            {error && (
+              <p role="alert" className="text-sm text-error">
+                {error}
+              </p>
+            )}
+            <Button
+              type="submit"
+              isPending={processing || isLoading}
+              isDisabled={name.trim() === ''}
+              className="self-start"
+            >
+              <Trans comment="Button that starts adding a passkey to the user's account">Add passkey</Trans>
+            </Button>
+          </>
+        )}
+      </Form>
+    </Card>
   );
 }

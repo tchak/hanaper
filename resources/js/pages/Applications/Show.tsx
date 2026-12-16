@@ -3,9 +3,10 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Select, type SelectOption } from '../../components/Select';
-import { card, muted } from '../../components/styles';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -105,45 +106,51 @@ export default function Show({ application, repository, organization, teams, can
         )}
       </div>
 
-      <dl className={`${card} grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm`}>
-        <dt className={muted}>
-          <Trans comment="Label next to the state of an application, such as Draft or Submitted">State</Trans>
-        </dt>
-        <dd>
-          <ApplicationStateBadge state={application.state} />
-        </dd>
-        <dt className={muted}>
-          <Trans comment="Label next to the day the user started an application">Started on</Trans>
-        </dt>
-        <dd>{startedOn}</dd>
-        {submittedOn && (
-          <>
-            <dt className={muted}>
-              <Trans comment="Label next to the day an application was submitted">Submitted on</Trans>
-            </dt>
-            <dd>{submittedOn}</dd>
-          </>
-        )}
-        {application.team && (
-          <>
-            <dt className={muted}>
-              <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
-            </dt>
-            <dd>{application.team}</dd>
-          </>
-        )}
-      </dl>
+      <Card>
+        <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">
+          <dt className={muted}>
+            <Trans comment="Label next to the state of an application, such as Draft or Submitted">State</Trans>
+          </dt>
+          <dd>
+            <ApplicationStateBadge state={application.state} />
+          </dd>
+          <dt className={muted}>
+            <Trans comment="Label next to the day the user started an application">Started on</Trans>
+          </dt>
+          <dd>{startedOn}</dd>
+          {submittedOn && (
+            <>
+              <dt className={muted}>
+                <Trans comment="Label next to the day an application was submitted">Submitted on</Trans>
+              </dt>
+              <dd>{submittedOn}</dd>
+            </>
+          )}
+          {application.team && (
+            <>
+              <dt className={muted}>
+                <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
+              </dt>
+              <dd>{application.team}</dd>
+            </>
+          )}
+        </dl>
+      </Card>
 
       {can.submit && teams.length === 0 && (
-        <p className={`${card} ${muted}`}>
-          <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
-        </p>
+        <Card>
+          <p className={muted}>
+            <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
+          </p>
+        </Card>
       )}
 
       {application.state === 'draft' && !repository.accepts_applications && (
-        <p className={`${card} ${muted}`}>
-          <Trans>This repository is closed and no longer accepts applications.</Trans>
-        </p>
+        <Card>
+          <p className={muted}>
+            <Trans>This repository is closed and no longer accepts applications.</Trans>
+          </p>
+        </Card>
       )}
     </AppLayout>
   );

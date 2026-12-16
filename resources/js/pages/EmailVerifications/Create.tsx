@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { Form } from '../../components/Form';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
@@ -16,7 +17,7 @@ export default function Create() {
     <AppLayout title={title}>
       <h1 className="text-2xl font-heading">{title}</h1>
 
-      <div className="flex flex-col gap-4 rounded-box border border-line bg-surface p-6">
+      <Card className="flex flex-col gap-4">
         <p className="text-sm">
           <Trans comment="{email} is the address the user signed up with">
             We've sent a confirmation link to <strong>{email}</strong>. Open it to start using your account.
@@ -33,7 +34,7 @@ export default function Create() {
             </Button>
           )}
         </Form>
-      </div>
+      </Card>
     </AppLayout>
   );
 }

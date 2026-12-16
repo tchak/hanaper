@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Breadcrumb, TeamBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
 import { Section } from '../../components/Section';
@@ -56,7 +57,7 @@ export default function Edit({ team, organization, can }: Props) {
           </Trans>
         }
       >
-        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-box border border-line bg-surface p-6">
+        <Card className="flex max-w-2xl flex-wrap items-center justify-between gap-4">
           {can.delete ? (
             <>
               <p className="text-sm text-fg-muted">
@@ -89,7 +90,7 @@ export default function Edit({ team, organization, can }: Props) {
               <Trans>A team that has members or repositories can't be deleted.</Trans>
             </p>
           )}
-        </div>
+        </Card>
       </Section>
     </AppLayout>
   );

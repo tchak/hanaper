@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
 
 interface Props {
@@ -20,7 +21,7 @@ export function GuestLayout({ title, children, footer }: Props) {
 
           <Notice />
 
-          <div className="flex flex-col gap-4 rounded-box border border-line bg-surface p-6">{children}</div>
+          <Card className="flex flex-col gap-4">{children}</Card>
 
           <p className="text-sm text-fg-muted">{footer}</p>
         </main>

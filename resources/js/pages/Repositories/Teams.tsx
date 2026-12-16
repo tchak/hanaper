@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
@@ -9,7 +10,7 @@ import { EmptyList, List, ListItem } from '../../components/List';
 import { MembersCount } from '../../components/MembersCount';
 import { Section } from '../../components/Section';
 import { Select, type SelectOption } from '../../components/Select';
-import { card, muted } from '../../components/styles';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Team {
@@ -149,42 +150,46 @@ export default function Teams({ repository, organization, teams, available_teams
         }
       >
         {available_teams.length === 0 ? (
-          <p className={`${card} ${muted} max-w-2xl`}>
-            <Trans comment="{organizationName} is the organisation's name">
-              There is no other team in {organizationName} to assign.
-            </Trans>
-          </p>
+          <Card className="max-w-2xl">
+            <p className={muted}>
+              <Trans comment="{organizationName} is the organisation's name">
+                There is no other team in {organizationName} to assign.
+              </Trans>
+            </p>
+          </Card>
         ) : (
-          <Form
-            action={`/repositories/${id}/teams`}
-            method="post"
-            resetOnSuccess
-            options={{ preserveScroll: true }}
-            className={`${card} flex max-w-2xl flex-col gap-4`}
-          >
-            {({ processing }) => (
-              <>
-                <Select
-                  label={t({
-                    comment: 'Label of the field that picks the team to assign to a repository',
-                    message: 'Team',
-                  })}
-                  placeholder={t({
-                    comment: 'Placeholder of the field that picks the team to assign to a repository',
-                    message: 'Choose a team',
-                  })}
-                  name="team_id"
-                  options={available_teams}
-                  isRequired
-                />
-                <Button type="submit" isPending={processing} className="self-start">
-                  <Trans context="button" comment="Button that assigns the chosen team to a repository">
-                    Add team
-                  </Trans>
-                </Button>
-              </>
-            )}
-          </Form>
+          <Card className="max-w-2xl">
+            <Form
+              action={`/repositories/${id}/teams`}
+              method="post"
+              resetOnSuccess
+              options={{ preserveScroll: true }}
+              className="flex flex-col gap-4"
+            >
+              {({ processing }) => (
+                <>
+                  <Select
+                    label={t({
+                      comment: 'Label of the field that picks the team to assign to a repository',
+                      message: 'Team',
+                    })}
+                    placeholder={t({
+                      comment: 'Placeholder of the field that picks the team to assign to a repository',
+                      message: 'Choose a team',
+                    })}
+                    name="team_id"
+                    options={available_teams}
+                    isRequired
+                  />
+                  <Button type="submit" isPending={processing} className="self-start">
+                    <Trans context="button" comment="Button that assigns the chosen team to a repository">
+                      Add team
+                    </Trans>
+                  </Button>
+                </>
+              )}
+            </Form>
+          </Card>
         )}
       </Section>
     </AppLayout>

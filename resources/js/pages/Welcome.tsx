@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
+import { Card } from '../components/Card';
 import { Link } from '../components/Link';
 import { AppLayout } from '../layouts/AppLayout';
 import type { SharedProps } from '../types';
@@ -80,9 +81,11 @@ export default function Welcome() {
 
 function Feature({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex flex-col gap-1 rounded-box border border-line bg-surface p-6">
-      <h2 className="font-heading">{title}</h2>
-      <p className="text-sm text-fg-muted">{children}</p>
+    <li>
+      <Card className="flex h-full flex-col gap-1">
+        <h2 className="font-heading">{title}</h2>
+        <p className="text-sm text-fg-muted">{children}</p>
+      </Card>
     </li>
   );
 }
