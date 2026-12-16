@@ -2,7 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use crate::config::appearance::Appearance;
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, strip_null_characters};
 use crate::models::User;
 use crate::routes;
 
@@ -22,6 +22,7 @@ pub fn configure() -> ApplicationBuilder {
             views.share("theme", config.section::<Appearance>().theme);
         })
         .with_middleware(|middleware, _| {
+            middleware.prepend(strip_null_characters);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
