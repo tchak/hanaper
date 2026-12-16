@@ -1,22 +1,22 @@
 import { createContext, useContext } from 'react';
 
-import type { SourceLookup } from './conditionWording';
 import type { NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
-/** What the cards of a schema share: the repository they edit, and what the page does for them. */
+/**
+ * What the cards of a schema share: the repository they edit, and what the page does for them. It only changes along
+ * with the schema, as every card is drawn again when it does, of which there can be hundreds.
+ */
 export interface SchemaEditor {
   repositoryId: string;
   /** The whole schema, from its top. */
   nodes: SchemaNode[];
-  /** A node of the schema by its id, for the conditions that look at it. */
-  nodeOf: SourceLookup;
+  /** Every node of the schema by its id. */
+  byId: ReadonlyMap<string, SchemaNode>;
   /** Whether the condition of the node lacks something, which keeps the form from being published. */
   hasConditionToComplete: (node: SchemaNode) => boolean;
   limits: SchemaLimits;
   /** Whether the schema holds as many nodes as it can: the server would refuse another. */
   isFull: boolean;
-  isFolded: (node: SchemaNode) => boolean;
-  setFolded: (node: SchemaNode, isFolded: boolean) => void;
   /** Opens the properties of a node to be added at `place`: first in `parent`, or right after `after`. */
   add: (type: NodeType, place: Place, parent: string | null, after: string | null) => void;
   /** Opens the properties of the node, which is at `place`. */

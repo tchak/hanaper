@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
@@ -70,59 +70,54 @@ export default function Schema({
   const { t } = useLingui();
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const isMoving = useRef(false);
   const isFull = count(nodes) >= limits.nodes;
-  const byId = nodesById(nodes);
-  const toComplete = new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : [])));
+  const toComplete = useMemo(
+    () => new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : []))),
+    [issues],
+  );
   const conditionsToComplete = toComplete.size;
 
-  const editor: SchemaEditor = {
-    repositoryId: id,
-    nodes,
-    nodeOf: (node) => byId.get(node),
-    hasConditionToComplete: (node) => toComplete.has(node.id),
-    limits,
-    isFull,
-    isFolded: (node) => folded.has(node.id),
-    setFolded: (node, isFolded) => {
-      const next = new Set(folded);
+  const editor = useMemo(
+    (): SchemaEditor => ({
+      repositoryId: id,
+      nodes,
+      byId: nodesById(nodes),
+      hasConditionToComplete: (node) => toComplete.has(node.id),
+      limits,
+      isFull,
+      add: (type, place, parent, after) =>
+        setTarget({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
+      edit: (node, place) => {
+        const isKept = kept_to_reviewers.includes(node.id);
 
-      if (isFolded) next.add(node.id);
-      else next.delete(node.id);
+        setTarget({
+          mode: 'edit',
+          node,
+          retypes: retypes[node.id] ?? [],
+          published: published_types[node.id] ?? null,
+          publishedUnit: published_units[node.id] ?? null,
+          lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
+        });
+      },
+      move: (node, parent, after) => {
+        if (isMoving.current) return;
 
-      setFolded(next);
-    },
-    add: (type, place, parent, after) =>
-      setTarget({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
-    edit: (node, place) => {
-      const isKept = kept_to_reviewers.includes(node.id);
-
-      setTarget({
-        mode: 'edit',
-        node,
-        retypes: retypes[node.id] ?? [],
-        published: published_types[node.id] ?? null,
-        publishedUnit: published_units[node.id] ?? null,
-        lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
-      });
-    },
-    move: (node, parent, after) => {
-      if (isMoving.current) return;
-
-      isMoving.current = true;
-      router.put(
-        `/repositories/${id}/nodes/${node.id}/position`,
-        { parent, after },
-        {
-          preserveScroll: true,
-          onFinish: () => {
-            isMoving.current = false;
+        isMoving.current = true;
+        router.put(
+          `/repositories/${id}/nodes/${node.id}/position`,
+          { parent, after },
+          {
+            preserveScroll: true,
+            onFinish: () => {
+              isMoving.current = false;
+            },
           },
-        },
-      );
-    },
-  };
+        );
+      },
+    }),
+    [id, nodes, toComplete, limits, isFull, kept_to_reviewers, retypes, published_types, published_units],
+  );
 
   return (
     <AppLayout

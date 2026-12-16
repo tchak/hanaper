@@ -8,7 +8,7 @@ import {
   Plus,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
 import { Badge } from '../Badge';
@@ -30,8 +30,11 @@ interface Props {
   place: Place;
 }
 
-/** The cards of the nodes, followed by a button that adds one after them. */
-export function NodeList({ nodes, parent, place }: Props) {
+/**
+ * The cards of the nodes, followed by a button that adds one after them. They are left as they are when the page is
+ * drawn again for something else, such as the drawer it opens.
+ */
+export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) {
   const { isFull } = useSchemaEditor();
 
   return (
@@ -54,7 +57,7 @@ export function NodeList({ nodes, parent, place }: Props) {
       />
     </div>
   );
-}
+});
 
 interface CardProps extends Omit<Props, 'nodes'> {
   node: SchemaNode;
@@ -64,12 +67,12 @@ interface CardProps extends Omit<Props, 'nodes'> {
 
 function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
-  const { isFull, isFolded, setFolded, edit, move, nodeOf, hasConditionToComplete } = useSchemaEditor();
+  const { isFull, edit, move, byId, hasConditionToComplete } = useSchemaEditor();
 
   const { label } = node;
   const { icon: Icon, name } = nodeTypes[node.type];
   const isContainer = holdsNodes(node);
-  const folded = isFolded(node);
+  const [isFolded, setFolded] = useState(false);
   const held = count(node.children);
   const isFirst = index === 0;
   const isLast = index === siblings.length - 1;
@@ -116,8 +119,8 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>
           )}
-          {node.condition && <ConditionSummary condition={node.condition} lookup={nodeOf} />}
-          {isContainer && folded && (
+          {node.condition && <ConditionSummary condition={node.condition} lookup={(id) => byId.get(id)} />}
+          {isContainer && isFolded && (
             <span className="text-sm text-fg-subtle">
               <Plural
                 value={held}
@@ -133,7 +136,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <IconButton
             slot="trigger"
             label={
-              folded
+              isFolded
                 ? t({
                     comment:
                       'Accessible name of the button on a folded section of a form that shows what it holds; {label} is the section',
@@ -146,7 +149,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
                   })
             }
           >
-            {folded ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+            {isFolded ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
           </IconButton>
         )}
       </div>
@@ -220,8 +223,8 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   // Only a node that holds others folds.
   return isContainer ? (
     <Disclosure
-      isExpanded={!folded}
-      onExpandedChange={(isExpanded) => setFolded(node, !isExpanded)}
+      isExpanded={!isFolded}
+      onExpandedChange={(isExpanded) => setFolded(!isExpanded)}
       className={cardClassName}
     >
       {card}
