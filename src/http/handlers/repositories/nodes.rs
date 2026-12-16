@@ -3,6 +3,7 @@ pub mod position;
 use std::str::FromStr;
 
 use laravel::prelude::*;
+use laravel::time::tz;
 use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
@@ -279,15 +280,17 @@ fn written<T: FromStr>(field: &str, bound: Option<String>, message: &str) -> lar
 
 /// Refuses a bound in the future to a date that has to be in the past, which no answer could
 /// reach. Both bounds are told of. A bound in the past stays there, so the schema is checked
-/// against the time only when a node is changed.
+/// against the time only when a node is changed. A bound is in no time zone, and who sets it may be
+/// in any: it is in the future once it is everywhere, the time zone furthest ahead included.
 fn check_past(kind: &NodeKind) -> laravel::Result<()> {
+    let now = laravel::now().with_time_zone(tz::offset(14).to_time_zone()).datetime();
     let future = match kind {
         NodeKind::Date {
             past: true, min, max, ..
-        } => after(min, max, &laravel::time::today()),
+        } => after(min, max, &now.date()),
         NodeKind::DateTime {
             past: true, min, max, ..
-        } => after(min, max, &laravel::now().datetime()),
+        } => after(min, max, &now),
         _ => Vec::new(),
     };
 

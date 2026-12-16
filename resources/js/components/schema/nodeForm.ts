@@ -1,4 +1,4 @@
-import { now, toCalendarDateTime, today } from '@internationalized/date';
+import { getLocalTimeZone, now, toCalendarDateTime, today } from '@internationalized/date';
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
@@ -239,11 +239,11 @@ export function boundsOf(type: NodeType): 'number' | 'date' | null {
   return null;
 }
 
-/** Today, or now to the minute, written out in no time zone: the server tells the past by its clock, in UTC. */
+/** Today, or now to the minute, written out in no time zone: as it is where the user is, which the server allows. */
 export function present(withTime: boolean): string {
   return withTime
-    ? toCalendarDateTime(now('UTC')).set({ second: 0, millisecond: 0 }).toString()
-    : today('UTC').toString();
+    ? toCalendarDateTime(now(getLocalTimeZone())).set({ second: 0, millisecond: 0 }).toString()
+    : today(getLocalTimeZone()).toString();
 }
 
 /**

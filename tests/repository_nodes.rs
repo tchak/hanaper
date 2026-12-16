@@ -3,6 +3,7 @@ use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::json;
 
 struct Fixture {
@@ -659,6 +660,28 @@ async fn a_date_in_the_past_is_bounded_in_the_past(app: Application) -> laravel:
         .await
         .assert_inertia()
         .equals("nodes.0.min", "1900-01-01");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_past_goes_as_far_as_it_is_anywhere(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let add_up_to = |kind: &str, latest: &str| {
+        app.post(nodes(&fixture.repository))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": kind, "label": "Arrival", "past": true, "latest": latest }))
+    };
+
+    // Already the 11th in Paris.
+    app.travel_to("2024-05-10T22:30:00Z".parse::<Timestamp>()?);
+
+    add_up_to("date", "2024-05-11").await.assert_redirect();
+    add_up_to("date", "2024-05-12").await.assert_invalid(&["latest"]);
+    add_up_to("datetime", "2024-05-11T00:30").await.assert_redirect();
+    add_up_to("datetime", "2024-05-11T12:31")
+        .await
+        .assert_invalid(&["latest"]);
 
     Ok(())
 }

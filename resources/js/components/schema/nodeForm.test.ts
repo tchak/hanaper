@@ -1,3 +1,4 @@
+import { resetLocalTimeZone, setLocalTimeZone } from '@internationalized/date';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import {
@@ -166,10 +167,12 @@ describe('what a field can become', () => {
 describe('retyped', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2024-05-10T14:30:45Z') });
+    setLocalTimeZone('Europe/Paris');
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    resetLocalTimeZone();
   });
 
   test('keeps a whole number within the bounds the decimal one had', () => {
@@ -189,7 +192,7 @@ describe('retyped', () => {
   test('spans the days of a date in the past no further than now', () => {
     const date = data('date', { bounded: true, past: true, latest: '2024-05-10' });
 
-    expect(retyped(date, 'datetime').latest).toBe('2024-05-10T14:30:00');
+    expect(retyped(date, 'datetime').latest).toBe('2024-05-10T16:30:00');
   });
 
   test('casts the bounds that went through a type without any', () => {
