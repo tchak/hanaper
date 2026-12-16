@@ -11,6 +11,7 @@ import { List, ListItem } from '../../components/List';
 import { PathField } from '../../components/PathField';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
+import { card, muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -30,9 +31,6 @@ interface Props {
   /** The paths the organization's repositories have released, which this one can take back. */
   released: string[];
 }
-
-const muted = 'text-sm text-fg-muted';
-const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Paths({ repository, organization, path, alternatives, released }: Props) {
   const { t } = useLingui();

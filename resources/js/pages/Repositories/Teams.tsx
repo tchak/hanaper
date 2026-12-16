@@ -9,6 +9,7 @@ import { EmptyList, List, ListItem } from '../../components/List';
 import { MembersCount } from '../../components/MembersCount';
 import { Section } from '../../components/Section';
 import { Select, type SelectOption } from '../../components/Select';
+import { card, muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Team {
@@ -36,9 +37,6 @@ interface Props {
   /** The organization's teams that aren't assigned yet. */
   available_teams: SelectOption[];
 }
-
-const muted = 'text-sm text-fg-muted';
-const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Teams({ repository, organization, teams, available_teams }: Props) {
   const { t } = useLingui();

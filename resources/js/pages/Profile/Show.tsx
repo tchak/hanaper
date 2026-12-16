@@ -5,6 +5,7 @@ import { ChangePassword } from '../../components/profile/ChangePassword';
 import { type Email, EmailAddresses } from '../../components/profile/EmailAddresses';
 import { type Passkey, Passkeys } from '../../components/profile/Passkeys';
 import { type Session, Sessions } from '../../components/profile/Sessions';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
 
@@ -16,8 +17,6 @@ interface Props {
   /** The browsers the user is signed in from: the one being used first, then the most recently used. */
   sessions: Session[];
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Show({ emails, passkeys, sessions }: Props) {
   const { t } = useLingui();

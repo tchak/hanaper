@@ -1,10 +1,10 @@
-import { parseDate, parseDateTime } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { Badge } from '../Badge';
 import { List, ListItem } from '../List';
 import { ConditionSummary } from './ConditionSummary';
+import { dateAsWritten } from './dates';
 import { NodeBadges } from './NodeBadges';
 import { familyOf, nodeTypes } from './nodeTypes';
 import type { Bound, DescribedCondition, NodeChange, PropertyChange } from './types';
@@ -126,14 +126,10 @@ function ChangedProperty({
     message: 'none',
   });
   const number = (value: number | null) => (value === null ? none : i18n.number(value));
-  // A date or a date and a time comes written out, in no time zone: it is shown as written.
   const bound = (value: Bound | null, unit: Unit | null) => {
     if (value === null) return none;
-    if (typeof value !== 'string') return quantity(i18n, value, unit);
 
-    return value.includes('T')
-      ? i18n.date(parseDateTime(value).toDate('UTC'), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
-      : i18n.date(parseDate(value).toDate('UTC'), { dateStyle: 'medium', timeZone: 'UTC' });
+    return typeof value === 'string' ? dateAsWritten(i18n, value) : quantity(i18n, value, unit);
   };
   const isDate = 'before' in change && (typeof change.before === 'string' || typeof change.after === 'string');
 

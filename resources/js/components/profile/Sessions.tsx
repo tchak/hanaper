@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
+import { muted } from '../styles';
 
 export interface Session {
   /** Names the session in place of its ID, which stays on the server. */
@@ -21,8 +22,6 @@ export interface Session {
   /** The session this page is being read from. */
   current: boolean;
 }
-
-const muted = 'text-sm text-fg-muted';
 
 /** The browsers the user is signed in from, each of which can be signed out but the one being used. */
 export function Sessions({ sessions }: { sessions: Session[] }) {

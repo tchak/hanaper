@@ -9,6 +9,7 @@ import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
 import { RemoveMemberButton } from '../../components/RemoveMemberButton';
 import { Section } from '../../components/Section';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
 
@@ -35,8 +36,6 @@ interface Props {
   /** Members of the organization manage the team; the team's own members only see it. */
   can: { update: boolean };
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Show({ team, organization, members, invitations, must_keep_a_member, can }: Props) {
   const { auth } = usePage<SharedProps>().props;

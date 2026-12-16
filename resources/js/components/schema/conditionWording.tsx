@@ -1,8 +1,8 @@
-import { parseDate, parseDateTime } from '@internationalized/date';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { rulesOf, sourceOf } from './conditions';
+import { dateAsWritten } from './dates';
 import type { Condition, ConditionRule, ConditionSource, ConditionValue, NodeType, Operator } from './types';
 import { quantity } from './units';
 
@@ -145,18 +145,8 @@ export function useConditionWording() {
   function written(value: ConditionValue, source: ReturnType<SourceLookup>): string {
     if (typeof value === 'number') return quantity(i18n, value, source?.unit ?? null);
     if (typeof value === 'boolean') return String(value);
+    if (isDate(source?.type)) return dateAsWritten(i18n, value);
 
-    // A date or a date and a time comes written out, in no time zone: it is shown as written.
-    if (source?.type === 'date') {
-      return i18n.date(parseDate(value).toDate('UTC'), { dateStyle: 'medium', timeZone: 'UTC' });
-    }
-    if (source?.type === 'datetime') {
-      return i18n.date(parseDateTime(value).toDate('UTC'), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      });
-    }
     // Only the options a choice lists itself are known here: one of a list of its own is told by its id.
     if (source?.options?.source === 'inline') {
       return source.options.items.find((option) => option.id === value)?.label ?? hole;

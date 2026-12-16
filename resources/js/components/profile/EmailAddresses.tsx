@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
+import { card, muted } from '../styles';
 import { TextField } from '../TextField';
 
 export interface Email {
@@ -17,9 +18,6 @@ export interface Email {
   /** Whether the user has opened the link sent to the address. */
   confirmed: boolean;
 }
-
-const muted = 'text-sm text-fg-muted';
-const card = 'rounded-box border border-line bg-surface p-6';
 
 /** The addresses of the user, each with what can be done with it, and the form that adds one. */
 export function EmailAddresses({ emails }: { emails: Email[] }) {

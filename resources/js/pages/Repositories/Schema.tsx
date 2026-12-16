@@ -19,6 +19,7 @@ import {
   top,
 } from '../../components/schema/types';
 import type { Unit, UnitRatio } from '../../components/schema/units';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -51,8 +52,6 @@ interface Props {
   /** What a condition can be. */
   conditions: ConditionCatalogue;
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Schema({
   repository,

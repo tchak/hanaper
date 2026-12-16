@@ -9,6 +9,7 @@ import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
 import { ChangeList } from '../../components/schema/ChangeList';
 import type { NodeChange, SchemaIssue } from '../../components/schema/types';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -34,8 +35,6 @@ interface Props {
     publish: boolean;
   };
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Publication({ repository, organization, changes, issues, has_reviewers, version, can }: Props) {
   const { t } = useLingui();

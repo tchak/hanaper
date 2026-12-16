@@ -8,6 +8,7 @@ import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { ChangeList } from '../../components/schema/ChangeList';
 import { ChangeSummary } from '../../components/schema/ChangeSummary';
 import type { NodeChange } from '../../components/schema/types';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -33,8 +34,6 @@ interface Props {
     update: boolean;
   };
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Revisions({ repository, organization, revisions, can }: Props) {
   const { t, i18n } = useLingui();

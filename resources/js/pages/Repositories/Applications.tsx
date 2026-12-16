@@ -8,6 +8,7 @@ import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import type { AggregateFillable } from '../../components/schema/types';
 import { Section } from '../../components/Section';
+import { muted } from '../../components/styles';
 import { Cell, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
 import type { View } from '../../components/views/types';
 import { ViewTabs } from '../../components/views/ViewTabs';
@@ -64,8 +65,6 @@ interface TableColumn extends ColumnChoice {
   minWidth?: number;
   cell: (application: Application) => ReactNode;
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Applications({
   repository,

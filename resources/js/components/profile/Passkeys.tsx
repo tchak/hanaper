@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
+import { muted } from '../styles';
 
 export interface Passkey {
   id: string;
@@ -19,8 +20,6 @@ interface Props {
   /** Whether the user can add one, which takes a primary address that is confirmed. */
   canAdd: boolean;
 }
-
-const muted = 'text-sm text-fg-muted';
 
 /** The passkeys of the user, and the form that adds one. */
 export function Passkeys({ passkeys, canAdd }: Props) {

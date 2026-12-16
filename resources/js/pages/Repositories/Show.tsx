@@ -6,6 +6,7 @@ import { CardLink } from '../../components/CardLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
+import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -31,8 +32,6 @@ interface Props {
     close: boolean;
   };
 }
-
-const muted = 'text-sm text-fg-muted';
 
 export default function Show({ repository, organization, has_reviewers, has_changes, can }: Props) {
   const { t, i18n } = useLingui();

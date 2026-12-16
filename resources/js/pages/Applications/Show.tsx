@@ -5,6 +5,7 @@ import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Select, type SelectOption } from '../../components/Select';
+import { card, muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -33,9 +34,6 @@ interface Props {
     submit: boolean;
   };
 }
-
-const muted = 'text-sm text-fg-muted';
-const card = 'rounded-box border border-line bg-surface p-6';
 
 export default function Show({ application, repository, organization, teams, can }: Props) {
   const { t, i18n } = useLingui();

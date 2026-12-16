@@ -3,9 +3,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Button } from '../Button';
 import { Form } from '../Form';
 import { Section } from '../Section';
+import { card } from '../styles';
 import { TextField } from '../TextField';
-
-const card = 'rounded-box border border-line bg-surface p-6';
 
 export function ChangePassword() {
   const { t } = useLingui();
