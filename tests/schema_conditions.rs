@@ -577,7 +577,11 @@ fn the_options_of_an_option_set_are_taken_as_they_are_written() -> Result<(), Sc
                 "type": "choice",
                 "label": "Town",
                 "required": false,
-                "options": { "source": "option_set", "option_set_id": "0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35" },
+                "options": {
+                    "source": "option_set",
+                    "option_set_id": "0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35",
+                    "version": 1,
+                },
             },
             { "id": "z2574", "type": "text", "label": "Notes", "required": false, "max_length": null },
         ],

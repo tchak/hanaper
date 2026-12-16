@@ -1,14 +1,15 @@
 use std::collections::{HashMap, HashSet};
 
-use laravel::str::Uuid;
 use serde_json::Value as Json;
 
 use super::check::is_countable;
 use super::{Column, Comparison, Condition, Constant, ParseError, Rule, RuleIssue, Scope};
-use crate::models::schema::{Node, NodeId, NodeKind, OptionId, Placed, Schema, SchemaError, Unit, node_mut};
+use crate::models::schema::{
+    Node, NodeId, NodeKind, OptionId, Placed, Schema, SchemaError, SetVersion, Unit, node_mut,
+};
 
 /// An option of an option set, as a rule on a choice that names the set names it.
-pub type SetOption = (Uuid, OptionId);
+pub type SetOption = (SetVersion, OptionId);
 
 impl Schema {
     /// Holds the conditions to the schema as a change left it, given the schema as it was
@@ -128,8 +129,8 @@ impl Schema {
         incomplete
     }
 
-    /// The option set of each choice that leaves its options to one.
-    pub fn sets_by_choice(&self) -> HashMap<NodeId, Uuid> {
+    /// The option set of each choice that leaves its options to one, at the version it goes by.
+    pub fn sets_by_choice(&self) -> HashMap<NodeId, SetVersion> {
         Placed::all(&self.nodes)
             .into_iter()
             .filter_map(|placed| Some((placed.node.id.clone(), placed.node.attributes.kind.option_set()?)))
@@ -191,7 +192,7 @@ impl Condition {
 
     pub(in crate::models::schema) fn name_set_options(
         &self,
-        sets: &HashMap<NodeId, Uuid>,
+        sets: &HashMap<NodeId, SetVersion>,
         named: &mut HashSet<SetOption>,
     ) {
         match self {
@@ -209,7 +210,7 @@ impl Condition {
     }
 
     /// Tells whether there was anything to take.
-    fn forget_set_options(&mut self, sets: &HashMap<NodeId, Uuid>, gone: &HashSet<SetOption>) -> bool {
+    fn forget_set_options(&mut self, sets: &HashMap<NodeId, SetVersion>, gone: &HashSet<SetOption>) -> bool {
         match self {
             Condition::All(operands) | Condition::Any(operands) => {
                 let forgot: Vec<bool> = operands
@@ -244,7 +245,7 @@ impl Condition {
 
 impl Rule {
     /// The option set of the choice the rule looks at, when it leaves its options to one.
-    fn set(&self, sets: &HashMap<NodeId, Uuid>) -> Option<Uuid> {
+    fn set(&self, sets: &HashMap<NodeId, SetVersion>) -> Option<SetVersion> {
         let Column::Node(source) = self.source.as_ref()?;
 
         sets.get(source).copied()

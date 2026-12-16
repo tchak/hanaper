@@ -25,6 +25,7 @@ import {
   type SchemaIssue,
   type SchemaLimits,
   type SchemaNode,
+  setKey,
   top,
 } from '../../components/schema/types';
 import type { Unit, UnitRatio } from '../../components/schema/units';
@@ -54,9 +55,9 @@ interface Props {
   published_units: Record<string, Unit>;
   /** The options each choice was published with, by id, for those that were. */
   published_options: Record<string, ChoiceOption[]>;
-  /** The option set each choice was published with, by id, for those that left their options to one. */
+  /** The option set each choice was published with, as its `setKey`, by id, for those that left their options to one. */
   published_option_sets: Record<string, string>;
-  /** How many options each option set of the form has, and the first of them, by the id of the set. */
+  /** How many options each option set of the form has, and the first of them, by the `setKey` of the set. */
   option_sets: Record<string, Omit<OptionSetSummary, 'id'>>;
   /** What the options the conditions name are called, for those an option set keeps. */
   set_options: SetOptions;
@@ -128,7 +129,7 @@ export default function Schema(props: Props) {
     const isKept = rest.kept_to_reviewers.includes(node.id);
     // A node that is no longer a choice goes back to the option set it was published with.
     const set = node.options
-      ? node.options.source === 'option_set' && node.options.option_set_id
+      ? node.options.source === 'option_set' && setKey(node.options)
       : rest.published_option_sets[node.id];
 
     return {

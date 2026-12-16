@@ -14,24 +14,29 @@ use serde::{Deserialize, Serialize};
 use crate::models::schema::SchemaError;
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{
-    ChoiceOption, ChoiceOptions, NodeId, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, Values,
+    ChoiceOption, ChoiceOptions, NodeId, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, SetVersion,
+    Values,
 };
 use crate::models::{Repository, Schema};
 
 pub use reader::{Columns, LineProblem, ReadError, Table, listed};
 
 /// The options of a choice that has more of them than its schema lists, which only names the
-/// set. A set starts as an import, which a choice takes within a day or never. It is then changed
-/// in place for as long as only the draft names it, and left as it is once a revision that names
-/// it is published: what changes its options from then on changes a copy.
+/// set, and the version of its options the choice goes by. A set starts as an import, which a
+/// choice takes within a day or never. Its options are then changed in place for as long as only
+/// the draft names their version, and left as they are once a revision that names it is
+/// published: what changes them from then on is written to another version, which has the options
+/// that are as they were from the one before, and rows of its own for the others only.
 #[model]
 pub struct OptionSet {
     pub id: Uuid,
     pub repository_id: Uuid,
     /// When a choice took the set. An import no choice took yet has none.
     pub taken_at: Option<Timestamp>,
-    /// When a revision that names the set was first published.
-    pub published_at: Option<Timestamp>,
+    /// The version of its options that changes are written to, which is the one the draft names.
+    pub version: i32,
+    /// The last version a revision was published with, if any was: 0 otherwise.
+    pub published_version: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -141,7 +146,7 @@ struct Told {
     before: Option<String>,
     after: Option<String>,
     total: i64,
-    position: i32,
+    position: i64,
 }
 
 /// An option a choice lists itself, with its place, as the database compares it to others.
@@ -160,22 +165,37 @@ struct Held {
     label: String,
 }
 
-/// An option of a set as it is from then on, for the row that keeps it.
-struct ChangedOption<'a> {
-    id: &'a str,
-    label: &'a str,
-    value: Option<&'a str>,
-    search: String,
+/// An option of a set with its place among the others.
+#[derive(db::FromRow)]
+struct Placed {
+    id: OptionId,
+    label: String,
+    value: Option<String>,
+    position: i64,
 }
 
 /// A row of `option_set_options` to add.
 struct NewOption<'a> {
     option_set_id: Uuid,
-    position: i32,
+    position: i64,
     id: Option<&'a str>,
     label: &'a str,
     value: Option<&'a str>,
     search: String,
+    from_version: i32,
+}
+
+/// A version of a set, for the query that is told of several.
+struct Named {
+    option_set_id: Uuid,
+    version: i32,
+}
+
+/// What it takes to have the options of a set become others: the ones that go or change, and
+/// the ones that come in their place or are new, each with its place.
+struct Rewrite<'a> {
+    retired: Vec<&'a str>,
+    added: Vec<(i64, &'a ChoiceOption)>,
 }
 
 impl OptionSet {
@@ -190,8 +210,12 @@ impl OptionSet {
     /// How many of the options that changed the same way are told one by one.
     pub const CHANGES_SHOWN: usize = 5;
 
-    /// How many options are added at once: each takes six of the parameters a query can have.
-    const BATCH: usize = 10_000;
+    /// How many options are added at once: each takes seven of the parameters a query can have.
+    const BATCH: usize = 8_000;
+
+    /// How far apart the options of a set are placed, for others to come between them later
+    /// without any of them moving.
+    const ROOM: i64 = 1 << 20;
 
     /// Keeps the options for a choice of the repository's form to take. They are told apart by
     /// their labels, and by their values for those that have one.
@@ -208,11 +232,13 @@ impl OptionSet {
 
         db::transaction(async |_| {
             let set = create!(OptionSet {
-                repository_id: repository.id
+                repository_id: repository.id,
+                version: 1,
+                published_version: 0,
             })
             .await?;
 
-            set.append(&options).await?;
+            set.add(spaced(&options)).await?;
 
             Ok(set)
         })
@@ -226,11 +252,19 @@ impl OptionSet {
         OptionSet::taken_at.is_null() & OptionSet::created_at.lt(imported_before)
     }
 
-    /// The options of the set, in order. Those of an import have no id yet.
+    /// The set at the version that is written to, as a choice names it.
+    pub fn named(&self) -> SetVersion {
+        SetVersion {
+            option_set_id: self.id,
+            version: self.version,
+        }
+    }
+
+    /// The options of the set as they are now, in order. Those of an import have no id yet.
     pub async fn options(&self) -> laravel::Result<Vec<ChoiceOption>> {
         db::query!(
             "SELECT coalesce(id, '') AS id, label, value FROM option_set_options \
-             WHERE option_set_id = {self.id} ORDER BY position"
+             WHERE option_set_id = {self.id} AND until_version IS NULL ORDER BY position"
         )
         .select_as()
         .await
@@ -240,8 +274,15 @@ impl OptionSet {
     pub async fn options_of(options: &ChoiceOptions) -> laravel::Result<Vec<ChoiceOption>> {
         match options {
             ChoiceOptions::Inline { items } => Ok(items.clone()),
-            ChoiceOptions::OptionSet { option_set_id } => {
-                OptionSet::find_or_fail(*option_set_id).await?.options().await
+            ChoiceOptions::OptionSet { option_set_id, version } => {
+                db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                     ORDER BY position"
+                )
+                .select_as()
+                .await
             }
         }
     }
@@ -251,21 +292,32 @@ impl OptionSet {
     /// were added, renamed, given another value or removed, and how many others were. The
     /// database compares them, so that no list is read whole.
     pub async fn changes(before: &ChoiceOptions, after: &ChoiceOptions) -> laravel::Result<Vec<PropertyChange>> {
-        let (was_set, was_listed) = compared(before)?;
-        let (set, listed) = compared(after)?;
+        let (was_set, was_version, was_listed) = compared(before)?;
+        let (set, version, listed) = compared(after)?;
+        // Two versions of a set have the rows of the options that are as they were in common:
+        // only the others are compared.
+        let is_same_set = set.is_some() && set == was_set;
         let shown = Self::CHANGES_SHOWN as i64;
 
         let mut told: Vec<Told> = db::query!(
             "WITH formerly AS ( \
-                 SELECT id, label, value, position FROM option_set_options WHERE option_set_id = {was_set} \
+                 SELECT id, label, value, position FROM option_set_options \
+                 WHERE option_set_id = {was_set} \
+                   AND from_version <= {was_version} AND (until_version IS NULL OR until_version > {was_version}) \
+                   AND NOT ({is_same_set} AND from_version <= {version} \
+                            AND (until_version IS NULL OR until_version > {version})) \
                  UNION ALL \
                  SELECT id, label, value, position \
-                 FROM jsonb_to_recordset({was_listed}::text::jsonb) AS listed(id text, label text, value text, position int) \
+                 FROM jsonb_to_recordset({was_listed}::text::jsonb) AS listed(id text, label text, value text, position bigint) \
              ), currently AS ( \
-                 SELECT id, label, value, position FROM option_set_options WHERE option_set_id = {set} \
+                 SELECT id, label, value, position FROM option_set_options \
+                 WHERE option_set_id = {set} \
+                   AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                   AND NOT ({is_same_set} AND from_version <= {was_version} \
+                            AND (until_version IS NULL OR until_version > {was_version})) \
                  UNION ALL \
                  SELECT id, label, value, position \
-                 FROM jsonb_to_recordset({listed}::text::jsonb) AS listed(id text, label text, value text, position int) \
+                 FROM jsonb_to_recordset({listed}::text::jsonb) AS listed(id text, label text, value text, position bigint) \
              ), kept AS ( \
                  SELECT formerly.label AS was_label, formerly.value AS was_value, formerly.position AS was_position, \
                         currently.label, currently.value, currently.position \
@@ -285,7 +337,7 @@ impl OptionSet {
               FROM formerly WHERE NOT EXISTS (SELECT 1 FROM currently WHERE currently.id = formerly.id) \
               ORDER BY position LIMIT {shown}) \
              UNION ALL \
-             (SELECT 'reordered', '', NULL, NULL, 1, 0 WHERE EXISTS ( \
+             (SELECT 'reordered', '', NULL, NULL, 1, 0::bigint WHERE EXISTS ( \
                   SELECT 1 FROM ( \
                       SELECT row_number() OVER (ORDER BY was_position) AS was_rank, \
                              row_number() OVER (ORDER BY position) AS rank \
@@ -340,13 +392,15 @@ impl OptionSet {
 
                 (shown.map(|item| (*item).clone()).collect(), found.len())
             }
-            ChoiceOptions::OptionSet { option_set_id } => {
+            ChoiceOptions::OptionSet { option_set_id, version } => {
                 let starts = format!("{}%", like(&key));
                 let has = format!("%{starts}");
                 let limit = per_page as i64;
                 let offset = skipped as i64;
                 let total: i64 = db::query!(
-                    "SELECT count(*) FROM option_set_options WHERE option_set_id = {option_set_id} AND search LIKE {has}"
+                    "SELECT count(*) FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND search LIKE {has} \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
                 )
                 .scalar()
                 .await?
@@ -354,6 +408,7 @@ impl OptionSet {
                 let options = db::query!(
                     "SELECT id, label, value FROM option_set_options \
                      WHERE option_set_id = {option_set_id} AND search LIKE {has} \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
                      ORDER BY search NOT LIKE {starts}, position LIMIT {limit} OFFSET {offset}"
                 )
                 .select_as()
@@ -377,12 +432,14 @@ impl OptionSet {
             ChoiceOptions::Inline { items } => {
                 Ok(items.iter().filter(|item| ids.contains(&item.id)).cloned().collect())
             }
-            ChoiceOptions::OptionSet { option_set_id } => {
+            ChoiceOptions::OptionSet { option_set_id, version } => {
                 let ids: Vec<&str> = ids.iter().map(OptionId::as_str).collect();
 
                 db::query!(
                     "SELECT id, label, value FROM option_set_options \
-                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) ORDER BY position"
+                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                     ORDER BY position"
                 )
                 .select_as()
                 .await
@@ -390,66 +447,86 @@ impl OptionSet {
         }
     }
 
-    /// How many options each of the sets has, and what the first of them are.
-    pub async fn summaries(sets: HashSet<Uuid>) -> laravel::Result<HashMap<Uuid, Summary>> {
-        let mut summaries: HashMap<Uuid, Summary> = HashMap::new();
+    /// How many options each of the sets has at the version it is named at, and what the first of
+    /// them are.
+    pub async fn summaries(sets: HashSet<SetVersion>) -> laravel::Result<HashMap<SetVersion, Summary>> {
+        let mut summaries: HashMap<SetVersion, Summary> = HashMap::new();
 
         if sets.is_empty() {
             return Ok(summaries);
         }
 
-        let sets: Vec<Uuid> = sets.into_iter().collect();
+        let named: Vec<Named> = sets.into_iter().map(Named::from).collect();
         let shown = Summary::SHOWN;
-        let counts: Vec<(Uuid, i64)> = db::query!(
-            "SELECT option_set_id, count(*) FROM option_set_options \
-             WHERE option_set_id IN ({...sets}) GROUP BY option_set_id"
+        let counts: Vec<(Uuid, i32, i64)> = db::query!(
+            "SELECT named.option_set_id, named.version, count(*) \
+             FROM (VALUES {...named(option_set_id, version)}) AS named (option_set_id, version) \
+             JOIN option_set_options AS options ON options.option_set_id = named.option_set_id \
+              AND options.from_version <= named.version \
+              AND (options.until_version IS NULL OR options.until_version > named.version) \
+             GROUP BY named.option_set_id, named.version"
         )
         .select_as()
         .await?;
-        // The places of the options have gaps once some were removed.
-        let first: Vec<(Uuid, String)> = db::query!(
-            "SELECT option_sets.id, first.label FROM option_sets \
+        let first: Vec<(Uuid, i32, String)> = db::query!(
+            "SELECT named.option_set_id, named.version, first.label \
+             FROM (VALUES {...named(option_set_id, version)}) AS named (option_set_id, version) \
              CROSS JOIN LATERAL ( \
-                 SELECT label, position FROM option_set_options \
-                 WHERE option_set_id = option_sets.id ORDER BY position LIMIT {shown} \
+                 SELECT label, position FROM option_set_options AS options \
+                 WHERE options.option_set_id = named.option_set_id \
+                   AND options.from_version <= named.version \
+                   AND (options.until_version IS NULL OR options.until_version > named.version) \
+                 ORDER BY position LIMIT {shown} \
              ) first \
-             WHERE option_sets.id IN ({...sets}) ORDER BY option_sets.id, first.position"
+             ORDER BY named.option_set_id, named.version, first.position"
         )
         .select_as()
         .await?;
 
-        for (set, count) in counts {
-            summaries.entry(set).or_default().count = count;
+        for (option_set_id, version, count) in counts {
+            summaries
+                .entry(SetVersion { option_set_id, version })
+                .or_default()
+                .count = count;
         }
 
-        for (set, label) in first {
-            summaries.entry(set).or_default().first.push(label);
+        for (option_set_id, version, label) in first {
+            let summary = summaries.entry(SetVersion { option_set_id, version }).or_default();
+
+            summary.first.push(label);
         }
 
         Ok(summaries)
     }
 
-    /// The labels of those of the options that their sets have, by set and by id.
-    pub async fn labels(options: &HashSet<SetOption>) -> laravel::Result<HashMap<Uuid, HashMap<OptionId, String>>> {
-        let mut labels: HashMap<Uuid, HashMap<OptionId, String>> = HashMap::new();
-        let mut by_set: HashMap<Uuid, Vec<&str>> = HashMap::new();
+    /// The labels of those of the options that their sets have at the version they are named at,
+    /// by set and by id.
+    pub async fn labels(
+        options: &HashSet<SetOption>,
+    ) -> laravel::Result<HashMap<SetVersion, HashMap<OptionId, String>>> {
+        let mut labels: HashMap<SetVersion, HashMap<OptionId, String>> = HashMap::new();
+        let mut by_set: HashMap<SetVersion, Vec<&str>> = HashMap::new();
 
         for (set, id) in options {
             by_set.entry(*set).or_default().push(id.as_str());
         }
 
         // The conditions of a form may name more options than a query takes parameters.
-        for (option_set_id, ids) in by_set {
+        for (set, ids) in by_set {
+            let SetVersion { option_set_id, version } = set;
+
             for ids in ids.chunks(Self::BATCH) {
                 let held: Vec<Held> = db::query!(
-                    "SELECT id, label FROM option_set_options WHERE option_set_id = {option_set_id} AND id IN ({...ids})"
+                    "SELECT id, label FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
                 )
                 .select_as()
                 .await?;
 
                 if !held.is_empty() {
                     labels
-                        .entry(option_set_id)
+                        .entry(set)
                         .or_default()
                         .extend(held.into_iter().map(|held| (held.id, held.label)));
                 }
@@ -467,28 +544,50 @@ impl OptionSet {
         Ok(options.into_iter().filter(|option| !is_held(option)).collect())
     }
 
-    /// Leaves the sets as they are from now on: a revision that names them was published.
-    pub(super) async fn freeze(sets: HashSet<Uuid>, published_at: Timestamp) -> laravel::Result<()> {
+    /// Leaves the options of the sets as they are from now on: a revision that names them was
+    /// published. What changes them next is written to another version.
+    pub(super) async fn freeze(sets: HashSet<SetVersion>) -> laravel::Result<()> {
         if sets.is_empty() {
             return Ok(());
         }
 
-        let unpublished = OptionSet::query().filter(OptionSet::id.is_in(sets) & OptionSet::published_at.is_null());
+        let sets: Vec<Uuid> = sets.into_iter().map(|set| set.option_set_id).collect();
 
-        update!(unpublished { published_at }).await?;
+        db::query!("UPDATE option_sets SET published_version = version WHERE id IN ({...sets})")
+            .update()
+            .await?;
 
         Ok(())
     }
 
-    /// Deletes those of the sets that only the draft named, which no longer does.
-    pub(super) async fn drop_unpublished(sets: Vec<Uuid>) -> laravel::Result<()> {
+    /// Takes back what only the draft had of the sets, which no longer names them: the version
+    /// it wrote to, for a set a revision was published with, and the whole set for any other.
+    pub(super) async fn leave(sets: Vec<Uuid>) -> laravel::Result<()> {
         if sets.is_empty() {
             return Ok(());
         }
 
         OptionSet::query()
-            .filter(OptionSet::id.is_in(sets) & OptionSet::published_at.is_null())
+            .filter(OptionSet::id.is_in(sets.clone()) & OptionSet::published_version.eq(0))
             .delete()
+            .await?;
+
+        db::query!(
+            "DELETE FROM option_set_options AS options USING option_sets AS sets \
+             WHERE sets.id = options.option_set_id AND sets.id IN ({...sets}) \
+               AND options.from_version > sets.published_version"
+        )
+        .delete()
+        .await?;
+        db::query!(
+            "UPDATE option_set_options AS options SET until_version = NULL FROM option_sets AS sets \
+             WHERE sets.id = options.option_set_id AND sets.id IN ({...sets}) \
+               AND options.until_version > sets.published_version"
+        )
+        .update()
+        .await?;
+        db::query!("UPDATE option_sets SET version = published_version WHERE id IN ({...sets})")
+            .update()
             .await?;
 
         Ok(())
@@ -501,7 +600,7 @@ impl OptionSet {
             .delete()
             .await?;
 
-        self.append(options).await?;
+        self.add(spaced(options)).await?;
 
         if self.taken_at.is_none() {
             let taken_at: Timestamp = laravel::now().into();
@@ -509,19 +608,24 @@ impl OptionSet {
             update!(self { taken_at }).await?;
         }
 
-        Ok(ChoiceOptions::OptionSet { option_set_id: self.id })
+        Ok(self.named().into())
     }
 
-    /// Adds the options after those the set has.
-    async fn append(&self, options: &[ChoiceOption]) -> laravel::Result<()> {
-        let next = db::query!("SELECT max(position) + 1 FROM option_set_options WHERE option_set_id = {self.id}")
-            .scalar::<Option<i32>>()
-            .await?
-            .flatten()
-            .unwrap_or(0);
+    /// Has changes written to a version of their own, for a set whose last one was published.
+    async fn advance(&mut self) -> laravel::Result<()> {
+        if self.version == self.published_version {
+            let version = self.version + 1;
 
-        let rows: Vec<NewOption> = (next..)
-            .zip(options)
+            update!(self { version }).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Adds the options to the version that is written to, each at its place.
+    async fn add<'a>(&self, options: impl IntoIterator<Item = (i64, &'a ChoiceOption)>) -> laravel::Result<()> {
+        let rows: Vec<NewOption> = options
+            .into_iter()
             .map(|(position, option)| NewOption {
                 option_set_id: self.id,
                 position,
@@ -529,13 +633,14 @@ impl OptionSet {
                 label: &option.label,
                 value: option.value.as_deref(),
                 search: search_key(&option.label),
+                from_version: self.version,
             })
             .collect();
 
         for batch in rows.chunks(Self::BATCH) {
             db::query!(
-                "INSERT INTO option_set_options (option_set_id, position, id, label, value, search) \
-                 VALUES {...batch(option_set_id, position, id, label, value, search)}"
+                "INSERT INTO option_set_options (option_set_id, position, id, label, value, search, from_version) \
+                 VALUES {...batch(option_set_id, position, id, label, value, search, from_version)}"
             )
             .insert()
             .await?;
@@ -544,19 +649,70 @@ impl OptionSet {
         Ok(())
     }
 
+    /// Takes the options out of the version that is written to. The rows it wrote itself go, and
+    /// those it had from the versions before are left to them.
+    async fn retire(&self, ids: &[&str]) -> laravel::Result<()> {
+        for ids in ids.chunks(Self::BATCH) {
+            db::query!(
+                "DELETE FROM option_set_options \
+                 WHERE option_set_id = {self.id} AND from_version = {self.version} AND id IN ({...ids})"
+            )
+            .delete()
+            .await?;
+            // Told the way the options of a version are, which has the rows looked up by their ids
+            // rather than gone through.
+            db::query!(
+                "UPDATE option_set_options SET until_version = {self.version} \
+                 WHERE option_set_id = {self.id} AND id IN ({...ids}) \
+                   AND from_version < {self.version} AND (until_version IS NULL OR until_version > {self.version})"
+            )
+            .update()
+            .await?;
+        }
+
+        Ok(())
+    }
+
+    /// The options of the set as they are now, in order, each with its place.
+    async fn placed(&self) -> laravel::Result<Vec<Placed>> {
+        db::query!(
+            "SELECT id, label, value, position FROM option_set_options \
+             WHERE option_set_id = {self.id} AND until_version IS NULL ORDER BY position"
+        )
+        .select_as()
+        .await
+    }
+
+    /// Those of the options of the ids that the set has now, as it has them.
+    async fn held(&self, ids: impl Iterator<Item = &OptionId>) -> laravel::Result<Vec<Placed>> {
+        let ids: Vec<&str> = ids.map(OptionId::as_str).collect();
+
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        db::query!(
+            "SELECT id, label, value, position FROM option_set_options \
+             WHERE option_set_id = {self.id} AND id IN ({...ids}) \
+               AND from_version <= {self.version} AND (until_version IS NULL OR until_version > {self.version})"
+        )
+        .select_as()
+        .await
+    }
+
     /// Adds to the set those of the imported options that it doesn't have, which get their ids
-    /// from the schema. A set that was published is left as it is: a copy takes them, when
-    /// there are any.
+    /// from the schema and come after the others. Nothing changes of a set that has them all.
     async fn extend(
-        self,
+        mut self,
         schema: &mut Schema,
         had: &[ChoiceOption],
+        last: i64,
         imported: Vec<ChoiceOption>,
     ) -> laravel::Result<ChoiceOptions> {
         let mut added = added(had, imported);
 
         if added.is_empty() {
-            return Ok(ChoiceOptions::OptionSet { option_set_id: self.id });
+            return Ok(self.named().into());
         }
 
         if had.len() + added.len() > Self::MAX_OPTIONS {
@@ -565,20 +721,29 @@ impl OptionSet {
 
         schema.identify(&mut added)?;
 
-        let set = match self.published_at {
-            Some(_) => self.fork().await?,
-            None => self,
-        };
+        self.advance().await?;
+        self.add((1..).map(|place| last + place * Self::ROOM).zip(&added))
+            .await?;
 
-        set.append(&added).await?;
-
-        Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
+        Ok(self.named().into())
     }
 
-    /// Gives some of the options another label or another value, and removes others. A set that
-    /// was published is left as it is: a copy is changed, which the choice names from then on,
-    /// when there is anything to change.
-    pub(super) async fn edit(self, edits: SetEdits) -> laravel::Result<ChoiceOptions> {
+    /// Has the options of the set become others, as `Rewrite` tells it.
+    async fn rewrite(mut self, rewrite: Rewrite<'_>) -> laravel::Result<ChoiceOptions> {
+        if rewrite.is_empty() {
+            return Ok(self.named().into());
+        }
+
+        self.advance().await?;
+        self.retire(&rewrite.retired).await?;
+        self.add(rewrite.added).await?;
+
+        Ok(self.named().into())
+    }
+
+    /// Gives some of the options another label or another value, and removes others. Nothing
+    /// changes of a set that has them as they are told, or has none of them.
+    pub(super) async fn edit(mut self, edits: SetEdits) -> laravel::Result<ChoiceOptions> {
         let SetEdits {
             mut changed,
             mut removed,
@@ -587,111 +752,58 @@ impl OptionSet {
         changed.retain(|option| !removed.contains(&option.id));
         changed.iter_mut().for_each(ChoiceOption::trim);
 
-        // What changes nothing is left out: an option the set doesn't have, or one that is as it
-        // was. A set none of it changes is not copied.
         let held = self
             .held(changed.iter().map(|option| &option.id).chain(&removed))
             .await?;
+        let held: HashMap<&OptionId, &Placed> = held.iter().map(|held| (&held.id, held)).collect();
 
-        changed.retain(|option| held.iter().any(|held| held.id == option.id && held != option));
-        removed.retain(|id| held.iter().any(|held| held.id == *id));
+        changed.retain(|option| held.get(&option.id).is_some_and(|held| !held.is(option)));
+        removed.retain(|id| held.contains_key(id));
 
         if changed.is_empty() && removed.is_empty() {
-            return Ok(ChoiceOptions::OptionSet { option_set_id: self.id });
+            return Ok(self.named().into());
         }
 
         ChoiceOption::check_distinct(&changed)?;
-
-        let changed: Vec<ChangedOption> = changed
-            .iter()
-            .map(|option| ChangedOption {
-                id: option.id.as_str(),
-                label: &option.label,
-                value: option.value.as_deref(),
-                search: search_key(&option.label),
-            })
-            .collect();
-        let removed: Vec<&str> = removed.iter().map(OptionId::as_str).collect();
-
         self.check_unlike_kept(&changed, &removed).await?;
 
-        let set = match self.published_at {
-            Some(_) => self.fork().await?,
-            None => self,
-        };
+        let retired = changed.iter().map(|option| &option.id).chain(&removed);
+        let retired: Vec<&str> = retired.map(OptionId::as_str).collect();
+        let added = changed.iter().map(|option| (held[&option.id].position, option));
 
-        if !removed.is_empty() {
-            db::query!("DELETE FROM option_set_options WHERE option_set_id = {set.id} AND id IN ({...removed})")
-                .delete()
-                .await?;
-        }
+        self.advance().await?;
+        self.retire(&retired).await?;
+        self.add(added).await?;
 
-        if !changed.is_empty() {
-            let ids: Vec<&str> = changed.iter().map(|option| option.id).collect();
-
-            // Two options may take the label or the value of each other, which the table refuses
-            // of one row at a time: they first let go of those they have.
-            db::query!(
-                "UPDATE option_set_options SET label = chr(1) || id, value = NULL \
-                 WHERE option_set_id = {set.id} AND id IN ({...ids})"
-            )
-            .update()
-            .await?;
-            db::query!(
-                "UPDATE option_set_options AS options \
-                 SET label = changed.label, value = changed.value, search = changed.search \
-                 FROM (VALUES {...changed(id, label, value, search)}) AS changed (id, label, value, search) \
-                 WHERE options.option_set_id = {set.id} AND options.id = changed.id"
-            )
-            .update()
-            .await?;
-        }
-
-        let left = db::query!("SELECT EXISTS (SELECT 1 FROM option_set_options WHERE option_set_id = {set.id})")
-            .scalar::<bool>()
-            .await?;
+        let left = db::query!(
+            "SELECT EXISTS (SELECT 1 FROM option_set_options WHERE option_set_id = {self.id} AND until_version IS NULL)"
+        )
+        .scalar::<bool>()
+        .await?;
 
         if left != Some(true) {
             return Err(SchemaError::NoOptions.into());
         }
 
-        Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
-    }
-
-    /// Those of the options of the ids that the set has, as it has them.
-    async fn held(&self, ids: impl Iterator<Item = &OptionId>) -> laravel::Result<Vec<ChoiceOption>> {
-        let ids: Vec<&str> = ids.map(OptionId::as_str).collect();
-
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        db::query!(
-            "SELECT id, label, value FROM option_set_options WHERE option_set_id = {self.id} AND id IN ({...ids})"
-        )
-        .select_as()
-        .await
+        Ok(self.named().into())
     }
 
     /// Checks that the options that change, which are told apart, are given neither the label
     /// nor the value of one the set keeps as it is.
-    async fn check_unlike_kept(&self, changed: &[ChangedOption<'_>], removed: &[&str]) -> laravel::Result<()> {
+    async fn check_unlike_kept(&self, changed: &[ChoiceOption], removed: &[OptionId]) -> laravel::Result<()> {
         if changed.is_empty() {
             return Ok(());
         }
 
-        let labels: Vec<&str> = changed.iter().map(|option| option.label).collect();
-        let values: Vec<&str> = changed.iter().filter_map(|option| option.value).collect();
-
-        let leaving: Vec<&str> = changed
-            .iter()
-            .map(|option| option.id)
-            .chain(removed.iter().copied())
-            .collect();
+        let labels: Vec<&str> = changed.iter().map(|option| option.label.as_str()).collect();
+        let values: Vec<&str> = changed.iter().filter_map(|option| option.value.as_deref()).collect();
+        let leaving = changed.iter().map(|option| &option.id).chain(removed);
+        let leaving: Vec<&str> = leaving.map(OptionId::as_str).collect();
 
         let label: Option<String> = db::query!(
             "SELECT label FROM option_set_options \
-             WHERE option_set_id = {self.id} AND label IN ({...labels}) AND id NOT IN ({...leaving}) LIMIT 1"
+             WHERE option_set_id = {self.id} AND until_version IS NULL \
+               AND label IN ({...labels}) AND id NOT IN ({...leaving}) LIMIT 1"
         )
         .scalar()
         .await?;
@@ -706,7 +818,8 @@ impl OptionSet {
 
         let value: Option<String> = db::query!(
             "SELECT value FROM option_set_options \
-             WHERE option_set_id = {self.id} AND value IN ({...values}) AND id NOT IN ({...leaving}) LIMIT 1"
+             WHERE option_set_id = {self.id} AND until_version IS NULL \
+               AND value IN ({...values}) AND id NOT IN ({...leaving}) LIMIT 1"
         )
         .scalar()
         .await?;
@@ -716,34 +829,14 @@ impl OptionSet {
             None => Ok(()),
         }
     }
-
-    /// A copy of the set to change, for a set that was published.
-    async fn fork(&self) -> laravel::Result<OptionSet> {
-        let taken_at: Timestamp = laravel::now().into();
-        let fork = create!(OptionSet {
-            repository_id: self.repository_id,
-            taken_at,
-        })
-        .await?;
-
-        db::query!(
-            "INSERT INTO option_set_options (option_set_id, position, id, label, value, search) \
-             SELECT {fork.id}, position, id, label, value, search FROM option_set_options \
-             WHERE option_set_id = {self.id}"
-        )
-        .insert()
-        .await?;
-
-        Ok(fork)
-    }
 }
 
 impl FormOptions {
     /// The options the choice goes by from then on, given what its form says of them. `choice` is
     /// the node, unless it is new. An import adds to the options the form lists, or takes their
     /// place, rather than to those the choice was saved with, once they are checked. A choice
-    /// whose options an option set keeps has them changed there, and goes on with the set when
-    /// its form tells of no options. Any other lists those of its form.
+    /// whose options an option set keeps has them changed there, and goes on with the set as it
+    /// is when its form tells of no options. Any other lists those of its form.
     pub(super) async fn settle(
         self,
         repository: &Repository,
@@ -766,7 +859,7 @@ impl FormOptions {
         }
 
         match (saved, self.listed) {
-            (Some(ChoiceOptions::OptionSet { option_set_id }), _) if !self.edits.is_empty() => {
+            (Some(ChoiceOptions::OptionSet { option_set_id, .. }), _) if !self.edits.is_empty() => {
                 OptionSet::find_or_fail(option_set_id).await?.edit(self.edits).await
             }
             _ if !self.edits.is_empty() => Err(SchemaError::OptionsNotInSet.into()),
@@ -788,7 +881,9 @@ impl Import {
     /// Has a choice of the repository's form take the import, and tells the options it goes by
     /// from then on, given those it had: it lists them itself until they are more than a schema
     /// lists, and an option set keeps them from then on, however many are left. Those that are
-    /// new to a set get their ids from the schema.
+    /// new to a set get their ids from the schema. A set the choice had takes them as a change to
+    /// its options. One that would be left with few of its rows is left for the import, which
+    /// becomes the set of the choice, as it does for a choice that had none.
     pub(super) async fn take(
         &self,
         repository: &Repository,
@@ -806,25 +901,29 @@ impl Import {
         let (had, kept) = match current {
             None => (Vec::new(), None),
             Some(ChoiceOptions::Inline { items }) => (items, None),
-            Some(ChoiceOptions::OptionSet { option_set_id }) => {
+            Some(ChoiceOptions::OptionSet { option_set_id, .. }) => {
                 let set = OptionSet::find_or_fail(option_set_id).await?;
+                let (had, places): (Vec<ChoiceOption>, Vec<i64>) =
+                    set.placed().await?.into_iter().map(Placed::apart).unzip();
 
-                (set.options().await?, Some(set))
+                (had, Some((set, places)))
             }
         };
 
         let is_listed = kept.is_none();
-        let mut options = match (self.mode, kept) {
-            (ImportMode::Replace, _) => replaced(&had, imported),
+        let (mut options, kept) = match (self.mode, kept) {
+            (ImportMode::Replace, kept) => (replaced(&had, imported), kept),
             (ImportMode::Add, None) => {
                 let added = added(&had, imported);
 
-                [had, added].concat()
+                ([had.clone(), added].concat(), None)
             }
-            (ImportMode::Add, Some(set)) => {
+            (ImportMode::Add, Some((set, places))) => {
                 import.delete().await?;
 
-                return set.extend(schema, &had, imported).await;
+                let last = places.last().copied().unwrap_or(0);
+
+                return set.extend(schema, &had, last, imported).await;
             }
         };
 
@@ -838,12 +937,107 @@ impl Import {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        // The import becomes the set of the choice. One it had is left to the revision that was
-        // published with it, or dropped once the draft no longer names it.
         schema.identify(&mut options)?;
 
+        if let Some((set, places)) = kept
+            && let Some(rewrite) = Rewrite::of(&had, &places, &options)
+        {
+            import.delete().await?;
+
+            return set.rewrite(rewrite).await;
+        }
+
+        // The import becomes the set of the choice. One it had is left to the revisions that
+        // were published with it, or dropped once the draft no longer names it.
         import.hold(&options).await
     }
+}
+
+impl<'a> Rewrite<'a> {
+    /// What it takes for a set that had options, each at its place, to have the others, in their
+    /// order: none when the set would be left with rows it mostly has no use for. That is when
+    /// fewer than half of the options are some it has as they are, or when those it has can't
+    /// stay where they are, see `places`.
+    fn of(had: &'a [ChoiceOption], places: &[i64], options: &'a [ChoiceOption]) -> Option<Self> {
+        let held: HashMap<&OptionId, (&ChoiceOption, i64)> = had
+            .iter()
+            .zip(places)
+            .map(|(option, place)| (&option.id, (option, *place)))
+            .collect();
+        let anchors: Vec<Option<i64>> = options
+            .iter()
+            .map(|option| held.get(&option.id).map(|(_, place)| *place))
+            .collect();
+        let places = self::places(&anchors)?;
+
+        let stays = |option: &ChoiceOption| held.get(&option.id).is_some_and(|(held, _)| *held == option);
+        let named: HashSet<&OptionId> = options.iter().map(|option| &option.id).collect();
+        let changed = options
+            .iter()
+            .filter(|option| held.contains_key(&option.id) && !stays(option));
+        let removed = had.iter().filter(|option| !named.contains(&option.id));
+        let added: Vec<(i64, &ChoiceOption)> = places
+            .into_iter()
+            .zip(options)
+            .filter(|(_, option)| !stays(option))
+            .collect();
+
+        ((options.len() - added.len()) * 2 >= options.len()).then(|| Rewrite {
+            retired: changed.chain(removed).map(|option| option.id.as_str()).collect(),
+            added,
+        })
+    }
+
+    fn is_empty(&self) -> bool {
+        self.retired.is_empty() && self.added.is_empty()
+    }
+}
+
+/// A place for each option of a list, given the place of those that have one already, which they
+/// keep: the others go in the room between them, evenly, or before and after them all. None when
+/// those that have a place come in another order, or leave no room for the ones between them.
+fn places(anchors: &[Option<i64>]) -> Option<Vec<i64>> {
+    let room = OptionSet::ROOM;
+    let mut places = Vec::with_capacity(anchors.len());
+    let mut floor = None;
+
+    for run in anchors.chunk_by(|one, next| one.is_none() && next.is_none()) {
+        if let [Some(place)] = run {
+            if floor.is_some_and(|floor| *place <= floor) {
+                return None;
+            }
+
+            places.push(*place);
+            floor = Some(*place);
+            continue;
+        }
+
+        let count = run.len() as i64;
+        let ceiling = anchors.get(places.len() + run.len()).copied().flatten();
+        let (first, step) = match (floor, ceiling) {
+            (None, None) => (room, room),
+            (Some(floor), None) => (floor + room, room),
+            (None, Some(ceiling)) => (ceiling - room * count, room),
+            (Some(floor), Some(ceiling)) => {
+                let step = (ceiling - floor) / (count + 1);
+
+                (floor + step, step)
+            }
+        };
+
+        if step < 1 {
+            return None;
+        }
+
+        places.extend((0..count).map(|place| first + step * place));
+    }
+
+    Some(places)
+}
+
+/// The options with the places a set that has no others gives them.
+fn spaced(options: &[ChoiceOption]) -> impl Iterator<Item = (i64, &ChoiceOption)> {
+    (1..).map(|place| place * OptionSet::ROOM).zip(options)
 }
 
 /// The options of an import as a choice that had others takes them in their place. Each is the
@@ -907,9 +1101,9 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .collect()
 }
 
-/// The options of a choice as the database compares them to others: the set that keeps them, or
-/// those the choice lists itself, written out.
-fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, String)> {
+/// The options of a choice as the database compares them to others: the set that keeps them and
+/// the version it has them at, or those the choice lists itself, written out.
+fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, i32, String)> {
     let listed = |items: &[ChoiceOption]| {
         let listed: Vec<Listed> = (0..)
             .zip(items)
@@ -925,9 +1119,35 @@ fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, String)> 
     };
 
     Ok(match options {
-        ChoiceOptions::Inline { items } => (None, listed(items)?),
-        ChoiceOptions::OptionSet { option_set_id } => (Some(*option_set_id), listed(&[])?),
+        ChoiceOptions::Inline { items } => (None, 0, listed(items)?),
+        ChoiceOptions::OptionSet { option_set_id, version } => (Some(*option_set_id), *version, listed(&[])?),
     })
+}
+
+impl Placed {
+    /// Whether the set has the option as it is given.
+    fn is(&self, option: &ChoiceOption) -> bool {
+        self.label == option.label && self.value == option.value
+    }
+
+    fn apart(self) -> (ChoiceOption, i64) {
+        let option = ChoiceOption {
+            id: self.id,
+            label: self.label,
+            value: self.value,
+        };
+
+        (option, self.position)
+    }
+}
+
+impl From<SetVersion> for Named {
+    fn from(set: SetVersion) -> Self {
+        Named {
+            option_set_id: set.option_set_id,
+            version: set.version,
+        }
+    }
 }
 
 impl Told {

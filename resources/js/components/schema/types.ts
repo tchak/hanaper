@@ -80,7 +80,19 @@ export interface SchemaNode {
   /** Whether a date has to be in the past. */
   past?: boolean;
   level?: 'info' | 'warning';
-  options?: { source: 'inline'; items: ChoiceOption[] } | { source: 'option_set'; option_set_id: string };
+  options?: { source: 'inline'; items: ChoiceOption[] } | OptionSetOptions;
+}
+
+/** The options an option set keeps for a choice: the set, and the version of its options the choice goes by. */
+export interface OptionSetOptions {
+  source: 'option_set';
+  option_set_id: string;
+  version: number;
+}
+
+/** What a page is told of the options an option set keeps goes by: the set and the version, written out. */
+export function setKey({ option_set_id, version }: OptionSetOptions): string {
+  return `${option_set_id}@${version}`;
 }
 
 export type Bound = number | string;

@@ -174,12 +174,41 @@ pub enum NoticeLevel {
 }
 
 /// A few options are written in the schema. Many are kept, in order, in an option set, which the
-/// schema only names.
+/// schema only names, with the version of its options that the choice goes by.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ChoiceOptions {
     Inline { items: Vec<ChoiceOption> },
-    OptionSet { option_set_id: Uuid },
+    OptionSet { option_set_id: Uuid, version: i32 },
+}
+
+/// The options an option set had at one of its versions, as a schema names them. What is told
+/// of them by set goes by it written out: `0195f3a2-…@2`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SetVersion {
+    pub option_set_id: Uuid,
+    pub version: i32,
+}
+
+impl fmt::Display for SetVersion {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}@{}", self.option_set_id, self.version)
+    }
+}
+
+impl Serialize for SetVersion {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl From<SetVersion> for ChoiceOptions {
+    fn from(set: SetVersion) -> Self {
+        ChoiceOptions::OptionSet {
+            option_set_id: set.option_set_id,
+            version: set.version,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
@@ -478,8 +507,8 @@ impl Schema {
             .collect()
     }
 
-    /// The option sets the choices of the schema name.
-    pub fn option_sets(&self) -> HashSet<Uuid> {
+    /// The option sets the choices of the schema name, each at the version they go by.
+    pub fn option_sets(&self) -> HashSet<SetVersion> {
         Placed::all(&self.nodes)
             .into_iter()
             .filter_map(|placed| placed.node.attributes.kind.option_set())
@@ -852,11 +881,12 @@ impl NodeKind {
         }
     }
 
-    /// The option set that keeps the options of a choice that doesn't list them itself.
-    pub fn option_set(&self) -> Option<Uuid> {
-        match self.options()? {
+    /// The option set that keeps the options of a choice that doesn't list them itself, at the
+    /// version the choice goes by.
+    pub fn option_set(&self) -> Option<SetVersion> {
+        match *self.options()? {
             ChoiceOptions::Inline { .. } => None,
-            ChoiceOptions::OptionSet { option_set_id } => Some(*option_set_id),
+            ChoiceOptions::OptionSet { option_set_id, version } => Some(SetVersion { option_set_id, version }),
         }
     }
 

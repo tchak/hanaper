@@ -3,7 +3,15 @@ import { createContext, type ReactNode, useContext } from 'react';
 
 import { rulesOf, sourceOf } from './conditions';
 import { dateAsWritten } from './dates';
-import type { Condition, ConditionRule, ConditionSource, ConditionValue, NodeType, Operator } from './types';
+import {
+  type Condition,
+  type ConditionRule,
+  type ConditionSource,
+  type ConditionValue,
+  type NodeType,
+  type Operator,
+  setKey,
+} from './types';
 import { quantity } from './units';
 
 /** The field a rule looks at, by its id. None for one the schema no longer has. */
@@ -19,7 +27,7 @@ export const SetOptionsContext = createContext<SetOptions>({});
 
 const none: Record<string, string> = {};
 
-/** What the options of the set that conditions name are called, by their ids. */
+/** What the options of the set that conditions name are called, by their ids. The set goes by its `setKey`. */
 export function useSetOptions(setId: string): Record<string, string> {
   return useContext(SetOptionsContext)[setId] ?? none;
 }
@@ -168,7 +176,7 @@ export function useConditionWording() {
     }
 
     if (source?.options?.source === 'option_set') {
-      return setOptions[source.options.option_set_id]?.[value] ?? hole;
+      return setOptions[setKey(source.options)]?.[value] ?? hole;
     }
 
     return value;

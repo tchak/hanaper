@@ -25,7 +25,7 @@ import { type SourceLookup, useConditionWording } from './conditionWording';
 import { nextKey } from './nodeForm';
 import { nodeTypes } from './nodeTypes';
 import { OptionPicker } from './OptionPicker';
-import type { ConditionValue, Operator, SchemaNode } from './types';
+import { type ConditionValue, type Operator, type SchemaNode, setKey } from './types';
 import { symbolOf } from './units';
 
 interface Props {
@@ -201,7 +201,7 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
   const choices = source?.options?.source === 'inline' ? source.options.items : [];
   const options = choices.map(({ id, label }) => ({ id, name: label }));
   // A choice that leaves its options to an option set has too many to list: they are searched.
-  const set = source?.options?.source === 'option_set' ? source.options.option_set_id : null;
+  const set = source?.options?.source === 'option_set' ? setKey(source.options) : null;
   // A date and a time, or several options, take the width of the rule.
   const isWide = field?.value_type === 'datetime' || arity.max > 1;
 

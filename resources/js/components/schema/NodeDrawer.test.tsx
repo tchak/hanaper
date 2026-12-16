@@ -367,11 +367,11 @@ describe('the condition of a node', () => {
       { id: 'lyon', label: 'Lyon' },
       { id: 'orleans', label: 'Orleans' },
     ]);
-    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
     const street = node('street', 'text', { condition: ['in', 'node:town', 'lyon', 'paris'] });
 
     // The page was told what one of the options the condition names is called, and asks for the other.
-    await open(editing(street), [town, street], { towns: { lyon: 'Lyon' } });
+    await open(editing(street), [town, street], { 'towns@1': { lyon: 'Lyon' } });
     await tab('Condition').click();
 
     await expect.element(button(/Lyon, Paris Options$/)).toBeVisible();
@@ -535,7 +535,7 @@ describe('importing the options of a choice', () => {
   test('changes the options an option set keeps, which the choice lists none of', async () => {
     const requests = fakeServer();
     const imported = fakeEndpoint(imports, () => ({ data: staged }));
-    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
     const target = { ...editing(town), optionSet: { id: 'towns', count: 34_970, first: ['Paris', 'Lyon', 'Nice'] } };
     await open(target, [town]);
 
@@ -570,7 +570,7 @@ describe('importing the options of a choice', () => {
       ],
       2,
     );
-    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
     const target = { ...editing(town), optionSet: { id: 'towns', count: 3, first: ['Paris', 'Lyon', 'Orleans'] } };
     await open(target, [town]);
     await tab('Options').click();

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db;
 use laravel::errors::Status;
@@ -629,20 +629,16 @@ impl Repository {
         Ok(outcome)
     }
 
-    /// Gives the draft revision the schema, and drops the option sets it named until then and
-    /// no longer does. Those a published revision names are kept with it.
+    /// Gives the draft revision the schema, and takes back what it alone had of the option sets
+    /// it named until then and no longer does. What a published revision names is kept with it.
     async fn save_draft(&self, mut draft: RepositoryRevision, schema: Schema) -> laravel::Result<()> {
-        let named = schema.option_sets();
-        let left = draft
-            .schema
-            .option_sets()
-            .into_iter()
-            .filter(|set| !named.contains(set));
-        let left: Vec<Uuid> = left.collect();
+        let sets = |schema: &Schema| schema.option_sets().into_iter().map(|set| set.option_set_id);
+        let named: HashSet<Uuid> = sets(&schema).collect();
+        let left: Vec<Uuid> = sets(&draft.schema).filter(|set| !named.contains(set)).collect();
 
         update!(draft { schema }).await?;
 
-        OptionSet::drop_unpublished(left).await
+        OptionSet::leave(left).await
     }
 
     /// Stops the team from being assigned to the repository, as long as it has none of its
@@ -699,7 +695,7 @@ impl Repository {
         // The draft has to be published before its successor is created: a repository can't have two.
         update!(draft { published_at }).await?;
 
-        OptionSet::freeze(draft.schema.option_sets(), published_at).await?;
+        OptionSet::freeze(draft.schema.option_sets()).await?;
 
         let schema = draft.schema;
         create!(RepositoryRevision {

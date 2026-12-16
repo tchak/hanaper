@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use app::http::handlers::repositories::{self, schema};
-use app::models::schema::{ChoiceOptions, Node, NodeId, OptionId};
+use app::models::schema::{Node, NodeId, OptionId, SetVersion};
 use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
 use laravel::model::create;
 use laravel::str::Uuid;
@@ -83,18 +83,25 @@ async fn add_choice(app: &Application, fixture: &Fixture, choice: serde_json::Va
 
 /// The option set the choice names.
 fn set_of(node: &Node) -> Uuid {
+    named_by(node).option_set_id
+}
+
+/// The option set a choice names, and the version of its options it goes by.
+fn named_by(node: &Node) -> SetVersion {
     node.attributes
         .kind
         .option_set()
         .expect("a choice whose options an option set keeps")
 }
 
+/// The version of the options of its option set that the first node of the draft goes by.
+async fn version_of(repository: &Repository) -> laravel::Result<i32> {
+    Ok(named_by(&first_node(repository).await?).version)
+}
+
 /// The options of a choice as `(id, label, value)`, wherever they are kept.
 async fn options_of(node: &Node) -> laravel::Result<Vec<(String, String, Option<String>)>> {
-    let options = match node.attributes.kind.options().expect("a choice") {
-        ChoiceOptions::Inline { items } => items.clone(),
-        ChoiceOptions::OptionSet { option_set_id } => OptionSet::find_or_fail(*option_set_id).await?.options().await?,
-    };
+    let options = OptionSet::options_of(node.attributes.kind.options().expect("a choice")).await?;
 
     Ok(options
         .into_iter()
@@ -397,11 +404,12 @@ async fn options_that_outgrow_their_schema_go_to_an_option_set_for_good(app: App
     let node = first_node(&fixture.repository).await?;
     let options = options_of(&node).await?;
 
-    assert_eq!(set_of(&node), fewer.id);
+    assert_eq!(set_of(&node), towns.id);
     assert_eq!(labels(&options), [("Lyon", Some("69")), ("Paris", Some("75"))]);
     assert_eq!(options[1].0, before[0].0);
-    // The set the draft named until then was never published: it goes.
-    app.assert_model_missing(&towns).await;
+    // The set was never published: it has the options of the import, and no others any longer.
+    app.assert_model_missing(&fewer).await;
+    app.assert_database_count("option_set_options", 2).await;
 
     // Nor can the choice list its options itself again.
     app.put(node_seen(&fixture.repository, &town, 2))
@@ -453,19 +461,16 @@ async fn a_choice_keeps_its_option_set_when_it_is_told_of_no_options(app: Applic
 }
 
 #[laravel::test]
-async fn a_published_option_set_is_left_as_it_was(app: Application) -> laravel::Result<()> {
+async fn the_options_a_revision_was_published_with_are_left_as_they_were(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;
     let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
-
-    assert!(OptionSet::find_or_fail(towns.id).await?.published_at.is_none());
+    let published = first_node(&fixture.repository).await?;
 
     publish(&mut fixture).await?;
 
-    let towns = OptionSet::find_or_fail(towns.id).await?;
-    assert!(towns.published_at.is_some());
-
-    // What is added to the options is added to a copy of the set, which the draft names.
+    // What is added to the options is written to another version of the set, which the draft
+    // names, and which has rows of its own for those only.
     let villages = import_of(&fixture.repository, "Village", 2).await?;
 
     app.put(node_seen(&fixture.repository, &town, 0))
@@ -475,15 +480,17 @@ async fn a_published_option_set_is_left_as_it_was(app: Application) -> laravel::
         .assert_redirect_to(route!(schema::show, &fixture.repository)?);
 
     let node = first_node(&fixture.repository).await?;
-    let copy = OptionSet::find_or_fail(set_of(&node)).await?;
 
-    assert_ne!(copy.id, towns.id);
-    assert_eq!(copy.options().await?.len(), 103);
-    assert_eq!(copy.options().await?[..101], towns.options().await?[..]);
-    assert_eq!(towns.options().await?.len(), 101);
+    assert_eq!(set_of(&node), towns.id);
+    assert_eq!((named_by(&published).version, named_by(&node).version), (1, 2));
+    assert_eq!(options_of(&node).await?.len(), 103);
+    assert_eq!(options_of(&node).await?[..101], options_of(&published).await?[..]);
+    assert_eq!(options_of(&published).await?.len(), 101);
     app.assert_model_missing(&villages).await;
+    app.assert_database_count("option_sets", 1).await;
+    app.assert_database_count("option_set_options", 103).await;
 
-    // The copy is changed in place until it is published too.
+    // That version is changed in place until it is published too.
     let hamlets = import_of(&fixture.repository, "Hamlet", 1).await?;
 
     app.put(node_seen(&fixture.repository, &town, 1))
@@ -492,8 +499,91 @@ async fn a_published_option_set_is_left_as_it_was(app: Application) -> laravel::
         .await
         .assert_redirect_to(route!(schema::show, &fixture.repository)?);
 
-    assert_eq!(set_of(&first_node(&fixture.repository).await?), copy.id);
-    assert_eq!(copy.options().await?.len(), 104);
+    let node = first_node(&fixture.repository).await?;
+
+    assert_eq!(named_by(&node).version, 2);
+    assert_eq!(options_of(&node).await?.len(), 104);
+    assert_eq!(options_of(&published).await?.len(), 101);
+
+    publish(&mut fixture).await?;
+
+    let ids = options_of(&node).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 2))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Town",
+            "changed_options": [{ "id": ids[0].0, "label": "Paris" }],
+            "removed_options": [ids[103].0],
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let draft = first_node(&fixture.repository).await?;
+
+    assert_eq!(named_by(&draft).version, 3);
+    assert_eq!(options_of(&draft).await?.len(), 103);
+    assert_eq!(options_of(&draft).await?[0].1, "Paris");
+    // Each revision goes on with the options it was published with.
+    assert_eq!(options_of(&node).await?.len(), 104);
+    assert_eq!(options_of(&node).await?[0].1, "Town 1");
+    assert_eq!(options_of(&published).await?.len(), 101);
+    // The option that changed has a row for each of its labels, and no other has more than one.
+    app.assert_database_count("option_set_options", 105).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_that_leaves_an_option_set_takes_back_what_it_changed_of_it(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let published = first_node(&fixture.repository).await?;
+    let before = options_of(&published).await?;
+
+    publish(&mut fixture).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Town",
+            "changed_options": [{ "id": before[0].0, "label": "Paris" }],
+            "removed_options": [before[1].0],
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(version_of(&fixture.repository).await?, 2);
+    app.assert_database_count("option_set_options", 102).await;
+
+    // A choice that becomes a text names no option set: what the draft wrote to this one goes.
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Town" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let set = OptionSet::find_or_fail(towns.id).await?;
+
+    assert_eq!((set.version, set.published_version), (1, 1));
+    assert_eq!(options_of(&published).await?, before);
+    app.assert_database_count("option_set_options", 101).await;
+
+    // The choice has back the options it was published with, which change in a version again.
+    app.put(node_seen(&fixture.repository, &town, 2))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "removed_options": [before[2].0] }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+
+    assert_eq!(named_by(&node).version, 2);
+    assert_eq!(options_of(&node).await?.len(), 100);
+    assert_eq!(options_of(&published).await?, before);
 
     Ok(())
 }
@@ -728,9 +818,9 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .equals(&format!("set_options.{}.{first}", towns.id), "Town 1")
-        .equals(&format!("set_options.{}.{second}", towns.id), "Town 2")
-        .missing(&format!("set_options.{}.{}", towns.id, saved[2].0));
+        .equals(&format!("set_options.{}@1.{first}", towns.id), "Town 1")
+        .equals(&format!("set_options.{}@1.{second}", towns.id), "Town 2")
+        .missing(&format!("set_options.{}@1.{}", towns.id, saved[2].0));
 
     // The first town goes: the condition is left with the other.
     let without_first = import(&fixture.repository, &[("Town 2", None), ("Town 3", None)]).await?;
@@ -784,10 +874,13 @@ async fn the_page_of_a_form_tells_of_its_option_sets_what_it_doesnt_list(app: Ap
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .equals(&format!("published_option_sets.{town}"), towns.id.to_string().as_str())
-        .equals(&format!("option_sets.{}.count", towns.id), 101)
         .equals(
-            &format!("option_sets.{}.first", towns.id),
+            &format!("published_option_sets.{town}"),
+            format!("{}@1", towns.id).as_str(),
+        )
+        .equals(&format!("option_sets.{}@1.count", towns.id), 101)
+        .equals(
+            &format!("option_sets.{}@1.first", towns.id),
             json!(["Town 1", "Town 2", "Town 3"]),
         );
 
@@ -886,15 +979,23 @@ async fn a_choice_that_takes_the_options_it_has_from_another_set_is_unchanged(ap
     let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
     publish(&mut fixture).await?;
 
-    // The import takes the place of the set, with the options the set has.
-    let same = import_of(&fixture.repository, "Town", 101).await?;
-    app.put(node_seen(&fixture.repository, &town, 0))
-        .acting_as(&fixture.manager)
-        .json(json!({ "kind": "choice", "label": "Country", "import": same.id }))
-        .await
-        .assert_redirect();
+    // The import has the options of the set: nothing is written, whichever way it is taken.
+    for (edits, mode) in (0..).zip(["replace", "add"]) {
+        let same = import_of(&fixture.repository, "Town", 101).await?;
 
-    assert_ne!(set_of(&first_node(&fixture.repository).await?), towns.id);
+        app.put(node_seen(&fixture.repository, &town, edits))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": "choice", "label": "Country", "import": same.id, "import_mode": mode }))
+            .await
+            .assert_redirect();
+
+        app.assert_model_missing(&same).await;
+    }
+
+    let node = first_node(&fixture.repository).await?;
+
+    assert_eq!((set_of(&node), named_by(&node).version), (towns.id, 1));
+    app.assert_database_count("option_set_options", 101).await;
     app.get(route!(repositories::publication::create, &fixture.repository)?)
         .acting_as(&fixture.manager)
         .await
@@ -920,7 +1021,7 @@ async fn the_changes_to_a_form_tell_the_options_of_option_sets_their_conditions_
         .await
         .assert_redirect();
 
-    let label = format!("set_options.{}.{first}", towns.id);
+    let label = format!("set_options.{}@1.{first}", towns.id);
 
     app.get(route!(repositories::publication::create, &fixture.repository)?)
         .acting_as(&fixture.manager)
@@ -934,6 +1035,187 @@ async fn the_changes_to_a_form_tell_the_options_of_option_sets_their_conditions_
         .await
         .assert_inertia()
         .equals(&label, "Town 1");
+
+    // An option is called what it was in the version of its set that a revision goes by.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "changed_options": [{ "id": first, "label": "Paris" }] }))
+        .await
+        .assert_redirect();
+
+    app.get(route!(schema::show, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("set_options.{}@2.{first}", towns.id), "Paris")
+        .equals(
+            &format!("published_option_sets.{town}"),
+            format!("{}@1", towns.id).as_str(),
+        )
+        .equals(&format!("option_sets.{}@1.first.0", towns.id), "Town 1")
+        .equals(&format!("option_sets.{}@2.first.0", towns.id), "Paris");
+    app.get(route!(repositories::revisions::index, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&label, "Town 1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_takes_an_import_in_place_of_its_options_as_a_change_to_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let published = first_node(&fixture.repository).await?;
+    let before = options_of(&published).await?;
+    publish(&mut fixture).await?;
+
+    // The towns but the third, with one before them, one among them and one after them.
+    let mut labels: Vec<String> = before.iter().map(|(_, label, _)| label.clone()).collect();
+    labels.remove(2);
+    labels.insert(0, "Hamlet".to_owned());
+    labels.insert(50, "Village".to_owned());
+    labels.push("Borough".to_owned());
+    let listed: Vec<(&str, Option<&str>)> = labels.iter().map(|label| (label.as_str(), None)).collect();
+    let next = import(&fixture.repository, &listed).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": next.id }))
+        .await
+        .assert_redirect();
+
+    let node = first_node(&fixture.repository).await?;
+    let after = options_of(&node).await?;
+    let id_of = |options: &[(String, String, Option<String>)], label: &str| {
+        let option = options.iter().find(|option| option.1 == label);
+
+        option.map(|option| option.0.clone())
+    };
+
+    assert_eq!((set_of(&node), named_by(&node).version), (towns.id, 2));
+    assert_eq!(after.iter().map(|option| option.1.as_str()).collect::<Vec<_>>(), labels);
+    assert!(
+        before
+            .iter()
+            .all(|(id, label, _)| label == "Town 3" || id_of(&after, label).as_ref() == Some(id))
+    );
+    assert_eq!(options_of(&published).await?, before);
+    app.assert_model_missing(&next).await;
+    // The set has a row more for each of the options that are new, and for no other.
+    app.assert_database_count("option_sets", 1).await;
+    app.assert_database_count("option_set_options", 104).await;
+
+    app.get(route!(repositories::publication::create, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(
+            "changes.0.properties",
+            json!([
+                { "property": "option_added", "label": "Hamlet" },
+                { "property": "option_added", "label": "Village" },
+                { "property": "option_added", "label": "Borough" },
+                { "property": "option_removed", "label": "Town 3" },
+            ]),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_is_left_for_an_import_once_its_options_have_no_room_between_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let mut labels: Vec<String> = (1..=101).map(|number| format!("Town {number}")).collect();
+
+    // Each import has one more option than the last, right after the first: the room there is
+    // between two options is halved every time.
+    for edits in 0..21 {
+        labels.insert(1, format!("Village {edits}"));
+
+        let listed: Vec<(&str, Option<&str>)> = labels.iter().map(|label| (label.as_str(), None)).collect();
+        let next = import(&fixture.repository, &listed).await?;
+
+        app.put(node_seen(&fixture.repository, &town, edits))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": "choice", "label": "Country", "import": next.id }))
+            .await
+            .assert_redirect();
+
+        let node = first_node(&fixture.repository).await?;
+        let after = options_of(&node).await?;
+
+        assert_eq!(after.iter().map(|option| option.1.as_str()).collect::<Vec<_>>(), labels);
+        assert_eq!(
+            set_of(&node),
+            if edits < 20 { towns.id } else { next.id },
+            "after {edits} imports"
+        );
+    }
+
+    app.assert_database_count("option_sets", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_is_left_for_an_import_that_has_little_of_it_as_it_is(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let published = first_node(&fixture.repository).await?;
+    let before = options_of(&published).await?;
+    publish(&mut fixture).await?;
+
+    // The same towns the other way round: none can stay where it is.
+    let labels: Vec<&str> = before.iter().rev().map(|(_, label, _)| label.as_str()).collect();
+    let listed: Vec<(&str, Option<&str>)> = labels.iter().map(|label| (*label, None)).collect();
+    let reversed = import(&fixture.repository, &listed).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": reversed.id }))
+        .await
+        .assert_redirect();
+
+    let node = first_node(&fixture.repository).await?;
+    let after = options_of(&node).await?;
+
+    // The import is the set of the choice from then on, and its options are who they were.
+    assert_eq!((set_of(&node), named_by(&node).version), (reversed.id, 1));
+    assert_eq!(after, before.iter().rev().cloned().collect::<Vec<_>>());
+    assert_eq!(options_of(&published).await?, before);
+
+    // So is one that has few of the options the set has: here, the first of them and no other.
+    let mut labels: Vec<String> = (1..=100).map(|number| format!("Village {number}")).collect();
+    labels.insert(0, "Town 101".to_owned());
+    let listed: Vec<(&str, Option<&str>)> = labels.iter().map(|label| (label.as_str(), None)).collect();
+    let villages = import(&fixture.repository, &listed).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": villages.id }))
+        .await
+        .assert_redirect();
+
+    let node = first_node(&fixture.repository).await?;
+
+    assert_eq!((set_of(&node), named_by(&node).version), (villages.id, 1));
+    assert_eq!(options_of(&node).await?[0], after[0]);
+    // The set the draft named in between was never published, and goes. The first one stays as
+    // it was published.
+    app.assert_model_missing(&reversed).await;
+    assert_eq!(options_of(&published).await?, before);
+    app.assert_database_count("option_sets", 2).await;
+    app.assert_database_count("option_set_options", 202).await;
 
     Ok(())
 }
@@ -983,9 +1265,9 @@ async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Applicat
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .equals(&format!("option_sets.{}.count", towns.id), 100)
+        .equals(&format!("option_sets.{}@1.count", towns.id), 100)
         .equals(
-            &format!("option_sets.{}.first", towns.id),
+            &format!("option_sets.{}@1.first", towns.id),
             json!(["Paris", "Town 4", "Town 3"]),
         );
 
@@ -1000,7 +1282,7 @@ async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Applicat
 }
 
 #[laravel::test]
-async fn the_options_of_a_published_option_set_change_in_a_copy(app: Application) -> laravel::Result<()> {
+async fn the_options_of_a_published_option_set_change_in_another_version(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;
     let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
@@ -1018,13 +1300,16 @@ async fn the_options_of_a_published_option_set_change_in_a_copy(app: Application
         .await
         .assert_redirect();
 
-    let copy = OptionSet::find_or_fail(set_of(&first_node(&fixture.repository).await?)).await?;
-    let towns = OptionSet::find_or_fail(towns.id).await?;
+    let node = first_node(&fixture.repository).await?;
+    let published = SetVersion {
+        version: 1,
+        ..named_by(&node)
+    };
 
-    assert_ne!(copy.id, towns.id);
-    assert_eq!(copy.options().await?.len(), 100);
-    assert_eq!(towns.options().await?.len(), 101);
-    assert_eq!(towns.options().await?[0].label, "Town 1");
+    assert_eq!((set_of(&node), named_by(&node).version), (towns.id, 2));
+    assert_eq!(options_of(&node).await?.len(), 100);
+    assert_eq!(OptionSet::options_of(&published.into()).await?.len(), 101);
+    assert_eq!(OptionSet::options_of(&published.into()).await?[0].label, "Town 1");
 
     app.get(route!(repositories::publication::create, &fixture.repository)?)
         .acting_as(&fixture.manager)
@@ -1036,6 +1321,26 @@ async fn the_options_of_a_published_option_set_change_in_a_copy(app: Application
                 { "property": "option_label", "before": "Town 1", "after": "Paris" },
                 { "property": "option_removed", "label": "Town 2" },
             ]),
+        );
+
+    // An option that is given back the label it was published with has not changed.
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Country",
+            "changed_options": [{ "id": before[0].0, "label": "Town 1" }],
+        }))
+        .await
+        .assert_redirect();
+
+    app.get(route!(repositories::publication::create, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(
+            "changes.0.properties",
+            json!([{ "property": "option_removed", "label": "Town 2" }]),
         );
 
     Ok(())
@@ -1165,13 +1470,16 @@ async fn the_options_of_a_set_are_named_however_many_are_asked_for(app: Applicat
     let fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;
     add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
-    let set = set_of(&first_node(&fixture.repository).await?);
+    let set = named_by(&first_node(&fixture.repository).await?);
 
     // More than a query takes parameters, with those of another set, which has none of them.
-    let held = OptionSet::find_or_fail(set).await?.options().await?;
+    let held = OptionSet::find_or_fail(set.option_set_id).await?.options().await?;
     let unknown: Vec<OptionId> =
         serde_json::from_value(json!((0..70_000).map(|n| format!("unknown{n}")).collect::<Vec<_>>()))?;
-    let other = Uuid::from_bytes([7; 16]);
+    let other = SetVersion {
+        option_set_id: Uuid::from_bytes([7; 16]),
+        version: 1,
+    };
     let asked: HashSet<_> = held
         .iter()
         .map(|option| &option.id)

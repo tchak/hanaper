@@ -1,14 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
 
-use laravel::str::Uuid;
 use laravel::time::civil;
 use serde::Serialize;
 
 use super::condition::{Column, SetOption};
 use super::{
     Audience, ChoiceOption, ChoiceOptions, Condition, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed,
-    Schema, Unit,
+    Schema, SetVersion, Unit,
 };
 
 /// What changed from one schema to another, a node at a time: the nodes of the new schema that
@@ -249,7 +248,7 @@ impl SchemaDiff {
 
 /// Adds the options of option sets that the condition names, given the fields it looks at.
 fn name_set_options(condition: &Condition, sources: &[ConditionSource], named: &mut HashSet<SetOption>) {
-    let sets: HashMap<NodeId, Uuid> = sources
+    let sets: HashMap<NodeId, SetVersion> = sources
         .iter()
         .filter_map(|source| Some((source.id.clone(), source.kind.option_set()?)))
         .collect();

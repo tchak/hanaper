@@ -101,7 +101,7 @@ describe('payloadOf', () => {
 
   test('leaves the options of a choice to the option set that keeps them', () => {
     const target = {
-      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns' } }),
+      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } }),
       optionSet: { id: 'towns', count: 101, first: ['Paris'] },
     };
     // A node that is no longer a choice goes back to the set it was published with, once it is one again.
@@ -113,7 +113,7 @@ describe('payloadOf', () => {
 
   test('sends what changed of the options an option set keeps, unless a list was imported', () => {
     const target = {
-      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns' } }),
+      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } }),
       optionSet: { id: 'towns', count: 101, first: ['Paris'] },
     };
     const set_edits = { changed: { paris: { label: 'Paname', value: '' } }, removed: ['lyon'] };
