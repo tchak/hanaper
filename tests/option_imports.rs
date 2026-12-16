@@ -324,6 +324,84 @@ fn a_spreadsheet_is_read_for_the_rows_of_its_first_sheet() {
     }
 }
 
+/// An Excel file whose only sheet has one row of numbers, each with the format of its place
+/// among those given.
+fn excel_numbers(cells: &[(&str, &str)]) -> Vec<u8> {
+    let formats: String = (164..)
+        .zip(cells)
+        .map(|(id, (format, _))| format!(r#"<numFmt numFmtId="{id}" formatCode="{format}"/>"#))
+        .collect();
+    let styles: String = (164..)
+        .zip(cells)
+        .map(|(id, _)| format!(r#"<xf numFmtId="{id}" applyNumberFormat="1"/>"#))
+        .collect();
+    let row: String = (1..)
+        .zip(cells)
+        .map(|(style, (_, number))| format!(r#"<c s="{style}"><v>{number}</v></c>"#))
+        .collect();
+    let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let package = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+    packed(&[
+        (
+            "_rels/.rels",
+            &format!(
+                r#"<Relationships xmlns="{package}"><Relationship Id="rId1" Type="{relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
+            ),
+        ),
+        (
+            "xl/workbook.xml",
+            &format!(
+                r#"<workbook xmlns="{main}" xmlns:r="{relationships}"><sheets><sheet name="Towns" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            &format!(
+                r#"<Relationships xmlns="{package}"><Relationship Id="rId1" Type="{relationships}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{relationships}/styles" Target="styles.xml"/></Relationships>"#
+            ),
+        ),
+        (
+            "xl/styles.xml",
+            &format!(
+                r#"<styleSheet xmlns="{main}"><numFmts>{formats}</numFmts><cellXfs><xf numFmtId="0"/>{styles}</cellXfs></styleSheet>"#
+            ),
+        ),
+        (
+            "xl/worksheets/sheet1.xml",
+            &format!(r#"<worksheet xmlns="{main}"><sheetData><row>{row}</row></sheetData></worksheet>"#),
+        ),
+    ])
+}
+
+#[test]
+fn an_excel_sheet_reads_a_number_as_it_shows() {
+    let sheet = excel_numbers(&[
+        ("00000", "1000"),
+        ("00000", "97400"),
+        ("0.00", "12.5"),
+        ("0.00", "1.005"),
+        ("000", "-7"),
+        ("0", "2.5"),
+        ("General", "0.30000000000000004"),
+        ("General", "1000"),
+        ("General", "1.5"),
+        // Not one that only says how many digits: the number is read as it is held.
+        ("#,##0.00", "1234.5"),
+        ("0.00;[Red]0.00", "0.1"),
+    ]);
+
+    let table = Table::read(&sheet).expect("a table");
+
+    assert_eq!(
+        table.rows().next().expect("a row"),
+        [
+            "01000", "97400", "12.50", "1.01", "-007", "3", "0.3", "1000", "1.5", "1234.5", "0.1"
+        ]
+    );
+}
+
 #[test]
 fn an_open_document_sheet_reads_as_it_shows() {
     let sheet = open_document(

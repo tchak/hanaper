@@ -137,7 +137,7 @@ fn read_xlsx(bytes: &[u8], rows: &mut Rows) -> Result<(), ReadError> {
         .worksheet_cells_reader(&sheet)
         .map_err(|_| ReadError::Unreadable)?;
 
-    while let Some(cell) = cells.next_cell().map_err(|_| ReadError::Unreadable)? {
+    while let Some((cell, style)) = cells.next_cell_with_style_id().map_err(|_| ReadError::Unreadable)? {
         let (row, column) = cell.get_position();
         let row = u64::from(row) + 1;
 
@@ -145,14 +145,65 @@ fn read_xlsx(bytes: &[u8], rows: &mut Rows) -> Result<(), ReadError> {
             break;
         }
 
-        rows.put(row, column as usize, &shown(cell.get_value()))?;
+        let format = cells.styles().get(style).and_then(|style| style.number_format.as_ref());
+        let format = format.and_then(|format| Digits::of(&format.format_code));
+
+        rows.put(row, column as usize, &shown(cell.get_value(), format))?;
     }
 
     Ok(())
 }
 
-/// A cell of an Excel file as text.
-fn shown(value: &DataRef<'_>) -> String {
+/// A cell of an Excel file as text. `format` is how many digits it shows of a number, when its
+/// format says no more than that.
+fn shown(value: &DataRef<'_>, format: Option<Digits>) -> String {
+    match (value, format) {
+        (DataRef::Int(number), Some(digits)) => digits.show(*number as f64),
+        (DataRef::Float(number), Some(digits)) => digits.show(*number),
+        (DataRef::Float(number), None) => kept(*number).to_string(),
+        _ => text(value),
+    }
+}
+
+/// How many digits a cell shows of a number: `00000` has a code keep the zeros it starts with,
+/// and `0.00` an amount its decimals. Excel holds both as numbers, and the file with them.
+#[derive(Clone, Copy)]
+struct Digits {
+    whole: usize,
+    decimals: usize,
+}
+
+impl Digits {
+    /// Those of a format that is made of nothing else: one with separators, a unit, colours or
+    /// a part for negative numbers is not gone by, and its numbers are read as they are held.
+    fn of(format: &str) -> Option<Self> {
+        let (whole, decimals) = format.split_once('.').unwrap_or((format, ""));
+        let is_digits = |part: &str| part.bytes().all(|character| character == b'0');
+
+        (!whole.is_empty() && format.len() <= 30 && is_digits(whole) && is_digits(decimals)).then_some(Self {
+            whole: whole.len(),
+            decimals: decimals.len(),
+        })
+    }
+
+    fn show(self, number: f64) -> String {
+        let Self { whole, decimals } = self;
+        // Excel rounds a half up, on the number as it is written rather than as it is held.
+        let scale = 10f64.powi(decimals as i32);
+        let number = kept(number * scale).round() / scale;
+        let width = whole + decimals + usize::from(decimals > 0) + usize::from(number.is_sign_negative());
+
+        format!("{number:0width$.decimals$}")
+    }
+}
+
+/// A number to the fifteen digits Excel keeps of one: what it held as 0.1 + 0.2 is 0.3.
+fn kept(number: f64) -> f64 {
+    format!("{number:.14e}").parse().unwrap_or(number)
+}
+
+/// A cell of an Excel file as text, a number as it is held.
+fn text(value: &DataRef<'_>) -> String {
     match value {
         DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),
         DataRef::SharedString(text) => (*text).to_owned(),
