@@ -48,8 +48,9 @@ export default defineConfig({
         detectTls: false,
       }),
     inertia(),
-    react(),
     lingui({ macroTransform: true }),
+    // Comes after Lingui, whose macros can't be told any longer once the compiler has been through a component.
+    react({ compiler: true }),
     tailwindcss(),
   ]),
   server: {
