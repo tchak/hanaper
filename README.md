@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starts the server, a queue worker and Vite, and restarts them when the code changes. The app is served at <http://localhost:8000>.
+`npm run dev` starts the server, a queue worker, the scheduler and Vite, and restarts them when the code changes. The app is served at <http://localhost:8000>.
 
 In development, emails are not sent: they are written to `storage/logs/laravel.<date>.log`, which is where to find the link that confirms a new account's address.
 
