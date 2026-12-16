@@ -15,7 +15,7 @@ use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
     NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
-use crate::models::{Import, ImportError, ImportMode, Repository, SetChange, SetEdits, User};
+use crate::models::{FormOptions, Import, ImportError, ImportMode, Repository, SetEdits, User};
 use crate::policies::RepositoryPolicy;
 
 /// A node as its form sends it: what every node has, and what its type takes of the rest.
@@ -117,19 +117,16 @@ pub async fn store(
     Valid(mut input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let node_type = input.kind;
-    let set_change = input.set_change();
-    let lists_options = input.options.is_some();
+    let options = input.options();
     let mut attributes = input.into_attributes()?;
     let position = Position {
         parent: place.parent,
         after: place.after,
     };
 
-    let listed = listed(&attributes, lists_options);
-
     repository
-        .edit_node(set_change, None, listed, |schema, _, imported| {
-            if let Some(options) = imported {
+        .edit_node(None, options, |schema, _, options| {
+            if let Some(options) = options {
                 attributes.kind.set_options(options);
             }
 
@@ -154,13 +151,11 @@ pub async fn update(
     let audience = input.audience;
     let keeps_condition = input.condition.is_missing();
     let node_type = input.kind;
-    let set_change = input.set_change();
-    let lists_options = input.options.is_some();
+    let options = input.options();
     let mut attributes = input.into_attributes()?;
-    let listed = listed(&attributes, lists_options);
 
     let incomplete = repository
-        .edit_node(set_change, Some(&params.node), listed, |schema, published, imported| {
+        .edit_node(Some(&params.node), options, |schema, published, options| {
             schema.check_edits(&params.node, seen.edits)?;
 
             if let Some(node) = schema.node(&params.node) {
@@ -173,11 +168,7 @@ pub async fn update(
                 }
             }
 
-            // A choice that is told of no options goes on with the option set it has, or had.
-            let kept = || schema.options_of(&params.node, published).cloned();
-            let kept = || kept().filter(|options| !lists_options && matches!(options, ChoiceOptions::OptionSet { .. }));
-
-            if let Some(options) = imported.or_else(kept) {
+            if let Some(options) = options {
                 attributes.kind.set_options(options);
             }
 
@@ -217,32 +208,34 @@ pub async fn destroy(
 }
 
 impl NodeInput {
-    /// What the node has an option set do, for a choice: take the import it is given, which
-    /// takes the place of the options the choice had unless it is to add to them, or else change
-    /// some of the options the set keeps.
-    fn set_change(&mut self) -> Option<SetChange> {
+    /// What the node says of its options, for a choice: those it lists, when it lists any, the
+    /// import it is given, which takes the place of the options the choice had unless it is to
+    /// add to them, and what it changes of the options an option set keeps.
+    fn options(&mut self) -> Option<FormOptions> {
         if !matches!(self.kind, NodeType::Choice | NodeType::ChoiceList) {
             return None;
         }
 
-        if let Some(set) = self.import {
-            return Some(SetChange::Import(Import {
+        let listed = self.options.take();
+        let changed = self.changed_options.take().unwrap_or_default();
+
+        Some(FormOptions {
+            listed: listed.map(|options| options.into_iter().map(OptionInput::into_option).collect()),
+            import: self.import.map(|set| Import {
                 set,
                 mode: self.import_mode.unwrap_or_default(),
-            }));
-        }
-
-        let changed = self.changed_options.take().unwrap_or_default();
-        let edits = SetEdits {
-            changed: changed.into_iter().map(ChangedOptionInput::into_option).collect(),
-            removed: self.removed_options.take().unwrap_or_default(),
-        };
-
-        (edits != SetEdits::default()).then_some(SetChange::Edits(edits))
+            }),
+            edits: SetEdits {
+                changed: changed.into_iter().map(ChangedOptionInput::into_option).collect(),
+                removed: self.removed_options.take().unwrap_or_default(),
+            },
+        })
     }
 
     fn into_attributes(self) -> laravel::Result<NodeAttributes> {
         let required = self.required.unwrap_or(false);
+        // A choice is given its options once they are settled: see `options`.
+        let options = || ChoiceOptions::Inline { items: Vec::new() };
 
         let kind = match self.kind {
             NodeType::Section => NodeKind::Section,
@@ -285,11 +278,11 @@ impl NodeInput {
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {
                 required,
-                options: inline(self.options),
+                options: options(),
             },
             NodeType::ChoiceList => NodeKind::ChoiceList {
                 required,
-                options: inline(self.options),
+                options: options(),
             },
         };
 
@@ -323,24 +316,6 @@ impl ChangedOptionInput {
             value: self.value,
         }
     }
-}
-
-/// The options of a choice, which its form lists.
-fn inline(options: Option<Vec<OptionInput>>) -> ChoiceOptions {
-    ChoiceOptions::Inline {
-        items: options
-            .unwrap_or_default()
-            .into_iter()
-            .map(OptionInput::into_option)
-            .collect(),
-    }
-}
-
-/// The options the form of a choice lists, when it lists any, for an import to go by.
-fn listed(attributes: &NodeAttributes, lists_options: bool) -> Option<Vec<ChoiceOption>> {
-    let options = attributes.kind.inline_options().filter(|_| lists_options)?;
-
-    Some(options.to_vec())
 }
 
 /// The condition the form sent, if it sent one, read from the lists it is written as.

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::schema::SchemaError;
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{
-    ChoiceOption, ChoiceOptions, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, Values,
+    ChoiceOption, ChoiceOptions, NodeId, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, Values,
 };
 use crate::models::{Repository, Schema};
 
@@ -63,11 +63,13 @@ pub struct SetEdits {
     pub removed: Vec<OptionId>,
 }
 
-/// What the form of a choice has an option set do.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SetChange {
-    Import(Import),
-    Edits(SetEdits),
+/// What the form of a choice says of its options: those it lists, when it lists any, the import
+/// it takes them from, if it takes one, and what it changes of those an option set keeps.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FormOptions {
+    pub listed: Option<Vec<ChoiceOption>>,
+    pub import: Option<Import>,
+    pub edits: SetEdits,
 }
 
 /// Some of the options of a choice, and how many there are of which they are some.
@@ -701,6 +703,52 @@ impl OptionSet {
         .await?;
 
         Ok(fork)
+    }
+}
+
+impl FormOptions {
+    /// The options the choice goes by from then on, given what its form says of them. `choice` is
+    /// the node, unless it is new. An import adds to the options the form lists, or takes their
+    /// place, rather than to those the choice was saved with, once they are checked. A choice
+    /// whose options an option set keeps has them changed there, and goes on with the set when
+    /// its form tells of no options. Any other lists those of its form.
+    pub(super) async fn settle(
+        self,
+        repository: &Repository,
+        schema: &mut Schema,
+        published: Option<&Schema>,
+        choice: Option<&NodeId>,
+    ) -> laravel::Result<ChoiceOptions> {
+        let saved = choice.and_then(|id| schema.options_of(id, published)).cloned();
+
+        if let Some(import) = self.import {
+            let current = match (saved, self.listed) {
+                (Some(ChoiceOptions::OptionSet { .. }), Some(_)) => return Err(SchemaError::OptionsInSet.into()),
+                (saved, None) => saved,
+                (_, Some(items)) => Some(ChoiceOptions::Inline {
+                    items: schema.listed(choice, published, items)?,
+                }),
+            };
+
+            return import.take(repository, schema, current).await;
+        }
+
+        match (saved, self.listed) {
+            (Some(ChoiceOptions::OptionSet { option_set_id }), _) if !self.edits.is_empty() => {
+                OptionSet::find_or_fail(option_set_id).await?.edit(self.edits).await
+            }
+            _ if !self.edits.is_empty() => Err(SchemaError::OptionsNotInSet.into()),
+            (Some(set @ ChoiceOptions::OptionSet { .. }), None) => Ok(set),
+            (_, listed) => Ok(ChoiceOptions::Inline {
+                items: listed.unwrap_or_default(),
+            }),
+        }
+    }
+}
+
+impl SetEdits {
+    fn is_empty(&self) -> bool {
+        self.changed.is_empty() && self.removed.is_empty()
     }
 }
 

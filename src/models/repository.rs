@@ -16,8 +16,8 @@ use crate::models::schema::{
     SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, ApplicationState, OptionSet, Organization, RepositoryPath, RepositoryPathState, RepositoryView,
-    Schema, SetChange, Team, TeamMembership, User, UserAgent,
+    Application, ApplicationState, FormOptions, OptionSet, Organization, RepositoryPath, RepositoryPathState,
+    RepositoryView, Schema, Team, TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -567,17 +567,14 @@ impl Repository {
 
     /// Changes the schema like `edit_schema_against_published` does, for a change that adds a
     /// node or replaces the attributes of one, and returns the nodes it left with a condition to
-    /// complete. A choice may take an import with it, or have the option set that keeps its
-    /// options changed: the change is then given the options the choice goes by from then on.
-    /// `choice` is the node that does, unless the change adds it, and `listed` the options its
-    /// form lists, when it lists any: an import adds to these, or takes their place, rather than
-    /// to those the choice was saved with, once they are checked. The conditions the change leaves
-    /// are held to the option sets they name: see `Schema::forget_set_options`.
+    /// complete. `node` is the one that is changed, unless the change adds it, and `options` what
+    /// its form says of its options, for a choice: the change is given those the choice goes by
+    /// from then on, as `FormOptions::settle` tells them. The conditions the change leaves are
+    /// held to the option sets they name: see `Schema::forget_set_options`.
     pub async fn edit_node(
         &self,
-        options: Option<SetChange>,
-        choice: Option<&NodeId>,
-        listed: Option<Vec<ChoiceOption>>,
+        node: Option<&NodeId>,
+        options: Option<FormOptions>,
         edit: impl FnOnce(&mut Schema, Option<&Schema>, Option<ChoiceOptions>) -> Result<Vec<NodeId>, SchemaError>,
     ) -> laravel::Result<Vec<NodeId>> {
         db::transaction(async |_| {
@@ -587,29 +584,9 @@ impl Repository {
             let draft = self.draft_revision().first_or_fail().await?;
             let mut schema = draft.schema.clone();
 
-            let saved = choice.and_then(|id| schema.options_of(id, published.as_ref())).cloned();
             let options = match options {
+                Some(options) => Some(options.settle(self, &mut schema, published.as_ref(), node).await?),
                 None => None,
-                Some(SetChange::Edits(edits)) => {
-                    let Some(ChoiceOptions::OptionSet { option_set_id }) = saved else {
-                        return Err(SchemaError::OptionsNotInSet.into());
-                    };
-
-                    Some(OptionSet::find_or_fail(option_set_id).await?.edit(edits).await?)
-                }
-                Some(SetChange::Import(import)) => {
-                    let current = match (saved, listed) {
-                        (Some(ChoiceOptions::OptionSet { .. }), Some(_)) => {
-                            return Err(SchemaError::OptionsInSet.into());
-                        }
-                        (saved, None) => saved,
-                        (_, Some(items)) => Some(ChoiceOptions::Inline {
-                            items: schema.listed(choice, published.as_ref(), items)?,
-                        }),
-                    };
-
-                    Some(import.take(self, &mut schema, current).await?)
-                }
             };
 
             let mut incomplete = edit(&mut schema, published.as_ref(), options)?;
