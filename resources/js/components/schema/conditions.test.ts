@@ -6,6 +6,7 @@ import {
   dependentsOf,
   formOf,
   isIncomplete,
+  isOutOfScope,
   isSameCondition,
   type Placement,
   placementOf,
@@ -116,6 +117,15 @@ describe('a rule as it is edited', () => {
 
     expect(withOperator(rule, '=', catalogue).values).toEqual(['fr']);
     expect(withOperator(rule, 'present?', catalogue).values).toEqual([]);
+  });
+
+  test('is out of scope once those who see the node no longer see its field', () => {
+    const nodes = [node('score', 'integer', { audience: 'reviewers' }), node('reason', 'text')];
+    const rule = row({ source: 'score' });
+
+    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'reviewers', catalogue))).toBe(false);
+    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'everyone', catalogue))).toBe(true);
+    expect(isOutOfScope(row({}), placementOf(nodes, { id: 'reason' }, 'everyone', catalogue))).toBe(false);
   });
 
   test('is incomplete until it has its field, its operator and its value', () => {

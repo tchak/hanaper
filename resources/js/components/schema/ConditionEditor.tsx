@@ -14,6 +14,7 @@ import {
   type ConditionForm,
   fieldOf,
   isIncomplete,
+  isOutOfScope,
   type Placement,
   type RuleRow,
   withOperator,
@@ -27,7 +28,8 @@ import { symbolOf } from './units';
 
 interface Props {
   value: ConditionForm;
-  onChange: (value: ConditionForm) => void;
+  /** Takes the condition as it was edited and, when only one of its rules was, the place of that rule. */
+  onChange: (value: ConditionForm, edited?: number) => void;
   /** What the rules can look at from where the node is, and what it is shown under already. */
   placement: Placement;
   /** Every node of the schema, by its id. */
@@ -50,7 +52,7 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
   const lookup: SourceLookup = (id) => nodes.get(id);
 
   function setRow(index: number, row: RuleRow) {
-    onChange({ ...value, rows: rows.map((current, at) => (at === index ? row : current)) });
+    onChange({ ...value, rows: rows.map((current, at) => (at === index ? row : current)) }, index);
   }
 
   return (
@@ -187,7 +189,7 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
   const source = row.source === null ? undefined : nodes.get(row.source);
   const field = fieldOf(catalogue, source);
   const arity = arityOf(catalogue, row.operator);
-  const isInScope = source === undefined || placement.sources.some(({ node }) => node.id === source.id);
+  const isInScope = source === undefined || !isOutOfScope(row, placement);
   const incomplete = isIncomplete(row, catalogue);
 
   const sources: SelectOption[] = placement.sources.map(({ node, path }) => option(node, path));

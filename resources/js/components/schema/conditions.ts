@@ -196,6 +196,11 @@ export function isIncomplete(row: RuleRow, catalogue: ConditionCatalogue): boole
   return row.source === null || row.operator === null || row.values.length < arityOf(catalogue, row.operator).min;
 }
 
+/** Whether the row looks at a field it can't from where the node is, or not for those who see the node. */
+export function isOutOfScope(row: RuleRow, placement: Placement): boolean {
+  return row.source !== null && !placement.sources.some(({ node }) => node.id === row.source);
+}
+
 /** Every node of the schema by its id. */
 export function nodesById(nodes: SchemaNode[], all = new Map<string, SchemaNode>()): Map<string, SchemaNode> {
   for (const node of nodes) {

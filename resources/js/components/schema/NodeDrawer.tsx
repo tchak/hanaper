@@ -9,7 +9,14 @@ import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { AnswerRules } from './AnswerRules';
 import { AnswerSettings } from './AnswerSettings';
 import { ConditionEditor } from './ConditionEditor';
-import { type ConditionCatalogue, type ConditionForm, isIncomplete, nodesById, placementOf } from './conditions';
+import {
+  type ConditionCatalogue,
+  type ConditionForm,
+  isIncomplete,
+  isOutOfScope,
+  nodesById,
+  placementOf,
+} from './conditions';
 import { GeneralProperties } from './GeneralProperties';
 import {
   countedIn,
@@ -20,6 +27,7 @@ import {
   type PropertyTab,
   payloadOf,
   retyped,
+  staleFields,
   tabOf,
   tabs,
   withBounds,
@@ -98,7 +106,9 @@ function NodeForm({
   const offered: PropertyTab[] = ['general'];
   if (hasOptions(type)) offered.push('options');
   if (isConditional) offered.push('condition');
-  const hasRuleToComplete = data.condition.enabled && data.condition.rows.some((row) => isIncomplete(row, conditions));
+  const hasRuleToCorrect =
+    data.condition.enabled &&
+    data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement));
 
   useEffect(() => {
     isOpen.current = true;
@@ -134,22 +144,21 @@ function NodeForm({
     form.clearErrors('min', 'max', 'earliest', 'latest');
   }
 
-  function setOptions(options: OptionRow[]) {
+  function setOptions(options: OptionRow[], edited?: number) {
     form.setData('options', options);
-    clearErrorsOf('options');
+    clearErrorsOf('options', edited);
   }
 
-  function setCondition(condition: ConditionForm) {
+  function setCondition(condition: ConditionForm, edited?: number) {
     form.setData('condition', condition);
-    clearErrorsOf('condition');
+    clearErrorsOf('condition', edited);
   }
 
-  /** Clears what the server said of the tab: it names the field of an option or of a rule by its place in the list. */
-  function clearErrorsOf(tab: 'options' | 'condition') {
-    const stale = Object.keys(errors).filter((field) => tabOf(field) === tab);
+  function clearErrorsOf(list: 'options' | 'condition', edited?: number) {
+    const stale = staleFields(fields, list, edited);
 
     // Without a field to clear, every error would be.
-    if (stale.length > 0) form.clearErrors(...(stale as (typeof tab)[]));
+    if (stale.length > 0) form.clearErrors(...(stale as (typeof list)[]));
   }
 
   function submit(event: FormEvent) {
@@ -229,7 +238,7 @@ function NodeForm({
               </Tab>
             )}
             {isConditional && (
-              <Tab id="condition" isInvalid={hasRuleToComplete || fields.some((field) => tabOf(field) === 'condition')}>
+              <Tab id="condition" isInvalid={hasRuleToCorrect || fields.some((field) => tabOf(field) === 'condition')}>
                 <Trans comment="Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it">
                   Condition
                 </Trans>

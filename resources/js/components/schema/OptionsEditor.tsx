@@ -8,7 +8,8 @@ import { blankOption, nextKey, type OptionRow } from './nodeForm';
 
 interface Props {
   value: OptionRow[];
-  onChange: (value: OptionRow[]) => void;
+  /** Takes the options as they were edited and, when only one of them was, its place. */
+  onChange: (value: OptionRow[], edited?: number) => void;
   /** How many options a choice lists itself. */
   max: number;
   /** What the server refused of the options as a whole. */
@@ -20,7 +21,10 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
   const { t } = useLingui();
 
   function setOption(index: number, changes: Partial<OptionRow>) {
-    onChange(value.map((option, at) => (at === index ? { ...option, ...changes } : option)));
+    onChange(
+      value.map((option, at) => (at === index ? { ...option, ...changes } : option)),
+      index,
+    );
   }
 
   function swapOptions(index: number, other: number) {

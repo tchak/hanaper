@@ -9,6 +9,7 @@ import {
   type NodeFormData,
   payloadOf,
   retyped,
+  staleFields,
   tabOf,
   withBounds,
 } from './nodeForm';
@@ -216,6 +217,14 @@ test('tabOf finds the tab of an error by the field it is about', () => {
   expect(tabOf('condition')).toBe('condition');
   expect(tabOf('condition.1')).toBe('condition');
   expect(tabOf('max_length')).toBe('general');
+});
+
+test('staleFields finds what was said of the item that was edited, or of all of them', () => {
+  const fields = ['label', 'options', 'options.0.label', 'options.1.label', 'options.10.label', 'condition.1'];
+
+  expect(staleFields(fields, 'options', 1)).toEqual(['options', 'options.1.label']);
+  expect(staleFields(fields, 'options')).toEqual(['options', 'options.0.label', 'options.1.label', 'options.10.label']);
+  expect(staleFields(fields, 'condition', 1)).toEqual(['condition.1']);
 });
 
 test('nextKey gives an option a key no other has', () => {

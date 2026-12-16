@@ -60,6 +60,19 @@ export function tabOf(field: string): PropertyTab {
   return name === 'options' || name === 'condition' ? name : 'general';
 }
 
+/**
+ * The fields among these that an edit to a list, the options or the rules of the condition, has the last word on. The
+ * server names those of an item by its place: they are the ones of the item that was edited, or all of them once
+ * items came, went or moved.
+ */
+export function staleFields(fields: string[], list: 'options' | 'condition', edited?: number): string[] {
+  return fields.filter((field) => {
+    const [name, place] = field.split('.');
+
+    return name === list && (edited === undefined || place === undefined || Number(place) === edited);
+  });
+}
+
 export function initialData(target: DrawerTarget): NodeFormData {
   const node = target.mode === 'edit' ? target.node : null;
   const options = node?.options?.source === 'inline' ? node.options.items : [];
