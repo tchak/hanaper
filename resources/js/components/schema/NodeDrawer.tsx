@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -41,12 +42,17 @@ interface Props {
   onClose: () => void;
 }
 
-/** The drawer that holds the properties of a node of the schema. Nothing is saved until its form is submitted. */
+/**
+ * The drawer that holds the properties of a node of the schema. Nothing is saved until its form is submitted, and it
+ * then stays open until the server answers: closed any sooner, it couldn't show what the server refuses.
+ */
 export function NodeDrawer({ target, onClose, ...props }: Props) {
+  const [isSaving, setSaving] = useState(false);
+
   return (
     <Drawer
       isOpen={target !== null}
-      onOpenChange={(isOpen) => !isOpen && onClose()}
+      onOpenChange={(isOpen) => !isOpen && !isSaving && onClose()}
       title={
         target?.mode === 'add' ? (
           <Trans comment="Title of the panel where the properties of a new element of a form are filled in">
@@ -59,18 +65,25 @@ export function NodeDrawer({ target, onClose, ...props }: Props) {
         )
       }
     >
-      {target && <NodeForm {...props} target={target} onClose={onClose} />}
+      {target && (
+        <NodeForm {...props} target={target} onClose={onClose} isSaving={isSaving} onSavingChange={setSaving} />
+      )}
     </Drawer>
   );
 }
 
-function NodeForm({ conditions, units, target, onClose }: Props & { target: DrawerTarget }) {
+interface FormProps extends Props {
+  target: DrawerTarget;
+  isSaving: boolean;
+  onSavingChange: (isSaving: boolean) => void;
+}
+
+function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange }: FormProps) {
   const { t } = useLingui();
   const { repositoryId, nodes, byId, limits } = useSchemaEditor();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
   const [isOpening, setOpening] = useState(true);
-  const isOpen = useRef(true);
   const { data } = form;
   const type = data.kind;
   const { icon: Icon, name } = nodeTypes[type];
@@ -92,14 +105,7 @@ function NodeForm({ conditions, units, target, onClose }: Props & { target: Draw
     data.condition.enabled &&
     data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement));
 
-  useEffect(() => {
-    isOpen.current = true;
-    setOpening(false);
-
-    return () => {
-      isOpen.current = false;
-    };
-  }, []);
+  useEffect(() => setOpening(false), []);
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
@@ -147,14 +153,13 @@ function NodeForm({ conditions, units, target, onClose }: Props & { target: Draw
     event.preventDefault();
 
     // The button is out of use meanwhile, but Enter still submits a form that has a single text field.
-    if (form.processing) return;
+    if (isSaving) return;
 
     const options = {
       preserveScroll: true,
-      // Closed while it was being saved, it may have left its place to the properties of another node.
-      onSuccess: () => {
-        if (isOpen.current) onClose();
-      },
+      onStart: () => onSavingChange(true),
+      onFinish: () => onSavingChange(false),
+      onSuccess: onClose,
       // Shows the tab that holds the first field to correct, when there is one.
       onError: (failures: Record<string, string>) => {
         const failed = Object.keys(failures)
@@ -267,13 +272,24 @@ function NodeForm({ conditions, units, target, onClose }: Props & { target: Draw
           )}
         </Tabs>
 
-        <div className="mt-auto flex justify-end gap-3 pt-4">
-          <Button variant="secondary" onPress={onClose}>
+        <div className="mt-auto flex items-center justify-end gap-3 pt-4">
+          {/* It is there all along, for assistive technology to tell what comes in it. */}
+          <p role="status" className="mr-auto flex items-center gap-2 text-sm text-fg-muted">
+            {isSaving && (
+              <>
+                <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+                <Trans comment="Shown next to the buttons of the properties of an element of a form while they are being saved">
+                  Saving…
+                </Trans>
+              </>
+            )}
+          </p>
+          <Button variant="secondary" onPress={onClose} isDisabled={isSaving}>
             <Trans comment="Button that closes the properties of an element of a form without saving them">
               Cancel
             </Trans>
           </Button>
-          <Button type="submit" isPending={form.processing}>
+          <Button type="submit" isPending={isSaving}>
             <Trans comment="Button that saves the properties of an element of a form">Save</Trans>
           </Button>
         </div>

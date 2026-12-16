@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { describe, expect, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
@@ -101,32 +100,26 @@ describe('saving', () => {
     expect(requests).toHaveLength(1);
   });
 
-  test('leaves the properties of another node open when it ends after its own were closed', async () => {
-    const { requests, answer } = slowServer();
-    const nodes = [node('name', 'text'), node('age', 'text')];
+  test('stays open and says so until the server answers, then shows what it refuses', async () => {
+    const { answer } = slowServer({ label: 'The label is too long.' });
+    const name = node('name', 'text');
+    const { onClose } = await open(editing(name), [name]);
+    const status = page.getByRole('status');
+    await expect.element(status).toHaveTextContent('');
 
-    function Editor() {
-      const [target, setTarget] = useState<DrawerTarget | null>(editing(nodes[0]));
-
-      return (
-        <>
-          <button onClick={() => setTarget(editing(nodes[1]))}>Open age</button>
-          <Drawer nodes={nodes} target={target} onClose={() => setTarget(null)} />
-        </>
-      );
-    }
-
-    await renderInApp(<Editor />);
     await button('Save').click();
-    await button('Cancel').click();
-    await button('Open age').click();
-    await field('Description (optional)').fill('In years');
-    expect(requests).toHaveLength(1);
+
+    await expect.element(status).toHaveTextContent('Saving…');
+    await expect.element(button('Cancel')).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+
     answer();
 
-    // Long enough for the answer to have gone through Inertia.
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    await expect.element(field('Description (optional)')).toHaveValue('In years');
+    await expect.element(field('Label')).toHaveAccessibleDescription('The label is too long.');
+    await expect.element(status).toHaveTextContent('');
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 

@@ -2007,6 +2007,11 @@ msgstr "Rules"
 msgid "Save"
 msgstr "Save"
 
+#. Shown next to the buttons of the properties of an element of a form while they are being saved
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Saving…"
+msgstr "Saving…"
+
 #. Type of form element: a titled group of other elements
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Section"

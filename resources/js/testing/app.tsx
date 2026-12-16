@@ -61,14 +61,14 @@ export function fakeServer(...refusals: Errors[]): Request[] {
   return serve(Promise.resolve(), refusals);
 }
 
-/** Stands for a server that takes its time: it accepts every request, but only answers once it is told to. */
-export function slowServer(): { requests: Request[]; answer: () => void } {
+/** Stands for a server that takes its time: it does as `fakeServer`, but only answers once it is told to. */
+export function slowServer(...refusals: Errors[]): { requests: Request[]; answer: () => void } {
   const { promise, resolve } = Promise.withResolvers<void>();
 
-  return { requests: serve(promise), answer: resolve };
+  return { requests: serve(promise, refusals), answer: resolve };
 }
 
-function serve(ready: Promise<void>, refusals: Errors[] = []): Request[] {
+function serve(ready: Promise<void>, refusals: Errors[]): Request[] {
   const requests: Request[] = [];
   const client = http.getClient();
 
