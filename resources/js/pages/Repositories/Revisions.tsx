@@ -26,8 +26,14 @@ interface Props {
     /** Which of the repository's publications it was, from 1. */
     number: number;
     published_at: string;
-    /** From the form published before it, or from none. Empty when the repository was reopened as it was. */
+    /** From the form published before it, or from none. Empty for a reopening that published the form as it was, as reopenings once did. */
     changes: NodeChange[];
+    /** When the repository was closed and reopened with this revision published, the earliest first. */
+    state_changes: {
+      /** The state the repository went to: published once it is reopened. */
+      state: 'closed' | 'published';
+      at: string;
+    }[];
   }[];
   can: {
     /** Whether the user manages the repository, and so builds its form: its reviewers only look back on it. */
@@ -76,8 +82,8 @@ export default function Revisions({ repository, organization, revisions, can }: 
         </h1>
         <p className={muted}>
           <Trans comment="{name} is the repository's name">
-            What each publication changed of the form applicants to {name} fill in. The changes that are still a draft
-            are not listed.
+            What each publication changed of the form applicants to {name} fill in, and when the repository was closed
+            and reopened. The changes that are still a draft are not listed.
           </Trans>
         </p>
       </div>
@@ -88,7 +94,7 @@ export default function Revisions({ repository, organization, revisions, can }: 
         </EmptyList>
       ) : (
         <ol className="flex max-w-3xl flex-col gap-4">
-          {revisions.map(({ number, published_at, changes }, index) => {
+          {revisions.map(({ number, published_at, changes, state_changes }, index) => {
             const publishedOn = dates.format(new Date(published_at));
 
             return (
@@ -122,6 +128,27 @@ export default function Revisions({ repository, organization, revisions, can }: 
                   <Disclosure title={<ChangeSummary changes={changes} />}>
                     <ChangeList changes={changes} />
                   </Disclosure>
+                )}
+                {state_changes.length > 0 && (
+                  <ul className={`${muted} flex flex-col gap-1`}>
+                    {state_changes.map(({ state, at }) => {
+                      const on = dates.format(new Date(at));
+
+                      return (
+                        <li key={at}>
+                          {state === 'closed' ? (
+                            <Trans comment="In the history of a form, under the revision that was published then: the repository stopped taking applications; {on} is a date, as in '11 December 2026'">
+                              Closed on {on}
+                            </Trans>
+                          ) : (
+                            <Trans comment="In the history of a form, under the revision that was published then: the repository, which had been closed, takes applications again; {on} is a date, as in '11 December 2026'">
+                              Reopened on {on}
+                            </Trans>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </li>
             );

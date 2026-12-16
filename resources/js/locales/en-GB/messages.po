@@ -659,6 +659,11 @@ msgstr "Close this repository?"
 msgid "Closed"
 msgstr "Closed"
 
+#. In the history of a form, under the revision that was published then: the repository stopped taking applications; {on} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Closed on {on}"
+msgstr "Closed on {on}"
+
 #. Button above the applications table that opens the list of its columns, to show or hide each of them
 #: resources/js/components/views/ViewToolbar.tsx
 msgid "Columns"
@@ -1940,6 +1945,11 @@ msgstr "Reopen repository"
 msgid "Reopen this repository?"
 msgstr "Reopen this repository?"
 
+#. In the history of a form, under the revision that was published then: the repository, which had been closed, takes applications again; {on} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Reopened on {on}"
+msgstr "Reopened on {on}"
+
 #. Type of form element: a block of elements the applicant fills in as many times as needed, such as once for each child
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Repetition"
@@ -2696,8 +2706,8 @@ msgstr "What applicants to {name} are asked to fill in, once it is published."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Revisions.tsx
-msgid "What each publication changed of the form applicants to {name} fill in. The changes that are still a draft are not listed."
-msgstr "What each publication changed of the form applicants to {name} fill in. The changes that are still a draft are not listed."
+msgid "What each publication changed of the form applicants to {name} fill in, and when the repository was closed and reopened. The changes that are still a draft are not listed."
+msgstr "What each publication changed of the form applicants to {name} fill in, and when the repository was closed and reopened. The changes that are still a draft are not listed."
 
 #. Label of the choice, when removing a section of a form, of what becomes of the elements in the section
 #: resources/js/components/schema/RemoveNodeDialog.tsx

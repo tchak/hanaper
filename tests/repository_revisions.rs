@@ -477,7 +477,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
     publish(&mut repository).await?;
     app.travel(1.day());
 
-    // Reopened as it was closed, the repository publishes nothing: its form has no more history.
+    // Reopened as it was closed, the repository publishes nothing: the revision it had tells of it.
     app.post(closure(&repository))
         .acting_as(&manager)
         .await
@@ -492,6 +492,9 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .equals("repository.state", "published")
         .has_count("revisions", 2)
         .equals("revisions.0.number", 2)
+        .has_count("revisions.0.state_changes", 2)
+        .equals("revisions.0.state_changes.0.state", "closed")
+        .equals("revisions.0.state_changes.1.state", "published")
         .has_count("revisions.0.changes", 2)
         .equals("revisions.0.changes.0.change", "added")
         .equals("revisions.0.changes.0.label", "Email")
@@ -499,6 +502,8 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .equals("revisions.0.changes.1.properties.0.property", "label")
         .equals("revisions.0.changes.1.properties.0.before", "Name")
         .equals("revisions.1.number", 1)
+        // Its first publication is the revision itself.
+        .has_count("revisions.1.state_changes", 0)
         .has_count("revisions.1.changes", 1)
         .equals("revisions.1.changes.0.label", "Name");
 

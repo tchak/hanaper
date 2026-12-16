@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{
@@ -321,7 +323,8 @@ impl Repository {
 
     /// What each publication changed of the form, the latest first: its published revisions, each
     /// set against the one before it, and the first against no form at all. The draft is not
-    /// part of it.
+    /// part of it. Each comes with the closures and reopenings of the repository it was the
+    /// published revision for.
     pub async fn history(&self) -> laravel::Result<Vec<PublishedChanges>> {
         let revisions = self
             .revisions()
@@ -329,6 +332,26 @@ impl Repository {
             .order_by(RepositoryRevision::published_at)
             .get()
             .await?;
+
+        // The first publication of a repository is its first revision, which the history has already.
+        let transitions = self
+            .transitions()
+            .filter(RepositoryTransition::from_state.ne(RepositoryState::Draft))
+            .order_by(RepositoryTransition::created_at)
+            .get()
+            .await?;
+
+        let mut state_changes: HashMap<Uuid, Vec<StateChange>> = HashMap::new();
+
+        for transition in transitions {
+            state_changes
+                .entry(transition.repository_revision_id)
+                .or_default()
+                .push(StateChange {
+                    state: transition.to_state,
+                    at: transition.created_at,
+                });
+        }
 
         let mut history = Vec::with_capacity(revisions.len());
         let mut before = Schema::default();
@@ -342,6 +365,7 @@ impl Repository {
                 number: history.len() + 1,
                 published_at,
                 changes: before.diff(&revision.schema),
+                state_changes: state_changes.remove(&revision.id).unwrap_or_default(),
             });
             before = revision.schema;
         }
@@ -747,6 +771,18 @@ pub struct PublishedChanges {
     pub published_at: Timestamp,
     /// None for a revision that a reopening published as the form was, as reopenings once did.
     pub changes: SchemaDiff,
+    /// The closures and reopenings of the repository made with this revision published, in the
+    /// order they were made. A reopening that published the revision comes first.
+    pub state_changes: Vec<StateChange>,
+}
+
+/// A closure or a reopening of a repository, as the history of its form tells of it: without who
+/// made it, which the reviewers who read the history have no use for.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct StateChange {
+    /// The state the repository went to: closed, or published once it is reopened.
+    pub state: RepositoryState,
+    pub at: Timestamp,
 }
 
 /// The publication is no longer the one that was confirmed.
