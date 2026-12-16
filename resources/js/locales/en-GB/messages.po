@@ -2767,6 +2767,10 @@ msgstr "You will lose access to {name}. Another member can add you again."
 msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Your account has as many passkeys as it can hold. Remove one first."
+msgstr "Your account has as many passkeys as it can hold. Remove one first."
+
 #: resources/js/components/Notice.tsx
 msgid "Your account has been created. We've sent you a link to confirm your email address."
 msgstr "Your account has been created. We've sent you a link to confirm your email address."

@@ -29,6 +29,24 @@ pub struct Passkey {
 }
 
 impl Passkey {
+    pub const MAX_PER_USER: u64 = 20;
+
+    /// The longest `credential_id` there is room for. WebAuthn lets an id have 1,023 bytes, which
+    /// would be more once encoded, but authenticators make do with far fewer.
+    pub const MAX_ID_LENGTH: usize = 1024;
+
+    /// Refuses a user who has as many passkeys as an account can hold.
+    pub async fn check_room_for_one_more(user: &User) -> laravel::Result<()> {
+        if user.passkeys().count().await? >= Self::MAX_PER_USER {
+            return Err(laravel::abort_with(
+                409,
+                "This account has as many passkeys as it can hold. Remove one first.",
+            ));
+        }
+
+        Ok(())
+    }
+
     /// What checks passkeys for this application. Passkeys are bound to the host of `APP_URL`:
     /// they stop working if the application moves to another one.
     pub fn relying_party() -> laravel::Result<Webauthn> {

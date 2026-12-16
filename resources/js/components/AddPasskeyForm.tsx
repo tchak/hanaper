@@ -45,6 +45,8 @@ export function AddPasskeyForm() {
     error = t`This browser can't create passkeys.`;
   } else if (errorInstance instanceof ServerError && errorInstance.status === 403) {
     error = t`Enter your password again to add a passkey.`;
+  } else if (errorInstance instanceof ServerError && errorInstance.status === 409) {
+    error = t`Your account has as many passkeys as it can hold. Remove one first.`;
   } else if (errorInstance) {
     error = t`The passkey couldn't be added. Try again.`;
   }

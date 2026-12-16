@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
@@ -30,11 +31,16 @@ pub async fn store(
     repository: Repository,
     Valid(input): Valid<NewView>,
 ) -> laravel::Result<Redirect> {
-    if RepositoryView::of(&repository, &user).await?.len() >= RepositoryView::LIMIT {
-        invalid!(name => "You have as many views of this repository as it takes. Delete one first.");
-    }
+    let view = db::transaction(async |_| {
+        user.locked().await?;
 
-    let view = RepositoryView::add(&repository, &user, &input.name).await?;
+        if RepositoryView::of(&repository, &user).await?.len() >= RepositoryView::LIMIT {
+            invalid!(name => "You have as many views of this repository as it takes. Delete one first.");
+        }
+
+        RepositoryView::add(&repository, &user, &input.name).await
+    })
+    .await?;
 
     Notice::ViewAdded.flash()?;
 

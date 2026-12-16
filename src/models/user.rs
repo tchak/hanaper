@@ -103,7 +103,8 @@ impl User {
 
     /// The user as they are now, locked until the transaction ends. Changing their primary address
     /// and removing one of their addresses wait for each other here, so neither acts on what the
-    /// other is changing. So does what adds and removes their views of a repository.
+    /// other is changing. So does what adds and removes their views of a repository, and what adds to
+    /// their addresses and passkeys: there can be only so many of each.
     pub async fn locked(&self) -> laravel::Result<User> {
         User::query()
             .filter(User::id.eq(self.id))

@@ -1,6 +1,7 @@
 pub mod promotion;
 pub mod verification;
 
+use laravel::db;
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -25,13 +26,18 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<NewEmail>,
 ) -> laravel::Result<Redirect> {
-    if user.emails().count().await? >= UserEmail::MAX_PER_USER {
-        invalid!(email => format!("You can't have more than {} email addresses.", UserEmail::MAX_PER_USER));
-    }
+    let email = db::transaction(async |_| {
+        user.locked().await?;
 
-    let email = create!(UserEmail {
-        user: &user,
-        email: &input.email,
+        if user.emails().count().await? >= UserEmail::MAX_PER_USER {
+            invalid!(email => format!("You can't have more than {} email addresses.", UserEmail::MAX_PER_USER));
+        }
+
+        create!(UserEmail {
+            user: &user,
+            email: &input.email,
+        })
+        .await
     })
     .await?;
 

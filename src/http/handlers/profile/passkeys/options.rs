@@ -11,6 +11,9 @@ use crate::models::{Passkey, User};
 pub async fn show(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Json<Value>> {
     password_confirmation::require(&session)?;
 
+    // Told before the authenticator creates a passkey that would be of no use.
+    Passkey::check_room_for_one_more(&user).await?;
+
     // An authenticator that already holds one of the user's passkeys isn't asked for another.
     let existing = user
         .passkeys()

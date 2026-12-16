@@ -1,5 +1,6 @@
 pub mod options;
 
+use laravel::db;
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -42,13 +43,25 @@ pub async fn store(
         .finish_passkey_registration(&response, &registration)
         .map_err(|_| refused())?;
 
+    let credential_id = Passkey::encode_id(credential.cred_id());
+
+    if credential_id.len() > Passkey::MAX_ID_LENGTH {
+        return Err(refused());
+    }
+
     password_confirmation::forget(&session);
 
-    let passkey = create!(Passkey {
-        user: &user,
-        name: &input.name,
-        credential_id: Passkey::encode_id(credential.cred_id()),
-        credential: serde_json::to_value(&credential).map_err(laravel::Error::from)?,
+    let passkey = db::transaction(async |_| {
+        user.locked().await?;
+        Passkey::check_room_for_one_more(&user).await?;
+
+        create!(Passkey {
+            user: &user,
+            name: &input.name,
+            credential_id,
+            credential: serde_json::to_value(&credential).map_err(laravel::Error::from)?,
+        })
+        .await
     })
     .await?;
 

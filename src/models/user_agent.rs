@@ -13,8 +13,11 @@ impl UserAgent {
     /// What stands for a request that doesn't say what sent it.
     const UNKNOWN: &'static str = "unknown";
 
-    pub fn new(agent: impl Into<String>) -> Self {
-        Self(agent.into())
+    /// How many characters are kept of it, as many as the framework keeps for a session.
+    const MAX_LENGTH: usize = 500;
+
+    pub fn new(agent: &str) -> Self {
+        Self(agent.chars().take(Self::MAX_LENGTH).collect())
     }
 
     pub fn as_str(&self) -> &str {

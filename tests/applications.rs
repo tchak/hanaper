@@ -542,6 +542,28 @@ async fn a_transition_made_from_who_knows_what_says_so(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn a_transition_keeps_the_start_of_a_long_user_agent(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let application = models::Application::start(&repository, &user).await?;
+    let team = reviewers(&repository).await?;
+
+    app.post(submission(&application))
+        .acting_as(&user)
+        .header("user-agent", "a".repeat(10_000))
+        .form([("team_id", team.id.to_string())])
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        application.transitions().first_or_fail().await?.user_agent,
+        "a".repeat(500)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_application_is_submitted_only_once(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;

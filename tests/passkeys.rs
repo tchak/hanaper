@@ -2,6 +2,7 @@ use app::http::handlers::applications;
 use app::mail::PasskeyAdded;
 use app::models::{Passkey, User};
 use laravel::mail;
+use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -272,6 +273,49 @@ async fn users_add_a_passkey(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_json_count_at("options.excludeCredentials", 1)
         .assert_json_path("options.excludeCredentials.0.id", credential["id"].as_str().unwrap());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_holds_a_limited_number_of_passkeys(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let mut authenticator = Authenticator::new();
+    let user = User::factory().create().await?;
+    let session = sign_in(&app, &user).await;
+
+    add_passkey(&app, &mut authenticator, &session, "MacBook").await;
+
+    // The options of one more are given while there is room for it.
+    let confirmed = confirm_password(&app, &session).await;
+    let options = app.get("/profile/passkeys/options").with_cookies_from(&confirmed).await;
+    options.assert_ok();
+
+    let first = user.passkeys().first_or_fail().await?;
+    for number in 1..Passkey::MAX_PER_USER {
+        create!(Passkey {
+            user: &user,
+            name: "Another",
+            credential_id: format!("another-{number}"),
+            credential: first.credential.clone(),
+        })
+        .await?;
+    }
+
+    let credential = Authenticator::new().create(options.json()["options"].clone());
+    app.post("/profile/passkeys")
+        .with_cookies_from(&options)
+        .json(json!({ "name": "One too many", "credential": credential }))
+        .await
+        .assert_status(409);
+
+    let confirmed = confirm_password(&app, &session).await;
+    app.get("/profile/passkeys/options")
+        .with_cookies_from(&confirmed)
+        .await
+        .assert_status(409);
+
+    assert_eq!(user.passkeys().count().await?, Passkey::MAX_PER_USER);
 
     Ok(())
 }
