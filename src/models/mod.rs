@@ -15,7 +15,7 @@ mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
 pub use invitation::{Invitation, Invites, Welcome};
-pub use option_set::{Import, ImportError, ImportMode, ImportedOption, OptionSet};
+pub use option_set::{Import, ImportError, ImportMode, ImportedOption, Lookup, OptionSet};
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
     OrganizationMembershipFactory,

@@ -514,3 +514,193 @@ async fn an_import_stays_for_a_choice_whose_form_is_corrected(app: Application) 
 
     Ok(())
 }
+
+fn options(repository: &Repository, id: &NodeId, query: &str) -> String {
+    format!("{}/{id}/options?{query}", nodes(repository))
+}
+
+async fn node_labelled(repository: &Repository, label: &str) -> laravel::Result<Node> {
+    let draft = repository.draft_revision().first_or_fail().await?;
+    let node = draft.schema.nodes().iter().find(|node| node.attributes.label == label);
+
+    Ok(node.expect("a node of that label").clone())
+}
+
+#[laravel::test]
+async fn managers_look_up_the_options_of_a_choice(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let mut towns: Vec<(String, Option<&str>)> = (1..=100).map(|number| (format!("Town {number}"), None)).collect();
+    towns.extend([
+        ("Saint-Orens".to_owned(), None),
+        ("Orléans".to_owned(), Some("45234")),
+        ("ORLY".to_owned(), None),
+    ]);
+    let towns: Vec<(&str, Option<&str>)> = towns.iter().map(|(label, value)| (label.as_str(), *value)).collect();
+    let towns = import(&fixture.repository, &towns).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+
+    // Neither accents nor capitals matter, and the labels that start with the text come first.
+    app.get(options(&fixture.repository, &town, "search=orl"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "options": [
+            { "id": saved[101].0, "label": "Orléans", "value": "45234" },
+            { "id": saved[102].0, "label": "ORLY", "value": null },
+        ] }));
+
+    app.get(options(&fixture.repository, &town, "search=%20Or"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 3)
+        .assert_json_path("options.0.label", "Orléans")
+        .assert_json_path("options.1.label", "ORLY")
+        .assert_json_path("options.2.label", "Saint-Orens");
+
+    // What a pattern would take for any character is looked for as it is written.
+    app.get(options(&fixture.repository, &town, "search=_r"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 0);
+
+    // Without a text, the first options are found, and no more than a list shows.
+    app.get(options(&fixture.repository, &town, ""))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 20)
+        .assert_json_path("options.0.label", "Town 1");
+
+    let ids = format!("ids[]={}&ids[]={}&ids[]=nope", saved[102].0, saved[0].0);
+
+    app.get(options(&fixture.repository, &town, &ids))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 2)
+        .assert_json_path("options.0.label", "Town 1")
+        .assert_json_path("options.1.label", "ORLY");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_options_a_choice_lists_itself_are_looked_up_the_same_way(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "Norway" }, { "label": "Österreich" }, { "label": "Oman" }] }),
+    )
+    .await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+
+    app.get(options(&fixture.repository, &country, "search=o"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 3)
+        .assert_json_path("options.0.label", "Österreich")
+        .assert_json_path("options.1.label", "Oman")
+        .assert_json_path("options.2.label", "Norway");
+
+    app.get(options(&fixture.repository, &country, &format!("ids[]={}", saved[2].0)))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_exact_json(json!({ "options": [{ "id": saved[2].0, "label": "Oman", "value": null }] }));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_managers_look_up_options_and_only_those_of_a_choice(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let outsider = User::factory().create().await?;
+    let country = add_choice(&app, &fixture, json!({ "options": [{ "label": "Norway" }] })).await?;
+
+    app.get(options(&fixture.repository, &country, ""))
+        .await
+        .assert_redirect();
+    app.get(options(&fixture.repository, &country, ""))
+        .acting_as(&outsider)
+        .await
+        .assert_not_found();
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Name" }))
+        .await
+        .assert_redirect();
+    let name = node_labelled(&fixture.repository, "Name").await?.id;
+
+    app.get(options(&fixture.repository, &name, ""))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_not_found();
+    app.get(options(&fixture.repository, &NodeId::from("nope".to_owned()), ""))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+    let (first, second) = (saved[0].0.as_str(), saved[1].0.as_str());
+    let source = format!("node:{town}");
+
+    // An option the set never had is no part of the condition that is saved.
+    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Street", "condition": ["in", source, first, "nope", second] }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let street = node_labelled(&fixture.repository, "Street").await?;
+    assert_eq!(json!(street.attributes.condition), json!(["in", source, first, second]));
+
+    // The page is told what the options the condition names are called.
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("set_options.{}.{first}", towns.id), "Town 1")
+        .equals(&format!("set_options.{}.{second}", towns.id), "Town 2")
+        .missing(&format!("set_options.{}.{}", towns.id, saved[2].0));
+
+    // The first town goes: the condition is left with the other.
+    let without_first = import(&fixture.repository, &[("Town 2", None), ("Town 3", None)]).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": without_first.id }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("notice", "node_updated");
+
+    let edits = street.edits;
+    let street = node_labelled(&fixture.repository, "Street").await?;
+    assert_eq!(json!(street.attributes.condition), json!(["in", source, second]));
+    // A form that opened the node before would give the option back.
+    assert_eq!(street.edits, edits + 1);
+
+    // The other goes too: the condition has nothing left to compare the town to.
+    let without_both = import(&fixture.repository, &[("Town 3", None)]).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": without_both.id }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("notice", "node_updated_conditions_incomplete");
+
+    let street = node_labelled(&fixture.repository, "Street").await?;
+    assert_eq!(json!(street.attributes.condition), json!(["in", source]));
+
+    Ok(())
+}

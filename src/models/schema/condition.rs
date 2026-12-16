@@ -13,6 +13,7 @@ mod wire;
 
 pub use check::{ConditionIssue, RuleIssue, Scope};
 pub use eval::{Comparison, Predicate, Resolved, Test, Value, Values};
+pub use repair::SetOption;
 pub use wire::{Malformed, ParseError};
 
 /// When a node is shown: as long as its condition holds. It is written as lists, the operator

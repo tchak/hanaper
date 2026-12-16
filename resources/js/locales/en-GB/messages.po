@@ -1495,6 +1495,11 @@ msgstr "No longer takes several lines"
 msgid "No longer takes several options"
 msgstr "No longer takes several options"
 
+#. Shown in a long list of options to pick from, when none has what was searched for
+#: resources/js/components/SearchSelect.tsx
+msgid "No option found."
+msgstr "No option found."
+
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
@@ -1596,6 +1601,7 @@ msgid "Only reviewers see this field, so what applicants see can't depend on it.
 msgstr "Only reviewers see this field, so what applicants see can't depend on it."
 
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
+#. Label of the field for the option of a choice field of a form a rule compares its answer to
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Option"
 msgstr "Option"
@@ -1616,6 +1622,7 @@ msgid "Option renamed: {before} → {after}"
 msgstr "Option renamed: {before} → {after}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
+#. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Tab of the options applicants pick from in a choice field of a form
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -2021,6 +2028,16 @@ msgstr "Save"
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#. Accessible name of the field that searches a long list of options to pick from
+#: resources/js/components/SearchSelect.tsx
+msgid "Search"
+msgstr "Search"
+
+#. Placeholder of the field that searches a long list of options to pick from
+#: resources/js/components/SearchSelect.tsx
+msgid "Search…"
+msgstr "Search…"
 
 #. Type of form element: a titled group of other elements
 #: resources/js/components/schema/nodeTypes.ts

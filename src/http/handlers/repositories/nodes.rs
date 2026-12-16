@@ -1,3 +1,4 @@
+pub mod options;
 pub mod position;
 
 use std::str::FromStr;
@@ -12,7 +13,7 @@ use crate::http::handlers::repositories::schema;
 use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
-    NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
+    NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
 use crate::models::{Import, ImportError, ImportMode, Repository, User};
 use crate::policies::RepositoryPolicy;
@@ -108,26 +109,20 @@ pub async fn store(
         after: place.after,
     };
 
-    let added = match import {
-        None => {
-            repository
-                .edit_schema(|schema| schema.add_node(attributes, position))
-                .await
-        }
-        Some(import) => {
-            let listed = listed(&attributes, lists_options);
+    let listed = listed(&attributes, lists_options);
 
-            repository
-                .edit_schema_with_import(import, None, listed, |schema, _, options| {
-                    attributes.kind.set_options(options);
+    repository
+        .edit_node(import, None, listed, |schema, _, imported| {
+            if let Some(options) = imported {
+                attributes.kind.set_options(options);
+            }
 
-                    schema.add_node(attributes, position)
-                })
-                .await
-        }
-    };
+            schema.add_node(attributes, position)?;
 
-    added.map_err(|error| for_the_form(error, node_type))?;
+            Ok(Vec::new())
+        })
+        .await
+        .map_err(|error| for_the_form(error, node_type))?;
 
     Notice::NodeAdded.flash()?;
 
@@ -148,45 +143,32 @@ pub async fn update(
     let mut attributes = input.into_attributes()?;
     let listed = listed(&attributes, lists_options);
 
-    let change = |schema: &mut Schema, published: Option<&Schema>, imported: Option<ChoiceOptions>| {
-        schema.check_edits(&params.node, seen.edits)?;
+    let incomplete = repository
+        .edit_node(import, Some(&params.node), listed, |schema, published, imported| {
+            schema.check_edits(&params.node, seen.edits)?;
 
-        if let Some(node) = schema.node(&params.node) {
-            if audience.is_none() {
-                attributes.audience = node.attributes.audience;
+            if let Some(node) = schema.node(&params.node) {
+                if audience.is_none() {
+                    attributes.audience = node.attributes.audience;
+                }
+
+                if keeps_condition {
+                    attributes.condition = node.attributes.condition.clone();
+                }
             }
 
-            if keeps_condition {
-                attributes.condition = node.attributes.condition.clone();
+            // A choice that is told of no options goes on with the option set it has, or had.
+            let kept = || schema.options_of(&params.node, published).cloned();
+            let kept = || kept().filter(|options| !lists_options && matches!(options, ChoiceOptions::OptionSet { .. }));
+
+            if let Some(options) = imported.or_else(kept) {
+                attributes.kind.set_options(options);
             }
-        }
 
-        // A choice that is told of no options goes on with the option set it has, or had.
-        let kept = || schema.options_of(&params.node, published).cloned();
-        let kept = || kept().filter(|options| !lists_options && matches!(options, ChoiceOptions::OptionSet { .. }));
-
-        if let Some(options) = imported.or_else(kept) {
-            attributes.kind.set_options(options);
-        }
-
-        schema.update_node(&params.node, attributes, published)
-    };
-
-    let incomplete = match import {
-        None => {
-            repository
-                .edit_schema_against_published(|schema, published| change(schema, published, None))
-                .await
-        }
-        Some(import) => {
-            repository
-                .edit_schema_with_import(import, Some(&params.node), listed, |schema, published, options| {
-                    change(schema, published, Some(options))
-                })
-                .await
-        }
-    }
-    .map_err(|error| for_the_form(error, node_type))?;
+            schema.update_node(&params.node, attributes, published)
+        })
+        .await
+        .map_err(|error| for_the_form(error, node_type))?;
 
     match incomplete.is_empty() {
         true => Notice::NodeUpdated.flash()?,

@@ -24,6 +24,7 @@ import { ConditionSentence } from './ConditionSummary';
 import { type SourceLookup, useConditionWording } from './conditionWording';
 import { nextKey } from './nodeForm';
 import { nodeTypes } from './nodeTypes';
+import { OptionPicker } from './OptionPicker';
 import type { ConditionValue, Operator, SchemaNode } from './types';
 import { symbolOf } from './units';
 
@@ -199,6 +200,8 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
   const [value] = row.values;
   const choices = source?.options?.source === 'inline' ? source.options.items : [];
   const options = choices.map(({ id, label }) => ({ id, name: label }));
+  // A choice that leaves its options to an option set has too many to list: they are searched.
+  const set = source?.options?.source === 'option_set' ? source.options.option_set_id : null;
   // A date and a time, or several options, take the width of the rule.
   const isWide = field?.value_type === 'datetime' || arity.max > 1;
 
@@ -285,7 +288,29 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
               ]}
             />
           )}
-          {arity.max === 1 && (field.value_type === 'choice' || field.value_type === 'choices') && (
+          {set !== null && arity.max > 0 && (
+            <OptionPicker
+              label={
+                arity.max === 1
+                  ? t({
+                      comment:
+                        'Label of the field for the option of a choice field of a form a rule compares its answer to',
+                      message: 'Option',
+                    })
+                  : t({
+                      comment:
+                        'Label of the field for the options of a choice field of a form a rule compares its answer to',
+                      message: 'Options',
+                    })
+              }
+              selectionMode={arity.max === 1 ? 'single' : 'multiple'}
+              nodeId={source.id}
+              setId={set}
+              value={row.values.map(String)}
+              onChange={setValues}
+            />
+          )}
+          {set === null && arity.max === 1 && (field.value_type === 'choice' || field.value_type === 'choices') && (
             <Select
               label={t({
                 comment: 'Label of the field for the option of a choice field of a form a rule compares its answer to',
@@ -296,7 +321,7 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
               options={options}
             />
           )}
-          {arity.max > 1 && (
+          {set === null && arity.max > 1 && (
             <Select
               selectionMode="multiple"
               label={t({

@@ -158,6 +158,7 @@ pub fn routes(route: &mut Router) {
             // A choice comes with all its options, and a condition with all its values.
             resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(256 * 1024));
             resource!(repositories::nodes::position::{update}).single();
+            resource!(repositories::nodes::options::{index});
         });
     });
 

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 
 import { rulesOf, sourceOf } from './conditions';
 import { dateAsWritten } from './dates';
@@ -8,6 +8,21 @@ import { quantity } from './units';
 
 /** The field a rule looks at, by its id. None for one the schema no longer has. */
 export type SourceLookup = (id: string) => Omit<ConditionSource, 'id'> | undefined;
+
+/**
+ * What the options that the conditions name are called, for those an option set keeps: by the id of the set, then by
+ * that of the option. A page is told as much with the conditions it shows.
+ */
+export type SetOptions = Record<string, Record<string, string>>;
+
+export const SetOptionsContext = createContext<SetOptions>({});
+
+const none: Record<string, string> = {};
+
+/** What the options of the set that conditions name are called, by their ids. */
+export function useSetOptions(setId: string): Record<string, string> {
+  return useContext(SetOptionsContext)[setId] ?? none;
+}
 
 /** Stands for what a rule in the making lacks: its field, its operator or its value. */
 const hole = '…';
@@ -40,6 +55,7 @@ function isDate(type: NodeType | undefined): boolean {
 /** How conditions read: rule by rule, where they are shown, and operator by operator, where they are edited. */
 export function useConditionWording() {
   const { t, i18n } = useLingui();
+  const setOptions = useContext(SetOptionsContext);
 
   /** What an operator is picked as, for a field of the type: a date comes before another, a number is less. */
   function operatorName(operator: Operator, type: NodeType): string {
@@ -147,9 +163,12 @@ export function useConditionWording() {
     if (typeof value === 'boolean') return String(value);
     if (isDate(source?.type)) return dateAsWritten(i18n, value);
 
-    // Only the options a choice lists itself are known here: one of an option set is told by its id.
     if (source?.options?.source === 'inline') {
       return source.options.items.find((option) => option.id === value)?.label ?? hole;
+    }
+
+    if (source?.options?.source === 'option_set') {
+      return setOptions[source.options.option_set_id]?.[value] ?? hole;
     }
 
     return value;

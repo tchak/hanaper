@@ -1,49 +1,12 @@
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
+import { useAnswer } from '../useAnswer';
 import { TextField } from './TextField';
 
 /** How a path is written: lowercase letters and digits, in words separated by single hyphens. */
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const maxLength = 100;
-
-/** How long the user has to stop typing for before the server is asked. */
-const pause = 300;
-
-interface Answer<T> {
-  url: string;
-  data: T;
-}
-
-/**
- * The server's last answer to a question asked with a URL, once the user has stopped typing.
- * It may still be the answer to an earlier URL while the answer to this one is on its way.
- */
-function useAnswer<T>(url: string | null): Answer<T> | undefined {
-  const [answer, setAnswer] = useState<Answer<T>>();
-
-  useEffect(() => {
-    if (url === null) return;
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
-
-        if (response.ok) setAnswer({ url, data: (await response.json()) as T });
-      } catch {
-        // Left unanswered, as when the request is aborted: saving the form checks the path again.
-      }
-    }, pause);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [url]);
-
-  return answer;
-}
 
 /**
  * The path of a repository that is being named: the one the server suggests for the name, until

@@ -562,18 +562,20 @@ impl Repository {
         .await
     }
 
-    /// Changes the schema like `edit_schema_against_published` does, for a change that has a
-    /// choice take an import: the change is given the options the choice goes by from then on.
-    /// `choice` is the node that takes it, unless the change adds it, and `listed` the options
-    /// its form lists, when it lists any: the import then adds to these, or takes their place,
-    /// rather than to those the choice was saved with.
-    pub async fn edit_schema_with_import<T>(
+    /// Changes the schema like `edit_schema_against_published` does, for a change that adds a
+    /// node or replaces the attributes of one, and returns the nodes it left with a condition to
+    /// complete. A choice may take an import with it: the change is then given the options the
+    /// choice goes by from then on. `choice` is the node that takes it, unless the change adds
+    /// it, and `listed` the options its form lists, when it lists any: the import adds to these,
+    /// or takes their place, rather than to those the choice was saved with. The conditions the
+    /// change leaves are held to the option sets they name: see `Schema::forget_set_options`.
+    pub async fn edit_node(
         &self,
-        import: Import,
+        import: Option<Import>,
         choice: Option<&NodeId>,
         listed: Option<Vec<ChoiceOption>>,
-        edit: impl FnOnce(&mut Schema, Option<&Schema>, ChoiceOptions) -> Result<T, SchemaError>,
-    ) -> laravel::Result<T> {
+        edit: impl FnOnce(&mut Schema, Option<&Schema>, Option<ChoiceOptions>) -> Result<Vec<NodeId>, SchemaError>,
+    ) -> laravel::Result<Vec<NodeId>> {
         db::transaction(async |_| {
             self.locked().await?;
 
@@ -581,19 +583,35 @@ impl Repository {
             let draft = self.draft_revision().first_or_fail().await?;
             let mut schema = draft.schema.clone();
 
-            let saved = choice.and_then(|id| schema.options_of(id, published.as_ref())).cloned();
-            let current = match (saved, listed) {
-                (Some(ChoiceOptions::OptionSet { .. }), Some(_)) => return Err(SchemaError::OptionsInSet.into()),
-                (saved, None) => saved,
-                (_, Some(items)) => Some(ChoiceOptions::Inline { items }),
+            let options = match import {
+                None => None,
+                Some(import) => {
+                    let saved = choice.and_then(|id| schema.options_of(id, published.as_ref())).cloned();
+                    let current = match (saved, listed) {
+                        (Some(ChoiceOptions::OptionSet { .. }), Some(_)) => {
+                            return Err(SchemaError::OptionsInSet.into());
+                        }
+                        (saved, None) => saved,
+                        (_, Some(items)) => Some(ChoiceOptions::Inline { items }),
+                    };
+
+                    Some(import.take(self, &mut schema, current).await?)
+                }
             };
 
-            let options = import.take(self, &mut schema, current).await?;
-            let outcome = edit(&mut schema, published.as_ref(), options)?;
+            let mut incomplete = edit(&mut schema, published.as_ref(), options)?;
+
+            let gone = OptionSet::missing(schema.set_options_named()).await?;
+
+            for node in schema.forget_set_options(&gone) {
+                if !incomplete.contains(&node) {
+                    incomplete.push(node);
+                }
+            }
 
             self.save_draft(draft, schema).await?;
 
-            Ok(outcome)
+            Ok(incomplete)
         })
         .await
     }

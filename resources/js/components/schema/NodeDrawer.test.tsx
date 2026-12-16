@@ -1,8 +1,9 @@
-import { describe, expect, test, vi } from 'vite-plus/test';
+import { describe, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeServer, renderInApp, slowServer } from '../../testing/app';
 import { nodesById } from './conditions';
+import { type SetOptions, SetOptionsContext } from './conditionWording';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
 import { SchemaContext, type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
@@ -19,8 +20,15 @@ async function pick(select: RegExp, option: string) {
   await page.getByRole('option', { name: option }).click();
 }
 
+interface DrawerProps {
+  nodes: SchemaNode[];
+  target: DrawerTarget | null;
+  onClose: () => void;
+  setOptions: SetOptions;
+}
+
 /** The drawer, in the editor of a schema made of the nodes. */
-function Drawer({ nodes, ...props }: { nodes: SchemaNode[]; target: DrawerTarget | null; onClose: () => void }) {
+function Drawer({ nodes, setOptions, ...props }: DrawerProps) {
   const editor: SchemaEditor = {
     repositoryId: 'repo',
     limits,
@@ -31,21 +39,46 @@ function Drawer({ nodes, ...props }: { nodes: SchemaNode[]; target: DrawerTarget
   };
 
   return (
-    <SchemaEditorContext.Provider value={editor}>
-      <SchemaContext.Provider value={{ nodes, byId: nodesById(nodes), hasConditionToComplete: () => false }}>
-        <NodeDrawer conditions={catalogue} units={ratios} {...props} />
-      </SchemaContext.Provider>
-    </SchemaEditorContext.Provider>
+    <SetOptionsContext.Provider value={setOptions}>
+      <SchemaEditorContext.Provider value={editor}>
+        <SchemaContext.Provider value={{ nodes, byId: nodesById(nodes), hasConditionToComplete: () => false }}>
+          <NodeDrawer conditions={catalogue} units={ratios} {...props} />
+        </SchemaContext.Provider>
+      </SchemaEditorContext.Provider>
+    </SetOptionsContext.Provider>
   );
 }
 
-/** Opens the drawer on the target, in a schema made of the nodes. */
-async function open(target: DrawerTarget, nodes: SchemaNode[] = []) {
+/** Opens the drawer on the target, in a schema made of the nodes, with what the page is told of their option sets. */
+async function open(target: DrawerTarget, nodes: SchemaNode[] = [], setOptions: SetOptions = {}) {
   const onClose = vi.fn();
 
-  await renderInApp(<Drawer nodes={nodes} target={target} onClose={onClose} />);
+  await renderInApp(<Drawer nodes={nodes} target={target} onClose={onClose} setOptions={setOptions} />);
 
   return { onClose };
+}
+
+/**
+ * Stands for the server where the options of a choice are looked up, until the test ends: it finds those whose label
+ * has what is searched, or those that are asked for by their ids. Returns what it was asked, as it comes.
+ */
+function serveOptions(options: { id: string; label: string }[]): string[] {
+  const asked: string[] = [];
+  const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const { pathname, search, searchParams } = new URL(input instanceof Request ? input.url : input, location.href);
+    const ids = searchParams.getAll('ids[]');
+    const text = searchParams.get('search') ?? '';
+    const found = options.filter(({ id, label }) =>
+      ids.length > 0 ? ids.includes(id) : label.toLowerCase().includes(text.toLowerCase()),
+    );
+
+    asked.push(pathname + search);
+
+    return Response.json({ options: found.map((option) => ({ ...option, value: null })) });
+  });
+  onTestFinished(() => fetched.mockRestore());
+
+  return asked;
 }
 
 function adding(type: NodeType, after: string | null = null): DrawerTarget {
@@ -317,5 +350,42 @@ describe('the condition of a node', () => {
     await button('Save').click();
 
     await expect.poll(() => requests).toMatchObject([{ data: { condition: ['>=', 'node:age', 18] } }]);
+  });
+
+  test('picks among the options an option set keeps by searching them', async () => {
+    const requests = fakeServer();
+    const asked = serveOptions([
+      { id: 'paris', label: 'Paris' },
+      { id: 'lyon', label: 'Lyon' },
+      { id: 'orleans', label: 'Orleans' },
+    ]);
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const street = node('street', 'text', { condition: ['in', 'node:town', 'lyon', 'paris'] });
+
+    // The page was told what one of the options the condition names is called, and asks for the other.
+    await open(editing(street), [town, street], { towns: { lyon: 'Lyon' } });
+    await tab('Condition').click();
+
+    await expect.element(button(/Lyon, Paris Options$/)).toBeVisible();
+    expect(asked).toContain('/repositories/repo/nodes/town/options?ids%5B%5D=paris');
+
+    await button(/Options$/).click();
+    await page.getByRole('searchbox', { name: 'Search' }).fill('orl');
+
+    await expect.element(page.getByRole('option', { name: 'Orleans' })).toBeVisible();
+    await expect.element(page.getByRole('option', { name: 'Paris' })).not.toBeInTheDocument();
+    expect(asked).toContain('/repositories/repo/nodes/town/options?search=orl');
+
+    // The options the search left out are still picked.
+    await page.getByRole('option', { name: 'Orleans' }).click();
+    // Once to empty the search, and once more to close the list.
+    await userEvent.keyboard('{Escape}{Escape}');
+
+    await expect.element(button(/Lyon, Paris, Orleans Options$/)).toBeVisible();
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ data: { condition: ['in', 'node:town', 'lyon', 'paris', 'orleans'] } }]);
   });
 });

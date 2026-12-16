@@ -226,8 +226,8 @@ fn option(source: &NodeKind, value: &Constant) -> Result<OptionId, RuleIssue> {
         return Err(RuleIssue::ValueMismatch);
     };
 
-    // The options of an option set are not the schema's to know: the id is taken as it is,
-    // and one that names none of them is one no answer has.
+    // The options of an option set are not the schema's to know: the id is taken as it is, and
+    // one that names none of them is one no answer has. See `Schema::forget_set_options`.
     let is_known = source
         .inline_options()
         .is_none_or(|options| options.iter().any(|option| option.id.as_str() == id));

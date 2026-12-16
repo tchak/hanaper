@@ -4,7 +4,7 @@ use serde_json::json;
 
 use crate::models::schema::condition::Operator;
 use crate::models::schema::{Condition, NodeType, Unit};
-use crate::models::{Organization, Repository, RepositoryRevision, Schema, User};
+use crate::models::{OptionSet, Organization, Repository, RepositoryRevision, Schema, User};
 use crate::policies::RepositoryPolicy;
 
 /// Where the organization's members edit the form the repository asks for: the schema of its
@@ -39,6 +39,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             published_units => published.units(),
             // The options each choice was published with, which the answers it was given name.
             published_options => published.inline_options(),
+            // The labels of the options the conditions name that option sets keep, by set and by
+            // id: the page has those a choice lists itself, and looks the others up as it goes.
+            set_options => OptionSet::labels(&draft.schema.set_options_named()).await?,
             // The units a number can be counted in, and what each is worth of the smallest of its dimension.
             units => Unit::ALL.map(|unit| json!({ "unit": unit, "dimension": unit.dimension(), "ratio": unit.ratio() })),
             has_history => repository.has_history(),

@@ -7,6 +7,7 @@ import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { NodeDrawer } from '../../components/schema/NodeDrawer';
 import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
+import { type SetOptions, SetOptionsContext } from '../../components/schema/conditionWording';
 import type { DrawerTarget } from '../../components/schema/nodeForm';
 import { NodeList } from '../../components/schema/NodeList';
 import {
@@ -52,6 +53,8 @@ interface Props {
   published_units: Record<string, Unit>;
   /** The options each choice was published with, by id, for those that were. */
   published_options: Record<string, ChoiceOption[]>;
+  /** What the options the conditions name are called, for those an option set keeps. */
+  set_options: SetOptions;
   /** The units a number can be counted in, each dimension's together. */
   units: UnitRatio[];
   /** Whether the form was ever published, and so has a history to show. */
@@ -175,40 +178,42 @@ export default function Schema(props: Props) {
         </p>
       </div>
 
-      <SchemaEditorContext.Provider value={editor}>
-        <SchemaContext.Provider value={schema}>
-          <div className="flex max-w-3xl flex-col gap-2">
-            {nodes.length === 0 && (
-              <p className={muted}>
-                <Trans>The form is empty. Add its first element.</Trans>
-              </p>
-            )}
-            {isFull && (
-              <p className={muted}>
-                <Plural
-                  value={limits.nodes}
-                  one="The form is full: it holds # element at most. Remove one to add another."
-                  other="The form is full: it holds # elements at most. Remove one to add another."
-                  comment="Shown above a form that has as many elements as a form can hold, where no more can be added"
-                />
-              </p>
-            )}
-            {conditionsToComplete > 0 && (
-              <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
-                <Plural
-                  value={conditionsToComplete}
-                  one="# element has a condition to complete: the form can't be published until it is."
-                  other="# elements have a condition to complete: the form can't be published until they are."
-                  comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
-                />
-              </p>
-            )}
-            <NodeList nodes={nodes} parent={null} place={top} />
-          </div>
+      <SetOptionsContext.Provider value={rest.set_options}>
+        <SchemaEditorContext.Provider value={editor}>
+          <SchemaContext.Provider value={schema}>
+            <div className="flex max-w-3xl flex-col gap-2">
+              {nodes.length === 0 && (
+                <p className={muted}>
+                  <Trans>The form is empty. Add its first element.</Trans>
+                </p>
+              )}
+              {isFull && (
+                <p className={muted}>
+                  <Plural
+                    value={limits.nodes}
+                    one="The form is full: it holds # element at most. Remove one to add another."
+                    other="The form is full: it holds # elements at most. Remove one to add another."
+                    comment="Shown above a form that has as many elements as a form can hold, where no more can be added"
+                  />
+                </p>
+              )}
+              {conditionsToComplete > 0 && (
+                <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+                  <Plural
+                    value={conditionsToComplete}
+                    one="# element has a condition to complete: the form can't be published until it is."
+                    other="# elements have a condition to complete: the form can't be published until they are."
+                    comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
+                  />
+                </p>
+              )}
+              <NodeList nodes={nodes} parent={null} place={top} />
+            </div>
 
-          <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setOpened(null)} />
-        </SchemaContext.Provider>
-      </SchemaEditorContext.Provider>
+            <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setOpened(null)} />
+          </SchemaContext.Provider>
+        </SchemaEditorContext.Provider>
+      </SetOptionsContext.Provider>
     </AppLayout>
   );
 }

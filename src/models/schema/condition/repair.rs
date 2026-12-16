@@ -1,10 +1,14 @@
 use std::collections::{HashMap, HashSet};
 
+use laravel::str::Uuid;
 use serde_json::Value as Json;
 
 use super::check::is_countable;
 use super::{Column, Comparison, Condition, Constant, ParseError, Rule, RuleIssue, Scope};
-use crate::models::schema::{Node, NodeId, NodeKind, Placed, Schema, SchemaError, Unit, node_mut};
+use crate::models::schema::{Node, NodeId, NodeKind, OptionId, Placed, Schema, SchemaError, Unit, node_mut};
+
+/// An option of an option set, as a rule on a choice that names the set names it.
+pub type SetOption = (Uuid, OptionId);
 
 impl Schema {
     /// Holds the conditions to the schema as a change left it, given the schema as it was
@@ -68,6 +72,70 @@ impl Schema {
         Ok(incomplete)
     }
 
+    /// The options of option sets the conditions name. A schema takes them as they are written,
+    /// not knowing what a set holds: whoever does holds the conditions to it with
+    /// `forget_set_options`.
+    pub fn set_options_named(&self) -> HashSet<SetOption> {
+        let sets = self.sets_by_choice();
+        let mut named = HashSet::new();
+
+        for placed in Placed::all(&self.nodes) {
+            if let Some(condition) = &placed.node.attributes.condition {
+                condition.name_set_options(&sets, &mut named);
+            }
+        }
+
+        named
+    }
+
+    /// Takes from the conditions those of the options that they name, which their option sets
+    /// don't have. A node that loses any counts as changed, and those left with a condition to
+    /// complete are returned, as a change to the schema returns them.
+    pub fn forget_set_options(&mut self, gone: &HashSet<SetOption>) -> Vec<NodeId> {
+        if gone.is_empty() {
+            return Vec::new();
+        }
+
+        let sets = self.sets_by_choice();
+        let placed = Placed::all(&self.nodes);
+        let mut settled = Vec::new();
+
+        for (index, Placed { node, .. }) in placed.iter().enumerate() {
+            let Some(mut condition) = node.attributes.condition.clone() else {
+                continue;
+            };
+
+            if condition.forget_set_options(&sets, gone) {
+                let is_incomplete = condition.check(&Scope::at(&placed, index)).is_err();
+
+                settled.push((node.id.clone(), condition, is_incomplete));
+            }
+        }
+
+        let mut incomplete = Vec::new();
+
+        for (id, condition, is_incomplete) in settled {
+            if let Ok(node) = node_mut(&mut self.nodes, &id) {
+                node.attributes.condition = Some(condition);
+                node.edits = node.edits.wrapping_add(1);
+            }
+
+            if is_incomplete {
+                incomplete.push(id);
+            }
+        }
+
+        incomplete
+    }
+
+    /// The option set of each choice that leaves its options to one.
+    fn sets_by_choice(&self) -> HashMap<NodeId, Uuid> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .filter_map(|placed| Some((placed.node.id.clone(), placed.node.attributes.kind.option_set()?)))
+            .collect()
+    }
+
     /// The nodes whose conditions refer to the node or to what it holds, apart from those it
     /// holds: the ones that removing it with what it holds would leave to complete.
     pub fn dependents_of(&self, id: &NodeId) -> Result<Vec<&NodeId>, SchemaError> {
@@ -121,6 +189,47 @@ impl Condition {
         }
     }
 
+    fn name_set_options(&self, sets: &HashMap<NodeId, Uuid>, named: &mut HashSet<SetOption>) {
+        match self {
+            Condition::All(operands) | Condition::Any(operands) => {
+                for operand in operands {
+                    operand.name_set_options(sets, named);
+                }
+            }
+            Condition::Rule(rule) => {
+                if let Some(set) = rule.set(sets) {
+                    named.extend(rule.options().map(|id| (set, OptionId(id.to_owned()))));
+                }
+            }
+        }
+    }
+
+    /// Tells whether there was anything to take.
+    fn forget_set_options(&mut self, sets: &HashMap<NodeId, Uuid>, gone: &HashSet<SetOption>) -> bool {
+        match self {
+            Condition::All(operands) | Condition::Any(operands) => {
+                let forgot: Vec<bool> = operands
+                    .iter_mut()
+                    .map(|operand| operand.forget_set_options(sets, gone))
+                    .collect();
+
+                forgot.contains(&true)
+            }
+            Condition::Rule(rule) => {
+                let Some(set) = rule.set(sets) else {
+                    return false;
+                };
+                let named = rule.values.len();
+
+                rule.values.retain(
+                    |value| !matches!(value, Constant::Text(id) if gone.contains(&(set, OptionId(id.clone())))),
+                );
+
+                rule.values.len() < named
+            }
+        }
+    }
+
     /// Checks that the condition is written as one that is read back: what is stored has to be.
     fn read_back(&self) -> Result<(), ParseError> {
         let written = serde_json::to_value(self).unwrap_or(Json::Null);
@@ -130,6 +239,21 @@ impl Condition {
 }
 
 impl Rule {
+    /// The option set of the choice the rule looks at, when it leaves its options to one.
+    fn set(&self, sets: &HashMap<NodeId, Uuid>) -> Option<Uuid> {
+        let Column::Node(source) = self.source.as_ref()?;
+
+        sets.get(source).copied()
+    }
+
+    /// What its values name, when they name options.
+    fn options(&self) -> impl Iterator<Item = &str> {
+        self.values.iter().filter_map(|value| match value {
+            Constant::Text(id) => Some(id.as_str()),
+            _ => None,
+        })
+    }
+
     /// Takes what is refused of the rule, one thing after the other until nothing is: a source
     /// it can't refer to, an operator its source doesn't take, along with its values, which
     /// were that operator's, values that are not of the type of its source, and options its

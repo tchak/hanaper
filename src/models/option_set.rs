@@ -8,6 +8,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
+use crate::models::schema::condition::SetOption;
 use crate::models::schema::{ChoiceOption, ChoiceOptions, OptionId};
 use crate::models::{Repository, Schema};
 
@@ -66,6 +67,22 @@ pub enum ImportError {
     #[error("The imported list is no longer there. Import it again.")]
     #[status(422)]
     Gone,
+}
+
+/// What whoever picks among the options of a choice asks for: the first of those whose label has
+/// a text, or those of some ids, to tell what they are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Lookup {
+    Search(String),
+    Ids(Vec<OptionId>),
+}
+
+/// An option of a set, with the set it is one of.
+#[derive(db::FromRow)]
+struct Held {
+    option_set_id: Uuid,
+    id: OptionId,
+    label: String,
 }
 
 /// A row of `option_set_options` to add.
@@ -135,6 +152,49 @@ impl OptionSet {
         )
         .select_as()
         .await
+    }
+
+    /// The labels of those of the options that their sets have, by set and by id.
+    pub async fn labels(options: &HashSet<SetOption>) -> laravel::Result<HashMap<Uuid, HashMap<OptionId, String>>> {
+        let mut labels: HashMap<Uuid, HashMap<OptionId, String>> = HashMap::new();
+
+        if options.is_empty() {
+            return Ok(labels);
+        }
+
+        let sets: HashSet<Uuid> = options.iter().map(|(set, _)| *set).collect();
+        let sets: Vec<Uuid> = sets.into_iter().collect();
+        let ids: HashSet<&str> = options.iter().map(|(_, id)| id.as_str()).collect();
+        let ids: Vec<&str> = ids.into_iter().collect();
+
+        // An id may be that of an option of another of the sets, which wasn't asked for.
+        let held: Vec<Held> = db::query!(
+            "SELECT option_set_id, id, label FROM option_set_options \
+             WHERE option_set_id IN ({...sets}) AND id IN ({...ids})"
+        )
+        .select_as()
+        .await?;
+
+        for Held {
+            option_set_id,
+            id,
+            label,
+        } in held
+        {
+            if options.contains(&(option_set_id, id.clone())) {
+                labels.entry(option_set_id).or_default().insert(id, label);
+            }
+        }
+
+        Ok(labels)
+    }
+
+    /// Those of the options that their sets don't have.
+    pub(super) async fn missing(options: HashSet<SetOption>) -> laravel::Result<HashSet<SetOption>> {
+        let labels = Self::labels(&options).await?;
+        let is_held = |(set, id): &SetOption| labels.get(set).is_some_and(|labels| labels.contains_key(id));
+
+        Ok(options.into_iter().filter(|option| !is_held(option)).collect())
     }
 
     /// Leaves the sets as they are from now on: a revision that names them was published.
@@ -376,6 +436,85 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .filter(|option| !labels.contains(option.label.as_str()))
         .filter(|option| !option.value.as_deref().is_some_and(|value| values.contains(value)))
         .collect()
+}
+
+impl Lookup {
+    /// How many options a search finds at most: whoever looks for another types more of it.
+    pub const LIMIT: usize = 20;
+
+    /// The options of a choice that were asked for, in their order: for a search, those whose
+    /// label starts with the text come before those that have it further on.
+    pub async fn among(&self, options: &ChoiceOptions) -> laravel::Result<Vec<ChoiceOption>> {
+        if matches!(self, Lookup::Ids(ids) if ids.is_empty()) {
+            return Ok(Vec::new());
+        }
+
+        match (options, self) {
+            (ChoiceOptions::Inline { items }, Lookup::Ids(ids)) => {
+                Ok(items.iter().filter(|item| ids.contains(&item.id)).cloned().collect())
+            }
+            (ChoiceOptions::Inline { items }, Lookup::Search(text)) => Ok(search(items, text)),
+            (ChoiceOptions::OptionSet { option_set_id }, Lookup::Ids(ids)) => {
+                let ids: Vec<&str> = ids.iter().map(OptionId::as_str).collect();
+
+                db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) ORDER BY position"
+                )
+                .select_as()
+                .await
+            }
+            (ChoiceOptions::OptionSet { option_set_id }, Lookup::Search(text)) => {
+                let limit = Self::LIMIT as i64;
+                let starts = format!("{}%", like(&search_key(text.trim())));
+                let has = format!("%{starts}");
+
+                let mut found: Vec<ChoiceOption> = db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND search LIKE {starts} \
+                     ORDER BY position LIMIT {limit}"
+                )
+                .select_as()
+                .await?;
+
+                let limit = limit - found.len() as i64;
+
+                if limit > 0 {
+                    let further: Vec<ChoiceOption> = db::query!(
+                        "SELECT id, label, value FROM option_set_options \
+                         WHERE option_set_id = {option_set_id} AND search LIKE {has} AND search NOT LIKE {starts} \
+                         ORDER BY position LIMIT {limit}"
+                    )
+                    .select_as()
+                    .await?;
+
+                    found.extend(further);
+                }
+
+                Ok(found)
+            }
+        }
+    }
+}
+
+/// The first of the options a choice lists itself whose label has the text, as a search among
+/// those of an option set finds them.
+fn search(items: &[ChoiceOption], text: &str) -> Vec<ChoiceOption> {
+    let text = search_key(text.trim());
+    let keyed = || items.iter().map(|item| (search_key(&item.label), item));
+    let starting = keyed().filter(|(key, _)| key.starts_with(&text));
+    let further = keyed().filter(|(key, _)| !key.starts_with(&text) && key.contains(&text));
+
+    starting
+        .chain(further)
+        .take(Lookup::LIMIT)
+        .map(|(_, item)| item.clone())
+        .collect()
+}
+
+/// The text as a pattern that only matches itself.
+fn like(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
 /// The label as it is searched: without accents or capitals.
