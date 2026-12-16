@@ -134,8 +134,12 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
 
             resource!(repositories::{index, show, edit, update, destroy});
-            resource!(repositories::publication::{create, store}).single();
-            resource!(repositories::closure::{store}).single();
+            resource!(repositories::publication::{create, store})
+                .single()
+                .middleware_for([Action::Store], throttle_publications());
+            resource!(repositories::closure::{store})
+                .single()
+                .middleware_for([Action::Store], throttle_publications());
             resource!(repositories::applications::{index});
             resource!(repositories::views::{store, update, destroy})
                 .parameters([("views", "repository_view")])
@@ -164,6 +168,12 @@ pub fn routes(route: &mut Router) {
 /// and teams share the limit.
 fn throttle_invitations() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
+}
+
+/// Publishing a repository and closing it share the limit. Each is added to the log of its
+/// transitions, and a publication keeps a copy of its whole form.
+fn throttle_publications() -> Throttle {
+    Throttle::per_minute(10).and(Limit::per_day(200)).bucket("publications")
 }
 
 /// Organizations, teams, repositories and their paths share the limit. A path is taken from every

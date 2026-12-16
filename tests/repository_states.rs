@@ -271,6 +271,39 @@ async fn publishing_the_changes_to_a_form_is_no_transition(app: Application) -> 
 }
 
 #[laravel::test]
+async fn changes_of_state_are_throttled_together(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+
+    for _ in 0..5 {
+        app.post(closure(&repository))
+            .acting_as(&manager)
+            .await
+            .assert_redirect();
+        app.post(confirmed(&repository).await?)
+            .acting_as(&manager)
+            .await
+            .assert_redirect();
+    }
+
+    app.post(closure(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_too_many_requests();
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_too_many_requests();
+
+    // Closed and reopened as it was over and over, the repository published nothing more.
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Published);
+    assert_eq!(repository.revisions().count().await?, 2);
+    assert_eq!(repository.transitions().count().await?, 11);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_organization_members_change_the_state(app: Application) -> laravel::Result<()> {
     let organization = Organization::factory().create().await?;
     let member = User::factory().create().await?;
