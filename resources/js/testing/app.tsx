@@ -68,6 +68,39 @@ export function slowServer(...refusals: Errors[]): { requests: Request[]; answer
   return { requests: serve(promise, refusals), answer: resolve };
 }
 
+/**
+ * Stands for an endpoint that answers with JSON rather than with a page, until the test ends. The requests to its
+ * path go to it, with what they send read as an object, and the others to what stood for the server until then: set
+ * it up after `fakeServer`. It answers with a status of its own when it refuses. Returns the requests, as they come.
+ */
+export function fakeEndpoint(
+  path: string,
+  answer: (request: Request) => { status?: number; data: unknown },
+): Request[] {
+  const requests: Request[] = [];
+  const client = http.getClient();
+
+  http.setClient({
+    request: async (config) => {
+      const { pathname, search } = new URL(config.url, location.href);
+
+      if (pathname !== path) return client.request(config);
+
+      const sent = config.data;
+      const data =
+        typeof sent === 'string' ? JSON.parse(sent) : sent instanceof FormData ? Object.fromEntries(sent) : sent;
+      const request = { method: config.method, url: pathname + search, data };
+      const { status = 200, data: answered } = answer(request);
+      requests.push(request);
+
+      return { status, data: JSON.stringify(answered), headers: {} };
+    },
+  });
+  onTestFinished(() => http.setClient(client));
+
+  return requests;
+}
+
 function serve(ready: Promise<void>, refusals: Errors[]): Request[] {
   const requests: Request[] = [];
   const client = http.getClient();

@@ -129,7 +129,7 @@ impl Schema {
     }
 
     /// The option set of each choice that leaves its options to one.
-    fn sets_by_choice(&self) -> HashMap<NodeId, Uuid> {
+    pub fn sets_by_choice(&self) -> HashMap<NodeId, Uuid> {
         Placed::all(&self.nodes)
             .into_iter()
             .filter_map(|placed| Some((placed.node.id.clone(), placed.node.attributes.kind.option_set()?)))

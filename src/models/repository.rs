@@ -616,6 +616,18 @@ impl Repository {
         .await
     }
 
+    /// The options a choice of the draft goes by, wherever they are kept: those it has or, once
+    /// it has none, those it was published with.
+    pub async fn options_of(&self, choice: &NodeId) -> laravel::Result<Vec<ChoiceOption>> {
+        let published = self.published_revision().value(RepositoryRevision::schema).await?;
+        let draft = self.draft_revision().first_or_fail().await?;
+
+        match draft.schema.options_of(choice, published.as_ref()) {
+            Some(options) => OptionSet::options_of(options).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
     /// Changes the schema of the draft revision, with the repository locked.
     async fn edit_draft<T>(&self, edit: impl FnOnce(&mut Schema) -> Result<T, SchemaError>) -> laravel::Result<T> {
         let draft = self.draft_revision().first_or_fail().await?;

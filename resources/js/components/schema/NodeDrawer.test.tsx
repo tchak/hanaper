@@ -1,11 +1,12 @@
 import { describe, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
-import { fakeServer, renderInApp, slowServer } from '../../testing/app';
+import { fakeEndpoint, fakeServer, renderInApp, slowServer } from '../../testing/app';
 import { nodesById } from './conditions';
 import { type SetOptions, SetOptionsContext } from './conditionWording';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
+import type { StagedImport } from './optionImport';
 import { SchemaContext, type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
 import { catalogue, limits, node, ratios } from './testFixtures';
 import type { NodeType, SchemaNode } from './types';
@@ -93,6 +94,7 @@ function editing(edited: SchemaNode, retypes: NodeType[] = []): DrawerTarget {
     published: null,
     publishedUnit: null,
     publishedOptions: [],
+    optionSet: null,
     lock: null,
   };
 }
@@ -387,5 +389,154 @@ describe('the condition of a node', () => {
     await expect
       .poll(() => requests)
       .toMatchObject([{ data: { condition: ['in', 'node:town', 'lyon', 'paris', 'orleans'] } }]);
+  });
+});
+
+describe('importing the options of a choice', () => {
+  const imports = '/repositories/repo/option-imports';
+  const staged: StagedImport = {
+    id: 'staged',
+    count: 3,
+    first: ['Paris', 'Lyon', 'Nice'],
+    replace: { kept: 0, added: 3, removed: 0 },
+    add: { added: 3, skipped: 0 },
+  };
+  const importButton = () => page.getByRole('button', { name: 'Import', exact: true });
+
+  test('reads a pasted list, which the choice takes once it is saved', async () => {
+    const requests = fakeServer();
+    const imported = fakeEndpoint(imports, () => ({ data: staged }));
+    await open(adding('choice'));
+
+    await field('Label').fill('Town');
+    await tab('Options').click();
+    await button('Import a list').click();
+    await field('Options').fill('Paris\nLyon\nNice');
+    await importButton().click();
+
+    await expect.element(page.getByText(/^3 options: Paris, Lyon, Nice$/)).toBeVisible();
+    expect(imported).toMatchObject([{ method: 'post', data: { text: 'Paris\nLyon\nNice', listed: [] } }]);
+
+    await button('Save').click();
+
+    // The option a new choice starts with was left blank, and gives way to the list.
+    await expect.poll(() => requests).toMatchObject([{ data: { kind: 'choice', options: [], import: 'staged' } }]);
+  });
+
+  test('reads a file by the columns that are picked', async () => {
+    fakeServer();
+    const previewed = fakeEndpoint('/repositories/repo/option-import-preview', () => ({
+      data: {
+        columns: 2,
+        rows: [
+          ['Code', 'Town'],
+          ['75', 'Paris'],
+        ],
+      },
+    }));
+    const imported = fakeEndpoint(imports, () => ({ data: staged }));
+    await open(adding('choice'));
+
+    await tab('Options').click();
+    await button('Import a list').click();
+    await tab('Upload a file').click();
+    await expect.element(importButton()).toBeDisabled();
+
+    const file = new File(['Code;Town\n75;Paris\n'], 'towns.csv', { type: 'text/csv' });
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
+
+    await expect.element(page.getByRole('cell', { name: 'Paris' })).toBeVisible();
+    expect(previewed).toHaveLength(1);
+
+    await pick(/Labels$/, 'Town');
+    await pick(/Values$/, 'Code');
+    await importButton().click();
+
+    await expect.element(page.getByText(/^3 options: Paris, Lyon, Nice$/)).toBeVisible();
+    expect(imported).toMatchObject([{ data: { label_column: '1', value_column: '0', has_header: '1' } }]);
+    expect(imported[0].data).toHaveProperty('file');
+  });
+
+  test('tells of every line the server refuses, and stays open', async () => {
+    fakeServer();
+    fakeEndpoint(imports, () => ({
+      status: 422,
+      data: { errors: { text: ['Lines 1 and 2 have the same label, `Paris`.', 'Line 3 has a value and no label.'] } },
+    }));
+    await open(adding('choice'));
+
+    await tab('Options').click();
+    await button('Import a list').click();
+    await field('Options').fill('Paris\nParis');
+    await importButton().click();
+
+    await expect.element(page.getByText('Lines 1 and 2 have the same label, `Paris`.')).toBeVisible();
+    await expect.element(page.getByText('Line 3 has a value and no label.')).toBeVisible();
+  });
+
+  test('is told apart from the options the choice has, which it replaces or adds to', async () => {
+    const requests = fakeServer();
+    const imported = fakeEndpoint(imports, () => ({
+      data: { ...staged, replace: { kept: 1, added: 2, removed: 1 }, add: { added: 2, skipped: 1 } },
+    }));
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [
+          { id: 'paris', label: 'Paris', value: '75' },
+          { id: 'lille', label: 'Lille', value: null },
+        ],
+      },
+    });
+    await open(editing(town), [town]);
+
+    await tab('Options').click();
+    await button('Import a list').click();
+    await field('Options').fill('Paris\nLyon\nNice');
+    await importButton().click();
+
+    await expect.element(page.getByText(/^1 option stays · 2 are added · 1 is removed$/)).toBeVisible();
+    expect(imported).toMatchObject([
+      {
+        data: {
+          node: 'town',
+          listed: [
+            { label: 'Paris', value: '75' },
+            { label: 'Lille', value: '' },
+          ],
+        },
+      },
+    ]);
+
+    await page.getByRole('radio', { name: /^Add to the options/ }).click({ force: true });
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { import: 'staged', import_mode: 'add' } }]);
+    expect(requests[0].data).toMatchObject({ options: [{ id: 'paris' }, { id: 'lille' }] });
+  });
+
+  test('changes the options an option set keeps, which the choice lists none of', async () => {
+    const requests = fakeServer();
+    const imported = fakeEndpoint(imports, () => ({ data: staged }));
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const target = { ...editing(town), optionSet: { id: 'towns', count: 34_970, first: ['Paris', 'Lyon', 'Nice'] } };
+    await open(target, [town]);
+
+    await tab('Options').click();
+    await expect.element(page.getByText(/^34,970 options: Paris, Lyon, Nice…$/)).toBeVisible();
+    await expect.element(button('Add option')).not.toBeInTheDocument();
+
+    await button('Import a list').click();
+    await field('Options').fill('Paris');
+    await importButton().click();
+    await expect.element(button('Discard the list')).toBeVisible();
+
+    expect(imported).toMatchObject([{ data: { node: 'town' } }]);
+    expect(imported[0].data).not.toHaveProperty('listed');
+
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { import: 'staged' } }]);
+    expect(requests[0].data).not.toHaveProperty('options');
   });
 });

@@ -9,6 +9,7 @@ import { NodeDrawer } from '../../components/schema/NodeDrawer';
 import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
 import { type SetOptions, SetOptionsContext } from '../../components/schema/conditionWording';
 import type { DrawerTarget } from '../../components/schema/nodeForm';
+import type { OptionSetSummary } from '../../components/schema/optionImport';
 import { NodeList } from '../../components/schema/NodeList';
 import {
   type Schema as EditedSchema,
@@ -53,6 +54,10 @@ interface Props {
   published_units: Record<string, Unit>;
   /** The options each choice was published with, by id, for those that were. */
   published_options: Record<string, ChoiceOption[]>;
+  /** The option set each choice was published with, by id, for those that left their options to one. */
+  published_option_sets: Record<string, string>;
+  /** How many options each option set of the form has, and the first of them, by the id of the set. */
+  option_sets: Record<string, Omit<OptionSetSummary, 'id'>>;
   /** What the options the conditions name are called, for those an option set keeps. */
   set_options: SetOptions;
   /** The units a number can be counted in, each dimension's together. */
@@ -121,6 +126,10 @@ export default function Schema(props: Props) {
 
   function targetOf({ node, place }: Extract<Opened, { mode: 'edit' }>): DrawerTarget {
     const isKept = rest.kept_to_reviewers.includes(node.id);
+    // A node that is no longer a choice goes back to the option set it was published with.
+    const set = node.options
+      ? node.options.source === 'option_set' && node.options.option_set_id
+      : rest.published_option_sets[node.id];
 
     return {
       mode: 'edit',
@@ -129,6 +138,7 @@ export default function Schema(props: Props) {
       published: rest.published_types[node.id] ?? null,
       publishedUnit: rest.published_units[node.id] ?? null,
       publishedOptions: rest.published_options[node.id] ?? [],
+      optionSet: set ? { id: set, ...(rest.option_sets[set] ?? { count: 0, first: [] }) } : null,
       lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
     };
   }

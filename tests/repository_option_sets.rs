@@ -704,3 +704,31 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_page_of_a_form_tells_of_its_option_sets_what_it_doesnt_list(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    publish(&mut fixture).await?;
+
+    // The choice is no longer one in the draft, which may go back to the set it was published with.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Town" }))
+        .await
+        .assert_redirect();
+
+    app.get(route!(schema::show, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("published_option_sets.{town}"), towns.id.to_string().as_str())
+        .equals(&format!("option_sets.{}.count", towns.id), 101)
+        .equals(
+            &format!("option_sets.{}.first", towns.id),
+            json!(["Town 1", "Town 2", "Town 3"]),
+        );
+
+    Ok(())
+}

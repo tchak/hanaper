@@ -2,6 +2,7 @@ import { getLocalTimeZone, now, toCalendarDateTime, today } from '@international
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
+import { type ImportMode, isFilledIn, type OptionSetSummary, type StagedImport } from './optionImport';
 import {
   type AudienceLock,
   type ChoiceOption,
@@ -15,8 +16,9 @@ import { convert, type Unit, type UnitRatio } from './units';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
- * given, and the type, the unit and the options it was published with, if it was. Its lock says whether it has to be
- * for the reviewers only.
+ * given, and the type, the unit and the options it was published with, if it was. Its option set is the one that
+ * keeps its options when it lists none itself: its own or, for one that is no longer a choice, the one it was
+ * published with. Its lock says whether it has to be for the reviewers only.
  */
 export type DrawerTarget = { lock: AudienceLock | null } & (
   | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
@@ -27,6 +29,7 @@ export type DrawerTarget = { lock: AudienceLock | null } & (
       published: NodeType | null;
       publishedUnit: Unit | null;
       publishedOptions: ChoiceOption[];
+      optionSet: OptionSetSummary | null;
     }
 );
 
@@ -58,6 +61,9 @@ export interface NodeFormData {
   past: boolean;
   level: 'info' | 'warning';
   options: OptionRow[];
+  /** The list of options that was imported for the choice to take, and how it takes it. */
+  import: StagedImport | null;
+  import_mode: ImportMode;
   condition: ConditionForm;
 }
 
@@ -72,6 +78,8 @@ export type PropertyTab = (typeof tabs)[number];
 /** The tab a field is in: that of a choice's options, that of the condition, or the general one for any other. */
 export function tabOf(field: string): PropertyTab {
   const [name] = field.split('.');
+
+  if (name === 'import') return 'options';
 
   return name === 'options' || name === 'condition' ? name : 'general';
 }
@@ -115,26 +123,36 @@ export function initialData(target: DrawerTarget): NodeFormData {
     past: node?.past ?? false,
     level: node?.level ?? 'info',
     options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
+    import: null,
+    import_mode: 'replace',
     condition: formOf(node?.condition),
   };
 }
 
 /** The properties as the server reads them. */
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
-  const { bounded: _bounded, options, condition, ...properties } = data;
+  const { bounded: _bounded, options, import: staged, import_mode, condition, ...properties } = data;
   const saved = formOf(target.mode === 'edit' ? target.node.condition : undefined);
-  // A choice whose options an option set keeps lists none: left out, it goes on with its set.
-  const keptInSet = target.mode === 'edit' && target.node.options?.source === 'option_set';
+  const isChoice = hasOptions(properties.kind);
+  // The rows that were left blank give way to an import, which is told apart from the others only.
+  const rows = staged ? options.filter(isFilledIn) : options;
 
   return {
     ...properties,
     // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
-    ...(hasOptions(properties.kind) && !keptInSet
-      ? { options: options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
+    // A choice whose options an option set keeps lists none: left out, it goes on with its set.
+    ...(isChoice && !keepsOptionsInSet(target)
+      ? { options: rows.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
       : {}),
+    ...(isChoice && staged ? { import: staged.id, import_mode } : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.
     ...(isSameCondition(condition, saved) ? {} : { condition: conditionOf(condition) }),
   };
+}
+
+/** Whether an option set keeps the options of the node, which then lists none itself. */
+export function keepsOptionsInSet(target: DrawerTarget): boolean {
+  return target.mode === 'edit' && target.optionSet !== null;
 }
 
 /** Whether the node can be given the type: any for a new one, and what the server allows another. */

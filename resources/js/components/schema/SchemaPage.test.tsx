@@ -27,6 +27,8 @@ async function open(initial: SchemaNode[]) {
         published_types={{}}
         published_units={{}}
         published_options={{}}
+        published_option_sets={{}}
+        option_sets={{}}
         set_options={{}}
         units={ratios}
         has_history={false}

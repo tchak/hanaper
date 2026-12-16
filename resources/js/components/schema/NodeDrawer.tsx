@@ -9,6 +9,7 @@ import { Drawer } from '../Drawer';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { AnswerRules } from './AnswerRules';
 import { AnswerSettings } from './AnswerSettings';
+import { ChoiceOptions } from './ChoiceOptions';
 import { ConditionEditor } from './ConditionEditor';
 import { type ConditionCatalogue, type ConditionForm, isIncomplete, isOutOfScope, placementOf } from './conditions';
 import { GeneralProperties } from './GeneralProperties';
@@ -27,7 +28,6 @@ import {
   withBounds,
 } from './nodeForm';
 import { familyOf, nodeTypes } from './nodeTypes';
-import { OptionsEditor } from './OptionsEditor';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { hasOptions, type NodeType } from './types';
 import type { Unit, UnitRatio } from './units';
@@ -250,11 +250,14 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
           </TabPanel>
           {hasOptions(type) && (
             <TabPanel id="options">
-              <OptionsEditor
-                value={data.options}
-                onChange={setOptions}
+              <ChoiceOptions
+                data={data}
+                target={target}
+                onOptionsChange={setOptions}
+                onImport={(staged) => set('import', staged)}
+                onImportModeChange={(mode) => set('import_mode', mode)}
                 max={limits.inline_options}
-                error={errors.options}
+                errors={errors}
               />
             </TabPanel>
           )}

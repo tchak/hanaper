@@ -1,0 +1,200 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
+
+import { Button } from '../Button';
+import { Radio, RadioGroup } from '../RadioGroup';
+import { muted } from '../styles';
+import { type DrawerTarget, keepsOptionsInSet, type NodeFormData, type OptionRow } from './nodeForm';
+import { OptionImportDialog } from './OptionImportDialog';
+import { countAfter, countBefore, type ImportMode, listedOf, type StagedImport } from './optionImport';
+import { OptionsEditor } from './OptionsEditor';
+
+interface Props {
+  data: Pick<NodeFormData, 'options' | 'import' | 'import_mode'>;
+  target: DrawerTarget;
+  onOptionsChange: (options: OptionRow[], edited?: number) => void;
+  /** Takes the list that was imported for the choice, or none once it is given up. */
+  onImport: (staged: StagedImport | null) => void;
+  onImportModeChange: (mode: ImportMode) => void;
+  /** How many options a choice lists itself. */
+  max: number;
+  errors: Record<string, string>;
+}
+
+/**
+ * The options applicants pick from in a choice: those it lists itself, which are edited one by one, or those an option
+ * set keeps, which are too many for that. Either way a list can be imported, which the choice takes when it is saved.
+ */
+export function ChoiceOptions({ data, target, onOptionsChange, onImport, onImportModeChange, max, errors }: Props) {
+  const set = target.mode === 'edit' ? target.optionSet : null;
+  const staged = data.import;
+
+  if (staged) {
+    return (
+      <StagedOptions
+        staged={staged}
+        mode={data.import_mode}
+        onModeChange={onImportModeChange}
+        onDiscard={() => onImport(null)}
+        // A list that a choice doesn't show any more than it does is no news.
+        outgrows={set === null && countAfter(staged, data.import_mode) > max ? max : null}
+        error={errors.import}
+      />
+    );
+  }
+
+  return (
+    <>
+      {set ? (
+        <div className="flex flex-col gap-1">
+          <OptionCount count={set.count} first={set.first} />
+          <p className={muted}>
+            <Trans>
+              They are too many to be listed here. Applicants search them, and importing a list changes them.
+            </Trans>
+          </p>
+        </div>
+      ) : (
+        <OptionsEditor value={data.options} onChange={onOptionsChange} max={max} error={errors.options} />
+      )}
+      <OptionImportDialog
+        nodeId={target.mode === 'edit' ? target.node.id : null}
+        listed={keepsOptionsInSet(target) ? null : listedOf(data.options)}
+        onImport={onImport}
+      />
+    </>
+  );
+}
+
+interface StagedProps {
+  staged: StagedImport;
+  mode: ImportMode;
+  onModeChange: (mode: ImportMode) => void;
+  onDiscard: () => void;
+  /** How many options a choice lists itself, when taking the import leaves it with more. */
+  outgrows: number | null;
+  /** What the server refused of the import when the choice was saved. */
+  error: string | undefined;
+}
+
+/** A list that was imported, and what the choice makes of it once it is saved. */
+function StagedOptions({ staged, mode, onModeChange, onDiscard, outgrows, error }: StagedProps) {
+  const { t } = useLingui();
+  const { replace, add } = staged;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium text-fg">
+          <Trans comment="Heading above a list of options that was imported for a choice field, which takes them once it is saved">
+            Imported list
+          </Trans>
+        </p>
+        <OptionCount count={staged.count} first={staged.first} />
+      </div>
+      {countBefore(staged) > 0 && (
+        <RadioGroup
+          value={mode}
+          onChange={(value) => onModeChange(value as ImportMode)}
+          label={t({
+            comment:
+              'Label of the choice of what a choice field that has options does with a list of options that was imported for it',
+            message: 'What to do with it',
+          })}
+        >
+          <Radio value="replace">
+            <span className="flex flex-col">
+              <Trans comment="What a choice field does with an imported list of options: its options become those of the list">
+                Replace the options
+              </Trans>
+              <span className="text-fg-muted">
+                <Plural
+                  value={replace.kept}
+                  one="# option stays"
+                  other="# options stay"
+                  comment="How many options of a choice field are also in the list that replaces them; followed by how many are added and how many are removed"
+                />
+                {' · '}
+                <Plural
+                  value={replace.added}
+                  one="# is added"
+                  other="# are added"
+                  comment="How many options an imported list brings to a choice field whose options it replaces; follows how many options stay"
+                />
+                {' · '}
+                <Plural
+                  value={replace.removed}
+                  one="# is removed"
+                  other="# are removed"
+                  comment="How many options a choice field loses to the imported list that replaces them; follows how many options stay and how many are added"
+                />
+              </span>
+            </span>
+          </Radio>
+          <Radio value="add">
+            <span className="flex flex-col">
+              <Trans comment="What a choice field does with an imported list of options: it keeps its options, and takes those of the list it doesn't have">
+                Add to the options
+              </Trans>
+              <span className="text-fg-muted">
+                <Plural
+                  value={add.added}
+                  one="# option is added"
+                  other="# options are added"
+                  comment="How many options of an imported list a choice field doesn't have yet, and takes; followed by how many it has already"
+                />
+                {' · '}
+                <Plural
+                  value={add.skipped}
+                  one="# is there already"
+                  other="# are there already"
+                  comment="How many options of an imported list a choice field has already, and leaves out; follows how many options are added"
+                />
+              </span>
+            </span>
+          </Radio>
+        </RadioGroup>
+      )}
+      {outgrows !== null && (
+        <p className={muted}>
+          <Plural
+            value={outgrows}
+            one="With more than # option, the list is no longer shown here: applicants search it, and importing another changes it."
+            other="With more than # options, the list is no longer shown here: applicants search it, and importing another changes it."
+            comment="Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists"
+          />
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-error">
+          {error}
+        </p>
+      )}
+      <p className={muted}>
+        <Trans>The options are imported once the element is saved.</Trans>
+      </p>
+      <Button variant="secondary" className="self-start" onPress={onDiscard}>
+        <Trans comment="Button that gives up a list of options that was imported for a choice field, before the field is saved">
+          Discard the list
+        </Trans>
+      </Button>
+    </div>
+  );
+}
+
+/** How many options a list has, and the first of them. */
+function OptionCount({ count, first }: { count: number; first: string[] }) {
+  const names = first.join(', ');
+
+  return (
+    <p className="text-sm text-fg">
+      <Plural
+        value={count}
+        one="# option"
+        other="# options"
+        comment="How many options a list has; followed by a colon and the first of them"
+      />
+      {': '}
+      <span className="text-fg-muted">{count > first.length ? `${names}…` : names}</span>
+    </p>
+  );
+}

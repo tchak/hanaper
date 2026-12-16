@@ -7,6 +7,36 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. How many options an imported list brings to a choice field whose options it replaces; follows how many options stay
+#. placeholder {0}: replace.added
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is added} other {# are added}}"
+msgstr "{0, plural, one {# is added} other {# are added}}"
+
+#. How many options a choice field loses to the imported list that replaces them; follows how many options stay and how many are added
+#. placeholder {0}: replace.removed
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is removed} other {# are removed}}"
+msgstr "{0, plural, one {# is removed} other {# are removed}}"
+
+#. How many options of an imported list a choice field has already, and leaves out; follows how many options are added
+#. placeholder {0}: add.skipped
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is there already} other {# are there already}}"
+msgstr "{0, plural, one {# is there already} other {# are there already}}"
+
+#. How many options of an imported list a choice field doesn't have yet, and takes; followed by how many it has already
+#. placeholder {0}: add.added
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# option is added} other {# options are added}}"
+msgstr "{0, plural, one {# option is added} other {# options are added}}"
+
+#. How many options of a choice field are also in the list that replaces them; followed by how many are added and how many are removed
+#. placeholder {0}: replace.kept
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# option stays} other {# options stay}}"
+msgstr "{0, plural, one {# option stays} other {# options stay}}"
+
 #. Shown above a form that has as many elements as a form can hold, where no more can be added
 #. placeholder {0}: limits.nodes
 #: resources/js/pages/Repositories/Schema.tsx
@@ -52,6 +82,11 @@ msgstr "{count, plural, one {# element moved} other {# elements moved}}"
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, one {# element removed} other {# elements removed}}"
 msgstr "{count, plural, one {# element removed} other {# elements removed}}"
+
+#. How many options a list has; followed by a colon and the first of them
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{count, plural, one {# option} other {# options}}"
+msgstr "{count, plural, one {# option} other {# options}}"
 
 #. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
@@ -140,6 +175,11 @@ msgstr "{name} will be deleted. This can't be undone."
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} will be published again, along with the changes made to its form since it was last published."
+
+#. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
+msgstr "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
 
 #. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
 #: resources/js/components/schema/ChangeList.tsx
@@ -250,6 +290,10 @@ msgstr "<0>{source}</0> is one of <1/>"
 #: resources/js/components/schema/conditionWording.tsx
 msgid "<0>{source}</0> is ticked"
 msgstr "<0>{source}</0> is ticked"
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first."
+msgstr "A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first."
 
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
@@ -411,6 +455,11 @@ msgctxt "page title"
 msgid "Add team"
 msgstr "Add team"
 
+#. What a choice field does with an imported list of options: it keeps its options, and takes those of the list it doesn't have
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Add to the options"
+msgstr "Add to the options"
+
 #. Button that adds a view of a repository's applications table, once it is named
 #: resources/js/components/views/ViewTabs.tsx
 msgid "Add view"
@@ -548,12 +597,14 @@ msgid "Calendar duration"
 msgstr "Calendar duration"
 
 #. Button that closes a confirmation dialog without doing anything
+#. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -614,6 +665,11 @@ msgstr "Checkbox"
 msgid "Choice"
 msgstr "Choice"
 
+#. Button that picks the file the options of a choice field are imported from
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Choose a file"
+msgstr "Choose a file"
+
 #. Title of the page a password reset link leads to, where the user types their new password
 #: resources/js/pages/PasswordResets/Create.tsx
 msgctxt "page title"
@@ -663,6 +719,11 @@ msgstr "Closed"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Closed on {on}"
 msgstr "Closed on {on}"
+
+#. What a column of an imported file is called when the file doesn't name it; {number} is its place
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Column {number}"
+msgstr "Column {number}"
 
 #. Button above the applications table that opens the list of its columns, to show or hide each of them
 #: resources/js/components/views/ViewToolbar.tsx
@@ -822,6 +883,11 @@ msgstr "Description changed"
 msgid "Description removed"
 msgstr "Description removed"
 
+#. Button that gives up a list of options that was imported for a choice field, before the field is saved
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Discard the list"
+msgstr "Discard the list"
+
 #. State of an application that was closed without being approved or rejected
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Dismissed"
@@ -941,6 +1007,11 @@ msgstr "Field"
 msgid "Fields"
 msgstr "Fields"
 
+#. Accessible name of the table that shows the first rows of a file to import
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "First rows of the file"
+msgstr "First rows of the file"
+
 #. Accessible name of the button on a section of a form that hides what it holds; {label} is the section
 #: resources/js/components/schema/NodeList.tsx
 msgid "Fold {label}"
@@ -1044,6 +1115,26 @@ msgstr "ID"
 #: resources/js/components/Notice.tsx
 msgid "If an account signs in with that address, we've sent it a link to choose a new password."
 msgstr "If an account signs in with that address, we've sent it a link to choose a new password."
+
+#. Button that reads the options of a choice field from the list or the file that was given
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import"
+msgstr "Import"
+
+#. Button that opens the dialog where the options of a choice field are imported from a list or a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import a list"
+msgstr "Import a list"
+
+#. Title of the dialog where the options of a choice field are imported from a list or a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import options"
+msgstr "Import options"
+
+#. Heading above a list of options that was imported for a choice field, which takes them once it is saved
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Imported list"
+msgstr "Imported list"
 
 #. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "includes" French
 #: resources/js/components/schema/conditionWording.tsx
@@ -1199,6 +1290,11 @@ msgstr "Label"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Label: {before} → {after}"
 msgstr "Label: {before} → {after}"
+
+#. Label of the field for the column of an imported file that has the labels of the options
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Labels"
+msgstr "Labels"
 
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/components/profile/Sessions.tsx
@@ -1514,6 +1610,11 @@ msgstr "No unit"
 msgid "none"
 msgstr "none"
 
+#. Choice of the column that has the values of imported options: the file has none
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "None"
+msgstr "None"
+
 #: resources/js/pages/Repositories/Index.tsx
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
@@ -1595,6 +1696,10 @@ msgstr "Number"
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "One option to a line."
+msgstr "One option to a line."
+
 #. Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Only reviewers see this field, so what applicants see can't depend on it."
@@ -1624,9 +1729,11 @@ msgstr "Option renamed: {before} → {after}"
 #. Heading above the list of options applicants pick from in a choice field of a form
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
+#. Label of the field where the options of a choice field are typed or pasted, one to a line
 #. Tab of the options applicants pick from in a choice field of a form
 #: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Options"
 msgstr "Options"
@@ -1688,6 +1795,11 @@ msgstr "Passkeys"
 #: resources/js/pages/Sessions/Create.tsx
 msgid "Password"
 msgstr "Password"
+
+#. Tab of the dialog that imports the options of a choice field, for typing or pasting them
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Paste a list"
+msgstr "Paste a list"
 
 #. Label next to the canonical path of a published repository, on the form that edits the repository
 #. Label of the field for the path of a repository: what the link applicants start from ends with
@@ -1962,6 +2074,11 @@ msgstr "Reopened on {on}"
 msgid "Repetition"
 msgstr "Repetition"
 
+#. What a choice field does with an imported list of options: its options become those of the list
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Replace the options"
+msgstr "Replace the options"
+
 #. Breadcrumb leading to the list of the repositories assigned to the user's teams
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
@@ -2126,6 +2243,11 @@ msgstr "since {publishedOn}"
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 msgstr "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
+
+#. Accessible name of the tabs for where the imported options of a choice field come from
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Source"
+msgstr "Source"
 
 #. Unit of area a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -2372,6 +2494,11 @@ msgstr "The element has been updated. Conditions that depended on it are no long
 msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
 
+#. Setting of the import of a file: its first row holds the names of its columns, not an option
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The first row names the columns"
+msgstr "The first row names the columns"
+
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
 msgstr "The form has not been published yet."
@@ -2400,6 +2527,10 @@ msgstr "The invitation has been cancelled."
 msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
 msgstr "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
 
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The list couldn't be read. Check that the file isn't too large, then try again."
+msgstr "The list couldn't be read. Check that the file isn't too large, then try again."
+
 #: resources/js/components/Notice.tsx
 msgid "The member has been added and told by email."
 msgstr "The member has been added and told by email."
@@ -2412,6 +2543,10 @@ msgstr "The member has been removed."
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "The members of these teams review the applications submitted to {name}."
 msgstr "The members of these teams review the applications submitted to {name}."
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "The options are imported once the element is saved."
+msgstr "The options are imported once the element is saved."
 
 #: resources/js/components/Notice.tsx
 msgid "The organisation has been updated."
@@ -2516,6 +2651,10 @@ msgstr "There is no other team in {organizationName} to assign."
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
 msgstr "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "They are too many to be listed here. Applicants search them, and importing a list changes them."
+msgstr "They are too many to be listed here. Applicants search them, and importing a list changes them."
 
 #: resources/js/pages/Applications/Show.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
@@ -2643,6 +2782,11 @@ msgstr "Unit: {before} → {after}"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
+#. Tab of the dialog that imports the options of a choice field, for reading them from a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Upload a file"
+msgstr "Upload a file"
+
 #: resources/js/components/PathField.tsx
 msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
@@ -2656,6 +2800,11 @@ msgstr "Value"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Value of the option {label}: {before} → {after}"
 msgstr "Value of the option {label}: {before} → {after}"
+
+#. Label of the field for the column of an imported file that has the values of the options, what they are known by outside the form, such as a code
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Values"
+msgstr "Values"
 
 #. Accessible name of the row of controls above a repository's applications table that set up the view being shown
 #: resources/js/components/views/ViewToolbar.tsx
@@ -2735,6 +2884,11 @@ msgstr "What it holds"
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "What it holds will no longer depend on its condition."
 msgstr "What it holds will no longer depend on its condition."
+
+#. Label of the choice of what a choice field that has options does with a list of options that was imported for it
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "What to do with it"
+msgstr "What to do with it"
 
 #. To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds
 #: resources/js/components/schema/ConditionEditor.tsx

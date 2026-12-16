@@ -32,6 +32,7 @@ function editing(type: NodeType, properties: Partial<SchemaNode> = {}): DrawerTa
     published: null,
     publishedUnit: null,
     publishedOptions: [],
+    optionSet: null,
     lock: null,
   };
 }
@@ -99,11 +100,34 @@ describe('payloadOf', () => {
   });
 
   test('leaves the options of a choice to the option set that keeps them', () => {
-    const target = editing('choice', {
-      options: { source: 'option_set', option_set_id: '0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35' },
-    });
+    const target = {
+      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns' } }),
+      optionSet: { id: 'towns', count: 101, first: ['Paris'] },
+    };
+    // A node that is no longer a choice goes back to the set it was published with, once it is one again.
+    const former = { ...editing('text'), optionSet: { id: 'towns', count: 101, first: ['Paris'] } };
 
     expect(payloadOf(initialData(target), target)).not.toHaveProperty('options');
+    expect(payloadOf(retyped(initialData(former), 'choice'), former)).not.toHaveProperty('options');
+  });
+
+  test('sends the list that was imported, in place of the options that were left blank', () => {
+    const staged = {
+      id: 'towns',
+      count: 2,
+      first: ['Paris', 'Lyon'],
+      replace: { kept: 0, added: 2, removed: 0 },
+      add: { added: 2, skipped: 0 },
+    };
+    const form = { ...initialData(adding('choice')), import: staged, import_mode: 'add' as const };
+    const filled = { key: 1, id: null, label: 'Nice', value: '' };
+
+    expect(payloadOf(form, adding('choice'))).toMatchObject({ options: [], import: 'towns', import_mode: 'add' });
+    expect(payloadOf({ ...form, options: [...form.options, filled] }, adding('choice')).options).toEqual([
+      { label: 'Nice', value: '' },
+    ]);
+    // What is no longer a choice takes no options.
+    expect(payloadOf({ ...form, kind: 'text' }, adding('choice'))).not.toHaveProperty('import');
   });
 
   test('sends the id of the options that have one, and none of what is only for the form', () => {
@@ -273,6 +297,7 @@ test('withBounds empties the bounds that are turned off', () => {
 
 test('tabOf finds the tab of an error by the field it is about', () => {
   expect(tabOf('options.0.label')).toBe('options');
+  expect(tabOf('import')).toBe('options');
   expect(tabOf('condition')).toBe('condition');
   expect(tabOf('condition.1')).toBe('condition');
   expect(tabOf('max_length')).toBe('general');

@@ -1,0 +1,276 @@
+import { useHttp } from '@inertiajs/react';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
+
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { FileField } from '../FileField';
+import { Select } from '../Select';
+import { Switch } from '../Switch';
+import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
+import { TextField } from '../TextField';
+import { columnsOf, type FilePreview, type ListedOption, type StagedImport } from './optionImport';
+import { useSchemaEditor } from './SchemaEditorContext';
+
+interface Props {
+  /** The choice that takes the options, when it is one of the form already. */
+  nodeId: string | null;
+  /** The options its form lists, when it lists any: what the imported ones are told apart from. */
+  listed: ListedOption[] | null;
+  onImport: (staged: StagedImport) => void;
+}
+
+/** Where the options to import come from: a list that is typed or pasted, or a file. */
+type Source = 'text' | 'file';
+
+/** What the server refuses of a request, by the field it is about: every message, or the first. */
+type Refusals = Record<string, string | string[] | undefined>;
+
+/**
+ * Imports the options of a choice from a list, a label to a line, or from a file, where a column has the labels and
+ * another may have the values. The server reads them and keeps them: the choice takes them when it is saved.
+ */
+export function OptionImportDialog(props: Props) {
+  const { t } = useLingui();
+
+  return (
+    <Dialog
+      trigger={
+        <Button variant="secondary" className="self-start">
+          <Trans comment="Button that opens the dialog where the options of a choice field are imported from a list or a file">
+            Import a list
+          </Trans>
+        </Button>
+      }
+      title={t({
+        comment: 'Title of the dialog where the options of a choice field are imported from a list or a file',
+        message: 'Import options',
+      })}
+    >
+      {(close) => <OptionImport {...props} onClose={close} />}
+    </Dialog>
+  );
+}
+
+function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: () => void }) {
+  const { t } = useLingui();
+  const { repositoryId } = useSchemaEditor();
+  const [source, setSource] = useState<Source>('text');
+  const [text, setText] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<FilePreview | null>(null);
+  const [hasHeader, setHasHeader] = useState(true);
+  const [labelColumn, setLabelColumn] = useState(0);
+  const [valueColumn, setValueColumn] = useState<number | null>(null);
+  // What went wrong that the server didn't say, as when the file is too large for it to take.
+  const [hasFailed, setFailed] = useState(false);
+  const reading = useHttp<Record<string, never>, FilePreview>();
+  const importing = useHttp<Record<string, never>, StagedImport>();
+  const refusals: Refusals = { ...reading.errors, ...importing.errors };
+  const columns = preview ? columnsOf(preview, hasHeader) : [];
+  const columnName = (index: number, header: string | null) => {
+    const number = index + 1;
+
+    return (
+      header ??
+      t({
+        comment: "What a column of an imported file is called when the file doesn't name it; {number} is its place",
+        message: `Column ${number}`,
+      })
+    );
+  };
+  const columnOptions = columns.map(({ index, header }) => ({ id: String(index), name: columnName(index, header) }));
+  const isReady = source === 'text' ? text.trim() !== '' : preview !== null;
+
+  async function read(picked: File) {
+    setFile(picked);
+    setPreview(null);
+    setLabelColumn(0);
+    setValueColumn(null);
+    setFailed(false);
+    importing.clearErrors();
+    reading.transform(() => ({ file: picked }));
+
+    try {
+      // Refused, it has no answer, and says why under the file.
+      setPreview((await reading.post(`/repositories/${repositoryId}/option-import-preview`)) ?? null);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  async function submit() {
+    const compared = { ...(nodeId ? { node: nodeId } : {}), ...(listed ? { listed } : {}) };
+    const located = {
+      file,
+      label_column: labelColumn,
+      ...(valueColumn === null ? {} : { value_column: valueColumn }),
+      has_header: hasHeader,
+    };
+
+    setFailed(false);
+    importing.transform(() => ({ ...(source === 'text' ? { text } : located), ...compared }));
+
+    try {
+      const staged = await importing.withAllErrors().post(`/repositories/${repositoryId}/option-imports`);
+
+      if (staged) {
+        onImport(staged);
+        onClose();
+      }
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <Tabs selectedKey={source} onSelectionChange={(key) => setSource(key as Source)}>
+        <TabList
+          label={t({
+            comment: 'Accessible name of the tabs for where the imported options of a choice field come from',
+            message: 'Source',
+          })}
+        >
+          <Tab id="text">
+            <Trans comment="Tab of the dialog that imports the options of a choice field, for typing or pasting them">
+              Paste a list
+            </Trans>
+          </Tab>
+          <Tab id="file">
+            <Trans comment="Tab of the dialog that imports the options of a choice field, for reading them from a file">
+              Upload a file
+            </Trans>
+          </Tab>
+        </TabList>
+        <TabPanel id="text">
+          <TextField
+            multiline
+            isRequired
+            label={t({
+              comment: 'Label of the field where the options of a choice field are typed or pasted, one to a line',
+              message: 'Options',
+            })}
+            description={t`One option to a line.`}
+            value={text}
+            onChange={setText}
+          />
+          <Messages messages={refusals.text} />
+        </TabPanel>
+        <TabPanel id="file">
+          <FileField
+            label={t({
+              comment: 'Button that picks the file the options of a choice field are imported from',
+              message: 'Choose a file',
+            })}
+            description={t`A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first.`}
+            value={file}
+            onChange={read}
+            accept={['.csv', '.tsv', '.txt', 'text/csv', 'text/plain']}
+          />
+          {preview && (
+            <>
+              <Switch isSelected={hasHeader} onChange={setHasHeader}>
+                <Trans comment="Setting of the import of a file: its first row holds the names of its columns, not an option">
+                  The first row names the columns
+                </Trans>
+              </Switch>
+              <div className="grid grid-cols-2 gap-3">
+                <Select
+                  label={t({
+                    comment: 'Label of the field for the column of an imported file that has the labels of the options',
+                    message: 'Labels',
+                  })}
+                  selectedKey={String(labelColumn)}
+                  onSelectionChange={(key) => setLabelColumn(Number(key))}
+                  options={columnOptions}
+                />
+                <Select
+                  label={t({
+                    comment:
+                      'Label of the field for the column of an imported file that has the values of the options, what they are known by outside the form, such as a code',
+                    message: 'Values',
+                  })}
+                  selectedKey={valueColumn === null ? 'none' : String(valueColumn)}
+                  onSelectionChange={(key) => setValueColumn(key === 'none' ? null : Number(key))}
+                  options={[
+                    {
+                      id: 'none',
+                      name: t({
+                        comment: 'Choice of the column that has the values of imported options: the file has none',
+                        message: 'None',
+                      }),
+                    },
+                    ...columnOptions,
+                  ]}
+                />
+              </div>
+              <div className="overflow-x-auto rounded-box border border-line">
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">
+                    <Trans comment="Accessible name of the table that shows the first rows of a file to import">
+                      First rows of the file
+                    </Trans>
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-line text-fg-muted">
+                      {columns.map(({ index, header }) => (
+                        <th key={index} scope="col" className="px-3 py-1.5 font-medium whitespace-nowrap">
+                          {columnName(index, header)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(columns[0]?.cells ?? []).map((_, row) => (
+                      <tr key={row} className="border-b border-line last:border-0">
+                        {columns.map(({ index, cells }) => (
+                          <td key={index} className="px-3 py-1.5 whitespace-nowrap">
+                            {cells[row]}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <Messages messages={refusals.file} />
+        </TabPanel>
+      </Tabs>
+      {hasFailed && (
+        <p role="alert" className="text-sm text-error">
+          <Trans>The list couldn't be read. Check that the file isn't too large, then try again.</Trans>
+        </p>
+      )}
+      <div className="flex justify-end gap-3">
+        <Button variant="secondary" onPress={onClose}>
+          <Trans comment="Button that closes the dialog that imports the options of a choice field without importing any">
+            Cancel
+          </Trans>
+        </Button>
+        <Button onPress={submit} isDisabled={!isReady} isPending={importing.processing || reading.processing}>
+          <Trans comment="Button that reads the options of a choice field from the list or the file that was given">
+            Import
+          </Trans>
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** What the server refuses of a list or of a file: each line that has something wrong is told of. */
+function Messages({ messages }: { messages: string | string[] | undefined }) {
+  const all = messages === undefined ? [] : [messages].flat();
+
+  if (all.length === 0) return null;
+
+  return (
+    <ul role="alert" className="flex flex-col gap-1 text-sm text-error">
+      {all.map((message) => (
+        <li key={message}>{message}</li>
+      ))}
+    </ul>
+  );
+}

@@ -1,3 +1,5 @@
+mod reader;
+
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Condition};
@@ -11,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{ChoiceOption, ChoiceOptions, OptionId};
 use crate::models::{Repository, Schema};
+
+pub use reader::{Columns, LineProblem, ReadError, Table, listed};
 
 /// The options of a choice that has more of them than its schema lists, which only names the
 /// set. A set starts as an import, which a choice takes within a day or never. It is then changed
@@ -69,6 +73,36 @@ pub enum ImportError {
     Gone,
 }
 
+/// What becomes of the options a choice has once it takes an import, either way it can.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ImportOutcome {
+    pub replace: Replaced,
+    pub add: Added,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Replaced {
+    /// How many of the options the choice has are in the import, and so stay.
+    pub kept: usize,
+    pub added: usize,
+    pub removed: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Added {
+    pub added: usize,
+    /// How many options of the import the choice has already.
+    pub skipped: usize,
+}
+
+/// What the page that names an option set tells of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Summary {
+    pub count: i64,
+    /// The labels of its first options.
+    pub first: Vec<String>,
+}
+
 /// What whoever picks among the options of a choice asks for: the first of those whose label has
 /// a text, or those of some ids, to tell what they are.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,14 +149,7 @@ impl OptionSet {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        let options: Vec<ChoiceOption> = options
-            .iter()
-            .map(|option| ChoiceOption {
-                id: OptionId::default(),
-                label: option.label.clone(),
-                value: option.value.clone(),
-            })
-            .collect();
+        let options: Vec<ChoiceOption> = options.iter().map(ImportedOption::to_option).collect();
 
         db::transaction(async |_| {
             let set = create!(OptionSet {
@@ -152,6 +179,50 @@ impl OptionSet {
         )
         .select_as()
         .await
+    }
+
+    /// The options a choice has, wherever they are kept.
+    pub async fn options_of(options: &ChoiceOptions) -> laravel::Result<Vec<ChoiceOption>> {
+        match options {
+            ChoiceOptions::Inline { items } => Ok(items.clone()),
+            ChoiceOptions::OptionSet { option_set_id } => {
+                OptionSet::find_or_fail(*option_set_id).await?.options().await
+            }
+        }
+    }
+
+    /// How many options each of the sets has, and what the first of them are.
+    pub async fn summaries(sets: HashSet<Uuid>) -> laravel::Result<HashMap<Uuid, Summary>> {
+        let mut summaries: HashMap<Uuid, Summary> = HashMap::new();
+
+        if sets.is_empty() {
+            return Ok(summaries);
+        }
+
+        let sets: Vec<Uuid> = sets.into_iter().collect();
+        let shown = Summary::SHOWN;
+        let counts: Vec<(Uuid, i64)> = db::query!(
+            "SELECT option_set_id, count(*) FROM option_set_options \
+             WHERE option_set_id IN ({...sets}) GROUP BY option_set_id"
+        )
+        .select_as()
+        .await?;
+        let first: Vec<(Uuid, String)> = db::query!(
+            "SELECT option_set_id, label FROM option_set_options \
+             WHERE option_set_id IN ({...sets}) AND position < {shown} ORDER BY option_set_id, position"
+        )
+        .select_as()
+        .await?;
+
+        for (set, count) in counts {
+            summaries.entry(set).or_default().count = count;
+        }
+
+        for (set, label) in first {
+            summaries.entry(set).or_default().first.push(label);
+        }
+
+        Ok(summaries)
     }
 
     /// The labels of those of the options that their sets have, by set and by id.
@@ -389,41 +460,47 @@ impl Import {
 /// of the values, which the options then keep.
 fn replaced(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption> {
     let has_values = imported.iter().any(|option| option.value.is_some());
-    let by_value: HashMap<&str, &ChoiceOption> = had
-        .iter()
-        .filter_map(|option| Some((option.value.as_deref()?, option)))
-        .collect();
-    let by_label: HashMap<&str, &ChoiceOption> = had.iter().map(|option| (option.label.as_str(), option)).collect();
-
-    let mut matched: Vec<Option<&ChoiceOption>> = imported
-        .iter()
-        .map(|option| by_value.get(option.value.as_deref()?).copied())
-        .collect();
-    let mut taken: HashSet<&OptionId> = matched.iter().flatten().map(|option| &option.id).collect();
-
-    for (option, matched) in imported.iter().zip(&mut matched) {
-        if matched.is_none()
-            && let Some(same) = by_label.get(option.label.as_str())
-            && taken.insert(&same.id)
-        {
-            *matched = Some(same);
-        }
-    }
-
-    let matched: Vec<Option<ChoiceOption>> = matched.into_iter().map(Option::<&ChoiceOption>::cloned).collect();
+    let same = same(had, &imported);
 
     imported
         .into_iter()
-        .zip(matched)
-        .map(|(option, matched)| match matched {
+        .zip(same)
+        .map(|(option, same)| match same.map(|place| &had[place]) {
             None => option,
             Some(same) => ChoiceOption {
-                id: same.id,
+                id: same.id.clone(),
                 label: option.label,
-                value: if has_values { option.value } else { same.value },
+                value: if has_values { option.value } else { same.value.clone() },
             },
         })
         .collect()
+}
+
+/// For each option of an import, the place of the option a choice had that it stands for: the
+/// one of the same value or, failing that, of the same label, when no other stands for it.
+fn same(had: &[ChoiceOption], imported: &[ChoiceOption]) -> Vec<Option<usize>> {
+    let places = || had.iter().enumerate();
+    let by_value: HashMap<&str, usize> = places()
+        .filter_map(|(place, option)| Some((option.value.as_deref()?, place)))
+        .collect();
+    let by_label: HashMap<&str, usize> = places().map(|(place, option)| (option.label.as_str(), place)).collect();
+
+    let mut same: Vec<Option<usize>> = imported
+        .iter()
+        .map(|option| by_value.get(option.value.as_deref()?).copied())
+        .collect();
+    let mut taken: HashSet<usize> = same.iter().flatten().copied().collect();
+
+    for (option, same) in imported.iter().zip(&mut same) {
+        if same.is_none()
+            && let Some(place) = by_label.get(option.label.as_str())
+            && taken.insert(*place)
+        {
+            *same = Some(*place);
+        }
+    }
+
+    same
 }
 
 /// The options of an import that a choice doesn't have yet, under their value or their label.
@@ -436,6 +513,44 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .filter(|option| !labels.contains(option.label.as_str()))
         .filter(|option| !option.value.as_deref().is_some_and(|value| values.contains(value)))
         .collect()
+}
+
+impl ImportOutcome {
+    /// What taking the imported options would do to those a choice has.
+    pub fn of(had: &[ChoiceOption], imported: &[ImportedOption]) -> ImportOutcome {
+        let imported: Vec<ChoiceOption> = imported.iter().map(ImportedOption::to_option).collect();
+        let count = imported.len();
+        let kept = same(had, &imported).into_iter().flatten().count();
+        let added = added(had, imported).len();
+
+        ImportOutcome {
+            replace: Replaced {
+                kept,
+                added: count - kept,
+                removed: had.len() - kept,
+            },
+            add: Added {
+                added,
+                skipped: count - added,
+            },
+        }
+    }
+}
+
+impl ImportedOption {
+    /// The option before a schema gives it an id.
+    fn to_option(&self) -> ChoiceOption {
+        ChoiceOption {
+            id: OptionId::default(),
+            label: self.label.clone(),
+            value: self.value.clone(),
+        }
+    }
+}
+
+impl Summary {
+    /// How many of the first options of a set are told.
+    const SHOWN: i32 = 3;
 }
 
 impl Lookup {

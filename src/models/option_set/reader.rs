@@ -1,0 +1,250 @@
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::fmt;
+
+use csv::{ReaderBuilder, Trim};
+use encoding_rs::{UTF_8, WINDOWS_1252};
+
+use super::{ImportedOption, OptionSet};
+
+/// The rows of a file that writes a table as text, each cut into its cells, with the line of the
+/// file it starts on. The file is read in the encoding it says it is in or, when it says nothing,
+/// as UTF-8 if it reads as such and as Windows-1252 otherwise, which is what a spreadsheet saves.
+/// Its cells are told apart by whichever of a comma, a semicolon, a tab or a bar cuts its first
+/// rows the same way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Table {
+    rows: Vec<(u64, Vec<String>)>,
+}
+
+/// Where the options are in a table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Columns {
+    pub label: usize,
+    pub value: Option<usize>,
+    /// Whether the first row names the columns, and so holds no option.
+    pub has_header: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ReadError {
+    #[error("This doesn't read as text. A spreadsheet has to be saved as CSV first.")]
+    NotText,
+    #[error("There is no option to import.")]
+    NoOptions,
+    #[error("A choice can have {max} options.", max = OptionSet::MAX_OPTIONS)]
+    TooManyOptions,
+    #[error("The file has {0} columns.")]
+    NoSuchColumn(usize),
+    /// What is wrong with the first lines that have something wrong, and how many more do.
+    #[error("Some lines can't be imported.")]
+    Lines { problems: Vec<LineProblem>, others: usize },
+}
+
+/// What keeps a line from being an option.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LineProblem {
+    NoLabel { line: u64 },
+    TooLong { line: u64 },
+    Unreadable { line: u64 },
+    SameLabel { line: u64, first: u64, label: String },
+    SameValue { line: u64, first: u64, value: String },
+}
+
+impl fmt::Display for LineProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LineProblem::NoLabel { line } => write!(f, "Line {line} has a value and no label."),
+            LineProblem::TooLong { line } => write!(
+                f,
+                "Line {line} is too long: a label or a value has {max} characters at most.",
+                max = MAX_LENGTH
+            ),
+            LineProblem::Unreadable { line } => {
+                write!(f, "Line {line} has a line break or a character that can't be shown.")
+            }
+            LineProblem::SameLabel { line, first, label } => {
+                write!(f, "Lines {first} and {line} have the same label, `{label}`.")
+            }
+            LineProblem::SameValue { line, first, value } => {
+                write!(f, "Lines {first} and {line} have the same value, `{value}`.")
+            }
+        }
+    }
+}
+
+/// How long a label or a value is at most, as in the form of a choice.
+const MAX_LENGTH: usize = 200;
+
+/// How many of the lines that have something wrong are told of.
+const MAX_PROBLEMS: usize = 5;
+
+/// How many rows are gone through to tell what the cells of a file are told apart by.
+const SAMPLE: usize = 20;
+
+impl Table {
+    /// How many rows a file has at most: an option to a row, a header, and as many rows again
+    /// that say nothing.
+    const MAX_ROWS: usize = 2 * OptionSet::MAX_OPTIONS;
+
+    pub fn read(bytes: &[u8]) -> Result<Table, ReadError> {
+        let table = Self::first(bytes, Self::MAX_ROWS + 1)?;
+
+        if table.rows.len() > Self::MAX_ROWS {
+            return Err(ReadError::TooManyOptions);
+        }
+
+        Ok(table)
+    }
+
+    /// The first rows of a file, to show what it is made of.
+    pub fn first(bytes: &[u8], rows: usize) -> Result<Table, ReadError> {
+        let text = decoded(bytes)?;
+        let delimiter = delimiter(&text);
+        let rows = records(&text, delimiter).take(rows).collect();
+
+        Ok(Table { rows })
+    }
+
+    /// How many columns the table has: as many as its row with the most cells.
+    pub fn width(&self) -> usize {
+        self.rows.iter().map(|(_, cells)| cells.len()).max().unwrap_or(0)
+    }
+
+    pub fn rows(&self) -> impl Iterator<Item = &[String]> {
+        self.rows.iter().map(|(_, cells)| cells.as_slice())
+    }
+
+    /// The options the table has, a row each. A row that has neither a label nor a value is
+    /// none.
+    pub fn options(&self, columns: Columns) -> Result<Vec<ImportedOption>, ReadError> {
+        let width = self.width();
+
+        if columns.label >= width || columns.value.is_some_and(|value| value >= width) {
+            return Err(ReadError::NoSuchColumn(width));
+        }
+
+        let cell = |cells: &'_ [String], column: usize| cells.get(column).map_or("", String::as_str).to_owned();
+        let rows = self.rows.iter().skip(usize::from(columns.has_header));
+
+        options(rows.map(|(line, cells)| {
+            let value = columns.value.map(|column| cell(cells, column));
+
+            (*line, cell(cells, columns.label), value.unwrap_or_default())
+        }))
+    }
+}
+
+/// The options of a list that was typed or pasted, a label to a line.
+pub fn listed(text: &str) -> Result<Vec<ImportedOption>, ReadError> {
+    options(
+        (1..)
+            .zip(text.lines())
+            .map(|(line, label)| (line, label.trim().to_owned(), String::new())),
+    )
+}
+
+/// The options that the lines make, each a label and a value, either of which may be blank.
+fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<ImportedOption>, ReadError> {
+    let mut options = Vec::new();
+    let mut problems = Vec::new();
+    let mut labels: HashMap<String, u64> = HashMap::new();
+    let mut values: HashMap<String, u64> = HashMap::new();
+
+    for (line, label, value) in lines {
+        if label.is_empty() && value.is_empty() {
+            continue;
+        }
+
+        let problem = if label.is_empty() {
+            Some(LineProblem::NoLabel { line })
+        } else if label.chars().count() > MAX_LENGTH || value.chars().count() > MAX_LENGTH {
+            Some(LineProblem::TooLong { line })
+        } else if label.chars().chain(value.chars()).any(char::is_control) {
+            Some(LineProblem::Unreadable { line })
+        } else if let Some(&first) = labels.get(&label) {
+            Some(LineProblem::SameLabel { line, first, label })
+        } else if let Some(&first) = values.get(&value).filter(|_| !value.is_empty()) {
+            Some(LineProblem::SameValue { line, first, value })
+        } else {
+            labels.insert(label.clone(), line);
+            values.insert(value.clone(), line);
+            options.push(ImportedOption {
+                label,
+                value: Some(value).filter(|value| !value.is_empty()),
+            });
+
+            None
+        };
+
+        problems.extend(problem);
+
+        if options.len() > OptionSet::MAX_OPTIONS {
+            return Err(ReadError::TooManyOptions);
+        }
+    }
+
+    if !problems.is_empty() {
+        let others = problems.len().saturating_sub(MAX_PROBLEMS);
+        problems.truncate(MAX_PROBLEMS);
+
+        return Err(ReadError::Lines { problems, others });
+    }
+
+    if options.is_empty() {
+        return Err(ReadError::NoOptions);
+    }
+
+    Ok(options)
+}
+
+fn decoded(bytes: &[u8]) -> Result<Cow<'_, str>, ReadError> {
+    // Goes by the mark a file starts with, when it has one, which says it is in UTF-8 or UTF-16.
+    let (text, _, is_malformed) = UTF_8.decode(bytes);
+    let text = match is_malformed {
+        true => WINDOWS_1252.decode_without_bom_handling(bytes).0,
+        false => text,
+    };
+
+    // No text has any, and what a spreadsheet saves as its own has many.
+    if text.contains('\0') {
+        return Err(ReadError::NotText);
+    }
+
+    Ok(text)
+}
+
+/// What cuts the most of the first rows into as many cells as the first one, and into the most
+/// cells. A file of one column is cut by none, and read as one that commas cut.
+fn delimiter(text: &str) -> u8 {
+    let consistency = |delimiter: &u8| {
+        let widths: Vec<usize> = records(text, *delimiter)
+            .take(SAMPLE)
+            .map(|(_, cells)| cells.len())
+            .collect();
+        let first = widths.first().copied().unwrap_or(0);
+        let same = widths.iter().filter(|width| **width == first).count();
+
+        if first > 1 { (same, first) } else { (0, 0) }
+    };
+
+    // The last of the best is picked: the comma, when nothing tells them apart.
+    b"|\t;,".iter().copied().max_by_key(consistency).unwrap_or(b',')
+}
+
+/// The rows of the text, with the lines they start on. What can't be read of it ends them.
+fn records(text: &str, delimiter: u8) -> impl Iterator<Item = (u64, Vec<String>)> {
+    ReaderBuilder::new()
+        .delimiter(delimiter)
+        .has_headers(false)
+        .flexible(true)
+        .trim(Trim::All)
+        .from_reader(text.as_bytes())
+        .into_records()
+        .map_while(Result::ok)
+        .map(|record| {
+            let line = record.position().map_or(0, csv::Position::line);
+
+            (line, record.iter().map(str::to_owned).collect())
+        })
+}

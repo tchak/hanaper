@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
-use laravel::http::middleware::{LimitBody, Throttle};
+use laravel::http::middleware::{LimitBody, LimitUploads, Throttle};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::routing::{Action, resource};
@@ -159,6 +159,22 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(256 * 1024));
             resource!(repositories::nodes::position::{update}).single();
             resource!(repositories::nodes::options::{index});
+            // A file is read to be shown, then read again to be imported, by whoever looks for
+            // the right columns.
+            resource!(repositories::option_import_preview::{store})
+                .single()
+                .middleware(LimitUploads::megabytes(6))
+                .middleware(Throttle::per_minute(30).bucket("option-import-preview"));
+            // Each import keeps as many rows as a choice has options, for a day when no choice
+            // takes it. A list that is pasted comes as text, however long it is.
+            resource!(repositories::option_imports::{store})
+                .middleware(LimitBody::megabytes(8))
+                .middleware(LimitUploads::megabytes(6))
+                .middleware(
+                    Throttle::per_minute(10)
+                        .and(Limit::per_day(200))
+                        .bucket("option-imports"),
+                );
         });
     });
 

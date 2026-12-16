@@ -19,6 +19,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
         .value(RepositoryRevision::schema)
         .await?
         .unwrap_or_default();
+    let mut sets = draft.schema.option_sets();
+    sets.extend(published.option_sets());
 
     Ok(inertia::render(
         "Repositories/Schema",
@@ -39,6 +41,12 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             published_units => published.units(),
             // The options each choice was published with, which the answers it was given name.
             published_options => published.inline_options(),
+            // The option set each choice was published with, for those that left their options to
+            // one, which a choice that is no longer one goes back to.
+            published_option_sets => published.sets_by_choice(),
+            // How many options each of these option sets has, and the first of them: the page
+            // lists none of the others.
+            option_sets => OptionSet::summaries(sets).await?,
             // The labels of the options the conditions name that option sets keep, by set and by
             // id: the page has those a choice lists itself, and looks the others up as it goes.
             set_options => OptionSet::labels(&draft.schema.set_options_named()).await?,

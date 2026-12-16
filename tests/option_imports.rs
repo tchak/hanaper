@@ -1,0 +1,431 @@
+use app::http::handlers::repositories::schema;
+use app::models::schema::Node;
+use app::models::{
+    Columns, ImportedOption, LineProblem, OptionSet, Organization, ReadError, Repository, Table, User, listed,
+};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Fixture {
+    manager: User,
+    repository: Repository,
+}
+
+/// A draft repository of an organization that `manager` belongs to.
+async fn fixture() -> laravel::Result<Fixture> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    Ok(Fixture { manager, repository })
+}
+
+fn option(label: &str, value: Option<&str>) -> ImportedOption {
+    ImportedOption {
+        label: label.to_owned(),
+        value: value.map(str::to_owned),
+    }
+}
+
+/// Where the options are in a table whose first row names its columns.
+fn columns(label: usize, value: Option<usize>) -> Columns {
+    Columns {
+        label,
+        value,
+        has_header: true,
+    }
+}
+
+fn imports(repository: &Repository) -> String {
+    format!("/repositories/{}/option-imports", repository.id)
+}
+
+fn preview(repository: &Repository) -> String {
+    format!("/repositories/{}/option-import-preview", repository.id)
+}
+
+fn nodes(repository: &Repository) -> String {
+    format!("/repositories/{}/nodes", repository.id)
+}
+
+/// Imports the text as a file of the name, as the page that asks for it does.
+async fn import_file(
+    app: &Application,
+    fixture: &Fixture,
+    name: &str,
+    text: &str,
+    fields: &[(&str, &str)],
+) -> TestResponse {
+    app.post(imports(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach("file", Attachment::from_data(text.as_bytes().to_vec(), name))
+        .form(fields.to_vec())
+        .await
+}
+
+/// Imports the list, a label to a line.
+async fn import_text(app: &Application, fixture: &Fixture, fields: &[(&str, &str)]) -> TestResponse {
+    app.post(imports(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .form(fields.to_vec())
+        .await
+}
+
+async fn first_node(repository: &Repository) -> laravel::Result<Node> {
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    Ok(draft.schema.nodes()[0].clone())
+}
+
+/// The options the first node lists itself, as `(label, value)`.
+async fn listed_by_first_node(repository: &Repository) -> laravel::Result<Vec<(String, Option<String>)>> {
+    let node = first_node(repository).await?;
+    let options = node
+        .attributes
+        .kind
+        .inline_options()
+        .expect("a choice that lists its options");
+
+    Ok(options
+        .iter()
+        .map(|option| (option.label.clone(), option.value.clone()))
+        .collect())
+}
+
+#[test]
+fn a_table_is_cut_by_what_cuts_its_rows_alike() {
+    let table = Table::read("Code;Town\n75;Paris, France\n69;\"Lyon; Rhône\"\n".as_bytes()).unwrap();
+
+    assert_eq!(table.width(), 2);
+    assert_eq!(
+        table.options(columns(1, Some(0))).unwrap(),
+        [option("Paris, France", Some("75")), option("Lyon; Rhône", Some("69"))]
+    );
+
+    let tabbed = Table::read(b"Town\tCode\nParis\t75\n").unwrap();
+
+    assert_eq!(
+        tabbed.options(columns(0, Some(1))).unwrap(),
+        [option("Paris", Some("75"))]
+    );
+}
+
+#[test]
+fn a_file_is_read_in_the_encoding_a_spreadsheet_saved_it_in() {
+    let marked = Table::read("\u{feff}Town\nOrléans\n".as_bytes()).unwrap();
+    let latin = Table::read(b"Town\nOrl\xe9ans\n").unwrap();
+    let wide: Vec<u8> = [0xff, 0xfe]
+        .into_iter()
+        .chain("Town\nOrléans\n".encode_utf16().flat_map(u16::to_le_bytes))
+        .collect();
+
+    for table in [marked, latin, Table::read(&wide).unwrap()] {
+        assert_eq!(table.options(columns(0, None)).unwrap(), [option("Orléans", None)]);
+    }
+
+    assert_eq!(Table::read(b"PK\x03\x04\x00\x00\x08\x00"), Err(ReadError::NotText));
+}
+
+#[test]
+fn the_rows_that_say_nothing_are_no_options() {
+    let table = Table::read(b"Town,Code\n\nParis,75\n,\nLyon,\n").unwrap();
+    let without_header = Columns {
+        has_header: false,
+        ..columns(0, None)
+    };
+
+    assert_eq!(
+        table.options(columns(0, Some(1))).unwrap(),
+        [option("Paris", Some("75")), option("Lyon", None)]
+    );
+    assert_eq!(
+        table.options(without_header).unwrap(),
+        [option("Town", None), option("Paris", None), option("Lyon", None)]
+    );
+    assert_eq!(table.options(columns(2, None)), Err(ReadError::NoSuchColumn(2)));
+    assert_eq!(
+        Table::read(b"Town\n").unwrap().options(columns(0, None)),
+        Err(ReadError::NoOptions)
+    );
+}
+
+#[test]
+fn the_lines_that_cant_be_options_are_told_by_where_they_are() {
+    let table = Table::read(b"Town,Code\nParis,75\n,69\nParis,13\nNice,75\n").unwrap();
+
+    assert_eq!(
+        table.options(columns(0, Some(1))),
+        Err(ReadError::Lines {
+            problems: vec![
+                LineProblem::NoLabel { line: 3 },
+                LineProblem::SameLabel {
+                    line: 4,
+                    first: 2,
+                    label: "Paris".to_owned()
+                },
+                LineProblem::SameValue {
+                    line: 5,
+                    first: 2,
+                    value: "75".to_owned()
+                },
+            ],
+            others: 0,
+        })
+    );
+
+    let long = "a".repeat(201);
+    let many: String = (0..8).map(|_| format!("{long}\n")).collect();
+
+    assert_eq!(
+        listed(&many),
+        Err(ReadError::Lines {
+            problems: (1..=5).map(|line| LineProblem::TooLong { line }).collect(),
+            others: 3,
+        })
+    );
+}
+
+#[test]
+fn a_list_has_a_label_to_a_line_whatever_the_label_has() {
+    assert_eq!(
+        listed("Paris, France\n\n  Lyon; Rhône \r\nNice"),
+        Ok(vec![
+            option("Paris, France", None),
+            option("Lyon; Rhône", None),
+            option("Nice", None)
+        ])
+    );
+    assert_eq!(listed(" \n"), Err(ReadError::NoOptions));
+}
+
+#[test]
+fn a_choice_only_has_so_many_options() {
+    let list = |count: usize| (0..count).map(|town| format!("Town {town}\n")).collect::<String>();
+
+    assert_eq!(
+        listed(&list(OptionSet::MAX_OPTIONS)).map(|options| options.len()),
+        Ok(OptionSet::MAX_OPTIONS)
+    );
+    assert_eq!(
+        listed(&list(OptionSet::MAX_OPTIONS + 1)),
+        Err(ReadError::TooManyOptions)
+    );
+}
+
+#[laravel::test]
+async fn managers_see_what_a_file_is_made_of_before_they_import_it(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns: String = (1..=10).map(|town| format!("{town};Town {town}\n")).collect();
+
+    app.post(preview(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach(
+            "file",
+            Attachment::from_data(format!("Code;Town\n{towns}").into_bytes(), "towns.csv"),
+        )
+        .await
+        .assert_exact_json(json!({
+            "columns": 2,
+            "rows": [
+                ["Code", "Town"],
+                ["1", "Town 1"],
+                ["2", "Town 2"],
+                ["3", "Town 3"],
+                ["4", "Town 4"],
+                ["5", "Town 5"],
+            ],
+        }));
+
+    assert_eq!(OptionSet::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_takes_the_options_imported_from_a_file(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let file = "Code;Town\n75;Paris\n69;Lyon\n;Nice\n";
+
+    let imported = import_file(
+        &app,
+        &fixture,
+        "towns.csv",
+        file,
+        &[("label_column", "1"), ("value_column", "0"), ("has_header", "true")],
+    )
+    .await;
+    imported
+        .assert_json_path("count", 3)
+        .assert_json_path("first", json!(["Paris", "Lyon", "Nice"]))
+        .assert_json_path("replace", json!({ "kept": 0, "added": 3, "removed": 0 }))
+        .assert_json_path("add", json!({ "added": 3, "skipped": 0 }));
+    let import = imported.json()["id"].as_str().expect("the id of the import").to_owned();
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": import }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        listed_by_first_node(&fixture.repository).await?,
+        [
+            ("Paris".to_owned(), Some("75".to_owned())),
+            ("Lyon".to_owned(), Some("69".to_owned())),
+            ("Nice".to_owned(), None),
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_takes_the_options_of_a_pasted_list(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    let imported = import_text(&app, &fixture, &[("text", "Paris, France\nLyon\n\nNice")]).await;
+    imported
+        .assert_json_path("count", 3)
+        .assert_json_path("first", json!(["Paris, France", "Lyon", "Nice"]));
+    let import = imported.json()["id"].as_str().expect("the id of the import").to_owned();
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": import }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        listed_by_first_node(&fixture.repository).await?,
+        [
+            ("Paris, France".to_owned(), None),
+            ("Lyon".to_owned(), None),
+            ("Nice".to_owned(), None)
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_tells_what_a_choice_would_make_of_it(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let file = "Town,Code\nParis,75\nLyons,69\nNice,06\n";
+    let located = [("label_column", "0"), ("value_column", "1"), ("has_header", "1")];
+
+    // Against the options the form lists, saved or not: one under its label, one under its value.
+    let listed = [
+        ("listed[0][label]", "Paris"),
+        ("listed[1][label]", "Lyon"),
+        ("listed[1][value]", "69"),
+        ("listed[2][label]", "Lille"),
+    ];
+    import_file(
+        &app,
+        &fixture,
+        "towns.csv",
+        file,
+        &[located.as_slice(), &listed].concat(),
+    )
+    .await
+    .assert_json_path("replace", json!({ "kept": 2, "added": 1, "removed": 1 }))
+    .assert_json_path("add", json!({ "added": 1, "skipped": 2 }));
+
+    // Against the options of a choice of the draft, which an option set keeps.
+    let towns: Vec<ImportedOption> = (1..=101).map(|town| option(&format!("Town {town}"), None)).collect();
+    let towns = OptionSet::import(&fixture.repository, &towns).await?;
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": towns.id }))
+        .await
+        .assert_redirect();
+    let town = first_node(&fixture.repository).await?.id;
+
+    import_text(
+        &app,
+        &fixture,
+        &[("text", "Town 1\nTown 2\nParis"), ("node", town.as_str())],
+    )
+    .await
+    .assert_json_path("replace", json!({ "kept": 2, "added": 1, "removed": 99 }))
+    .assert_json_path("add", json!({ "added": 1, "skipped": 2 }));
+
+    // A list that is pasted comes without a file, however long it is.
+    let long: String = (1..=OptionSet::MAX_OPTIONS)
+        .map(|town| format!("The town that is numbered {town}\n"))
+        .collect();
+    app.post(imports(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "text": long, "listed": [{ "label": "The town that is numbered 7", "value": "" }] }))
+        .await
+        .assert_json_path("count", OptionSet::MAX_OPTIONS)
+        .assert_json_path(
+            "replace",
+            json!({ "kept": 1, "added": OptionSet::MAX_OPTIONS - 1, "removed": 0 }),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_cant_be_imported_is_told_on_the_field_it_came_from(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    import_file(&app, &fixture, "towns.csv", "Paris\nLyon\nParis\n\"Ni\nce\"\n", &[])
+        .await
+        .assert_status(422)
+        .assert_json_path(
+            "errors.file",
+            json!([
+                "Lines 1 and 3 have the same label, `Paris`.",
+                "Line 4 has a line break or a character that can't be shown.",
+            ]),
+        );
+    import_file(&app, &fixture, "towns.csv", "Town\n", &[("has_header", "true")])
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.file", json!(["There is no option to import."]));
+    import_file(&app, &fixture, "towns.csv", "Town\nParis\n", &[("label_column", "3")])
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.file", json!(["The file has 1 columns."]));
+    import_file(&app, &fixture, "towns.xlsx", "Paris\n", &[])
+        .await
+        .assert_invalid(&["file"]);
+
+    import_text(&app, &fixture, &[("text", "Paris\nParis")])
+        .await
+        .assert_status(422)
+        .assert_json_path("errors.text", json!(["Lines 1 and 2 have the same label, `Paris`."]));
+    import_text(&app, &fixture, &[]).await.assert_invalid(&["text"]);
+
+    assert_eq!(OptionSet::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_managers_import_options(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let outsider = User::factory().create().await?;
+    let file = || Attachment::from_data(b"Paris\n".to_vec(), "towns.csv");
+
+    for page in [imports(&fixture.repository), preview(&fixture.repository)] {
+        app.post(&page).attach("file", file()).await.assert_redirect();
+        app.post(&page)
+            .acting_as(&outsider)
+            .attach("file", file())
+            .await
+            .assert_not_found();
+    }
+
+    assert_eq!(OptionSet::query().count().await?, 0);
+
+    Ok(())
+}
