@@ -311,13 +311,18 @@ impl Repository {
     pub async fn publication(&self) -> laravel::Result<Publication> {
         let draft = self.draft_revision().first_or_fail().await?;
         let published = self.published_revision().value(RepositoryRevision::schema).await?;
+        let published = published.unwrap_or_default();
+
+        // A draft that is as the form was published, which it is until it is changed, has
+        // nothing to tell: the two are not gone through node by node to find as much.
+        let changes = match published == draft.schema {
+            true => SchemaDiff::default(),
+            false => published.diff_with_option_sets(&draft.schema).await?,
+        };
 
         Ok(Publication {
             version: Publication::version_of(self.state, &draft)?,
-            changes: published
-                .unwrap_or_default()
-                .diff_with_option_sets(&draft.schema)
-                .await?,
+            changes,
             issues: draft.schema.issues(),
             has_reviewers: self.has_reviewers().await?,
             state: self.state,
