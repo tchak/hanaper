@@ -63,6 +63,19 @@ export function listedOf(rows: OptionRow[]): ListedOption[] {
   return rows.filter(isFilledIn).map(({ label, value }) => ({ label: label.trim(), value: value.trim() }));
 }
 
+/**
+ * The options as a request that carries a file sends them: each field under the place of its option. Left to itself,
+ * such a request names the fields of every option alike, and nothing tells which label goes with which value.
+ */
+export function listedFields(listed: ListedOption[]): Record<string, string> {
+  return Object.fromEntries(
+    listed.flatMap(({ label, value }, place) => [
+      [`listed[${place}][label]`, label],
+      [`listed[${place}][value]`, value],
+    ]),
+  );
+}
+
 /** How many options the choice had when the import was read. */
 export function countBefore({ replace }: StagedImport): number {
   return replace.kept + replace.removed;

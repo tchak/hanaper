@@ -9,7 +9,7 @@ import { Select } from '../Select';
 import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
-import { columnsOf, type FilePreview, type ListedOption, type StagedImport } from './optionImport';
+import { columnsOf, type FilePreview, listedFields, type ListedOption, type StagedImport } from './optionImport';
 import { useSchemaEditor } from './SchemaEditorContext';
 
 interface Props {
@@ -100,16 +100,18 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
   }
 
   async function submit() {
-    const compared = { ...(nodeId ? { node: nodeId } : {}), ...(listed ? { listed } : {}) };
-    const located = {
+    const pasted = { text, ...(nodeId ? { node: nodeId } : {}), ...(listed ? { listed } : {}) };
+    const uploaded = {
       file,
       label_column: labelColumn,
       ...(valueColumn === null ? {} : { value_column: valueColumn }),
       has_header: hasHeader,
+      // A form that lists no option sends none: it names its choice only when the choice has options it doesn't list.
+      ...(listed ? listedFields(listed) : nodeId ? { node: nodeId } : {}),
     };
 
     setFailed(false);
-    importing.transform(() => ({ ...(source === 'text' ? { text } : located), ...compared }));
+    importing.transform(() => (source === 'text' ? pasted : uploaded));
 
     try {
       const staged = await importing.withAllErrors().post(`/repositories/${repositoryId}/option-imports`);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test';
 
-import { columnsOf, countAfter, countBefore, listedOf, type StagedImport } from './optionImport';
+import { columnsOf, countAfter, countBefore, listedFields, listedOf, type StagedImport } from './optionImport';
 
 const staged: StagedImport = {
   id: 'towns',
@@ -50,4 +50,21 @@ test('a choice has the options of an import, or those it had and the ones it lac
   expect(countBefore(staged)).toBe(15);
   expect(countAfter(staged, 'replace')).toBe(40);
   expect(countAfter(staged, 'add')).toBe(43);
+});
+
+describe('the options a request with a file is told apart from', () => {
+  test('are each sent under their place', () => {
+    const listed = [
+      { label: 'Paris', value: '75' },
+      { label: 'Lyon', value: '' },
+    ];
+
+    expect(listedFields(listed)).toEqual({
+      'listed[0][label]': 'Paris',
+      'listed[0][value]': '75',
+      'listed[1][label]': 'Lyon',
+      'listed[1][value]': '',
+    });
+    expect(listedFields([])).toEqual({});
+  });
 });

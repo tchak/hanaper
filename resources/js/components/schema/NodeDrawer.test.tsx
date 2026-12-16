@@ -444,6 +444,10 @@ describe('importing the options of a choice', () => {
     await open(adding('choice'));
 
     await tab('Options').click();
+    await field('Label').fill('Lille');
+    await page.getByRole('textbox', { name: /^Value/ }).fill('59');
+    await button('Add option').click();
+    await page.getByRole('textbox', { name: 'Label' }).nth(1).fill('Nice');
     await button('Import a list').click();
     await tab('Upload a file').click();
     await expect.element(importButton()).toBeDisabled();
@@ -461,6 +465,13 @@ describe('importing the options of a choice', () => {
     await expect.element(page.getByText(/^3 options: Paris, Lyon, Nice$/)).toBeVisible();
     expect(imported).toMatchObject([{ data: { label_column: '1', value_column: '0', has_header: '1' } }]);
     expect(imported[0].data).toHaveProperty('file');
+    // Each option the form lists keeps its label with its value, which a request with a file would part.
+    expect(imported[0].data).toMatchObject({
+      'listed[0][label]': 'Lille',
+      'listed[0][value]': '59',
+      'listed[1][label]': 'Nice',
+      'listed[1][value]': '',
+    });
   });
 
   test('tells of every line the server refuses, and stays open', async () => {
