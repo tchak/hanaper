@@ -19,6 +19,9 @@ const MAX_COLUMNS: usize = 100;
 /// is still told to be.
 const MAX_CELL: usize = 250;
 
+/// How many bytes of a cell are read: as many as the characters that are kept of it take at most.
+const MAX_CELL_READ: usize = 4 * MAX_CELL;
+
 const ODS: &[u8] = b"application/vnd.oasis.opendocument.spreadsheet";
 
 type Row = (u64, Vec<String>);
@@ -197,6 +200,25 @@ struct OdsCell {
     value: Option<String>,
 }
 
+impl OdsCell {
+    /// Whether what is read is what the cell shows, rather than what comes around it.
+    fn is_shown(&self) -> bool {
+        self.paragraphs > 0
+    }
+
+    fn has_room(&self) -> bool {
+        self.text.len() < MAX_CELL_READ
+    }
+
+    /// Adds to what the cell shows, as far as a cell is read: a file may have a cell show far
+    /// more than is kept of it, and as many columns the same.
+    fn show(&mut self, text: &str) {
+        let room = MAX_CELL_READ.saturating_sub(self.text.len());
+
+        self.text.push_str(&text[..text.floor_char_boundary(room)]);
+    }
+}
+
 /// Reads the first sheet of the content of an OpenDocument spreadsheet. A row or a cell stands
 /// for as many as it says it is repeated: those that have nothing are only counted.
 fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadError> {
@@ -241,34 +263,35 @@ fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadE
                 }
                 ("text:p", Some(cell)) => {
                     if cell.paragraphs > 0 {
-                        cell.text.push('\n');
+                        cell.show("\n");
                     }
                     cell.paragraphs += 1;
                 }
                 ("text:s", Some(cell)) => {
                     let spaces = repeated(&start, "text:c")?.min(MAX_CELL);
 
-                    cell.text.extend(std::iter::repeat_n(' ', spaces));
+                    cell.show(&" ".repeat(spaces));
                 }
-                ("text:tab", Some(cell)) => cell.text.push(' '),
-                ("text:line-break", Some(cell)) => cell.text.push('\n'),
+                ("text:tab", Some(cell)) => cell.show(" "),
+                ("text:line-break", Some(cell)) => cell.show("\n"),
                 _ => (),
             },
             Event::Text(text) => {
-                if let Some(cell) = cell
-                    .as_mut()
-                    .filter(|cell| cell.paragraphs > 0 && cell.text.len() <= 4 * MAX_CELL)
-                {
-                    cell.text.push_str(&text.xml10_content());
+                if let Some(cell) = cell.as_mut().filter(|cell| cell.is_shown() && cell.has_room()) {
+                    cell.show(&text.xml10_content());
                 }
             }
             Event::GeneralRef(reference) => {
-                if let Some(cell) = cell.as_mut().filter(|cell| cell.paragraphs > 0) {
+                if let Some(cell) = cell.as_mut().filter(|cell| cell.is_shown()) {
                     match resolve_xml_entity(&reference) {
-                        Some(resolved) => cell.text.push_str(resolved),
-                        None => cell
-                            .text
-                            .extend(reference.resolve_char_ref().map_err(|_| ReadError::Unreadable)?),
+                        Some(resolved) => cell.show(resolved),
+                        None => {
+                            let character = reference.resolve_char_ref().map_err(|_| ReadError::Unreadable)?;
+
+                            if let Some(character) = character {
+                                cell.show(character.encode_utf8(&mut [0; 4]));
+                            }
+                        }
                     }
                 }
             }

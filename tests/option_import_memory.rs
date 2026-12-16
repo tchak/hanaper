@@ -1,0 +1,79 @@
+//! How much room reading a spreadsheet takes. On its own, so that nothing else is counted: every
+//! test of a file shares what the file allocates.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::io::Write;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use app::models::Table;
+
+/// Counts what is allocated, and the most that was at once.
+struct Counted;
+
+static ALLOCATED: AtomicUsize = AtomicUsize::new(0);
+static MOST: AtomicUsize = AtomicUsize::new(0);
+
+unsafe impl GlobalAlloc for Counted {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let allocated = ALLOCATED.fetch_add(layout.size(), Ordering::Relaxed) + layout.size();
+        MOST.fetch_max(allocated, Ordering::Relaxed);
+
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        ALLOCATED.fetch_sub(layout.size(), Ordering::Relaxed);
+
+        unsafe { System.dealloc(pointer, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counted = Counted;
+
+/// An OpenDocument spreadsheet whose only sheet has the rows.
+fn open_document(rows: &str) -> Vec<u8> {
+    let content = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+    xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+<office:body><office:spreadsheet><table:table table:name="Towns">{rows}</table:table></office:spreadsheet></office:body>
+</office:document-content>"#
+    );
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+
+    for (name, content) in [
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ("content.xml", content.as_str()),
+    ] {
+        archive
+            .start_file(name, zip::write::SimpleFileOptions::default())
+            .expect("a file");
+        archive.write_all(content.as_bytes()).expect("its content");
+    }
+
+    archive.finish().expect("an archive").into_inner()
+}
+
+#[test]
+fn a_cell_takes_no_more_room_than_is_kept_of_it() {
+    // A few kilobytes once packed: a cell of ten million spaces, which a hundred columns repeat.
+    let spaces = r#"<text:s text:c="250"/>"#.repeat(40_000);
+    let row = format!(
+        r#"<table:table-row><table:table-cell table:number-columns-repeated="100"><text:p>Paris{spaces}&amp;{spaces}</text:p></table:table-cell></table:table-row>"#
+    );
+    let file = open_document(&row);
+
+    assert!(file.len() < 16 * 1024);
+
+    let before = ALLOCATED.load(Ordering::Relaxed);
+    MOST.store(before, Ordering::Relaxed);
+
+    let table = Table::first(&file, 6).expect("a table");
+    let most = MOST.load(Ordering::Relaxed) - before;
+
+    assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
+    assert_eq!(table.width(), 100);
+    assert!(table.rows().all(|cells| cells.iter().all(|cell| cell == "Paris")));
+}
