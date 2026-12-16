@@ -104,7 +104,10 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
     latest: data.latest,
     past: data.past,
     level: data.level,
-    options: data.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
+    // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
+    ...(hasOptions(data.kind)
+      ? { options: data.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
+      : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.
     ...(isSameCondition(data.condition, condition) ? {} : { condition: conditionOf(data.condition) }),
   };

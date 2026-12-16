@@ -94,6 +94,13 @@ describe('payloadOf', () => {
     ]);
     expect(payload).not.toHaveProperty('bounded');
   });
+
+  test('sends no options once the field is no longer a choice', () => {
+    const target = editing('text');
+    const tried = retyped(retyped(initialData(target), 'choice'), 'text');
+
+    expect(payloadOf(tried, target)).not.toHaveProperty('options');
+  });
 });
 
 describe('allows', () => {
