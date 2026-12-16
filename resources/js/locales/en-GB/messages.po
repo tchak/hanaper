@@ -1619,6 +1619,11 @@ msgstr "No longer asks for a time"
 msgid "No longer has to be in the past"
 msgstr "No longer has to be in the past"
 
+#. A change to a number field of a form: it takes negative numbers too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer has to be positive or zero"
+msgstr "No longer has to be positive or zero"
+
 #. A change to an element of a form, which is always shown from now on; ahead of the first of the rules it was shown under, as in “No longer only shown when Age is at least 18”
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer only shown when"
@@ -1708,6 +1713,11 @@ msgstr "Now for the reviewers only"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now has to be in the past"
 msgstr "Now has to be in the past"
+
+#. A change to a number field of a form: it no longer takes negative numbers, but still takes zero
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now has to be positive or zero"
+msgstr "Now has to be positive or zero"
 
 #. A change to an element of a form, which is no longer always shown; ahead of the first of the rules it is shown under from now on, as in “Now only shown when Age is at least 18”
 #: resources/js/components/schema/ChangeList.tsx
@@ -2603,6 +2613,11 @@ msgstr "The member has been removed."
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "The members of these teams review the applications submitted to {name}."
 msgstr "The members of these teams review the applications submitted to {name}."
+
+#. Switch in the properties of a number field of a form: applicants can't give a negative number, but can give zero, as for a number of children
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "The number has to be positive or zero"
+msgstr "The number has to be positive or zero"
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "The options are imported once the element is saved."

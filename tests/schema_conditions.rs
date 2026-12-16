@@ -104,6 +104,7 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
 fn integer(label: &str) -> NodeAttributes {
     let kind = NodeKind::Integer {
         required: false,
+        positive: false,
         min: None,
         max: None,
         unit: None,
@@ -148,12 +149,14 @@ fn of_type(node_type: NodeType) -> NodeKind {
         },
         NodeType::Integer => NodeKind::Integer {
             required,
+            positive: false,
             min: None,
             max: None,
             unit: None,
         },
         NodeType::Float => NodeKind::Float {
             required,
+            positive: false,
             min: None,
             max: None,
             unit: None,

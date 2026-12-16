@@ -100,6 +100,9 @@ pub enum NodeKind {
     },
     Integer {
         required: bool,
+        /// Whether the number has to be positive, zero included.
+        #[serde(default)]
+        positive: bool,
         min: Option<i64>,
         max: Option<i64>,
         /// What the number and its bounds are counted in, if anything.
@@ -108,6 +111,9 @@ pub enum NodeKind {
     },
     Float {
         required: bool,
+        /// Whether the number has to be positive, zero included.
+        #[serde(default)]
+        positive: bool,
         min: Option<f64>,
         max: Option<f64>,
         #[serde(default)]
@@ -351,6 +357,9 @@ pub enum SchemaError {
     #[error("A minimum or maximum is out of range.")]
     #[status(422)]
     BoundOutOfRange,
+    #[error("This can't be negative, as the number has to be positive or zero.")]
+    #[status(422)]
+    NegativeBounds { min: bool, max: bool },
     #[error("A decimal number can have {max} decimals at most.", max = Schema::MAX_DECIMALS)]
     #[status(422)]
     TooManyDecimals,
@@ -973,13 +982,15 @@ impl NodeKind {
                 max_length: Some(length),
                 ..
             } if !(1..=Self::MAX_TEXT_LENGTH).contains(length) => Err(SchemaError::MaxLengthOutOfRange),
-            NodeKind::Integer { min, max, .. } => {
+            NodeKind::Integer { positive, min, max, .. } => {
                 let is_safe = |bound: &i64| bound.unsigned_abs() <= Self::MAX_SAFE_INTEGER;
 
-                check_bounds(min, max, is_safe)
+                check_bounds(min, max, is_safe)?;
+                check_positive(*positive, min, max)
             }
-            NodeKind::Float { min, max, .. } => {
+            NodeKind::Float { positive, min, max, .. } => {
                 check_bounds(min, max, |bound| Self::is_in_range(*bound))?;
+                check_positive(*positive, min, max)?;
 
                 if !min.iter().chain(max).all(|bound| Self::keeps_decimals(*bound)) {
                     return Err(SchemaError::TooManyDecimals);
@@ -1241,6 +1252,20 @@ fn check_bounds<T: PartialOrd>(
     match (min, max) {
         (Some(min), Some(max)) if min > max => Err(SchemaError::MinAboveMax),
         _ => Ok(()),
+    }
+}
+
+/// Refuses a negative bound to a number that has to be positive, which no answer could reach.
+fn check_positive<T: PartialOrd + Default>(
+    positive: bool,
+    min: &Option<T>,
+    max: &Option<T>,
+) -> Result<(), SchemaError> {
+    let is_negative = |bound: &Option<T>| positive && bound.as_ref().is_some_and(|bound| *bound < T::default());
+
+    match (is_negative(min), is_negative(max)) {
+        (false, false) => Ok(()),
+        (min, max) => Err(SchemaError::NegativeBounds { min, max }),
     }
 }
 

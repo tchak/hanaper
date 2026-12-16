@@ -243,6 +243,7 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
             "Children",
             NodeKind::Integer {
                 required: false,
+                positive: false,
                 min,
                 max,
                 unit: None,
@@ -254,6 +255,7 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
             "Income",
             NodeKind::Float {
                 required: false,
+                positive: false,
                 min,
                 max,
                 unit: None,
@@ -287,12 +289,47 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
 }
 
 #[test]
+fn a_number_that_has_to_be_positive_has_it_told_whatever_its_type() -> Result<(), SchemaError> {
+    let integer = NodeKind::Integer {
+        required: false,
+        positive: false,
+        min: None,
+        max: None,
+        unit: None,
+    };
+    let float = NodeKind::Float {
+        required: false,
+        positive: true,
+        min: None,
+        max: None,
+        unit: None,
+    };
+
+    let mut published = Schema::default();
+    let income = published.add_node(labelled("Income", integer.clone()), first())?;
+
+    let mut draft = published.clone();
+    draft.update_node(&income, labelled("Income", float.clone()), None)?;
+
+    assert_eq!(
+        properties_of(&published.diff(&draft), &income),
+        [
+            PropertyChange::Type(values(integer, float)),
+            PropertyChange::Positive(values(false, true)),
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
 fn a_number_given_another_unit_has_it_told_ahead_of_its_bounds() -> Result<(), SchemaError> {
     let height = |min, unit| {
         labelled(
             "Height",
             NodeKind::Integer {
                 required: false,
+                positive: false,
                 min,
                 max: None,
                 unit,
@@ -357,12 +394,14 @@ fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result
     let mut published = Schema::default();
     let integer = NodeKind::Integer {
         required: false,
+        positive: false,
         min: Some(0),
         max: Some(10),
         unit: None,
     };
     let float = NodeKind::Float {
         required: true,
+        positive: false,
         min: Some(0.0),
         max: Some(10.5),
         unit: None,
@@ -382,6 +421,7 @@ fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result
             PropertyChange::Type(values(
                 NodeKind::Integer {
                     required: false,
+                    positive: false,
                     min: Some(0),
                     max: Some(10),
                     unit: None,

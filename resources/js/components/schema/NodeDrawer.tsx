@@ -129,6 +129,11 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
     form.clearErrors('earliest', 'latest');
   }
 
+  function setPositive(positive: boolean) {
+    set('positive', positive);
+    form.clearErrors('min', 'max');
+  }
+
   function setBounded(bounded: boolean) {
     form.setData((current) => withBounds(current, bounded));
     form.clearErrors('min', 'max', 'earliest', 'latest');
@@ -253,6 +258,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                   set={set}
                   decimals={limits.decimals}
                   onPastChange={setPast}
+                  onPositiveChange={setPositive}
                   onBoundedChange={setBounded}
                 />
               )}

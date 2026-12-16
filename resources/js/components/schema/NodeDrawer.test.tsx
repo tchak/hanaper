@@ -248,6 +248,30 @@ describe('the settings of a field', () => {
     await expect.poll(() => requests).toMatchObject([{ data: { kind: 'float', unit: 'cm', min: 7, max: 250 } }]);
   });
 
+  test('keep the bounds of a number that has to be positive from going below zero', async () => {
+    const requests = fakeServer({ min: 'This is negative.' }, {});
+    const balance = node('balance', 'integer', { min: -5 });
+    await open(editing(balance), [balance]);
+
+    await toggle('The number has to be positive or zero');
+    await button('Save').click();
+
+    await expect.element(field('Minimum (optional)')).toHaveAccessibleDescription('This is negative.');
+
+    // The range is no longer wrong once the number can be negative again.
+    await toggle('The number has to be positive or zero');
+    await expect.element(page.getByText('This is negative.')).not.toBeInTheDocument();
+
+    await toggle('The number has to be positive or zero');
+    await field('Minimum (optional)').fill('');
+    await field('Minimum (optional)').click();
+    await userEvent.keyboard('-3');
+    await button('Save').click();
+
+    await expect.poll(() => requests).toHaveLength(2);
+    expect(requests).toMatchObject([{ data: { positive: true, min: -5 } }, { data: { positive: true, min: 3 } }]);
+  });
+
   test('follow the type it is given, and come back with the one it had', async () => {
     const age = node('age', 'integer', { min: 18 });
     await open(editing(age, ['text']), [age]);

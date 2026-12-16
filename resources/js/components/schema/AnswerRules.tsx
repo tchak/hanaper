@@ -14,6 +14,7 @@ interface Props {
   /** How many decimals a decimal number keeps. */
   decimals: number;
   onPastChange: (past: boolean) => void;
+  onPositiveChange: (positive: boolean) => void;
   onBoundedChange: (bounded: boolean) => void;
 }
 
@@ -23,7 +24,7 @@ const maxTextLength = 100_000;
 const withoutDecimals = { maximumFractionDigits: 0 };
 
 /** What an answer has to respect: being given at all, and what its type can hold it to. */
-export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange }: Props) {
+export function AnswerRules({ data, set, decimals, onPastChange, onPositiveChange, onBoundedChange }: Props) {
   const { t, i18n } = useLingui();
   const type = data.kind;
   const numberFormat = type === 'float' ? { maximumFractionDigits: decimals } : withoutDecimals;
@@ -31,6 +32,8 @@ export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange
   const withTime = type === 'datetime';
   // A date in the past can't be bounded past today, or now.
   const pastLimit = data.past ? present(withTime) : null;
+  // Nor can a positive number be bounded below zero.
+  const lowestBound = data.positive ? 0 : undefined;
 
   return (
     <PropertyGroup
@@ -105,6 +108,11 @@ export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange
       )}
       {boundsOf(type) === 'number' && (
         <>
+          <Switch name="positive" isSelected={data.positive} onChange={onPositiveChange}>
+            <Trans comment="Switch in the properties of a number field of a form: applicants can't give a negative number, but can give zero, as for a number of children">
+              The number has to be positive or zero
+            </Trans>
+          </Switch>
           <Switch isSelected={data.bounded} onChange={onBoundedChange}>
             <Trans comment="Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum">
               Limit the number to a range
@@ -120,6 +128,7 @@ export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange
                 })}
                 value={data.min}
                 onChange={(value) => set('min', value)}
+                minValue={lowestBound}
                 formatOptions={numberFormat}
                 unit={boundUnit}
               />
@@ -131,6 +140,7 @@ export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange
                 })}
                 value={data.max}
                 onChange={(value) => set('max', value)}
+                minValue={lowestBound}
                 formatOptions={numberFormat}
                 unit={boundUnit}
               />

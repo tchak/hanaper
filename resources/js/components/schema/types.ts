@@ -79,6 +79,8 @@ export interface SchemaNode {
   unit?: Unit | null;
   /** Whether a date has to be in the past. */
   past?: boolean;
+  /** Whether a number has to be positive, zero included. */
+  positive?: boolean;
   level?: 'info' | 'warning';
   options?: { source: 'inline'; items: ChoiceOption[] } | OptionSetOptions;
 }
@@ -176,7 +178,7 @@ export type PropertyChange =
   | ({ property: 'description' } & Values<string | null>)
   | ({ property: 'audience' } & Values<SchemaNode['audience']>)
   | ({ property: 'type' } & Values<{ type: NodeType }>)
-  | ({ property: 'required' | 'past' } & Values<boolean>)
+  | ({ property: 'required' | 'past' | 'positive' } & Values<boolean>)
   | ({ property: 'max_length' } & Values<number | null>)
   | ({ property: 'unit' } & Values<Unit | null>)
   | ({ property: 'min' | 'max' } & Values<Bound | null>)

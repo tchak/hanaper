@@ -54,6 +54,7 @@ export interface NodeFormData {
   bounded: boolean;
   min: number | null;
   max: number | null;
+  positive: boolean;
   /** What a number and its bounds are counted in, if anything. */
   unit: Unit | null;
   /** The bounds of a date, written out: `2024-05-10`, or `2024-05-10T14:30:00` with a time. */
@@ -119,6 +120,7 @@ export function initialData(target: DrawerTarget): NodeFormData {
     // A number's bounds are numbers, and a date's are written out.
     min: typeof node?.min === 'number' ? node.min : null,
     max: typeof node?.max === 'number' ? node.max : null,
+    positive: node?.positive ?? false,
     // A number that was turned into a text goes back to the unit it was published with.
     unit: node?.unit ?? (target.mode === 'edit' ? target.publishedUnit : null),
     earliest: typeof node?.min === 'string' ? node.min : null,

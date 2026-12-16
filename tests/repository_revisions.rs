@@ -239,6 +239,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
     let mut repository = Repository::factory().with_reviewers().create().await?;
     let integer = NodeKind::Integer {
         required: false,
+        positive: false,
         min: None,
         max: None,
         unit: None,

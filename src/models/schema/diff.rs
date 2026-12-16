@@ -63,6 +63,7 @@ pub enum PropertyChange {
     Min(Values<Option<Bound>>),
     Max(Values<Option<Bound>>),
     Past(Values<bool>),
+    Positive(Values<bool>),
     Level(Values<NoticeLevel>),
     OptionAdded {
         label: String,
@@ -382,6 +383,7 @@ fn kind_changes(before: &NodeKind, after: &NodeKind, options: Option<&Vec<Proper
         if let (Some(was_past), Some(past)) = (was.past, is.past) {
             changes.extend(values(&was_past, &past).map(PropertyChange::Past));
         }
+        changes.extend(values(&was.positive, &is.positive).map(PropertyChange::Positive));
         changes.extend(values(&was.unit, &is.unit).map(PropertyChange::Unit));
         changes.extend(values(&was.min, &is.min).map(PropertyChange::Min));
         changes.extend(values(&was.max, &is.max).map(PropertyChange::Max));
@@ -430,6 +432,8 @@ struct Bounded {
     required: bool,
     /// None for a number.
     past: Option<bool>,
+    /// Never so for a date.
+    positive: bool,
     /// None for a date.
     unit: Option<Unit>,
     min: Option<Bound>,
@@ -465,6 +469,10 @@ impl Bounded {
         Some(Bounded {
             required: *required,
             past,
+            positive: matches!(
+                kind,
+                NodeKind::Integer { positive: true, .. } | NodeKind::Float { positive: true, .. }
+            ),
             unit: kind.unit(),
             min,
             max,

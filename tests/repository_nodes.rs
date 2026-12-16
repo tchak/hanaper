@@ -202,6 +202,7 @@ async fn a_node_is_added_where_it_is_asked_for(app: Application) -> laravel::Res
         schema[1].children[1].attributes.kind,
         NodeKind::Integer {
             required: false,
+            positive: false,
             min: Some(0),
             max: Some(150),
             unit: None,
@@ -345,6 +346,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         nodes[0].children[0].attributes.kind,
         NodeKind::Integer {
             required: true,
+            positive: false,
             min: Some(0),
             max: Some(120),
             unit: None,
@@ -387,6 +389,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         schema_of(&fixture.repository).await?[0].children[0].attributes.kind,
         NodeKind::Float {
             required: false,
+            positive: false,
             min: Some(0.5),
             max: None,
             unit: None,
@@ -462,6 +465,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
         schema_of(&fixture.repository).await?[0].attributes.kind,
         NodeKind::Float {
             required: false,
+            positive: false,
             min: Some(0.5),
             max: Some(2.5),
             unit: Some(Unit::Metre),
@@ -713,6 +717,62 @@ async fn the_past_goes_as_far_as_it_is_anywhere(app: Application) -> laravel::Re
     add_up_to("datetime", "2024-05-11T12:31")
         .await
         .assert_invalid(&["latest"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_number_is_kept_positive_only_while_it_is_asked_to_be(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let children = add(
+        &app,
+        &fixture,
+        json!({ "kind": "integer", "label": "Children", "positive": true }),
+    )
+    .await?;
+
+    app.get(format!("/repositories/{}/schema", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals("nodes.0.type", "integer")
+        .equals("nodes.0.positive", true);
+
+    app.put(node_seen(&fixture.repository, &children, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "float", "label": "Children", "min": -1 }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(
+        schema_of(&fixture.repository).await?[0].attributes.kind,
+        NodeKind::Float {
+            required: false,
+            positive: false,
+            min: Some(-1.0),
+            max: None,
+            unit: None,
+        }
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_positive_number_has_no_negative_bound(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let add_within = |kind: &str, min: f64, max: f64| {
+        app.post(nodes(&fixture.repository))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": kind, "label": "Children", "positive": true, "min": min, "max": max }))
+    };
+
+    for kind in ["integer", "float"] {
+        add_within(kind, -1.0, 12.0).await.assert_invalid(&["min"]);
+        add_within(kind, -2.0, -1.0).await.assert_invalid(&["min", "max"]);
+        // Zero is positive enough.
+        add_within(kind, 0.0, 0.0).await.assert_redirect();
+    }
 
     Ok(())
 }

@@ -255,6 +255,16 @@ function ChangedProperty({
           No longer has to be in the past
         </Trans>
       );
+    case 'positive':
+      return change.after ? (
+        <Trans comment="A change to a number field of a form: it no longer takes negative numbers, but still takes zero">
+          Now has to be positive or zero
+        </Trans>
+      ) : (
+        <Trans comment="A change to a number field of a form: it takes negative numbers too from now on">
+          No longer has to be positive or zero
+        </Trans>
+      );
     case 'level':
       return change.after === 'warning' ? (
         <Trans comment="A change to a notice of a form: it warns rather than explains from now on">Now a warning</Trans>

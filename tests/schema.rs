@@ -61,6 +61,7 @@ fn integer(label: &str, min: Option<i64>, max: Option<i64>) -> NodeAttributes {
         label,
         NodeKind::Integer {
             required: false,
+            positive: false,
             min,
             max,
             unit: None,
@@ -73,6 +74,7 @@ fn float(label: &str, min: Option<f64>, max: Option<f64>) -> NodeAttributes {
         label,
         NodeKind::Float {
             required: false,
+            positive: false,
             min,
             max,
             unit: None,
