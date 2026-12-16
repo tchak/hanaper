@@ -58,6 +58,37 @@ function entries(
 }
 
 /**
+ * Where the target is among the nodes of the schema: how many of them are before it, how many are before what follows
+ * it, what holds it, and the repetition it is in, if any. None for a node the schema doesn't have.
+ */
+export function placeOf(nodes: SchemaNode[], target: Target) {
+  const all = entries(nodes);
+  const at = (id: string | null) => all.findIndex((entry) => entry.node.id === id);
+  let before: number;
+  let end: number;
+  let ancestors: SchemaNode[];
+
+  if ('id' in target) {
+    before = at(target.id);
+    if (before < 0) return null;
+
+    end = all[before].end;
+    ancestors = all[before].ancestors;
+  } else {
+    const parent = all[at(target.parent)];
+    const after = all[at(target.after)];
+
+    before = after ? after.end : parent ? at(target.parent) + 1 : 0;
+    end = before;
+    ancestors = parent ? [...parent.ancestors, parent.node] : [];
+  }
+
+  const repetition = ancestors.find((ancestor) => ancestor.type === 'repetition')?.id ?? null;
+
+  return { entries: all, before, end, ancestors, repetition };
+}
+
+/**
  * What the rules of the target can look at, which the server holds them to: the fields ahead of it that are asked
  * once, or in the repetition it is in, and that those who see it see too.
  */
@@ -67,27 +98,12 @@ export function placementOf(
   audience: SchemaNode['audience'],
   catalogue: ConditionCatalogue,
 ): Placement {
-  const all = entries(nodes);
-  const at = (id: string | null) => all.findIndex((entry) => entry.node.id === id);
-  let ahead: number;
-  let ancestors: SchemaNode[];
+  const place = placeOf(nodes, target);
+  if (!place) return { sources: [], conditioned: [] };
 
-  if ('id' in target) {
-    ahead = at(target.id);
-    if (ahead < 0) return { sources: [], conditioned: [] };
-
-    ancestors = all[ahead].ancestors;
-  } else {
-    const parent = all[at(target.parent)];
-    const after = all[at(target.after)];
-
-    ahead = after ? after.end : parent ? at(target.parent) + 1 : 0;
-    ancestors = parent ? [...parent.ancestors, parent.node] : [];
-  }
-
-  const repetition = ancestors.find((ancestor) => ancestor.type === 'repetition')?.id ?? null;
-  const sources = all
-    .slice(0, ahead)
+  const { entries, before, ancestors, repetition } = place;
+  const sources = entries
+    .slice(0, before)
     .filter(({ node }) => catalogue.fields.some((field) => field.type === node.type))
     .filter((source) => source.repetition === null || source.repetition === repetition)
     .filter(({ node }) => audience === 'reviewers' || node.audience === 'everyone')

@@ -1,5 +1,5 @@
 use app::console::{forget_abandoned_imports, forget_idle_guests};
-use app::models::{ImportedOption, OptionSet, Repository, User, UserSession};
+use app::models::{Cells, ImportedOption, OptionSet, Repository, User, UserSession};
 use laravel::model::create;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
@@ -38,12 +38,13 @@ async fn imports_no_choice_took_are_forgotten_after_a_day(app: Application) -> l
     let towns = [ImportedOption {
         label: "Paris".to_owned(),
         value: None,
+        cells: Cells::default(),
     }];
-    let abandoned = OptionSet::import(&repository, &towns).await?;
+    let abandoned = OptionSet::import(&repository, &towns, Vec::new()).await?;
 
     app.travel(23.hours());
 
-    let waiting = OptionSet::import(&repository, &towns).await?;
+    let waiting = OptionSet::import(&repository, &towns, Vec::new()).await?;
 
     app.travel(2.hours());
     forget_abandoned_imports().await?;

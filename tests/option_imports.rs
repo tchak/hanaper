@@ -5,8 +5,8 @@ use std::time::Duration;
 use app::http::handlers::repositories::schema;
 use app::models::schema::Node;
 use app::models::{
-    Columns, ImportedOption, LineProblem, OptionSet, Organization, READERS, ReadError, Repository, Table, User, listed,
-    read_apart,
+    Cells, Columns, ImportedOption, LineProblem, OptionSet, Organization, READERS, ReadError, Repository, Table, User,
+    listed, read_apart,
 };
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -32,6 +32,7 @@ fn option(label: &str, value: Option<&str>) -> ImportedOption {
     ImportedOption {
         label: label.to_owned(),
         value: value.map(str::to_owned),
+        cells: Cells::default(),
     }
 }
 
@@ -41,6 +42,7 @@ fn columns(label: usize, value: Option<usize>) -> Columns {
         label,
         value,
         has_header: true,
+        fills: Vec::new(),
     }
 }
 
@@ -430,6 +432,7 @@ fn an_open_document_sheet_reads_as_it_shows() {
         label: 1,
         value: Some(0),
         has_header: false,
+        fills: Vec::new(),
     };
 
     assert_eq!(
@@ -577,6 +580,10 @@ async fn managers_see_what_a_file_is_made_of_before_they_import_it(app: Applicat
                 ["4", "Town 4"],
                 ["5", "Town 5"],
             ],
+            "types": {
+                "first": [["text", "text_long"], ["text", "text_long"]],
+                "others": [["text", "text_long", "integer", "float"], ["text", "text_long"]],
+            },
         }));
 
     assert_eq!(OptionSet::query().count().await?, 0);
@@ -676,7 +683,7 @@ async fn an_import_tells_what_a_choice_would_make_of_it(app: Application) -> lar
 
     // Against the options of a choice of the draft, which an option set keeps.
     let towns: Vec<ImportedOption> = (1..=101).map(|town| option(&format!("Town {town}"), None)).collect();
-    let towns = OptionSet::import(&fixture.repository, &towns).await?;
+    let towns = OptionSet::import(&fixture.repository, &towns, Vec::new()).await?;
     app.post(nodes(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": towns.id }))

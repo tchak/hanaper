@@ -430,6 +430,7 @@ describe('importing the options of a choice', () => {
     first: ['Paris', 'Lyon', 'Nice'],
     replace: { kept: 0, added: 3, removed: 0 },
     add: { added: 3, skipped: 0 },
+    fills: [],
   };
   const importButton = () => page.getByRole('button', { name: 'Import', exact: true });
 
@@ -462,6 +463,7 @@ describe('importing the options of a choice', () => {
           ['Code', 'Town'],
           ['75', 'Paris'],
         ],
+        types: { first: [['text'], ['text']], others: [['text', 'integer'], ['text']] },
       },
     }));
     const imported = fakeEndpoint(imports, () => ({ data: staged }));
@@ -496,6 +498,72 @@ describe('importing the options of a choice', () => {
       'listed[1][label]': 'Nice',
       'listed[1][value]': '',
     });
+  });
+
+  test('fills in the fields after the choice from the other columns of a file', async () => {
+    const requests = fakeServer();
+    const fills = [{ node: 'inhabitants', column: 1, header: 'Population', unread: 2 }];
+    fakeEndpoint('/repositories/repo/option-import-preview', () => ({
+      data: {
+        columns: 3,
+        rows: [
+          ['Town', 'Population', 'Mayor'],
+          ['Paris', '2133111', 'A name'],
+        ],
+        types: { first: [['text'], ['text'], ['text']], others: [['text'], ['text', 'integer'], ['text']] },
+      },
+    }));
+    const imported = fakeEndpoint(imports, () => ({ data: { ...staged, fills } }));
+    await open(adding('choice', 'name'), [node('name', 'text'), node('inhabitants', 'integer'), node('notes', 'text')]);
+
+    await tab('Options').click();
+    await button('Import a list').click();
+    await tab('Upload a file').click();
+    const file = new File(['Town;Population;Mayor\n'], 'towns.csv', { type: 'text/csv' });
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
+
+    // A column is offered the fields that take what it has, and none of those ahead of the choice.
+    await button(/Mayor$/).click();
+    await expect.element(page.getByRole('option', { name: 'notes' })).toBeVisible();
+    await expect.element(page.getByRole('option', { name: 'inhabitants' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('option', { name: 'name', exact: true })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await pick(/Population$/, 'inhabitants');
+    await importButton().click();
+
+    await expect.element(page.getByText('inhabitants, from the column “Population”')).toBeVisible();
+    await expect.element(page.getByText(/^2 cells can't be read/)).toBeVisible();
+    expect(imported[0].data).toMatchObject({ 'fills[0][column]': '1', 'fills[0][node]': 'inhabitants' });
+
+    await tab('General').click();
+    await field('Label').fill('Town');
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { import: 'staged' } }]);
+  });
+
+  test('no longer fills in a field once it is saved', async () => {
+    const requests = fakeServer();
+    serveOptions([{ id: 'paris', label: 'Paris' }]);
+    const fills = [
+      { node: 'inhabitants', column: 1, header: 'Population' },
+      { node: 'notes', column: 2, header: null },
+    ];
+    const town = node('town', 'choice', {
+      options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
+    });
+    const target = { ...editing(town), optionSet: { id: 'towns', count: 1, first: ['Paris'] } };
+    await open(target, [town, node('inhabitants', 'integer'), node('notes', 'text')]);
+
+    await tab('Options').click();
+    await expect.element(page.getByText('notes, from column 3')).toBeVisible();
+    await button('Stop filling in inhabitants').click();
+    await button('Stop filling in notes').click();
+    await button('Keep filling in notes').click();
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { removed_fills: ['inhabitants'] } }]);
   });
 
   test('tells of every line the server refuses, and stays open', async () => {

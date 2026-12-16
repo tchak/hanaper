@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test';
 
-import { columnsOf, countAfter, countBefore, listedFields, listedOf, type StagedImport } from './optionImport';
+import {
+  columnsOf,
+  countAfter,
+  countBefore,
+  type FilePreview,
+  listedFields,
+  listedOf,
+  type StagedImport,
+} from './optionImport';
 
 const staged: StagedImport = {
   id: 'towns',
@@ -8,6 +16,7 @@ const staged: StagedImport = {
   first: ['Paris', 'Lyon', 'Nice'],
   replace: { kept: 10, added: 30, removed: 5 },
   add: { added: 28, skipped: 12 },
+  fills: [],
 };
 
 describe('the columns of a file', () => {
@@ -18,18 +27,27 @@ describe('the columns of a file', () => {
       ['75', 'Paris', 'x'],
       ['69', 'Lyon'],
     ],
+    types: {
+      first: [['text'], ['text'], ['text', 'integer']],
+      others: [['text', 'integer'], ['text'], ['text', 'integer']],
+    } satisfies FilePreview['types'],
   };
 
   test('are called what the first row calls them, when it names them', () => {
     expect(columnsOf(preview, true)).toEqual([
-      { index: 0, header: 'Code', cells: ['75', '69'] },
-      { index: 1, header: 'Town', cells: ['Paris', 'Lyon'] },
-      { index: 2, header: null, cells: ['x', ''] },
+      { index: 0, header: 'Code', cells: ['75', '69'], types: ['text', 'integer'] },
+      { index: 1, header: 'Town', cells: ['Paris', 'Lyon'], types: ['text'] },
+      { index: 2, header: null, cells: ['x', ''], types: ['text', 'integer'] },
     ]);
   });
 
   test('have the first row among their cells otherwise', () => {
-    expect(columnsOf(preview, false)[1]).toEqual({ index: 1, header: null, cells: ['Town', 'Paris', 'Lyon'] });
+    expect(columnsOf(preview, false)[0]).toEqual({
+      index: 0,
+      header: null,
+      cells: ['Code', '75', '69'],
+      types: ['text'],
+    });
   });
 });
 

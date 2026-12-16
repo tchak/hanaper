@@ -1,10 +1,10 @@
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, invalid};
 use serde_json::{Value, json};
 
-use crate::models::schema::{ChoiceOption, NodeId, OptionId};
-use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
+use crate::models::schema::{ChoiceOption, NodeId, NodeType, OptionId};
+use crate::models::{Cells, Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
 use crate::policies::RepositoryPolicy;
 
 /// A list of options to import: a file that holds a table, of which a column has the labels and
@@ -22,11 +22,21 @@ pub struct ImportInput {
     value_column: Option<usize>,
     /// Whether the first row of the file names its columns.
     has_header: Option<bool>,
+    /// The fields of the form that picking an option fills in, and the columns of the file that
+    /// have what with.
+    #[validate(max_items(20))]
+    fills: Option<Vec<FillInput>>,
     /// The choice that is to take the import, when it is one of the draft, and the options its
     /// form lists, when it lists any: what the import is told apart from.
     node: Option<NodeId>,
     #[validate(max_items(100))]
     listed: Option<Vec<ListedInput>>,
+}
+
+#[laravel::input]
+pub struct FillInput {
+    column: usize,
+    node: NodeId,
 }
 
 #[laravel::input]
@@ -39,22 +49,41 @@ pub struct ListedInput {
 
 /// Reads the options of a file or of a text and keeps them for a choice of the repository's form
 /// to take when it is saved: see `Import`. Tells what the choice would then make of the options
-/// it has, for whoever imports them to pick how it takes them.
+/// it has, for whoever imports them to pick how it takes them, and how many of the cells that are
+/// to fill in a field can't: those are passed over when an option is picked.
 pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> laravel::Result<Json<Value>> {
-    let options = match (&input.file, &input.text) {
+    let (options, fills, unread) = match (&input.file, &input.text) {
         (Some(file), _) => {
+            let filled = filled(&repository, input.fills.unwrap_or_default()).await?;
+            let types: Vec<NodeType> = filled.iter().map(|(.., node_type)| *node_type).collect();
             let columns = Columns {
                 label: input.label_column.unwrap_or(0),
                 value: input.value_column,
                 has_header: input.has_header.unwrap_or(false),
+                fills: filled.into_iter().map(|(column, node, _)| (column, node)).collect(),
             };
             let bytes = file.bytes().await?;
 
-            read_apart(move || Table::read(&bytes)?.options(columns))
-                .await?
-                .map_err(|error| refused("file", error))?
+            read_apart(move || {
+                let table = Table::read(&bytes)?;
+                let fills = table.fills(&columns);
+                let options = table.options(columns)?;
+                let unread: Vec<usize> = fills
+                    .iter()
+                    .zip(types)
+                    .map(|(fill, node_type)| unread(options.iter().map(|option| &option.cells), &fill.node, node_type))
+                    .collect();
+
+                Ok((options, fills, unread))
+            })
+            .await?
+            .map_err(|error| refused("file", error))?
         }
-        (None, Some(text)) => listed(text).map_err(|error| refused("text", error))?,
+        (None, Some(text)) => {
+            let options = listed(text).map_err(|error| refused("text", error))?;
+
+            (options, Vec::new(), Vec::new())
+        }
         (None, None) => return Err(refused("text", ReadError::NoOptions)),
     };
 
@@ -65,7 +94,12 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
     };
     let first: Vec<&str> = options.iter().take(3).map(|option| option.label.as_str()).collect();
     let outcome = ImportOutcome::of(&had, &options);
-    let import = OptionSet::import(&repository, &options).await?;
+    let told: Vec<Value> = fills
+        .iter()
+        .zip(unread)
+        .map(|(fill, unread)| json!({ "node": fill.node, "column": fill.column, "header": fill.header, "unread": unread }))
+        .collect();
+    let import = OptionSet::import(&repository, &options, fills).await?;
 
     Ok(Json(json!({
         "id": import.id,
@@ -73,7 +107,43 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
         "first": first,
         "replace": outcome.replace,
         "add": outcome.add,
+        "fills": told,
     })))
+}
+
+/// The fields of the draft to fill in, each with its column and its type. Whether the choice can
+/// fill them in from where it is depends on where that is once it is saved: see
+/// `Schema::settle_fills`.
+async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Result<Vec<(usize, NodeId, NodeType)>> {
+    if fills.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let draft = repository.draft_revision().first_or_fail().await?;
+    let mut filled: Vec<(usize, NodeId, NodeType)> = Vec::with_capacity(fills.len());
+
+    for FillInput { column, node } in fills {
+        let node_type = draft.schema.node(&node).map(|node| node.attributes.kind.node_type());
+        let Some(node_type) = node_type.filter(|node_type| node_type.reads_cells()) else {
+            invalid!("fills" => "One of the fields to fill in is no longer there, or can't be filled in from a file.");
+        };
+
+        if filled.iter().any(|(_, other, _)| *other == node) {
+            invalid!("fills" => "A field can only be filled in from one column.");
+        }
+
+        filled.push((column, node, node_type));
+    }
+
+    Ok(filled)
+}
+
+/// How many of the cells that are there to fill in the field have nothing one of its type takes.
+fn unread<'a>(cells: impl Iterator<Item = &'a Cells>, field: &NodeId, node_type: NodeType) -> usize {
+    cells
+        .filter_map(|cells| cells.get(field))
+        .filter(|cell| node_type.read(cell).is_none())
+        .count()
 }
 
 impl ListedInput {

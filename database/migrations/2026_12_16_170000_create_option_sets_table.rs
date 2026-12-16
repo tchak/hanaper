@@ -11,6 +11,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("version").default(1);
             // The last version a revision was published with, from when it is left as it is.
             table.integer("published_version").default(0);
+            // The fields an import fills in, and from which of its columns. The choice that takes
+            // it says from then on which it does.
+            table.jsonb("fills").default("[]");
             table.timestamps();
 
             table.index(["repository_id"]);
@@ -29,6 +32,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("value").nullable();
             // The label as it is searched: without accents or capitals.
             table.text("search");
+            // What picking the option fills in other fields with, by their ids: the cells of the
+            // spreadsheet it was imported from, as they were written.
+            table.jsonb("cells").default("{}");
             // The versions of its set the option is as the row has it: from the first, and until
             // the one that changed or removed it, if any did.
             table.integer("from_version").default(1);

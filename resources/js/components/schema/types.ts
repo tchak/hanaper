@@ -90,6 +90,17 @@ export interface OptionSetOptions {
   source: 'option_set';
   option_set_id: string;
   version: number;
+  /** The fields that picking one of the options fills in. Left out when there are none. */
+  fills?: Fill[];
+}
+
+/** A field that picking an option of a choice fills in, from a column of the file the options were imported from. */
+export interface Fill {
+  /** The id of the field. */
+  node: string;
+  /** The place of the column, from 0, and what the first row of the file called it. */
+  column: number;
+  header: string | null;
 }
 
 /** What a page is told of the options an option set keeps goes by: the set and the version, written out. */
@@ -188,7 +199,12 @@ export type PropertyChange =
   | ({ property: 'option_value'; label: string } & Values<string | null>)
   | { property: 'options_reordered' | 'options_source' }
   /** How many more options changed the same way than are told one by one, where an option set keeps them. */
-  | { property: 'other_options'; change: 'added' | 'removed' | 'renamed' | 'revalued'; count: number }
+  | { property: 'other_options'; change: 'added' | 'removed' | 'renamed' | 'revalued' | 'refilled'; count: number }
+  /** Another field that picking an option fills in from now on, or no longer does. */
+  | { property: 'filled'; id: string; label: string; header: string | null }
+  | { property: 'unfilled'; id: string; label: string }
+  /** The option fills in other fields with something else. */
+  | { property: 'option_fills'; label: string }
   | ({ property: 'condition' } & Values<DescribedCondition | null>);
 
 /**

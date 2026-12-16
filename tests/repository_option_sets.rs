@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use app::http::handlers::repositories::{self, schema};
 use app::models::schema::{Node, NodeId, OptionId, SetVersion};
-use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
+use app::models::{Cells, ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
 use laravel::model::create;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
@@ -51,10 +51,11 @@ async fn import(repository: &Repository, options: &[(&str, Option<&str>)]) -> la
         .map(|(label, value)| ImportedOption {
             label: (*label).to_owned(),
             value: value.map(str::to_owned),
+            cells: Cells::default(),
         })
         .collect();
 
-    OptionSet::import(repository, &options).await
+    OptionSet::import(repository, &options, Vec::new()).await
 }
 
 /// An import of so many options, which no other import of the kind shares: `Town 1`, `Town 2`…
@@ -1308,8 +1309,11 @@ async fn the_options_of_a_published_option_set_change_in_another_version(app: Ap
 
     assert_eq!((set_of(&node), named_by(&node).version), (towns.id, 2));
     assert_eq!(options_of(&node).await?.len(), 100);
-    assert_eq!(OptionSet::options_of(&published.into()).await?.len(), 101);
-    assert_eq!(OptionSet::options_of(&published.into()).await?[0].label, "Town 1");
+    assert_eq!(OptionSet::options_of(&published.filling(Vec::new())).await?.len(), 101);
+    assert_eq!(
+        OptionSet::options_of(&published.filling(Vec::new())).await?[0].label,
+        "Town 1"
+    );
 
     app.get(route!(repositories::publication::create, &fixture.repository)?)
         .acting_as(&fixture.manager)

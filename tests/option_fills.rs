@@ -1,0 +1,625 @@
+use app::http::handlers::repositories::schema;
+use app::models::schema::condition::Value;
+use app::models::schema::{
+    Audience, ChoiceOptions, Fill, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType, Position,
+    PropertyChange, Schema, SchemaError, SetVersion,
+};
+use app::models::{OptionSet, Organization, Repository, User, UserAgent};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::str::Uuid;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::civil::date;
+use serde_json::json;
+
+const TOWNS: &str = "Town;Code;Inhabitants;Since\n\
+                     Paris;75;2 133 111;01/03/1850\n\
+                     Lyon;69;522 250;n/a\n\
+                     Nice;06;;12/10/1860\n";
+
+struct Fixture {
+    manager: User,
+    repository: Repository,
+}
+
+/// A draft repository of an organization that `manager` belongs to.
+async fn fixture() -> laravel::Result<Fixture> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    Ok(Fixture { manager, repository })
+}
+
+fn nodes(repository: &Repository) -> String {
+    format!("/repositories/{}/nodes", repository.id)
+}
+
+async fn draft(repository: &Repository) -> laravel::Result<Schema> {
+    Ok(repository.draft_revision().first_or_fail().await?.schema)
+}
+
+/// Adds a node first in the form, or after another one, and gives its id.
+async fn add_node(
+    app: &Application,
+    fixture: &Fixture,
+    after: Option<&NodeId>,
+    node: serde_json::Value,
+) -> laravel::Result<NodeId> {
+    let before = draft(&fixture.repository).await?;
+    let place = after.map(|after| format!("?after={after}")).unwrap_or_default();
+
+    app.post(format!("{}{place}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(node)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let schema = draft(&fixture.repository).await?;
+    let added = schema.nodes().iter().find(|node| before.node(&node.id).is_none());
+
+    Ok(added.expect("the node that was added").id.clone())
+}
+
+async fn save(
+    app: &Application,
+    fixture: &Fixture,
+    node: &NodeId,
+    sent: serde_json::Value,
+) -> laravel::Result<TestResponse> {
+    let edits = draft(&fixture.repository).await?.node(node).expect("the node").edits;
+
+    Ok(app
+        .put(format!("{}/{node}?edits={edits}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(sent)
+        .await)
+}
+
+/// Imports the text as a file whose first columns have the labels and the values, and others what
+/// fills in the fields.
+async fn import(app: &Application, fixture: &Fixture, text: &str, fills: &[(usize, &NodeId)]) -> TestResponse {
+    let mut fields = vec![
+        ("label_column".to_owned(), "0".to_owned()),
+        ("value_column".to_owned(), "1".to_owned()),
+        ("has_header".to_owned(), "true".to_owned()),
+    ];
+
+    for (place, (column, node)) in fills.iter().enumerate() {
+        fields.push((format!("fills[{place}][column]"), column.to_string()));
+        fields.push((format!("fills[{place}][node]"), node.to_string()));
+    }
+
+    app.post(format!("/repositories/{}/option-imports", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach("file", Attachment::from_data(text.as_bytes().to_vec(), "towns.csv"))
+        .form(fields)
+        .await
+}
+
+fn id_of(import: &TestResponse) -> String {
+    import.json()["id"].as_str().expect("the id of the import").to_owned()
+}
+
+/// What picking each option of the choice fills the field in with, by the label of the option.
+async fn filled_by(node: &Node, field: &NodeId) -> laravel::Result<Vec<(String, Option<String>)>> {
+    let options = node.attributes.kind.options().expect("a choice");
+    let mut filled = Vec::new();
+
+    for option in OptionSet::options_of(options).await? {
+        let cells = OptionSet::cells_of(options, &option.id).await?;
+
+        filled.push((option.label, cells.get(field).map(str::to_owned)));
+    }
+
+    Ok(filled)
+}
+
+fn cells(filled: &[(String, Option<String>)]) -> Vec<(&str, Option<&str>)> {
+    filled
+        .iter()
+        .map(|(label, cell)| (label.as_str(), cell.as_deref()))
+        .collect()
+}
+
+/// A form that asks for a town, then for its inhabitants and since when it is one, which the
+/// town fills in.
+struct Towns {
+    town: NodeId,
+    inhabitants: NodeId,
+    since: NodeId,
+}
+
+async fn towns(app: &Application, fixture: &Fixture) -> laravel::Result<Towns> {
+    let since = add_node(app, fixture, None, json!({ "kind": "date", "label": "Since" })).await?;
+    let inhabitants = add_node(app, fixture, None, json!({ "kind": "integer", "label": "Inhabitants" })).await?;
+    let imported = import(app, fixture, TOWNS, &[(2, &inhabitants), (3, &since)]).await;
+    let town = json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) });
+    let town = add_node(app, fixture, None, town).await?;
+
+    Ok(Towns {
+        town,
+        inhabitants,
+        since,
+    })
+}
+
+#[test]
+fn a_cell_is_read_as_the_type_of_the_field_it_fills_in() {
+    let number = |number: f64| Some(Value::Number(number));
+    let text = |text: &str| Some(Value::Text(text.to_owned()));
+
+    for (cell, integer, float) in [
+        ("42", number(42.0), number(42.0)),
+        (" -7 ", number(-7.0), number(-7.0)),
+        ("2\u{202f}133\u{a0}111", number(2_133_111.0), number(2_133_111.0)),
+        ("1 234,5", None, number(1234.5)),
+        ("1,234", None, number(1.234)),
+        ("12.50", None, number(12.5)),
+        // More decimals than a number keeps, and more digits than it holds exactly.
+        ("48.8566", None, None),
+        ("99999999999999999", None, None),
+        ("12 34", None, None),
+        ("1,234.56", None, None),
+        ("35 €", None, None),
+        ("1e3", None, None),
+        ("NaN", None, None),
+        ("", None, None),
+    ] {
+        assert_eq!(NodeType::Integer.read(cell), integer, "{cell}");
+        assert_eq!(NodeType::Float.read(cell), float, "{cell}");
+    }
+
+    let day = date(2026, 4, 3);
+
+    for (cell, on, at) in [
+        ("2026-04-03", Some(day), Some(day.at(0, 0, 0, 0))),
+        ("03/04/2026", Some(day), Some(day.at(0, 0, 0, 0))),
+        ("3.4.2026", Some(day), Some(day.at(0, 0, 0, 0))),
+        ("03/04/2026 14:30", None, Some(day.at(14, 30, 0, 0))),
+        ("2026-04-03T14:30:59", None, Some(day.at(14, 30, 0, 0))),
+        ("2026-04-03 00:00", Some(day), Some(day.at(0, 0, 0, 0))),
+        ("04/13/2026", None, None),
+        ("03/04/26", None, None),
+        ("2026-04", None, None),
+        ("2026-04-03 2 pm", None, None),
+        ("-", None, None),
+    ] {
+        assert_eq!(NodeType::Date.read(cell), on.map(Value::Date), "{cell}");
+        assert_eq!(NodeType::DateTime.read(cell), at.map(Value::DateTime), "{cell}");
+    }
+
+    for (cell, boolean) in [
+        ("TRUE", Some(true)),
+        ("Oui", Some(true)),
+        ("1", Some(true)),
+        ("faux", Some(false)),
+        ("no", Some(false)),
+        ("maybe", None),
+    ] {
+        assert_eq!(NodeType::Boolean.read(cell), boolean.map(Value::Boolean), "{cell}");
+    }
+
+    assert_eq!(NodeType::Text.read("12 rue\nde la Paix"), text("12 rue de la Paix"));
+    assert_eq!(
+        NodeType::TextLong.read("12 rue\nde la Paix"),
+        text("12 rue\nde la Paix")
+    );
+    assert_eq!(NodeType::Text.read(&"é".repeat(MAX_CELL)), text(&"é".repeat(MAX_CELL)));
+    assert_eq!(NodeType::Text.read(&"é".repeat(MAX_CELL + 1)), None);
+    assert_eq!(NodeType::Text.read("Pa\u{202e}ris"), None);
+    assert_eq!(NodeType::Choice.read("Paris"), None);
+}
+
+fn field(label: &str, audience: Audience, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience,
+        condition: None,
+        kind,
+    }
+}
+
+fn text(label: &str) -> NodeAttributes {
+    let kind = NodeKind::Text {
+        required: false,
+        max_length: None,
+    };
+
+    field(label, Audience::Everyone, kind)
+}
+
+/// Options that an option set keeps, and that fill in the fields.
+fn filling(fields: &[&NodeId]) -> ChoiceOptions {
+    let set = SetVersion {
+        option_set_id: Uuid::from_bytes([7; 16]),
+        version: 1,
+    };
+    let fills = (2..).zip(fields).map(|(column, field)| Fill {
+        node: (*field).clone(),
+        column,
+        header: None,
+    });
+
+    set.filling(fills.collect())
+}
+
+fn choice(audience: Audience, fields: &[&NodeId]) -> NodeAttributes {
+    let options = filling(fields);
+
+    field(
+        "Town",
+        audience,
+        NodeKind::Choice {
+            required: false,
+            options,
+        },
+    )
+}
+
+fn at(parent: Option<&NodeId>, after: Option<&NodeId>) -> Position {
+    Position {
+        parent: parent.cloned(),
+        after: after.cloned(),
+    }
+}
+
+fn fills_of(schema: &Schema, choice: &NodeId) -> Vec<NodeId> {
+    let fills = schema.node(choice).expect("the choice").fills();
+
+    fills.iter().map(|fill| fill.node.clone()).collect()
+}
+
+#[test]
+fn a_choice_fills_in_the_fields_after_it_that_are_asked_as_often() -> Result<(), SchemaError> {
+    let everyone = Audience::Everyone;
+    let mut schema = Schema::default();
+    let before = schema.add_node(text("Before"), at(None, None))?;
+    let after = schema.add_node(text("After"), at(None, Some(&before)))?;
+    let repetition = schema.add_node(field("Stays", everyone, NodeKind::Repetition), at(None, Some(&after)))?;
+    let repeated = schema.add_node(text("Repeated"), at(Some(&repetition), None))?;
+    let last = schema.add_node(text("Last"), at(None, Some(&repetition)))?;
+    let refused = |label: &str| SchemaError::CantBeFilledIn(label.to_owned());
+
+    let top = at(None, Some(&before));
+    let add = |choice: NodeAttributes, place: &Position| schema.clone().add_node(choice, place.clone()).map(|_| ());
+
+    assert_eq!(add(choice(everyone, &[&after, &last]), &top), Ok(()));
+    assert_eq!(add(choice(everyone, &[&before]), &top), Err(refused("Before")));
+    assert_eq!(add(choice(everyone, &[&repeated]), &top), Err(refused("Repeated")));
+    assert_eq!(add(choice(everyone, &[&repetition]), &top), Err(refused("Stays")));
+
+    // A choice of a repetition fills in the row it is in, and nothing past it.
+    let row = at(Some(&repetition), None);
+
+    assert_eq!(add(choice(everyone, &[&repeated]), &row), Ok(()));
+    assert_eq!(add(choice(everyone, &[&last]), &row), Err(refused("Last")));
+
+    // What the reviewers pick says nothing to the applicants.
+    assert_eq!(add(choice(Audience::Reviewers, &[&after]), &top), Err(refused("After")));
+
+    let several = NodeKind::ChoiceList {
+        required: false,
+        options: filling(&[&after]),
+    };
+
+    assert_eq!(
+        add(field("Towns", everyone, several), &top),
+        Err(SchemaError::FillsFromSeveralOptions)
+    );
+
+    // A field is filled in by one choice at most.
+    schema.add_node(choice(everyone, &[&after]), top.clone())?;
+
+    assert_eq!(
+        schema.add_node(choice(everyone, &[&after]), top),
+        Err(SchemaError::AlreadyFilledIn("After".to_owned()))
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_choice_no_longer_fills_in_what_a_change_puts_out_of_its_reach() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let last = schema.add_node(text("Last"), at(None, None))?;
+    let first = schema.add_node(text("First"), at(None, None))?;
+    let town = schema.add_node(choice(Audience::Everyone, &[&first, &last]), at(None, None))?;
+
+    let mut moved = schema.clone();
+    moved.move_node(&town, at(None, Some(&first)))?;
+
+    assert_eq!(fills_of(&moved, &town), std::slice::from_ref(&last));
+    // A form that was opened before would bring the choice back as it was.
+    assert_eq!(moved.node(&town).map(|node| node.edits), Some(1));
+
+    let mut removed = schema.clone();
+    removed.remove_node(&last, Default::default())?;
+
+    assert_eq!(fills_of(&removed, &town), std::slice::from_ref(&first));
+
+    let mut retyped = schema.clone();
+    let number = NodeKind::Integer {
+        required: false,
+        positive: false,
+        min: None,
+        max: None,
+        unit: None,
+    };
+    retyped.update_node(&first, field("First", Audience::Everyone, number), None)?;
+    let several = NodeKind::ChoiceList {
+        required: false,
+        options: filling(&[&first, &last]),
+    };
+
+    assert_eq!(fills_of(&retyped, &town), [first.clone(), last]);
+
+    retyped.update_node(&town, field("Towns", Audience::Everyone, several), None)?;
+
+    assert!(fills_of(&retyped, &town).is_empty());
+
+    // What a choice fills in is told apart from its options, which are the same.
+    let diff = schema.diff(&moved);
+    let [change] = diff.changes() else {
+        panic!("one node changed");
+    };
+    let app::models::schema::Change::Changed { properties, .. } = &change.change else {
+        panic!("the choice was there");
+    };
+
+    assert_eq!(
+        *properties,
+        [PropertyChange::Unfilled {
+            id: first,
+            label: "First".to_owned()
+        }]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_fills_in_fields_from_the_columns_of_its_import(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let since = add_node(&app, &fixture, None, json!({ "kind": "date", "label": "Since" })).await?;
+    let inhabitants = add_node(
+        &app,
+        &fixture,
+        None,
+        json!({ "kind": "integer", "label": "Inhabitants" }),
+    )
+    .await?;
+
+    let imported = import(&app, &fixture, TOWNS, &[(2, &inhabitants), (3, &since)]).await;
+    imported.assert_json_path(
+        "fills",
+        json!([
+            { "node": inhabitants, "column": 2, "header": "Inhabitants", "unread": 0 },
+            { "node": since, "column": 3, "header": "Since", "unread": 1 },
+        ]),
+    );
+
+    let town = json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) });
+    let town = add_node(&app, &fixture, None, town).await?;
+    let schema = draft(&fixture.repository).await?;
+    let town = schema.node(&town).expect("the choice");
+
+    // However few they are, an option set keeps the options that fill in other fields.
+    assert!(town.attributes.kind.option_set().is_some());
+    assert_eq!(fills_of(&schema, &town.id), [inhabitants.clone(), since.clone()]);
+    assert_eq!(
+        cells(&filled_by(town, &inhabitants).await?),
+        [("Paris", Some("2 133 111")), ("Lyon", Some("522 250")), ("Nice", None)]
+    );
+    // What can't be read is kept as it was written: the field may become a text.
+    assert_eq!(
+        cells(&filled_by(town, &since).await?),
+        [
+            ("Paris", Some("01/03/1850")),
+            ("Lyon", Some("n/a")),
+            ("Nice", Some("12/10/1860"))
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_keeps_or_replaces_what_the_options_fill_in(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = towns(&app, &fixture).await?;
+    let choice = |import: &TestResponse, mode: &str| json!({ "kind": "choice", "label": "Town", "import": id_of(import), "import_mode": mode });
+
+    // One that fills in nothing says nothing of what the options it matches do.
+    let labels = import(&app, &fixture, "Town;Code\nLyon;69\nParis;75\nLille;59\n", &[]).await;
+    save(&app, &fixture, &town, choice(&labels, "replace"))
+        .await?
+        .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+
+    assert_eq!(fills_of(&schema, &town), [inhabitants.clone(), since.clone()]);
+    assert_eq!(
+        cells(&filled_by(schema.node(&town).expect("the choice"), &inhabitants).await?),
+        [("Lyon", Some("522 250")), ("Paris", Some("2 133 111")), ("Lille", None)]
+    );
+
+    // One that adds options leaves those there are as they are.
+    let more = import(
+        &app,
+        &fixture,
+        "Town;Code;People\nLyon;69;1\nBrest;29;139 619\n",
+        &[(2, &inhabitants)],
+    )
+    .await;
+    save(&app, &fixture, &town, choice(&more, "add"))
+        .await?
+        .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+
+    assert_eq!(fills_of(&schema, &town), [inhabitants.clone(), since.clone()]);
+    assert_eq!(
+        cells(&filled_by(schema.node(&town).expect("the choice"), &inhabitants).await?),
+        [
+            ("Lyon", Some("522 250")),
+            ("Paris", Some("2 133 111")),
+            ("Lille", None),
+            ("Brest", Some("139 619"))
+        ]
+    );
+
+    // One that replaces them has the last word.
+    let others = import(
+        &app,
+        &fixture,
+        "Town;Code;People\nLyon;69;1\nParis;75;2\n",
+        &[(2, &inhabitants)],
+    )
+    .await;
+    save(&app, &fixture, &town, choice(&others, "replace"))
+        .await?
+        .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+
+    assert_eq!(fills_of(&schema, &town), std::slice::from_ref(&inhabitants));
+    assert_eq!(
+        cells(&filled_by(schema.node(&town).expect("the choice"), &inhabitants).await?),
+        [("Lyon", Some("1")), ("Paris", Some("2"))]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_that_is_changed_still_fills_in_what_it_did(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = towns(&app, &fixture).await?;
+    let schema = draft(&fixture.repository).await?;
+    let options = schema
+        .node(&town)
+        .and_then(|node| node.attributes.kind.options())
+        .expect("options");
+    let paris = OptionSet::options_of(options).await?.remove(0);
+
+    save(
+        &app,
+        &fixture,
+        &town,
+        json!({
+            "kind": "choice",
+            "label": "Town",
+            "changed_options": [{ "id": paris.id, "label": "Paris, France", "value": "75" }],
+            "removed_fills": [since],
+        }),
+    )
+    .await?
+    .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    let choice = schema.node(&town).expect("the choice");
+
+    assert_eq!(fills_of(&schema, &town), std::slice::from_ref(&inhabitants));
+    assert_eq!(
+        cells(&filled_by(choice, &inhabitants).await?)[0],
+        ("Paris, France", Some("2 133 111"))
+    );
+    assert!(filled_by(choice, &since).await?.iter().all(|(_, cell)| cell.is_none()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_tells_what_the_options_fill_in_otherwise(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns { town, inhabitants, .. } = towns(&app, &fixture).await?;
+    let manager = fixture.manager.clone();
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+    let published = draft(&fixture.repository).await?;
+
+    let recount = TOWNS.replace("522 250", "519 127").replace("Since", "Date");
+    let email = add_node(&app, &fixture, Some(&town), json!({ "kind": "text", "label": "Notes" })).await?;
+    let recount = import(&app, &fixture, &recount, &[(2, &inhabitants), (3, &email)]).await;
+    save(
+        &app,
+        &fixture,
+        &town,
+        json!({ "kind": "choice", "label": "Town", "import": id_of(&recount) }),
+    )
+    .await?
+    .assert_redirect();
+
+    let publication = fixture.repository.publication().await?;
+    let change = publication.changes.changes().iter().find(|change| change.id == town);
+    let Some(app::models::schema::Change::Changed { properties, .. }) = change.map(|change| &change.change) else {
+        panic!("the choice changed");
+    };
+
+    let [refilled, filled, unfilled] = properties.as_slice() else {
+        panic!("three things changed: {properties:?}");
+    };
+
+    assert_eq!(
+        *refilled,
+        PropertyChange::OptionFills {
+            label: "Lyon".to_owned()
+        }
+    );
+    assert_eq!(
+        *filled,
+        PropertyChange::Filled {
+            id: email,
+            label: "Notes".to_owned(),
+            header: Some("Date".to_owned())
+        }
+    );
+    assert!(matches!(unfilled, PropertyChange::Unfilled { label, .. } if label == "Since"));
+
+    // The revision that was published fills in what it did.
+    assert_eq!(
+        cells(&filled_by(published.node(&town).expect("the choice"), &inhabitants).await?)[1],
+        ("Lyon", Some("522 250"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_an_import_cant_fill_in_is_refused(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let section = add_node(&app, &fixture, None, json!({ "kind": "section", "label": "Place" })).await?;
+    let name = add_node(&app, &fixture, None, json!({ "kind": "text", "label": "Name" })).await?;
+    let gone = NodeId::from("zzzz".to_owned());
+
+    for fills in [vec![(2, &section)], vec![(2, &gone)], vec![(2, &name), (3, &name)]] {
+        import(&app, &fixture, TOWNS, &fills).await.assert_invalid(&["fills"]);
+    }
+    import(&app, &fixture, TOWNS, &[(9, &name)])
+        .await
+        .assert_invalid(&["file"]);
+
+    assert_eq!(OptionSet::query().count().await?, 0);
+
+    // Where the choice is only tells once it is saved: here, after the field.
+    let imported = import(&app, &fixture, TOWNS, &[(2, &name)]).await;
+
+    app.post(format!("{}?after={name}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) }))
+        .await
+        .assert_invalid(&["import"]);
+
+    Ok(())
+}

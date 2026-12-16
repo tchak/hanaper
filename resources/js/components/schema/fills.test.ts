@@ -1,0 +1,84 @@
+import { describe, expect, test } from 'vite-plus/test';
+
+import type { Source } from './conditions';
+import { fillFields, fillTargets, heldFills, targetsFor } from './fills';
+import type { FileColumn } from './optionImport';
+import { node } from './testFixtures';
+import type { NodeType } from './types';
+
+const ids = (sources: Source[]) => sources.map((source) => source.node.id);
+
+describe('fillTargets', () => {
+  const nodes = [
+    node('name', 'text'),
+    node('town', 'choice'),
+    node('place', 'section', { children: [node('inhabitants', 'integer')] }),
+    node('score', 'integer', { audience: 'reviewers' }),
+    node('help', 'notice'),
+    node('region', 'choice'),
+    node('stays', 'repetition', { children: [node('hotel', 'choice'), node('stars', 'integer')] }),
+    node('notes', 'text_long'),
+  ];
+
+  test('offers the fields after the choice, but for other choices and what is repeated', () => {
+    expect(ids(fillTargets(nodes, { id: 'town' }, 'everyone'))).toEqual(['inhabitants', 'score', 'notes']);
+    expect(fillTargets(nodes, { id: 'town' }, 'everyone')[0].path).toEqual(['place']);
+  });
+
+  test('offers a choice of a repetition the fields of its row', () => {
+    expect(ids(fillTargets(nodes, { id: 'hotel' }, 'everyone'))).toEqual(['stars']);
+  });
+
+  test('offers a choice for the reviewers the fields that are for them too', () => {
+    expect(ids(fillTargets(nodes, { id: 'town' }, 'reviewers'))).toEqual(['score']);
+  });
+
+  test('offers a choice to add the fields after its place', () => {
+    expect(ids(fillTargets(nodes, { parent: null, after: 'place' }, 'everyone'))).toEqual(['score', 'notes']);
+    expect(ids(fillTargets(nodes, { parent: 'place', after: null }, 'everyone'))).toEqual([
+      'inhabitants',
+      'score',
+      'notes',
+    ]);
+  });
+
+  test('leaves out what another choice fills in, and not what the choice does itself', () => {
+    const fills = [{ node: 'notes', column: 2, header: null }];
+    const options = { source: 'option_set', option_set_id: 'towns', version: 1, fills } as const;
+    const filling = nodes.map((node) => (node.id === 'town' ? { ...node, options: { ...options, fills } } : node));
+
+    expect(ids(fillTargets(filling, { id: 'region' }, 'everyone'))).toEqual([]);
+    expect(ids(fillTargets(filling, { id: 'town' }, 'everyone'))).toContain('notes');
+  });
+});
+
+describe('the fields the columns of a file fill in', () => {
+  const column = (index: number, types: NodeType[]): FileColumn => ({ index, header: null, cells: [], types });
+  const targets = [node('inhabitants', 'integer'), node('notes', 'text')].map((node) => ({ node, path: [] }));
+  const population = column(2, ['text', 'integer']);
+  const since = column(3, ['text', 'date']);
+
+  test('are those that take what the column has, each from one column', () => {
+    expect(ids(targetsFor(population, targets, {}))).toEqual(['inhabitants', 'notes']);
+    expect(ids(targetsFor(since, targets, {}))).toEqual(['notes']);
+    expect(ids(targetsFor(since, targets, { 2: 'notes' }))).toEqual([]);
+    expect(ids(targetsFor(population, targets, { 2: 'notes' }))).toEqual(['inhabitants', 'notes']);
+  });
+
+  test('are given up with a column that no longer has what they take, or is no longer offered', () => {
+    const picked = { 2: 'inhabitants', 3: 'notes' };
+
+    expect(heldFills([population, since], targets, picked)).toEqual(picked);
+    expect(heldFills([column(2, ['text']), since], targets, picked)).toEqual({ 3: 'notes' });
+    expect(heldFills([population], targets, picked)).toEqual({ 2: 'inhabitants' });
+  });
+
+  test('are each sent under their place', () => {
+    expect(fillFields({ 2: 'inhabitants', 5: 'notes' })).toEqual({
+      'fills[0][column]': '2',
+      'fills[0][node]': 'inhabitants',
+      'fills[1][column]': '5',
+      'fills[1][node]': 'notes',
+    });
+  });
+});

@@ -113,8 +113,9 @@ function ChangedNode({ node }: { node: NodeChange }) {
   );
 }
 
-/** Tells the changes to a node apart: a property changes once, except for the options of a choice. */
+/** Tells the changes to a node apart: a property changes once, except for the options of a choice and what they fill in. */
 function keyOf(change: PropertyChange): string {
+  if ('id' in change) return `${change.property}:${change.id}`;
   if ('label' in change) return `${change.property}:${change.label}`;
   if (change.property === 'option_label') return `${change.property}:${change.before}`;
   if (change.property === 'other_options') return `${change.property}:${change.change}`;
@@ -323,6 +324,37 @@ function ChangedProperty({
           Options taken from another list
         </Trans>
       );
+    case 'filled': {
+      const { label, header } = change;
+
+      return header === null ? (
+        <Trans comment="A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}">
+          Now fills in {label}
+        </Trans>
+      ) : (
+        <Trans comment="A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}; {header} is the column of the imported file it is filled in from">
+          Now fills in {label}, from the column “{header}”
+        </Trans>
+      );
+    }
+    case 'unfilled': {
+      const { label } = change;
+
+      return (
+        <Trans comment="A change to a choice field of a form: picking one of its options no longer fills in another field, which is called {label}">
+          No longer fills in {label}
+        </Trans>
+      );
+    }
+    case 'option_fills': {
+      const { label } = change;
+
+      return (
+        <Trans comment="A change to a choice field of a form: picking {label}, one of its options, fills in other fields with something else than before">
+          Option that fills in something else: {label}
+        </Trans>
+      );
+    }
     case 'condition': {
       const { before, after } = change;
 
@@ -414,6 +446,15 @@ function OtherOptions({ change, count }: Pick<OtherOptionsChange, 'change' | 'co
           one="# other option given another value"
           other="# other options given another value"
           comment="A change to a choice field of a form that has many options: after the first options whose value changed, what they are known by outside the form, how many more had theirs changed"
+        />
+      );
+    case 'refilled':
+      return (
+        <Plural
+          value={count}
+          one="# other option that fills in something else"
+          other="# other options that fill in something else"
+          comment="A change to a choice field of a form that has many options: after the first options that fill in other fields with something else than before, how many more do"
         />
       );
   }

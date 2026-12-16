@@ -6,10 +6,19 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { FileField } from '../FileField';
 import { Select } from '../Select';
+import { muted } from '../styles';
 import { Switch } from '../Switch';
 import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { TextField } from '../TextField';
-import { columnsOf, type FilePreview, listedFields, type ListedOption, type StagedImport } from './optionImport';
+import { fillFields, type FillTarget, heldFills, type PickedFills, targetsFor } from './fills';
+import {
+  columnsOf,
+  type FileColumn,
+  type FilePreview,
+  listedFields,
+  type ListedOption,
+  type StagedImport,
+} from './optionImport';
 import { useSchemaEditor } from './SchemaEditorContext';
 
 interface Props {
@@ -17,6 +26,8 @@ interface Props {
   nodeId: string | null;
   /** The options its form lists, when it lists any: what the imported ones are told apart from. */
   listed: ListedOption[] | null;
+  /** The fields that picking an option can fill in, for a choice that takes one option. */
+  fillTargets: FillTarget[] | null;
   onImport: (staged: StagedImport) => void;
 }
 
@@ -28,7 +39,7 @@ type Refusals = Record<string, string | string[] | undefined>;
 
 /**
  * Imports the options of a choice from a list, a label to a line, or from a file, where a column has the labels and
- * another may have the values. The server reads them and keeps them: the choice takes them when it is saved.
+ * another may have the values, and more of them what picking an option fills in other fields with. The server reads them and keeps them: the choice takes them when it is saved.
  */
 export function OptionImportDialog(props: Props) {
   const { t } = useLingui();
@@ -52,7 +63,7 @@ export function OptionImportDialog(props: Props) {
   );
 }
 
-function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: () => void }) {
+function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props & { onClose: () => void }) {
   const { t } = useLingui();
   const { repositoryId } = useSchemaEditor();
   const [source, setSource] = useState<Source>('text');
@@ -62,6 +73,7 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
   const [hasHeader, setHasHeader] = useState(true);
   const [labelColumn, setLabelColumn] = useState(0);
   const [valueColumn, setValueColumn] = useState<number | null>(null);
+  const [picked, setPicked] = useState<PickedFills>({});
   // What went wrong that the server didn't say, as when the file is too large for it to take.
   const [hasFailed, setFailed] = useState(false);
   const reading = useHttp<Record<string, never>, FilePreview>();
@@ -80,6 +92,8 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
     );
   };
   const columnOptions = columns.map(({ index, header }) => ({ id: String(index), name: columnName(index, header) }));
+  const otherColumns = columns.filter(({ index }) => index !== labelColumn && index !== valueColumn);
+  const fills = heldFills(otherColumns, fillTargets ?? [], picked);
   const isReady = source === 'text' ? text.trim() !== '' : preview !== null;
 
   async function read(picked: File) {
@@ -87,6 +101,7 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
     setPreview(null);
     setLabelColumn(0);
     setValueColumn(null);
+    setPicked({});
     setFailed(false);
     importing.clearErrors();
     reading.transform(() => ({ file: picked }));
@@ -106,6 +121,7 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
       label_column: labelColumn,
       ...(valueColumn === null ? {} : { value_column: valueColumn }),
       has_header: hasHeader,
+      ...fillFields(fills),
       // A form that lists no option sends none: it names its choice only when the choice has options it doesn't list.
       ...(listed ? listedFields(listed) : nodeId ? { node: nodeId } : {}),
     };
@@ -217,6 +233,16 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
                   ]}
                 />
               </div>
+              {fillTargets !== null && otherColumns.length > 0 && (
+                <FillPicker
+                  columns={otherColumns}
+                  nameOf={columnName}
+                  targets={fillTargets}
+                  picked={fills}
+                  onChange={setPicked}
+                />
+              )}
+              <Messages messages={refusals.fills} />
               <div className="overflow-x-auto rounded-box border border-line">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">
@@ -269,6 +295,74 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
         </Button>
       </div>
     </>
+  );
+}
+
+interface FillPickerProps {
+  /** The columns that have neither the labels nor the values. */
+  columns: FileColumn[];
+  nameOf: (index: number, header: string | null) => string;
+  targets: FillTarget[];
+  picked: PickedFills;
+  onChange: (picked: PickedFills) => void;
+}
+
+/** Picks the fields that the other columns of a file fill in, once an option is picked. */
+function FillPicker({ columns, nameOf, targets, picked, onChange }: FillPickerProps) {
+  const { t } = useLingui();
+  const none = {
+    id: 'none',
+    name: t({
+      comment: 'Choice of the field of a form that a column of an imported file fills in: it fills in none',
+      message: 'No field',
+    }),
+  };
+
+  function pick(column: number, node: string) {
+    const { [column]: _former, ...others } = picked;
+
+    onChange(node === none.id ? others : { ...others, [column]: node });
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-1 text-sm font-medium text-fg">
+        <Trans comment="Heading above the columns of an imported file, each with the field of the form it fills in">
+          Fill in other fields
+        </Trans>
+      </legend>
+      <p className={muted}>
+        {targets.length > 0 ? (
+          <Trans>
+            Picking an option fills in these fields with what its row has. Only the fields that take what a column has
+            are offered, and cells that can't be read are ignored.
+          </Trans>
+        ) : (
+          <Trans>
+            The other columns can fill in the fields that come after this one. Add those fields to the form first.
+          </Trans>
+        )}
+      </p>
+      {targets.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {columns.map((column) => (
+            <Select
+              key={column.index}
+              label={nameOf(column.index, column.header)}
+              selectedKey={picked[column.index] ?? none.id}
+              onSelectionChange={(key) => pick(column.index, String(key))}
+              options={[
+                none,
+                ...targetsFor(column, targets, picked).map(({ node, path }) => ({
+                  id: node.id,
+                  name: [...path, node.label].join(' › '),
+                })),
+              ]}
+            />
+          ))}
+        </div>
+      )}
+    </fieldset>
   );
 }
 

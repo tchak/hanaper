@@ -124,6 +124,7 @@ describe('payloadOf', () => {
       first: ['Giverny'],
       replace: { kept: 0, added: 1, removed: 101 },
       add: { added: 1, skipped: 0 },
+      fills: [],
     };
 
     expect(payloadOf(initialData(target), target)).not.toHaveProperty('changed_options');
@@ -145,6 +146,7 @@ describe('payloadOf', () => {
       first: ['Paris', 'Lyon'],
       replace: { kept: 0, added: 2, removed: 0 },
       add: { added: 2, skipped: 0 },
+      fills: [],
     };
     const form = { ...initialData(adding('choice')), import: staged, import_mode: 'add' as const };
     const filled = { key: 1, id: null, label: 'Nice', value: '' };

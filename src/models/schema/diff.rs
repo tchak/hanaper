@@ -6,8 +6,8 @@ use serde::Serialize;
 
 use super::condition::{Column, SetOption};
 use super::{
-    Audience, ChoiceOption, ChoiceOptions, Condition, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed,
-    Schema, SetVersion, Unit,
+    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel,
+    Placed, Schema, SetVersion, Unit,
 };
 
 /// What changed from one schema to another, a node at a time: the nodes of the new schema that
@@ -87,6 +87,21 @@ pub enum PropertyChange {
     /// The options come from another option set, or no longer from the schema itself: all that
     /// two schemas tell of them. See `OptionChanges`.
     OptionsSource,
+    /// Picking an option of the choice fills in another field, or no longer does. The field is
+    /// named by its label, and the column it is filled in from by what its spreadsheet called it.
+    Filled {
+        id: NodeId,
+        label: String,
+        header: Option<String>,
+    },
+    Unfilled {
+        id: NodeId,
+        label: String,
+    },
+    /// What picking the option fills the other fields in with.
+    OptionFills {
+        label: String,
+    },
     Condition(Values<Option<DescribedCondition>>),
 }
 
@@ -98,6 +113,8 @@ pub enum OptionChange {
     Removed,
     Renamed,
     Revalued,
+    /// It fills in other fields with something else.
+    Refilled,
 }
 
 /// What changed of the options of the choices that `Schema::choices_compared` tells of, by
@@ -185,6 +202,7 @@ impl Schema {
                     let moved = then.parent != now.parent || reordered.contains(&now.node.id);
                     let options = options.get(&now.node.id);
                     let mut properties = property_changes(&then.node.attributes, &now.node.attributes, options);
+                    properties.extend(fill_changes(then.node, now.node, &was, &is));
                     // A field that was only renamed, or given other options, makes for no other condition.
                     let conditions = values(&then.node.attributes.condition, &now.node.attributes.condition);
                     properties.extend(conditions.map(|Values { before, after }| {
@@ -317,6 +335,46 @@ fn longest_ascent(numbers: &[usize]) -> HashSet<usize> {
     let last = (0..numbers.len()).max_by_key(|&index| lengths[index]);
 
     iter::successors(last, |&index| previous[index]).collect()
+}
+
+/// The fields that picking an option of the choice fills in from now on, and those it no longer
+/// does, as the schemas they are told from have them.
+fn fill_changes(
+    before: &Node,
+    after: &Node,
+    was: &HashMap<&NodeId, &Placed>,
+    is: &HashMap<&NodeId, &Placed>,
+) -> Vec<PropertyChange> {
+    let missing_from = |fills: &[Fill], fill: &Fill| !fills.iter().any(|other| other.node == fill.node);
+    let label = |nodes: &HashMap<&NodeId, &Placed>, fill: &Fill| {
+        let field = nodes.get(&fill.node)?;
+
+        Some(field.node.attributes.label.clone())
+    };
+
+    let filled = after
+        .fills()
+        .iter()
+        .filter(|fill| missing_from(before.fills(), fill))
+        .filter_map(|fill| {
+            Some(PropertyChange::Filled {
+                id: fill.node.clone(),
+                label: label(is, fill)?,
+                header: fill.header.clone(),
+            })
+        });
+    let unfilled = before
+        .fills()
+        .iter()
+        .filter(|fill| missing_from(after.fills(), fill))
+        .filter_map(|fill| {
+            Some(PropertyChange::Unfilled {
+                id: fill.node.clone(),
+                label: label(was, fill)?,
+            })
+        });
+
+    filled.chain(unfilled).collect()
 }
 
 fn values<T: Clone + PartialEq>(before: &T, after: &T) -> Option<Values<T>> {
@@ -512,9 +570,14 @@ fn is_listed(before: &ChoiceOptions, after: &ChoiceOptions) -> bool {
     )
 }
 
+/// Whether both choices go by the same version of an option set, whatever they fill in from it.
+fn is_same_set(before: &ChoiceOptions, after: &ChoiceOptions) -> bool {
+    before.set().is_some() && before.set() == after.set()
+}
+
 fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<PropertyChange> {
     let (ChoiceOptions::Inline { items: before }, ChoiceOptions::Inline { items: after }) = (before, after) else {
-        return match before == after {
+        return match is_same_set(before, after) {
             true => Vec::new(),
             false => vec![PropertyChange::OptionsSource],
         };

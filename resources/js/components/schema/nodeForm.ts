@@ -68,6 +68,8 @@ export interface NodeFormData {
   import_mode: ImportMode;
   /** What changes of the options an option set keeps for the choice. */
   set_edits: SetEdits;
+  /** The fields that picking an option of the choice no longer fills in. */
+  removed_fills: string[];
   condition: ConditionForm;
 }
 
@@ -131,13 +133,23 @@ export function initialData(target: DrawerTarget): NodeFormData {
     import: null,
     import_mode: 'replace',
     set_edits: noSetEdits,
+    removed_fills: [],
     condition: formOf(node?.condition),
   };
 }
 
 /** The properties as the server reads them. */
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
-  const { bounded: _bounded, options, import: staged, import_mode, set_edits, condition, ...properties } = data;
+  const {
+    bounded: _bounded,
+    options,
+    import: staged,
+    import_mode,
+    set_edits,
+    removed_fills,
+    condition,
+    ...properties
+  } = data;
   const saved = formOf(target.mode === 'edit' ? target.node.condition : undefined);
   const isChoice = hasOptions(properties.kind);
   // The rows that were left blank give way to an import, which is told apart from the others only.
@@ -155,6 +167,7 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
     ...(isChoice && !staged && keepsOptionsInSet(target) && hasSetEdits(set_edits)
       ? { changed_options: changedOptionsOf(set_edits), removed_options: set_edits.removed }
       : {}),
+    ...(isChoice && !staged && keepsOptionsInSet(target) && removed_fills.length > 0 ? { removed_fills } : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.
     ...(isSameCondition(condition, saved) ? {} : { condition: conditionOf(condition) }),
   };

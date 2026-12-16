@@ -10,6 +10,9 @@ use crate::policies::RepositoryPolicy;
 const ROWS: usize = 6;
 const CELL_LENGTH: usize = 80;
 
+/// How many rows are gone through to tell what each column has.
+const SAMPLE: usize = 101;
+
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct PreviewInput {
@@ -18,14 +21,21 @@ pub struct PreviewInput {
 }
 
 /// Shows what a file is made of, for whoever imports options from it to say where they are in
-/// it: its first rows, cut into their cells. Nothing is kept of it.
+/// it: its first rows, cut into their cells, and the types of the fields that each column can
+/// fill in. Nothing is kept of it.
 pub async fn store(_repository: Repository, Valid(input): Valid<PreviewInput>) -> laravel::Result<Json<Value>> {
     let bytes = input.file.bytes().await?;
-    let table = read_apart(move || Table::first(&bytes, ROWS))
-        .await?
-        .map_err(|error| refused("file", error))?;
-    let shown = |cell: &String| cell.chars().take(CELL_LENGTH).collect::<String>();
-    let rows: Vec<Vec<String>> = table.rows().map(|cells| cells.iter().map(shown).collect()).collect();
+    let (table, types) = read_apart(move || {
+        let table = Table::first(&bytes, SAMPLE)?;
+        let types = table.column_types();
 
-    Ok(Json(json!({ "columns": table.width(), "rows": rows })))
+        Ok((table, types))
+    })
+    .await?
+    .map_err(|error| refused("file", error))?;
+    let shown = |cell: &String| cell.chars().take(CELL_LENGTH).collect::<String>();
+    let rows = table.rows().take(ROWS);
+    let rows: Vec<Vec<String>> = rows.map(|cells| cells.iter().map(shown).collect()).collect();
+
+    Ok(Json(json!({ "columns": table.width(), "rows": rows, "types": types })))
 }

@@ -646,6 +646,7 @@ fn the_options_an_option_set_keeps_are_told_by_whoever_compares_them() -> Result
     let set = ChoiceOptions::OptionSet {
         option_set_id: Uuid::from_bytes([7; 16]),
         version: 1,
+        fills: Vec::new(),
     };
     let mut kept = choice("Country", Vec::new());
     kept.kind.set_options(set.clone());

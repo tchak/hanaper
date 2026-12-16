@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::iter;
 use std::mem;
 use std::ops::RangeInclusive;
 
@@ -11,18 +12,22 @@ use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
 mod aggregate;
+mod cell;
 pub mod condition;
 mod diff;
+mod fill;
 mod unit;
 
 use condition::{ConditionIssue, ParseError, Scope};
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
+pub use cell::MAX_CELL;
 pub use condition::Condition;
 pub use diff::{
     Bound, Change, ConditionSource, DescribedCondition, NodeChange, OptionChange, OptionChanges, PropertyChange,
     SchemaDiff, Values,
 };
+pub use fill::Fill;
 pub use unit::{Dimension, Unit};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
@@ -180,12 +185,20 @@ pub enum NoticeLevel {
 }
 
 /// A few options are written in the schema. Many are kept, in order, in an option set, which the
-/// schema only names, with the version of its options that the choice goes by.
+/// schema only names, with the version of its options that the choice goes by. Those that fill in
+/// other fields are kept in a set however few they are, with what they fill them in with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ChoiceOptions {
-    Inline { items: Vec<ChoiceOption> },
-    OptionSet { option_set_id: Uuid, version: i32 },
+    Inline {
+        items: Vec<ChoiceOption>,
+    },
+    OptionSet {
+        option_set_id: Uuid,
+        version: i32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        fills: Vec<Fill>,
+    },
 }
 
 /// The options an option set had at one of its versions, as a schema names them. What is told
@@ -208,11 +221,34 @@ impl Serialize for SetVersion {
     }
 }
 
-impl From<SetVersion> for ChoiceOptions {
-    fn from(set: SetVersion) -> Self {
+impl SetVersion {
+    /// The options of a choice that goes by the set, and fills in the fields from them.
+    pub fn filling(self, fills: Vec<Fill>) -> ChoiceOptions {
         ChoiceOptions::OptionSet {
-            option_set_id: set.option_set_id,
-            version: set.version,
+            option_set_id: self.option_set_id,
+            version: self.version,
+            fills,
+        }
+    }
+}
+
+impl ChoiceOptions {
+    /// The option set that keeps the options, at the version they are gone by, for those that are
+    /// not listed.
+    pub fn set(&self) -> Option<SetVersion> {
+        match *self {
+            ChoiceOptions::Inline { .. } => None,
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => Some(SetVersion { option_set_id, version }),
+        }
+    }
+
+    /// The fields that picking one of the options fills in.
+    pub fn fills(&self) -> &[Fill] {
+        match self {
+            ChoiceOptions::Inline { .. } => &[],
+            ChoiceOptions::OptionSet { fills, .. } => fills,
         }
     }
 }
@@ -246,7 +282,7 @@ pub enum Alike {
 
 /// Names a node within its repository: the same node keeps its id from revision to revision and
 /// in a duplicate of the repository.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Newtype)]
 #[serde(transparent)]
 pub struct NodeId(String);
 
@@ -384,6 +420,17 @@ pub enum SchemaError {
     #[error("The options of this choice are kept in an option set, which it can't list itself.")]
     #[status(422)]
     OptionsInSet,
+    #[error("Only a choice of a single option can fill in other fields.")]
+    #[status(422)]
+    FillsFromSeveralOptions,
+    #[error(
+        "The field `{0}` can't be filled in from this choice. It has to come after it, in the same repetition if it is in one, and can't be for everyone when the choice is for the reviewers only."
+    )]
+    #[status(422)]
+    CantBeFilledIn(String),
+    #[error("The field `{0}` is filled in by another choice already.")]
+    #[status(422)]
+    AlreadyFilledIn(String),
     #[error("The option `{0}` is not one of the node's options.")]
     #[status(409)]
     UnknownOption(OptionId),
@@ -557,8 +604,8 @@ impl Schema {
     /// Gives those of the options that have none an id of the schema's, for the options an
     /// option set keeps: they are told apart the way the ones a choice lists itself are, and
     /// keep their ids from one to the other.
-    pub fn identify(&mut self, options: &mut [ChoiceOption]) -> Result<(), SchemaError> {
-        for option in options.iter_mut().filter(|option| option.id.is_unassigned()) {
+    pub fn identify<'a>(&mut self, options: impl IntoIterator<Item = &'a mut ChoiceOption>) -> Result<(), SchemaError> {
+        for option in options.into_iter().filter(|option| option.id.is_unassigned()) {
             option.id = OptionId(take_id(&mut self.next_id)?);
         }
 
@@ -626,14 +673,15 @@ impl Schema {
     /// which its answers name, even once it has lost them, and one whose options went to an
     /// option set leaves them to one. The conditions on a number that is given another unit are
     /// counted in it. Like moving or removing a node, it returns the nodes whose conditions it left
-    /// to complete: see `settle_conditions`.
+    /// to complete, see `settle_conditions`, and drops what no longer can be filled in: see
+    /// `settle_fills`.
     pub fn update_node(
         &mut self,
         id: &NodeId,
         mut attributes: NodeAttributes,
         published: Option<&Schema>,
     ) -> Result<Vec<NodeId>, SchemaError> {
-        self.edit(|schema| {
+        self.edit_against(published, |schema| {
             let node = node_mut(&mut schema.nodes, id)?;
             let published = published.and_then(|published| published.node(id));
 
@@ -719,6 +767,16 @@ impl Schema {
         &mut self,
         change: impl FnOnce(&mut Schema) -> Result<T, SchemaError>,
     ) -> Result<(T, Vec<NodeId>), SchemaError> {
+        self.edit_against(None, change)
+    }
+
+    /// Applies the change like `edit` does, for one that may give a node back what it was
+    /// published with.
+    fn edit_against<T>(
+        &mut self,
+        published: Option<&Schema>,
+        change: impl FnOnce(&mut Schema) -> Result<T, SchemaError>,
+    ) -> Result<(T, Vec<NodeId>), SchemaError> {
         let mut edited = self.clone();
         let outcome = change(&mut edited)?;
 
@@ -730,6 +788,8 @@ impl Schema {
         }
 
         let incomplete = edited.settle_conditions(self)?;
+        let known: Vec<&Schema> = iter::once(&*self).chain(published).collect();
+        edited.settle_fills(&known)?;
 
         if edited.size() > Self::MAX_SIZE {
             return Err(SchemaError::TooLarge);
@@ -893,10 +953,7 @@ impl NodeKind {
     /// The option set that keeps the options of a choice that doesn't list them itself, at the
     /// version the choice goes by.
     pub fn option_set(&self) -> Option<SetVersion> {
-        match *self.options()? {
-            ChoiceOptions::Inline { .. } => None,
-            ChoiceOptions::OptionSet { option_set_id, version } => Some(SetVersion { option_set_id, version }),
-        }
+        self.options()?.set()
     }
 
     fn inline_options_mut(&mut self) -> Option<&mut Vec<ChoiceOption>> {

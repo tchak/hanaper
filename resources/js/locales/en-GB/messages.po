@@ -7,6 +7,12 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. Under a field of a form that the column of an imported file fills in: how many cells of the column have something the field doesn't take, such as a word for a number
+#. placeholder {0}: fill.unread
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{0, plural, one {# cell can't be read for this field, and is ignored} other {# cells can't be read for this field, and are ignored}}"
+msgstr "{0, plural, one {# cell can't be read for this field, and is ignored} other {# cells can't be read for this field, and are ignored}}"
+
 #. How many options an imported list brings to a choice field whose options it replaces; follows how many options stay
 #. placeholder {0}: replace.added
 #: resources/js/components/schema/ChoiceOptions.tsx
@@ -113,6 +119,11 @@ msgstr "{count, plural, one {# other option removed} other {# other options remo
 msgid "{count, plural, one {# other option renamed} other {# other options renamed}}"
 msgstr "{count, plural, one {# other option renamed} other {# other options renamed}}"
 
+#. A change to a choice field of a form that has many options: after the first options that fill in other fields with something else than before, how many more do
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option that fills in something else} other {# other options that fill in something else}}"
+msgstr "{count, plural, one {# other option that fills in something else} other {# other options that fill in something else}}"
+
 #. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, other {# changed}}"
@@ -176,6 +187,16 @@ msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{label} will be removed from the form."
 msgstr "{label} will be removed from the form."
+
+#. A field that is filled in from the option picked in a choice field: {label} is the field, and {number} the place of the column of the imported file it is filled in from
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{label}, from column {number}"
+msgstr "{label}, from column {number}"
+
+#. A field that is filled in from the option picked in a choice field: {label} is the field, and {header} the name of the column of the imported file it is filled in from
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{label}, from the column “{header}”"
+msgstr "{label}, from the column “{header}”"
 
 #: resources/js/pages/Welcome.tsx
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
@@ -589,6 +610,10 @@ msgstr "Approved"
 #: resources/js/components/schema/units.ts
 msgid "Area"
 msgstr "Area"
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
+msgstr "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
 
 #. Switch in the properties of a date field of a form: applicants give a time of day along with the date
 #: resources/js/components/schema/nodeTypes.ts
@@ -1042,6 +1067,16 @@ msgstr "Field"
 msgid "Fields"
 msgstr "Fields"
 
+#. Heading above the fields of a form that are filled in from the option picked in a choice field
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Fields filled in from the option"
+msgstr "Fields filled in from the option"
+
+#. Heading above the columns of an imported file, each with the field of the form it fills in
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Fill in other fields"
+msgstr "Fill in other fields"
+
 #. Accessible name of the table that shows the first rows of a file to import
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "First rows of the file"
@@ -1303,6 +1338,11 @@ msgstr "Its rules come on top of those above."
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Keep {label}"
 msgstr "Keep {label}"
+
+#. Accessible name of the button that has a choice field fill in another field after all; {label} is what the other field is called
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Keep filling in {label}"
+msgstr "Keep filling in {label}"
 
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -1599,6 +1639,11 @@ msgstr "No application has been submitted to your teams yet."
 msgid "No changes to the form."
 msgstr "No changes to the form."
 
+#. Choice of the field of a form that a column of an imported file fills in: it fills in none
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "No field"
+msgstr "No field"
+
 #. A change to a notice of a form: it explains rather than warns from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer a warning"
@@ -1613,6 +1658,11 @@ msgstr "No longer allows decimals"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "No longer asks for a time"
 msgstr "No longer asks for a time"
+
+#. A change to a choice field of a form: picking one of its options no longer fills in another field, which is called {label}
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer fills in {label}"
+msgstr "No longer fills in {label}"
 
 #. A change to a date field of a form: it takes dates in the future too from now on
 #: resources/js/components/schema/ChangeList.tsx
@@ -1699,6 +1749,16 @@ msgstr "Now allows decimals"
 msgid "Now asks for a time too"
 msgstr "Now asks for a time too"
 
+#. A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now fills in {label}"
+msgstr "Now fills in {label}"
+
+#. A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}; {header} is the column of the imported file it is filled in from
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now fills in {label}, from the column “{header}”"
+msgstr "Now fills in {label}, from the column “{header}”"
+
 #. A change to an element of a form: applicants see it too from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now for everyone"
@@ -1760,6 +1820,10 @@ msgstr "Once published, {name} can't go back to being a draft, and has to be clo
 msgid "One option to a line."
 msgstr "One option to a line."
 
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Only a choice of a single option fills in other fields: this one no longer will once it is saved."
+msgstr "Only a choice of a single option fills in other fields: this one no longer will once it is saved."
+
 #. Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Only reviewers see this field, so what applicants see can't depend on it."
@@ -1785,6 +1849,11 @@ msgstr "Option removed: {label}"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Option renamed: {before} → {after}"
 msgstr "Option renamed: {before} → {after}"
+
+#. A change to a choice field of a form: picking {label}, one of its options, fills in other fields with something else than before
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option that fills in something else: {label}"
+msgstr "Option that fills in something else: {label}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
 #. Heading above the list of options applicants pick from in a choice field of a form
@@ -1891,6 +1960,10 @@ msgstr "People with a confirmed account join straight away. Anyone else gets an 
 #: resources/js/components/schema/units.ts
 msgid "Percent"
 msgstr "Percent"
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
+msgstr "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
 
 #. Button under a long list, that shows the page of it that comes before the one shown
 #. Link under a long list, to the page of it that comes before the one shown
@@ -2216,6 +2289,10 @@ msgstr "Saving…"
 msgid "Search"
 msgstr "Search"
 
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Search for an option to change or remove it, or import a list to change many."
+msgstr "Search for an option to change or remove it, or import a list to change many."
+
 #. Label of the field that searches the many options of a choice field, to change or remove one
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Search the options"
@@ -2352,6 +2429,11 @@ msgstr "Started on {startedOn}"
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "State"
 msgstr "State"
+
+#. Accessible name of the button that stops a choice field from filling in another field; {label} is what the other field is called
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Stop filling in {label}"
+msgstr "Stop filling in {label}"
 
 #. Heading in the menu that adds an element to a form, above the elements that group others
 #: resources/js/components/schema/nodeTypes.ts
@@ -2630,6 +2712,10 @@ msgstr "The options change once the element is saved."
 #: resources/js/components/Notice.tsx
 msgid "The organisation has been updated."
 msgstr "The organisation has been updated."
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The other columns can fill in the fields that come after this one. Add those fields to the form first."
+msgstr "The other columns can fill in the fields that come after this one. Add those fields to the form first."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "The passkey couldn't be added. Try again."

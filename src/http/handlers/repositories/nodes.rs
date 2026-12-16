@@ -59,6 +59,9 @@ pub struct NodeInput {
     changed_options: Option<Vec<ChangedOptionInput>>,
     #[validate(max_items(500))]
     removed_options: Option<Vec<OptionId>>,
+    /// The fields that picking one of those options no longer fills in.
+    #[validate(max_items(500))]
+    removed_fills: Option<Vec<NodeId>>,
     /// When the node is shown, the way a condition is written: `[">=", "node:jqbms", 18]`. Sent
     /// as `null`, the node is always shown. Left out, a node that is updated keeps the one it has.
     condition: Sometimes<Option<serde_json::Value>>,
@@ -211,7 +214,8 @@ pub async fn destroy(
 impl NodeInput {
     /// What the node says of its options, for a choice: those it lists, when it lists any, the
     /// import it is given, which takes the place of the options the choice had unless it is to
-    /// add to them, and what it changes of the options an option set keeps.
+    /// add to them, what it changes of the options an option set keeps, and the fields they no
+    /// longer fill in.
     fn options(&mut self) -> Option<FormOptions> {
         if !matches!(self.kind, NodeType::Choice | NodeType::ChoiceList) {
             return None;
@@ -230,6 +234,7 @@ impl NodeInput {
                 changed: changed.into_iter().map(ChangedOptionInput::into_option).collect(),
                 removed: self.removed_options.take().unwrap_or_default(),
             },
+            unfilled: self.removed_fills.take().unwrap_or_default(),
         })
     }
 
@@ -474,6 +479,10 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
             return errors.into();
         }
         SchemaError::ConditionMalformed(_) => "condition",
+        // Only an import brings any: those a choice had are dropped rather than refused.
+        SchemaError::FillsFromSeveralOptions | SchemaError::CantBeFilledIn(_) | SchemaError::AlreadyFilledIn(_) => {
+            "import"
+        }
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",

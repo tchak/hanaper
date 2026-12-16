@@ -1,7 +1,7 @@
 mod reader;
 mod sheet;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db::{self, Condition};
 use laravel::errors::Status;
@@ -14,12 +14,12 @@ use serde::{Deserialize, Serialize};
 use crate::models::schema::SchemaError;
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{
-    ChoiceOption, ChoiceOptions, NodeId, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, SetVersion,
-    Values,
+    ChoiceOption, ChoiceOptions, Fill, NodeId, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff,
+    SetVersion, Values,
 };
 use crate::models::{Repository, Schema};
 
-pub use reader::{Columns, LineProblem, READERS, ReadError, Table, listed, read_apart};
+pub use reader::{ColumnTypes, Columns, LineProblem, READERS, ReadError, Table, listed, read_apart};
 
 /// The options of a choice that has more of them than its schema lists, which only names the
 /// set, and the version of its options the choice goes by. A set starts as an import, which a
@@ -37,6 +37,9 @@ pub struct OptionSet {
     pub version: i32,
     /// The last version a revision was published with, if any was: 0 otherwise.
     pub published_version: i32,
+    /// The fields an import fills in. The schema of the choice that took the set tells those the
+    /// choice fills in.
+    pub fills: Fills,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -44,12 +47,32 @@ pub struct OptionSet {
     pub repository: BelongsTo<Repository>,
 }
 
-/// An option as an import brings it: what applicants read, and what the option is known by
-/// outside the form, if anything.
+/// The fields an import fills in, each from one of its columns.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, db::Json)]
+#[serde(transparent)]
+pub struct Fills(Vec<Fill>);
+
+/// What picking an option fills in other fields with, by field: the cells of the spreadsheet the
+/// option was imported from, as they were written. What a field makes of its cell is up to the
+/// type it has by the time it is filled in: see `NodeType::read`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, db::Json)]
+#[serde(transparent)]
+pub struct Cells(BTreeMap<NodeId, String>);
+
+/// An option as an import brings it: what applicants read, what the option is known by outside
+/// the form, if anything, and what it fills in other fields with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedOption {
     pub label: String,
     pub value: Option<String>,
+    pub cells: Cells,
+}
+
+/// An option as a set keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Kept {
+    option: ChoiceOption,
+    cells: Cells,
 }
 
 /// The import a choice takes its options from, and what becomes of those it had.
@@ -69,12 +92,14 @@ pub struct SetEdits {
 }
 
 /// What the form of a choice says of its options: those it lists, when it lists any, the import
-/// it takes them from, if it takes one, and what it changes of those an option set keeps.
+/// it takes them from, if it takes one, what it changes of those an option set keeps, and the
+/// fields that they no longer fill in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FormOptions {
     pub listed: Option<Vec<ChoiceOption>>,
     pub import: Option<Import>,
     pub edits: SetEdits,
+    pub unfilled: Vec<NodeId>,
 }
 
 /// Some of the options of a choice, and how many there are of which they are some.
@@ -171,6 +196,7 @@ struct Placed {
     id: OptionId,
     label: String,
     value: Option<String>,
+    cells: Cells,
     position: i64,
 }
 
@@ -182,6 +208,7 @@ struct NewOption<'a> {
     label: &'a str,
     value: Option<&'a str>,
     search: String,
+    cells: &'a Cells,
     from_version: i32,
 }
 
@@ -195,7 +222,7 @@ struct Named {
 /// the ones that come in their place or are new, each with its place.
 struct Rewrite<'a> {
     retired: Vec<&'a str>,
-    added: Vec<(i64, &'a ChoiceOption)>,
+    added: Vec<(i64, &'a Kept)>,
 }
 
 impl OptionSet {
@@ -210,16 +237,21 @@ impl OptionSet {
     /// How many of the options that changed the same way are told one by one.
     pub const CHANGES_SHOWN: usize = 5;
 
-    /// How many options are added at once: each takes seven of the parameters a query can have.
+    /// How many options are added at once: each takes eight of the parameters a query can have.
     const BATCH: usize = 8_000;
 
     /// How far apart the options of a set are placed, for others to come between them later
     /// without any of them moving.
     const ROOM: i64 = 1 << 20;
 
-    /// Keeps the options for a choice of the repository's form to take. They are told apart by
-    /// their labels, and by their values for those that have one.
-    pub async fn import(repository: &Repository, options: &[ImportedOption]) -> laravel::Result<OptionSet> {
+    /// Keeps the options for a choice of the repository's form to take, with the fields that
+    /// picking one fills in. They are told apart by their labels, and by their values for those
+    /// that have one.
+    pub async fn import(
+        repository: &Repository,
+        options: &[ImportedOption],
+        fills: Vec<Fill>,
+    ) -> laravel::Result<OptionSet> {
         if options.is_empty() {
             return Err(ImportError::NoOptions.into());
         }
@@ -228,13 +260,15 @@ impl OptionSet {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        let options: Vec<ChoiceOption> = options.iter().map(ImportedOption::to_option).collect();
+        let options: Vec<Kept> = options.iter().map(ImportedOption::to_kept).collect();
+        let fills = Fills(fills);
 
         db::transaction(async |_| {
             let set = create!(OptionSet {
                 repository_id: repository.id,
                 version: 1,
                 published_version: 0,
+                fills,
             })
             .await?;
 
@@ -274,7 +308,9 @@ impl OptionSet {
     pub async fn options_of(options: &ChoiceOptions) -> laravel::Result<Vec<ChoiceOption>> {
         match options {
             ChoiceOptions::Inline { items } => Ok(items.clone()),
-            ChoiceOptions::OptionSet { option_set_id, version } => {
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
                 db::query!(
                     "SELECT id, label, value FROM option_set_options \
                      WHERE option_set_id = {option_set_id} \
@@ -287,10 +323,36 @@ impl OptionSet {
         }
     }
 
+    /// What picking the option of a choice fills in the fields with that the choice fills in, of
+    /// those it has anything for.
+    pub async fn cells_of(options: &ChoiceOptions, option: &OptionId) -> laravel::Result<Cells> {
+        let Some(SetVersion { option_set_id, version }) = options.set() else {
+            return Ok(Cells::default());
+        };
+
+        let id = option.as_str();
+        let cells: Option<Cells> = db::query!(
+            "SELECT cells FROM option_set_options \
+             WHERE option_set_id = {option_set_id} AND id = {id} \
+               AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
+        )
+        .scalar()
+        .await?;
+        let mut cells = cells.unwrap_or_default();
+
+        // A field that the choice no longer fills in leaves its cells behind.
+        cells
+            .0
+            .retain(|node, _| options.fills().iter().any(|fill| fill.node == *node));
+
+        Ok(cells)
+    }
+
     /// What changed from the options a choice had to those it has, wherever they are kept: as
     /// two schemas tell it of the options they list, with the first options only of those that
-    /// were added, renamed, given another value or removed, and how many others were. The
-    /// database compares them, so that no list is read whole.
+    /// were added, renamed, given another value or removed, and how many others were. So are
+    /// those that fill in a field the choice filled in already with something else. The database
+    /// compares them, so that no list is read whole.
     pub async fn changes(before: &ChoiceOptions, after: &ChoiceOptions) -> laravel::Result<Vec<PropertyChange>> {
         let (was_set, was_version, was_listed) = compared(before)?;
         let (set, version, listed) = compared(after)?;
@@ -298,29 +360,38 @@ impl OptionSet {
         // only the others are compared.
         let is_same_set = set.is_some() && set == was_set;
         let shown = Self::CHANGES_SHOWN as i64;
+        let was_filling = |fill: &&Fill| before.fills().iter().any(|was| was.node == fill.node);
+        let filled: Vec<&NodeId> = after
+            .fills()
+            .iter()
+            .filter(was_filling)
+            .map(|fill| &fill.node)
+            .collect();
+        let filled = serde_json::to_string(&filled)?;
 
         let mut told: Vec<Told> = db::query!(
             "WITH formerly AS ( \
-                 SELECT id, label, value, position FROM option_set_options \
+                 SELECT id, label, value, cells, position FROM option_set_options \
                  WHERE option_set_id = {was_set} \
                    AND from_version <= {was_version} AND (until_version IS NULL OR until_version > {was_version}) \
                    AND NOT ({is_same_set} AND from_version <= {version} \
                             AND (until_version IS NULL OR until_version > {version})) \
                  UNION ALL \
-                 SELECT id, label, value, position \
+                 SELECT id, label, value, NULL::jsonb AS cells, position \
                  FROM jsonb_to_recordset({was_listed}::text::jsonb) AS listed(id text, label text, value text, position bigint) \
              ), currently AS ( \
-                 SELECT id, label, value, position FROM option_set_options \
+                 SELECT id, label, value, cells, position FROM option_set_options \
                  WHERE option_set_id = {set} \
                    AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
                    AND NOT ({is_same_set} AND from_version <= {was_version} \
                             AND (until_version IS NULL OR until_version > {was_version})) \
                  UNION ALL \
-                 SELECT id, label, value, position \
+                 SELECT id, label, value, NULL::jsonb AS cells, position \
                  FROM jsonb_to_recordset({listed}::text::jsonb) AS listed(id text, label text, value text, position bigint) \
              ), kept AS ( \
                  SELECT formerly.label AS was_label, formerly.value AS was_value, formerly.position AS was_position, \
-                        currently.label, currently.value, currently.position \
+                        formerly.cells AS was_cells, \
+                        currently.label, currently.value, currently.cells, currently.position \
                  FROM formerly JOIN currently USING (id) \
              ) \
              (SELECT 'added' AS change, label, NULL::text AS before, NULL::text AS after, count(*) OVER () AS total, position \
@@ -332,6 +403,12 @@ impl OptionSet {
              UNION ALL \
              (SELECT 'revalued', label, was_value, value, count(*) OVER (), position \
               FROM kept WHERE was_value IS DISTINCT FROM value ORDER BY position LIMIT {shown}) \
+             UNION ALL \
+             (SELECT 'refilled', label, NULL, NULL, count(*) OVER (), position \
+              FROM kept WHERE EXISTS ( \
+                  SELECT 1 FROM jsonb_array_elements_text({filled}::text::jsonb) AS field(id) \
+                  WHERE was_cells ->> field.id IS DISTINCT FROM cells ->> field.id \
+              ) ORDER BY position LIMIT {shown}) \
              UNION ALL \
              (SELECT 'removed', label, NULL, NULL, count(*) OVER (), position \
               FROM formerly WHERE NOT EXISTS (SELECT 1 FROM currently WHERE currently.id = formerly.id) \
@@ -355,6 +432,7 @@ impl OptionSet {
             ("added", OptionChange::Added),
             ("renamed", OptionChange::Renamed),
             ("revalued", OptionChange::Revalued),
+            ("refilled", OptionChange::Refilled),
             ("removed", OptionChange::Removed),
         ] {
             let told: Vec<&Told> = told.iter().filter(|told| told.change == name).collect();
@@ -392,7 +470,9 @@ impl OptionSet {
 
                 (shown.map(|item| (*item).clone()).collect(), found.len())
             }
-            ChoiceOptions::OptionSet { option_set_id, version } => {
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
                 let starts = format!("{}%", like(&key));
                 let has = format!("%{starts}");
                 let limit = per_page as i64;
@@ -432,7 +512,9 @@ impl OptionSet {
             ChoiceOptions::Inline { items } => {
                 Ok(items.iter().filter(|item| ids.contains(&item.id)).cloned().collect())
             }
-            ChoiceOptions::OptionSet { option_set_id, version } => {
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
                 let ids: Vec<&str> = ids.iter().map(OptionId::as_str).collect();
 
                 db::query!(
@@ -595,7 +677,7 @@ impl OptionSet {
 
     /// Has the set keep the options and nothing else, as those of a choice, which names it from
     /// now on.
-    async fn hold(mut self, options: &[ChoiceOption]) -> laravel::Result<ChoiceOptions> {
+    async fn hold(mut self, options: &[Kept]) -> laravel::Result<SetVersion> {
         db::query!("DELETE FROM option_set_options WHERE option_set_id = {self.id}")
             .delete()
             .await?;
@@ -608,7 +690,7 @@ impl OptionSet {
             update!(self { taken_at }).await?;
         }
 
-        Ok(self.named().into())
+        Ok(self.named())
     }
 
     /// Has changes written to a version of their own, for a set whose last one was published.
@@ -623,24 +705,25 @@ impl OptionSet {
     }
 
     /// Adds the options to the version that is written to, each at its place.
-    async fn add<'a>(&self, options: impl IntoIterator<Item = (i64, &'a ChoiceOption)>) -> laravel::Result<()> {
+    async fn add<'a>(&self, options: impl IntoIterator<Item = (i64, &'a Kept)>) -> laravel::Result<()> {
         let rows: Vec<NewOption> = options
             .into_iter()
-            .map(|(position, option)| NewOption {
+            .map(|(position, Kept { option, cells })| NewOption {
                 option_set_id: self.id,
                 position,
                 id: Some(option.id.as_str()).filter(|id| !id.is_empty()),
                 label: &option.label,
                 value: option.value.as_deref(),
                 search: search_key(&option.label),
+                cells,
                 from_version: self.version,
             })
             .collect();
 
         for batch in rows.chunks(Self::BATCH) {
             db::query!(
-                "INSERT INTO option_set_options (option_set_id, position, id, label, value, search, from_version) \
-                 VALUES {...batch(option_set_id, position, id, label, value, search, from_version)}"
+                "INSERT INTO option_set_options (option_set_id, position, id, label, value, search, cells, from_version) \
+                 VALUES {...batch(option_set_id, position, id, label, value, search, cells, from_version)}"
             )
             .insert()
             .await?;
@@ -673,10 +756,11 @@ impl OptionSet {
         Ok(())
     }
 
-    /// The options of the set as they are now, in order, each with its place.
+    /// The options of the set as they are now, in order, each with its place. Those of an import
+    /// have no id yet.
     async fn placed(&self) -> laravel::Result<Vec<Placed>> {
         db::query!(
-            "SELECT id, label, value, position FROM option_set_options \
+            "SELECT coalesce(id, '') AS id, label, value, cells, position FROM option_set_options \
              WHERE option_set_id = {self.id} AND until_version IS NULL ORDER BY position"
         )
         .select_as()
@@ -692,7 +776,7 @@ impl OptionSet {
         }
 
         db::query!(
-            "SELECT id, label, value, position FROM option_set_options \
+            "SELECT id, label, value, cells, position FROM option_set_options \
              WHERE option_set_id = {self.id} AND id IN ({...ids}) \
                AND from_version <= {self.version} AND (until_version IS NULL OR until_version > {self.version})"
         )
@@ -705,45 +789,45 @@ impl OptionSet {
     async fn extend(
         mut self,
         schema: &mut Schema,
-        had: &[ChoiceOption],
+        had: &[Kept],
         last: i64,
-        imported: Vec<ChoiceOption>,
-    ) -> laravel::Result<ChoiceOptions> {
+        imported: Vec<Kept>,
+    ) -> laravel::Result<SetVersion> {
         let mut added = added(had, imported);
 
         if added.is_empty() {
-            return Ok(self.named().into());
+            return Ok(self.named());
         }
 
         if had.len() + added.len() > Self::MAX_OPTIONS {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        schema.identify(&mut added)?;
+        schema.identify(added.iter_mut().map(|added| &mut added.option))?;
 
         self.advance().await?;
         self.add((1..).map(|place| last + place * Self::ROOM).zip(&added))
             .await?;
 
-        Ok(self.named().into())
+        Ok(self.named())
     }
 
     /// Has the options of the set become others, as `Rewrite` tells it.
-    async fn rewrite(mut self, rewrite: Rewrite<'_>) -> laravel::Result<ChoiceOptions> {
+    async fn rewrite(mut self, rewrite: Rewrite<'_>) -> laravel::Result<SetVersion> {
         if rewrite.is_empty() {
-            return Ok(self.named().into());
+            return Ok(self.named());
         }
 
         self.advance().await?;
         self.retire(&rewrite.retired).await?;
         self.add(rewrite.added).await?;
 
-        Ok(self.named().into())
+        Ok(self.named())
     }
 
     /// Gives some of the options another label or another value, and removes others. Nothing
     /// changes of a set that has them as they are told, or has none of them.
-    pub(super) async fn edit(mut self, edits: SetEdits) -> laravel::Result<ChoiceOptions> {
+    async fn edit(mut self, edits: SetEdits) -> laravel::Result<SetVersion> {
         let SetEdits {
             mut changed,
             mut removed,
@@ -761,7 +845,7 @@ impl OptionSet {
         removed.retain(|id| held.contains_key(id));
 
         if changed.is_empty() && removed.is_empty() {
-            return Ok(self.named().into());
+            return Ok(self.named());
         }
 
         ChoiceOption::check_distinct(&changed)?;
@@ -769,11 +853,22 @@ impl OptionSet {
 
         let retired = changed.iter().map(|option| &option.id).chain(&removed);
         let retired: Vec<&str> = retired.map(OptionId::as_str).collect();
-        let added = changed.iter().map(|option| (held[&option.id].position, option));
+        let added: Vec<(i64, Kept)> = changed
+            .iter()
+            .map(|option| {
+                let held = held[&option.id];
+                let kept = Kept {
+                    option: option.clone(),
+                    cells: held.cells.clone(),
+                };
+
+                (held.position, kept)
+            })
+            .collect();
 
         self.advance().await?;
         self.retire(&retired).await?;
-        self.add(added).await?;
+        self.add(added.iter().map(|(position, kept)| (*position, kept))).await?;
 
         let left = db::query!(
             "SELECT EXISTS (SELECT 1 FROM option_set_options WHERE option_set_id = {self.id} AND until_version IS NULL)"
@@ -785,7 +880,7 @@ impl OptionSet {
             return Err(SchemaError::NoOptions.into());
         }
 
-        Ok(self.named().into())
+        Ok(self.named())
     }
 
     /// Checks that the options that change, which are told apart, are given neither the label
@@ -836,7 +931,8 @@ impl FormOptions {
     /// the node, unless it is new. An import adds to the options the form lists, or takes their
     /// place, rather than to those the choice was saved with, once they are checked. A choice
     /// whose options an option set keeps has them changed there, and goes on with the set as it
-    /// is when its form tells of no options. Any other lists those of its form.
+    /// is when its form tells of no options, filling in the fields it did but for those it is told
+    /// not to. Any other lists those of its form.
     pub(super) async fn settle(
         self,
         repository: &Repository,
@@ -858,14 +954,26 @@ impl FormOptions {
             return import.take(repository, schema, current).await;
         }
 
-        match (saved, self.listed) {
-            (Some(ChoiceOptions::OptionSet { option_set_id, .. }), _) if !self.edits.is_empty() => {
-                OptionSet::find_or_fail(option_set_id).await?.edit(self.edits).await
+        let is_edited = !self.edits.is_empty();
+
+        match saved {
+            Some(ChoiceOptions::OptionSet {
+                option_set_id,
+                version,
+                mut fills,
+            }) if is_edited || self.listed.is_none() => {
+                let set = match is_edited {
+                    true => OptionSet::find_or_fail(option_set_id).await?.edit(self.edits).await?,
+                    false => SetVersion { option_set_id, version },
+                };
+
+                fills.retain(|fill| !self.unfilled.contains(&fill.node));
+
+                Ok(set.filling(fills))
             }
-            _ if !self.edits.is_empty() => Err(SchemaError::OptionsNotInSet.into()),
-            (Some(set @ ChoiceOptions::OptionSet { .. }), None) => Ok(set),
-            (_, listed) => Ok(ChoiceOptions::Inline {
-                items: listed.unwrap_or_default(),
+            _ if is_edited => Err(SchemaError::OptionsNotInSet.into()),
+            _ => Ok(ChoiceOptions::Inline {
+                items: self.listed.unwrap_or_default(),
             }),
         }
     }
@@ -880,8 +988,8 @@ impl SetEdits {
 impl Import {
     /// Has a choice of the repository's form take the import, and tells the options it goes by
     /// from then on, given those it had: it lists them itself until they are more than a schema
-    /// lists, and an option set keeps them from then on, however many are left. Those that are
-    /// new to a set get their ids from the schema. A set the choice had takes them as a change to
+    /// lists or they fill in other fields, and an option set keeps them from then on, however many
+    /// are left. Those that are new to a set get their ids from the schema. A set the choice had takes them as a change to
     /// its options. One that would be left with few of its rows is left for the import, which
     /// becomes the set of the choice, as it does for a choice that had none.
     pub(super) async fn take(
@@ -896,15 +1004,17 @@ impl Import {
             .first()
             .await?
             .ok_or(ImportError::Gone)?;
-        let imported = import.options().await?;
+        let (imported, _): (Vec<Kept>, Vec<i64>) = import.placed().await?.into_iter().map(Placed::apart).unzip();
+        let filled = current.as_ref().map(ChoiceOptions::fills).unwrap_or_default();
+        let fills = import.fills.settled(self.mode, filled);
+        let is_filling = !import.fills.0.is_empty();
 
         let (had, kept) = match current {
             None => (Vec::new(), None),
-            Some(ChoiceOptions::Inline { items }) => (items, None),
+            Some(ChoiceOptions::Inline { items }) => (items.into_iter().map(Kept::from).collect(), None),
             Some(ChoiceOptions::OptionSet { option_set_id, .. }) => {
                 let set = OptionSet::find_or_fail(option_set_id).await?;
-                let (had, places): (Vec<ChoiceOption>, Vec<i64>) =
-                    set.placed().await?.into_iter().map(Placed::apart).unzip();
+                let (had, places): (Vec<Kept>, Vec<i64>) = set.placed().await?.into_iter().map(Placed::apart).unzip();
 
                 (had, Some((set, places)))
             }
@@ -912,7 +1022,7 @@ impl Import {
 
         let is_listed = kept.is_none();
         let (mut options, kept) = match (self.mode, kept) {
-            (ImportMode::Replace, kept) => (replaced(&had, imported), kept),
+            (ImportMode::Replace, kept) => (replaced(&had, imported, is_filling), kept),
             (ImportMode::Add, None) => {
                 let added = added(&had, imported);
 
@@ -923,33 +1033,35 @@ impl Import {
 
                 let last = places.last().copied().unwrap_or(0);
 
-                return set.extend(schema, &had, last, imported).await;
+                return Ok(set.extend(schema, &had, last, imported).await?.filling(fills));
             }
         };
 
-        if is_listed && options.len() <= Schema::MAX_INLINE_OPTIONS {
+        if is_listed && fills.is_empty() && options.len() <= Schema::MAX_INLINE_OPTIONS {
             import.delete().await?;
 
-            return Ok(ChoiceOptions::Inline { items: options });
+            return Ok(ChoiceOptions::Inline {
+                items: options.into_iter().map(|kept| kept.option).collect(),
+            });
         }
 
         if options.len() > OptionSet::MAX_OPTIONS {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        schema.identify(&mut options)?;
+        schema.identify(options.iter_mut().map(|kept| &mut kept.option))?;
 
         if let Some((set, places)) = kept
             && let Some(rewrite) = Rewrite::of(&had, &places, &options)
         {
             import.delete().await?;
 
-            return set.rewrite(rewrite).await;
+            return Ok(set.rewrite(rewrite).await?.filling(fills));
         }
 
         // The import becomes the set of the choice. One it had is left to the revisions that
         // were published with it, or dropped once the draft no longer names it.
-        import.hold(&options).await
+        Ok(import.hold(&options).await?.filling(fills))
     }
 }
 
@@ -958,32 +1070,32 @@ impl<'a> Rewrite<'a> {
     /// order: none when the set would be left with rows it mostly has no use for. That is when
     /// fewer than half of the options are some it has as they are, or when those it has can't
     /// stay where they are, see `places`.
-    fn of(had: &'a [ChoiceOption], places: &[i64], options: &'a [ChoiceOption]) -> Option<Self> {
-        let held: HashMap<&OptionId, (&ChoiceOption, i64)> = had
+    fn of(had: &'a [Kept], places: &[i64], options: &'a [Kept]) -> Option<Self> {
+        let held: HashMap<&OptionId, (&Kept, i64)> = had
             .iter()
             .zip(places)
-            .map(|(option, place)| (&option.id, (option, *place)))
+            .map(|(kept, place)| (&kept.option.id, (kept, *place)))
             .collect();
         let anchors: Vec<Option<i64>> = options
             .iter()
-            .map(|option| held.get(&option.id).map(|(_, place)| *place))
+            .map(|kept| held.get(&kept.option.id).map(|(_, place)| *place))
             .collect();
         let places = self::places(&anchors)?;
 
-        let stays = |option: &ChoiceOption| held.get(&option.id).is_some_and(|(held, _)| *held == option);
-        let named: HashSet<&OptionId> = options.iter().map(|option| &option.id).collect();
+        let stays = |kept: &Kept| held.get(&kept.option.id).is_some_and(|(held, _)| *held == kept);
+        let named: HashSet<&OptionId> = options.iter().map(|kept| &kept.option.id).collect();
         let changed = options
             .iter()
-            .filter(|option| held.contains_key(&option.id) && !stays(option));
-        let removed = had.iter().filter(|option| !named.contains(&option.id));
-        let added: Vec<(i64, &ChoiceOption)> = places
+            .filter(|kept| held.contains_key(&kept.option.id) && !stays(kept));
+        let removed = had.iter().filter(|kept| !named.contains(&kept.option.id));
+        let added: Vec<(i64, &Kept)> = places
             .into_iter()
             .zip(options)
-            .filter(|(_, option)| !stays(option))
+            .filter(|(_, kept)| !stays(kept))
             .collect();
 
         ((options.len() - added.len()) * 2 >= options.len()).then(|| Rewrite {
-            retired: changed.chain(removed).map(|option| option.id.as_str()).collect(),
+            retired: changed.chain(removed).map(|kept| kept.option.id.as_str()).collect(),
             added,
         })
     }
@@ -1036,27 +1148,35 @@ fn places(anchors: &[Option<i64>]) -> Option<Vec<i64>> {
 }
 
 /// The options with the places a set that has no others gives them.
-fn spaced(options: &[ChoiceOption]) -> impl Iterator<Item = (i64, &ChoiceOption)> {
+fn spaced(options: &[Kept]) -> impl Iterator<Item = (i64, &Kept)> {
     (1..).map(|place| place * OptionSet::ROOM).zip(options)
 }
 
 /// The options of an import as a choice that had others takes them in their place. Each is the
 /// option the choice had under the same value or, failing that, under the same label: it keeps
 /// its id, and the rest is as the import has it. An import that has no value at all says nothing
-/// of the values, which the options then keep.
-fn replaced(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption> {
-    let has_values = imported.iter().any(|option| option.value.is_some());
+/// of the values, which the options then keep, and one that isn't `filling` in any field says
+/// nothing of what they fill in other fields with.
+fn replaced(had: &[Kept], imported: Vec<Kept>, is_filling: bool) -> Vec<Kept> {
+    let has_values = imported.iter().any(|kept| kept.option.value.is_some());
     let same = same(had, &imported);
 
     imported
         .into_iter()
         .zip(same)
-        .map(|(option, same)| match same.map(|place| &had[place]) {
-            None => option,
-            Some(same) => ChoiceOption {
-                id: same.id.clone(),
-                label: option.label,
-                value: if has_values { option.value } else { same.value.clone() },
+        .map(|(Kept { option, cells }, same)| match same.map(|place| &had[place]) {
+            None => Kept { option, cells },
+            Some(same) => Kept {
+                option: ChoiceOption {
+                    id: same.option.id.clone(),
+                    label: option.label,
+                    value: if has_values {
+                        option.value
+                    } else {
+                        same.option.value.clone()
+                    },
+                },
+                cells: if is_filling { cells } else { same.cells.clone() },
             },
         })
         .collect()
@@ -1064,20 +1184,20 @@ fn replaced(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOpti
 
 /// For each option of an import, the place of the option a choice had that it stands for: the
 /// one of the same value or, failing that, of the same label, when no other stands for it.
-fn same(had: &[ChoiceOption], imported: &[ChoiceOption]) -> Vec<Option<usize>> {
-    let places = || had.iter().enumerate();
+fn same(had: &[Kept], imported: &[Kept]) -> Vec<Option<usize>> {
+    let places = || had.iter().map(|kept| &kept.option).enumerate();
+    let imported = || imported.iter().map(|kept| &kept.option);
     let by_value: HashMap<&str, usize> = places()
         .filter_map(|(place, option)| Some((option.value.as_deref()?, place)))
         .collect();
     let by_label: HashMap<&str, usize> = places().map(|(place, option)| (option.label.as_str(), place)).collect();
 
-    let mut same: Vec<Option<usize>> = imported
-        .iter()
+    let mut same: Vec<Option<usize>> = imported()
         .map(|option| by_value.get(option.value.as_deref()?).copied())
         .collect();
     let mut taken: HashSet<usize> = same.iter().flatten().copied().collect();
 
-    for (option, same) in imported.iter().zip(&mut same) {
+    for (option, same) in imported().zip(&mut same) {
         if same.is_none()
             && let Some(place) = by_label.get(option.label.as_str())
             && taken.insert(*place)
@@ -1090,14 +1210,15 @@ fn same(had: &[ChoiceOption], imported: &[ChoiceOption]) -> Vec<Option<usize>> {
 }
 
 /// The options of an import that a choice doesn't have yet, under their value or their label.
-fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption> {
-    let labels: HashSet<&str> = had.iter().map(|option| option.label.as_str()).collect();
-    let values: HashSet<&str> = had.iter().filter_map(|option| option.value.as_deref()).collect();
+fn added(had: &[Kept], imported: Vec<Kept>) -> Vec<Kept> {
+    let had = || had.iter().map(|kept| &kept.option);
+    let labels: HashSet<&str> = had().map(|option| option.label.as_str()).collect();
+    let values: HashSet<&str> = had().filter_map(|option| option.value.as_deref()).collect();
 
     imported
         .into_iter()
-        .filter(|option| !labels.contains(option.label.as_str()))
-        .filter(|option| !option.value.as_deref().is_some_and(|value| values.contains(value)))
+        .filter(|Kept { option, .. }| !labels.contains(option.label.as_str()))
+        .filter(|Kept { option, .. }| !option.value.as_deref().is_some_and(|value| values.contains(value)))
         .collect()
 }
 
@@ -1120,7 +1241,9 @@ fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, i32, Stri
 
     Ok(match options {
         ChoiceOptions::Inline { items } => (None, 0, listed(items)?),
-        ChoiceOptions::OptionSet { option_set_id, version } => (Some(*option_set_id), *version, listed(&[])?),
+        ChoiceOptions::OptionSet {
+            option_set_id, version, ..
+        } => (Some(*option_set_id), *version, listed(&[])?),
     })
 }
 
@@ -1130,14 +1253,62 @@ impl Placed {
         self.label == option.label && self.value == option.value
     }
 
-    fn apart(self) -> (ChoiceOption, i64) {
+    fn apart(self) -> (Kept, i64) {
         let option = ChoiceOption {
             id: self.id,
             label: self.label,
             value: self.value,
         };
 
-        (option, self.position)
+        let cells = self.cells;
+
+        (Kept { option, cells }, self.position)
+    }
+}
+
+impl Fills {
+    /// The fields a choice fills in once it takes an import that fills in these, given those it
+    /// did: the ones of the import in their place, or along with them when it adds to the
+    /// options. An import that fills in none leaves them as they are.
+    fn settled(&self, mode: ImportMode, filled: &[Fill]) -> Vec<Fill> {
+        if self.0.is_empty() {
+            return filled.to_vec();
+        }
+
+        match mode {
+            ImportMode::Replace => self.0.clone(),
+            ImportMode::Add => {
+                let is_new = |fill: &&Fill| !filled.iter().any(|had| had.node == fill.node);
+
+                filled.iter().chain(self.0.iter().filter(is_new)).cloned().collect()
+            }
+        }
+    }
+}
+
+impl Cells {
+    /// What the field is filled in with, if with anything.
+    pub fn get(&self, node: &NodeId) -> Option<&str> {
+        self.0.get(node).map(String::as_str)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl FromIterator<(NodeId, String)> for Cells {
+    fn from_iter<Cell: IntoIterator<Item = (NodeId, String)>>(cells: Cell) -> Self {
+        Cells(cells.into_iter().collect())
+    }
+}
+
+impl From<ChoiceOption> for Kept {
+    fn from(option: ChoiceOption) -> Self {
+        Kept {
+            option,
+            cells: Cells::default(),
+        }
     }
 }
 
@@ -1166,6 +1337,7 @@ impl Told {
                 before: self.before.clone(),
                 after: self.after.clone(),
             },
+            OptionChange::Refilled => PropertyChange::OptionFills { label },
         }
     }
 }
@@ -1187,10 +1359,11 @@ impl Schema {
 impl ImportOutcome {
     /// What taking the imported options would do to those a choice has.
     pub fn of(had: &[ChoiceOption], imported: &[ImportedOption]) -> ImportOutcome {
-        let imported: Vec<ChoiceOption> = imported.iter().map(ImportedOption::to_option).collect();
+        let had: Vec<Kept> = had.iter().cloned().map(Kept::from).collect();
+        let imported: Vec<Kept> = imported.iter().map(ImportedOption::to_kept).collect();
         let count = imported.len();
-        let kept = same(had, &imported).into_iter().flatten().count();
-        let added = added(had, imported).len();
+        let kept = same(&had, &imported).into_iter().flatten().count();
+        let added = added(&had, imported).len();
 
         ImportOutcome {
             replace: Replaced {
@@ -1208,11 +1381,14 @@ impl ImportOutcome {
 
 impl ImportedOption {
     /// The option before a schema gives it an id.
-    fn to_option(&self) -> ChoiceOption {
-        ChoiceOption {
-            id: OptionId::default(),
-            label: self.label.clone(),
-            value: self.value.clone(),
+    fn to_kept(&self) -> Kept {
+        Kept {
+            option: ChoiceOption {
+                id: OptionId::default(),
+                label: self.label.clone(),
+                value: self.value.clone(),
+            },
+            cells: self.cells.clone(),
         }
     }
 }

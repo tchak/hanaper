@@ -7,6 +7,7 @@ use quick_xml::events::{BytesStart, Event};
 use zip::ZipArchive;
 
 use super::ReadError;
+use crate::models::schema;
 
 /// What a spreadsheet is at most once it is unpacked, and what is kept of its cells: a file
 /// packs far more than it weighs.
@@ -15,9 +16,9 @@ const MAX_UNPACKED: usize = 64 * 1024 * 1024;
 /// How many of the columns of a sheet are read. Those further on are left out.
 const MAX_COLUMNS: usize = 100;
 
-/// How much of a cell is kept: more than a label or a value has, so that one that is too long
-/// is still told to be.
-const MAX_CELL: usize = 250;
+/// How much of a cell is kept: more than a label, a value or what a field is filled in from has,
+/// so that one that is too long is still told to be.
+const MAX_CELL: usize = schema::MAX_CELL + 50;
 
 /// How many bytes of a cell are read: as many as the characters that are kept of it take at most.
 const MAX_CELL_READ: usize = 4 * MAX_CELL;

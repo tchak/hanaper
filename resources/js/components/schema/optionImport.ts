@@ -1,4 +1,5 @@
 import type { OptionRow } from './nodeForm';
+import type { Fill, NodeType } from './types';
 
 /** What a choice does with the options it has when it takes others: gives them up, or keeps them all. */
 export type ImportMode = 'replace' | 'add';
@@ -13,19 +14,34 @@ export interface StagedImport {
   first: string[];
   replace: { kept: number; added: number; removed: number };
   add: { added: number; skipped: number };
+  /** The fields that picking one of its options fills in. */
+  fills: StagedFill[];
 }
 
-/** What a file is made of: how many columns it has, and its first rows. */
+/** A field an import fills in, and how many of the cells that are to fill it in have nothing it takes. */
+export interface StagedFill extends Fill {
+  unread: number;
+}
+
+/**
+ * What a file is made of: how many columns it has, its first rows, and the types of the fields that each column can
+ * fill in, going by its first row and by the others.
+ */
 export interface FilePreview {
   columns: number;
   rows: string[][];
+  types: { first: NodeType[][]; others: NodeType[][] };
 }
 
-/** A column of a file: what its first row calls it, when that row names the columns, and its first cells. */
+/**
+ * A column of a file: what its first row calls it, when that row names the columns, its first cells, and the types of
+ * the fields it can fill in.
+ */
 export interface FileColumn {
   index: number;
   header: string | null;
   cells: string[];
+  types: NodeType[];
 }
 
 /** An option as an import is told apart from it. */
@@ -42,7 +58,7 @@ export interface OptionSetSummary {
 }
 
 /** The columns of a file, to pick those of the options from. */
-export function columnsOf({ columns, rows }: FilePreview, hasHeader: boolean): FileColumn[] {
+export function columnsOf({ columns, rows, types }: FilePreview, hasHeader: boolean): FileColumn[] {
   const [first, ...rest] = rows;
   const body = hasHeader ? rest : rows;
 
@@ -50,6 +66,7 @@ export function columnsOf({ columns, rows }: FilePreview, hasHeader: boolean): F
     index,
     header: hasHeader ? first?.[index] || null : null,
     cells: body.map((row) => row[index] ?? ''),
+    types: types.others[index].filter((type) => hasHeader || types.first[index].includes(type)),
   }));
 }
 

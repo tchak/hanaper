@@ -1,13 +1,15 @@
 use std::borrow::Cow;
 use std::fmt;
+use std::iter;
 
 use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
 use laravel::task;
+use serde::Serialize;
 use tokio::sync::Semaphore;
 
-use super::{ImportedOption, OptionSet, sheet};
-use crate::models::schema::{Alike, Distinct};
+use super::{Cells, ImportedOption, OptionSet, sheet};
+use crate::models::schema::{Alike, Distinct, Fill, MAX_CELL, NodeId, NodeType};
 use crate::text;
 
 /// The rows of a file that holds a table, each cut into its cells, with the line of the file it
@@ -43,13 +45,23 @@ pub async fn read_apart<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'st
     Ok(read)
 }
 
-/// Where the options are in a table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where the options are in a table, and what they fill in other fields with.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Columns {
     pub label: usize,
     pub value: Option<usize>,
     /// Whether the first row names the columns, and so holds no option.
     pub has_header: bool,
+    /// The columns that other fields are filled in from, each with its field.
+    pub fills: Vec<(usize, NodeId)>,
+}
+
+/// The types of the fields that can be filled in from each column of a table, going by its rows:
+/// by the first one, which may name the columns, and by the others.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ColumnTypes {
+    pub first: Vec<Vec<NodeType>>,
+    pub others: Vec<Vec<NodeType>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -160,39 +172,123 @@ impl Table {
     pub fn options(&self, columns: Columns) -> Result<Vec<ImportedOption>, ReadError> {
         let width = self.width();
 
-        if columns.label >= width || columns.value.is_some_and(|value| value >= width) {
+        let filling = columns.fills.iter().map(|(column, _)| *column);
+
+        if iter::once(columns.label)
+            .chain(columns.value)
+            .chain(filling)
+            .any(|column| column >= width)
+        {
             return Err(ReadError::NoSuchColumn(width));
         }
 
         let cell = |cells: &'_ [String], column: usize| cells.get(column).map_or("", String::as_str).to_owned();
         let rows = self.rows.iter().skip(usize::from(columns.has_header));
 
-        options(rows.map(|(line, cells)| {
-            let value = columns.value.map(|column| cell(cells, column));
-
-            (*line, cell(cells, columns.label), value.unwrap_or_default())
+        options(rows.map(|(line, cells)| Line {
+            number: *line,
+            label: cell(cells, columns.label),
+            value: columns.value.map(|column| cell(cells, column)).unwrap_or_default(),
+            cells: filled(cells, &columns.fills),
         }))
     }
+
+    /// The fields that are filled in from the columns, with what the first row calls each column
+    /// when it names them.
+    pub fn fills(&self, columns: &Columns) -> Vec<Fill> {
+        let names = self.rows().next().filter(|_| columns.has_header).unwrap_or_default();
+
+        columns
+            .fills
+            .iter()
+            .map(|(column, node)| {
+                let name = names
+                    .get(*column)
+                    .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "));
+                let name = name.filter(|name| !text::is_invisible(name) && !text::breaks_the_line(name));
+
+                Fill {
+                    node: node.clone(),
+                    column: *column,
+                    header: name.map(|name| name.chars().take(MAX_LENGTH).collect()),
+                }
+            })
+            .collect()
+    }
+
+    /// What can be filled in from each column, going by the rows that were read. A text can be
+    /// from any, and any other field from a column that has nothing else than what the field
+    /// takes, blank cells aside.
+    pub fn column_types(&self) -> ColumnTypes {
+        let types = |rows: &[(u64, Vec<String>)]| {
+            (0..self.width())
+                .map(|column| {
+                    let cells = || rows.iter().filter_map(|(_, cells)| cells.get(column));
+                    let is_taken_by = |node_type: &NodeType| {
+                        matches!(node_type, NodeType::Text | NodeType::TextLong)
+                            || cells().all(|cell| text::is_invisible(cell) || node_type.read(cell).is_some())
+                    };
+
+                    NodeType::ALL
+                        .into_iter()
+                        .filter(|node_type| node_type.reads_cells() && is_taken_by(node_type))
+                        .collect()
+                })
+                .collect()
+        };
+        let (first, others) = self.rows.split_at(self.rows.len().min(1));
+
+        ColumnTypes {
+            first: types(first),
+            others: types(others),
+        }
+    }
+}
+
+/// A row of a table, or a line of a list, as it is read for an option.
+struct Line {
+    number: u64,
+    label: String,
+    value: String,
+    cells: Cells,
+}
+
+/// The cells of a row that other fields are filled in from, without the blank ones. Of one that is
+/// too long for any field, no more is kept than it takes to tell.
+fn filled(cells: &[String], fills: &[(usize, NodeId)]) -> Cells {
+    fills
+        .iter()
+        .filter_map(|(column, node)| Some((node.clone(), cells.get(*column)?)))
+        .filter(|(_, cell)| !text::is_invisible(cell))
+        .map(|(node, cell)| (node, cell.chars().take(MAX_CELL + 1).collect()))
+        .collect()
 }
 
 /// The options of a list that was typed or pasted, a label to a line.
 pub fn listed(text: &str) -> Result<Vec<ImportedOption>, ReadError> {
-    options(
-        (1..)
-            .zip(text.lines())
-            .map(|(line, label)| (line, label.trim().to_owned(), String::new())),
-    )
+    options((1..).zip(text.lines()).map(|(number, label)| Line {
+        number,
+        label: label.trim().to_owned(),
+        value: String::new(),
+        cells: Cells::default(),
+    }))
 }
 
-/// The options that the lines make, each a label and a value, either of which may be blank. They
+/// The options that the lines make, whose labels and values may be blank. They
 /// are held to what the form of a choice takes of those that are typed: a label or a value that
 /// shows nothing is blank.
-fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<ImportedOption>, ReadError> {
+fn options(lines: impl Iterator<Item = Line>) -> Result<Vec<ImportedOption>, ReadError> {
     let mut options = Vec::new();
     let mut problems = Vec::new();
     let mut distinct = Distinct::default();
 
-    for (line, label, value) in lines {
+    for Line {
+        number: line,
+        label,
+        value,
+        cells,
+    } in lines
+    {
         let value = Some(value).filter(|value| !text::is_invisible(value));
 
         if text::is_invisible(&label) && value.is_none() {
@@ -217,7 +313,7 @@ fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<Imp
                     Some(LineProblem::SameValue { line, first, value })
                 }
                 Ok(()) => {
-                    options.push(ImportedOption { label, value });
+                    options.push(ImportedOption { label, value, cells });
 
                     None
                 }

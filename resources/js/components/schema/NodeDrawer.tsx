@@ -28,6 +28,7 @@ import {
   tabs,
   withBounds,
 } from './nodeForm';
+import { fillTargets } from './fills';
 import { familyOf, nodeTypes } from './nodeTypes';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { hasOptions, type NodeType } from './types';
@@ -92,12 +93,8 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   // The server also says, under `node`, what it refuses that no field can correct.
   const errors: Record<string, string> = form.errors;
   const fields = Object.keys(errors).filter((field) => field !== 'node');
-  const placement = placementOf(
-    nodes,
-    target.mode === 'edit' ? { id: target.node.id } : { parent: target.parent, after: target.after },
-    data.audience,
-    conditions,
-  );
+  const place = target.mode === 'edit' ? { id: target.node.id } : { parent: target.parent, after: target.after };
+  const placement = placementOf(nodes, place, data.audience, conditions);
   // Only a node with a field ahead of it to look at can be given a condition, and one that has one keeps it at hand.
   const isConditional = placement.sources.length > 0 || placement.conditioned.length > 0 || data.condition.enabled;
   const offered: PropertyTab[] = ['general'];
@@ -273,6 +270,8 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 onImport={(staged) => set('import', staged)}
                 onImportModeChange={(mode) => set('import_mode', mode)}
                 onSetEditsChange={setSetEdits}
+                onRemovedFillsChange={(removed) => set('removed_fills', removed)}
+                fillTargets={type === 'choice' ? fillTargets(nodes, place, data.audience) : null}
                 max={limits.inline_options}
                 errors={errors}
               />
