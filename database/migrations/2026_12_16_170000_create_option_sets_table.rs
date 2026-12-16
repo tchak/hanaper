@@ -33,15 +33,5 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["option_set_id", "label"]);
             table.unique(["option_set_id", "value"]);
         })
-        .await?;
-
-    // Finds the options of a set whose label starts with what was typed.
-    tx.query(
-        "CREATE INDEX option_set_options_search_index ON option_set_options \
-         (option_set_id, search text_pattern_ops)",
-    )
-    .statement()
-    .await?;
-
-    Ok(())
+        .await
 }

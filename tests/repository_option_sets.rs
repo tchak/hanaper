@@ -602,10 +602,14 @@ async fn managers_look_up_the_options_of_a_choice(app: Application) -> laravel::
         .acting_as(&fixture.manager)
         .await
         .assert_ok()
-        .assert_exact_json(json!({ "options": [
-            { "id": saved[101].0, "label": "Orléans", "value": "45234" },
-            { "id": saved[102].0, "label": "ORLY", "value": null },
-        ] }));
+        .assert_exact_json(json!({
+            "options": [
+                { "id": saved[101].0, "label": "Orléans", "value": "45234" },
+                { "id": saved[102].0, "label": "ORLY", "value": null },
+            ],
+            "total": 2,
+            "per_page": 20,
+        }));
 
     app.get(options(&fixture.repository, &town, "search=%20Or"))
         .acting_as(&fixture.manager)
@@ -989,7 +993,8 @@ async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Applicat
     app.get(options(&fixture.repository, &town, "search=pari"))
         .acting_as(&fixture.manager)
         .await
-        .assert_exact_json(json!({ "options": [{ "id": id(0), "label": "Paris", "value": "75" }] }));
+        .assert_json_path("total", 1)
+        .assert_json_path("options", json!([{ "id": id(0), "label": "Paris", "value": "75" }]));
 
     Ok(())
 }

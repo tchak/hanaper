@@ -131,14 +131,6 @@ pub struct Summary {
     pub first: Vec<String>,
 }
 
-/// What whoever picks among the options of a choice asks for: the first of those whose label has
-/// a text, or those of some ids, to tell what they are.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Lookup {
-    Search(String),
-    Ids(Vec<OptionId>),
-}
-
 /// An option that changed from one list to another, in a way, with how many did in all.
 #[derive(db::FromRow)]
 struct Told {
@@ -191,7 +183,7 @@ impl OptionSet {
     /// How long an import waits for a choice to take it.
     const IMPORT_HOURS: i64 = 24;
 
-    /// How many options whoever goes through them all is told at once.
+    /// How many options whoever looks for one, or goes through them all, is told at once.
     pub const PAGE: usize = 20;
 
     /// How many of the options that changed the same way are told one by one.
@@ -329,8 +321,9 @@ impl OptionSet {
         Ok(changes)
     }
 
-    /// A page of the options of a choice whose label has the text, in their order, for whoever
-    /// goes through them all. Pages are counted from 1.
+    /// A page of the options of a choice whose label has the text, for whoever looks for one or
+    /// goes through them all: those whose label starts with the text come first, and both kinds in
+    /// their order. Pages are counted from 1.
     pub async fn page(options: &ChoiceOptions, text: &str, page: usize) -> laravel::Result<OptionPage> {
         let per_page = Self::PAGE;
         let skipped = page.saturating_sub(1) * per_page;
@@ -338,12 +331,17 @@ impl OptionSet {
 
         let (options, total) = match options {
             ChoiceOptions::Inline { items } => {
-                let found = || items.iter().filter(|item| search_key(&item.label).contains(&key));
+                let keyed = || items.iter().map(|item| (search_key(&item.label), item));
+                let starting = keyed().filter(|(label, _)| label.starts_with(&key));
+                let further = keyed().filter(|(label, _)| !label.starts_with(&key) && label.contains(&key));
+                let found: Vec<&ChoiceOption> = starting.chain(further).map(|(_, item)| item).collect();
+                let shown = found.iter().skip(skipped).take(per_page);
 
-                (found().skip(skipped).take(per_page).cloned().collect(), found().count())
+                (shown.map(|item| (*item).clone()).collect(), found.len())
             }
             ChoiceOptions::OptionSet { option_set_id } => {
-                let has = format!("%{}%", like(&key));
+                let starts = format!("{}%", like(&key));
+                let has = format!("%{starts}");
                 let limit = per_page as i64;
                 let offset = skipped as i64;
                 let total: i64 = db::query!(
@@ -355,7 +353,7 @@ impl OptionSet {
                 let options = db::query!(
                     "SELECT id, label, value FROM option_set_options \
                      WHERE option_set_id = {option_set_id} AND search LIKE {has} \
-                     ORDER BY position LIMIT {limit} OFFSET {offset}"
+                     ORDER BY search NOT LIKE {starts}, position LIMIT {limit} OFFSET {offset}"
                 )
                 .select_as()
                 .await?;
@@ -369,6 +367,26 @@ impl OptionSet {
             total,
             per_page,
         })
+    }
+
+    /// Those of the options of a choice that have the ids, in their order, to tell what they are.
+    pub async fn among(options: &ChoiceOptions, ids: &[OptionId]) -> laravel::Result<Vec<ChoiceOption>> {
+        match options {
+            _ if ids.is_empty() => Ok(Vec::new()),
+            ChoiceOptions::Inline { items } => {
+                Ok(items.iter().filter(|item| ids.contains(&item.id)).cloned().collect())
+            }
+            ChoiceOptions::OptionSet { option_set_id } => {
+                let ids: Vec<&str> = ids.iter().map(OptionId::as_str).collect();
+
+                db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) ORDER BY position"
+                )
+                .select_as()
+                .await
+            }
+        }
     }
 
     /// How many options each of the sets has, and what the first of them are.
@@ -902,80 +920,6 @@ impl ImportedOption {
 impl Summary {
     /// How many of the first options of a set are told.
     const SHOWN: i64 = 3;
-}
-
-impl Lookup {
-    /// How many options a search finds at most: whoever looks for another types more of it.
-    pub const LIMIT: usize = 20;
-
-    /// The options of a choice that were asked for, in their order: for a search, those whose
-    /// label starts with the text come before those that have it further on.
-    pub async fn among(&self, options: &ChoiceOptions) -> laravel::Result<Vec<ChoiceOption>> {
-        if matches!(self, Lookup::Ids(ids) if ids.is_empty()) {
-            return Ok(Vec::new());
-        }
-
-        match (options, self) {
-            (ChoiceOptions::Inline { items }, Lookup::Ids(ids)) => {
-                Ok(items.iter().filter(|item| ids.contains(&item.id)).cloned().collect())
-            }
-            (ChoiceOptions::Inline { items }, Lookup::Search(text)) => Ok(search(items, text)),
-            (ChoiceOptions::OptionSet { option_set_id }, Lookup::Ids(ids)) => {
-                let ids: Vec<&str> = ids.iter().map(OptionId::as_str).collect();
-
-                db::query!(
-                    "SELECT id, label, value FROM option_set_options \
-                     WHERE option_set_id = {option_set_id} AND id IN ({...ids}) ORDER BY position"
-                )
-                .select_as()
-                .await
-            }
-            (ChoiceOptions::OptionSet { option_set_id }, Lookup::Search(text)) => {
-                let limit = Self::LIMIT as i64;
-                let starts = format!("{}%", like(&search_key(text.trim())));
-                let has = format!("%{starts}");
-
-                let mut found: Vec<ChoiceOption> = db::query!(
-                    "SELECT id, label, value FROM option_set_options \
-                     WHERE option_set_id = {option_set_id} AND search LIKE {starts} \
-                     ORDER BY position LIMIT {limit}"
-                )
-                .select_as()
-                .await?;
-
-                let limit = limit - found.len() as i64;
-
-                if limit > 0 {
-                    let further: Vec<ChoiceOption> = db::query!(
-                        "SELECT id, label, value FROM option_set_options \
-                         WHERE option_set_id = {option_set_id} AND search LIKE {has} AND search NOT LIKE {starts} \
-                         ORDER BY position LIMIT {limit}"
-                    )
-                    .select_as()
-                    .await?;
-
-                    found.extend(further);
-                }
-
-                Ok(found)
-            }
-        }
-    }
-}
-
-/// The first of the options a choice lists itself whose label has the text, as a search among
-/// those of an option set finds them.
-fn search(items: &[ChoiceOption], text: &str) -> Vec<ChoiceOption> {
-    let text = search_key(text.trim());
-    let keyed = || items.iter().map(|item| (search_key(&item.label), item));
-    let starting = keyed().filter(|(key, _)| key.starts_with(&text));
-    let further = keyed().filter(|(key, _)| !key.starts_with(&text) && key.contains(&text));
-
-    starting
-        .chain(further)
-        .take(Lookup::LIMIT)
-        .map(|(_, item)| item.clone())
-        .collect()
 }
 
 /// The text as a pattern that only matches itself.
