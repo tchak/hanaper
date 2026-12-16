@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { describe, expect, test, vi } from 'vite-plus/test';
-import { page } from 'vite-plus/test/browser/context';
+import { page, userEvent } from 'vite-plus/test/browser/context';
 
-import { fakeServer, renderInApp } from '../../testing/app';
+import { fakeServer, renderInApp, slowServer } from '../../testing/app';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
 import { catalogue, limits, node, ratios } from './testFixtures';
@@ -72,6 +73,55 @@ describe('saving', () => {
     await button('Save').click();
 
     await expect.poll(() => requests).toMatchObject([{ method: 'put', url: '/repositories/repo/nodes/name?edits=3' }]);
+  });
+
+  test('sends the node once, however many times Enter is pressed', async () => {
+    const { requests, answer } = slowServer();
+    const { onClose } = await open(adding('section'));
+
+    await field('Label').fill('Household');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Enter}');
+    answer();
+
+    await expect.poll(() => onClose).toHaveBeenCalledOnce();
+    expect(requests).toHaveLength(1);
+  });
+
+  test('leaves the properties of another node open when it ends after its own were closed', async () => {
+    const { requests, answer } = slowServer();
+    const nodes = [node('name', 'text'), node('age', 'text')];
+
+    function Editor() {
+      const [target, setTarget] = useState<DrawerTarget | null>(editing(nodes[0]));
+
+      return (
+        <>
+          <button onClick={() => setTarget(editing(nodes[1]))}>Open age</button>
+          <NodeDrawer
+            repositoryId="repo"
+            nodes={nodes}
+            limits={limits}
+            conditions={catalogue}
+            units={ratios}
+            target={target}
+            onClose={() => setTarget(null)}
+          />
+        </>
+      );
+    }
+
+    await renderInApp(<Editor />);
+    await button('Save').click();
+    await button('Cancel').click();
+    await button('Open age').click();
+    await field('Description (optional)').fill('In years');
+    expect(requests).toHaveLength(1);
+    answer();
+
+    // Long enough for the answer to have gone through Inertia.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await expect.element(field('Description (optional)')).toHaveValue('In years');
   });
 });
 

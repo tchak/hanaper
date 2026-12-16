@@ -53,19 +53,29 @@ export function renderInApp(children: ReactNode) {
  * each, then accepts any other. Returns the requests, as they come.
  */
 export function fakeServer(...refusals: Errors[]): Request[] {
+  return serve(Promise.resolve(), refusals);
+}
+
+/** Stands for a server that takes its time: it accepts every request, but only answers once it is told to. */
+export function slowServer(): { requests: Request[]; answer: () => void } {
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  return { requests: serve(promise), answer: resolve };
+}
+
+function serve(ready: Promise<void>, refusals: Errors[] = []): Request[] {
   const requests: Request[] = [];
   const client = http.getClient();
 
   http.setClient({
-    request: ({ method, url, data }) => {
+    request: async ({ method, url, data }) => {
       const { pathname, search } = new URL(url, location.href);
+      const errors = refusals.shift() ?? {};
       requests.push({ method, url: pathname + search, data });
 
-      return Promise.resolve({
-        status: 200,
-        data: JSON.stringify(pageWith(refusals.shift() ?? {})),
-        headers: { 'x-inertia': 'true' },
-      });
+      await ready;
+
+      return { status: 200, data: JSON.stringify(pageWith(errors)), headers: { 'x-inertia': 'true' } };
     },
   });
   onTestFinished(() => http.setClient(client));

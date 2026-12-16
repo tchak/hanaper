@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -77,6 +77,7 @@ function NodeForm({
   const { t } = useLingui();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState('general');
+  const isOpen = useRef(true);
   const { data } = form;
   const type = data.kind;
   const { icon: Icon, name } = nodeTypes[type];
@@ -93,6 +94,14 @@ function NodeForm({
   // Only a node with a field ahead of it to look at can be given a condition, and one that has one keeps it at hand.
   const isConditional = placement.sources.length > 0 || placement.conditioned.length > 0 || data.condition.enabled;
   const hasRuleToComplete = data.condition.enabled && data.condition.rows.some((row) => isIncomplete(row, conditions));
+
+  useEffect(() => {
+    isOpen.current = true;
+
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
@@ -140,9 +149,15 @@ function NodeForm({
   function submit(event: FormEvent) {
     event.preventDefault();
 
+    // The button is out of use meanwhile, but Enter still submits a form that has a single text field.
+    if (form.processing) return;
+
     const options = {
       preserveScroll: true,
-      onSuccess: onClose,
+      // Closed while it was being saved, it may have left its place to the properties of another node.
+      onSuccess: () => {
+        if (isOpen.current) onClose();
+      },
       // Shows the tab that holds the first field to correct, when there is one.
       onError: (failures: Record<string, string>) => {
         const failed = Object.keys(failures)
