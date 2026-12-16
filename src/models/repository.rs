@@ -14,7 +14,7 @@ use crate::models::schema::{
 };
 use crate::models::{
     Application, ApplicationState, Organization, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team,
-    TeamMembership, User,
+    TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -25,6 +25,19 @@ pub enum RepositoryState {
     Draft,
     Published,
     Closed,
+}
+
+impl RepositoryState {
+    /// Whether a repository in this state may go to the other one: a draft is published, and what
+    /// is published is closed and reopened from then on.
+    pub fn can_become(self, other: RepositoryState) -> bool {
+        use RepositoryState::{Closed, Draft, Published};
+
+        matches!(
+            (self, other),
+            (Draft, Published) | (Published, Closed) | (Closed, Published)
+        )
+    }
 }
 
 #[model]
@@ -64,6 +77,9 @@ pub struct Repository {
     /// How each of its reviewers set up the table of its applications.
     #[has_many]
     pub views: HasMany<RepositoryView>,
+    /// Each change of its state since it was created, as it was made.
+    #[has_many]
+    pub transitions: HasMany<RepositoryTransition>,
 }
 
 impl Repository {
@@ -357,18 +373,29 @@ impl Repository {
     /// Publishes a draft, the changes made to the form of a published repository, or reopens a
     /// closed one. Its draft revision becomes the active one and a new draft takes its place,
     /// which starts from the schema that was published. The applications that are pending move
-    /// to the revision that is published. A draft's path becomes its canonical one.
-    pub async fn publish(&mut self) -> laravel::Result<()> {
-        self.publish_when(None).await
+    /// to the revision that is published. A draft's path becomes its canonical one. A closed
+    /// repository whose form has no changes reopens on the revision it had.
+    pub async fn publish(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        self.publish_when(None, user, user_agent).await
     }
 
     /// Publishes like `publish` does, as long as the publication is still the one that was
     /// confirmed: see `Publication::version`.
-    pub async fn publish_as_confirmed(&mut self, version: &str) -> laravel::Result<()> {
-        self.publish_when(Some(version)).await
+    pub async fn publish_as_confirmed(
+        &mut self,
+        version: &str,
+        user: &User,
+        user_agent: &UserAgent,
+    ) -> laravel::Result<()> {
+        self.publish_when(Some(version), user, user_agent).await
     }
 
-    async fn publish_when(&mut self, confirmed: Option<&str>) -> laravel::Result<()> {
+    async fn publish_when(
+        &mut self,
+        confirmed: Option<&str>,
+        user: &User,
+        user_agent: &UserAgent,
+    ) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Publications of the same repository wait for each other here, so two at once can't
             // publish two revisions. So does whatever would change its form or take its reviewers
@@ -386,6 +413,10 @@ impl Repository {
 
             let published_at: Timestamp = laravel::now().into();
 
+            self.publish_draft_path().await?;
+            let published = self.publish_draft_revision(published_at).await?;
+            self.move_pending_applications_to(published).await?;
+
             // A repository whose changes are published stays published since when it was.
             if current.state != RepositoryState::Published {
                 update!(self {
@@ -393,13 +424,75 @@ impl Repository {
                     published_at,
                 })
                 .await?;
+
+                self.record_transition(current.state, published, user, user_agent, published_at)
+                    .await?;
             }
 
-            self.publish_draft_path().await?;
-            let published = self.publish_draft_revision(published_at).await?;
-            self.move_pending_applications_to(published).await
+            Ok(())
         })
         .await
+    }
+
+    /// Closes a published repository, in the name of the user. It takes no applications until it
+    /// is reopened.
+    pub async fn close(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // Closures of the same repository wait for each other here, and for a publication, so
+            // that it is closed once and from the state it is in.
+            let current = self.locked().await?;
+
+            if !current.can_be_closed() {
+                return Err(laravel::abort_with(409, "Only a published repository can be closed."));
+            }
+
+            let closed_at: Timestamp = laravel::now().into();
+            let published = current.active_revision_id().await?;
+
+            update!(self {
+                state: RepositoryState::Closed,
+                closed_at,
+            })
+            .await?;
+
+            self.record_transition(current.state, published, user, user_agent, closed_at)
+                .await
+        })
+        .await
+    }
+
+    /// Adds to the log that the repository left a state for the one it is in now, with the
+    /// revision that is published by then. What changes its state calls it in the same
+    /// transaction, with the repository locked: every transition is in the log, in the order it
+    /// was made. One that `RepositoryState::can_become` doesn't allow is refused, which undoes the
+    /// change.
+    async fn record_transition(
+        &self,
+        from_state: RepositoryState,
+        published: Uuid,
+        user: &User,
+        user_agent: &UserAgent,
+        at: Timestamp,
+    ) -> laravel::Result<()> {
+        if !from_state.can_become(self.state) {
+            return Err(laravel::abort_with(
+                409,
+                "This repository can't go from the state it is in to this one.",
+            ));
+        }
+
+        create!(RepositoryTransition {
+            repository: self,
+            from_state,
+            to_state: self.state,
+            user,
+            repository_revision_id: published,
+            user_agent: user_agent.as_str(),
+            created_at: at,
+        })
+        .await?;
+
+        Ok(())
     }
 
     /// Changes the schema of the draft revision. Changes wait for each other here, and for a
@@ -558,7 +651,26 @@ impl RepositoryFactory {
             let published_at = repository.published_at.expect("the state dates the publication");
 
             repository.publish_draft_path().await?;
-            repository.publish_draft_revision(published_at).await?;
+            let published = repository.publish_draft_revision(published_at).await?;
+
+            // The transitions that lead to the state, which nobody made.
+            let mut transitions = vec![(RepositoryState::Draft, RepositoryState::Published, published_at)];
+
+            if let Some(closed_at) = repository.closed_at {
+                transitions.push((RepositoryState::Published, RepositoryState::Closed, closed_at));
+            }
+
+            for (from_state, to_state, created_at) in transitions {
+                create!(RepositoryTransition {
+                    repository_id: repository.id,
+                    from_state,
+                    to_state,
+                    repository_revision_id: published,
+                    user_agent: "redpoll (factory)",
+                    created_at,
+                })
+                .await?;
+            }
 
             Ok(())
         })
@@ -686,4 +798,30 @@ impl RepositoryRevision {
     pub fn is_draft(&self) -> bool {
         self.published_at.is_none()
     }
+}
+
+/// A change of state of a repository: from which state to which, when, by whom and from where.
+/// The transitions of a repository are its log, which is only ever added to. Publishing the
+/// changes to the form of a published repository is no transition: its revision tells of it.
+#[model]
+pub struct RepositoryTransition {
+    pub id: Uuid,
+    pub repository_id: Uuid,
+    pub from_state: RepositoryState,
+    pub to_state: RepositoryState,
+    /// None when no user made the transition.
+    pub user_id: Option<Uuid>,
+    /// The revision that was published once the transition was made.
+    pub repository_revision_id: Uuid,
+    /// What the transition was made from: the browser of the user, or the name the application
+    /// gives itself when it makes one on its own.
+    pub user_agent: String,
+    pub created_at: Timestamp,
+
+    #[belongs_to]
+    pub repository: BelongsTo<Repository>,
+    #[belongs_to]
+    pub user: BelongsTo<Option<User>>,
+    #[belongs_to]
+    pub repository_revision: BelongsTo<RepositoryRevision>,
 }

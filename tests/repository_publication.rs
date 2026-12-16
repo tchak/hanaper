@@ -152,7 +152,10 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
         .assert_forbidden();
 
     // Past the policy, as a publication racing a change to the form would be.
-    let refused = repository.publish().await.expect_err("the form has an empty section");
+    let refused = repository
+        .publish(&manager, &UserAgent::new("Firefox"))
+        .await
+        .expect_err("the form has an empty section");
 
     assert_eq!(refused.status().as_u16(), 409);
     assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
@@ -220,7 +223,10 @@ async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) 
         .equals("issues.0.label", "Notes")
         .equals("can.publish", false);
 
-    let refused = repository.publish().await.expect_err("a condition lacks its source");
+    let refused = repository
+        .publish(&manager, &UserAgent::new("Firefox"))
+        .await
+        .expect_err("a condition lacks its source");
 
     assert_eq!(refused.status().as_u16(), 409);
     assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);

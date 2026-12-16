@@ -1,5 +1,5 @@
 use app::http::handlers::{repositories, teams};
-use app::models::{Organization, Repository, RepositoryState, Team, TeamMembership, User};
+use app::models::{Organization, Repository, RepositoryState, Team, TeamMembership, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -68,7 +68,7 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
     app.post(&publication).acting_as(&manager).await.assert_forbidden();
 
     // Past the policy, as a publication racing the removal of the last reviewer would be.
-    assert!(repository.publish().await.is_err());
+    assert!(repository.publish(&manager, &UserAgent::new("Firefox")).await.is_err());
     assert_eq!(repository.fresh().await?.unwrap().state, RepositoryState::Draft);
 
     create!(TeamMembership::factory() { team: &team }).await?;

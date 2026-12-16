@@ -1,19 +1,18 @@
-use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories;
-use crate::models::{Repository, RepositoryState, User};
+use crate::models::{Repository, User, UserAgent};
 use crate::policies::RepositoryPolicy;
 
-pub async fn store(user: Authenticated<User>, mut repository: Repository) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    mut repository: Repository,
+    user_agent: UserAgent,
+) -> laravel::Result<Redirect> {
     user.authorize(RepositoryPolicy::close, &repository).await?;
 
-    update!(repository {
-        state: RepositoryState::Closed,
-        closed_at: laravel::now(),
-    })
-    .await?;
+    repository.close(&user, &user_agent).await?;
 
     Notice::RepositoryClosed.flash()?;
 

@@ -1,4 +1,5 @@
-use app::models::{Organization, Repository, RepositoryState, Team, User};
+use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::{Organization, Repository, RepositoryState, RepositoryTransition, Team, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -148,6 +149,124 @@ async fn a_repository_only_moves_to_the_next_state(app: Application) -> laravel:
     assert_eq!(fresh(&draft).await?.state, RepositoryState::Draft);
     assert_eq!(fresh(&published).await?.published_at, published.published_at);
     assert_eq!(fresh(&closed).await?.closed_at, closed.closed_at);
+
+    Ok(())
+}
+
+#[test]
+fn a_repository_only_goes_through_the_valid_transitions() {
+    use RepositoryState::{Closed, Draft, Published};
+
+    let states = [Draft, Published, Closed];
+    let valid = [(Draft, Published), (Published, Closed), (Closed, Published)];
+
+    for from in states {
+        for to in states {
+            assert_eq!(from.can_become(to), valid.contains(&(from, to)), "{from:?} -> {to:?}");
+        }
+    }
+}
+
+#[laravel::test]
+async fn a_change_of_state_is_logged_as_a_transition(app: Application) -> laravel::Result<()> {
+    const BROWSER: &str = "Mozilla/5.0 (Macintosh) Firefox/140.0";
+
+    let (organization, manager) = organization_and_manager().await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_form() { organization: &organization }).await?;
+
+    // Creating a repository is no transition.
+    assert_eq!(repository.transitions().count().await?, 0);
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_redirect();
+
+    let mut published = fresh(&repository).await?;
+
+    app.travel(1.day());
+
+    app.post(closure(&repository))
+        .acting_as(&manager)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_redirect();
+
+    app.travel(1.day());
+
+    // A closure that is refused is none: the repository was closed since it was read.
+    assert!(published.close(&manager, &UserAgent::new("Firefox")).await.is_err());
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_redirect();
+
+    let reopened = fresh(&repository).await?;
+    let transitions = repository
+        .transitions()
+        .order_by(RepositoryTransition::created_at)
+        .get()
+        .await?;
+    let states: Vec<_> = transitions
+        .iter()
+        .map(|transition| (transition.from_state, transition.to_state))
+        .collect();
+
+    assert_eq!(
+        states,
+        [
+            (RepositoryState::Draft, RepositoryState::Published),
+            (RepositoryState::Published, RepositoryState::Closed),
+            (RepositoryState::Closed, RepositoryState::Published),
+        ]
+    );
+
+    for transition in &transitions {
+        assert_eq!(transition.user_id, Some(manager.id));
+        assert_eq!(transition.user_agent, BROWSER);
+    }
+
+    // A closure names the revision that was published until then.
+    assert_eq!(
+        transitions[1].repository_revision_id,
+        transitions[0].repository_revision_id
+    );
+    assert_eq!(Some(transitions[1].created_at), reopened.closed_at);
+    assert_eq!(Some(transitions[2].created_at), reopened.published_at);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_the_changes_to_a_form_is_no_transition(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let email = NodeAttributes {
+        label: "Email".to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind: NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    };
+
+    repository
+        .edit_schema(|schema| schema.add_node(email, Position::default()))
+        .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(repository.revisions().count().await?, 3);
+    assert_eq!(repository.transitions().count().await?, 1);
 
     Ok(())
 }

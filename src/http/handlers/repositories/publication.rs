@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories;
-use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User};
+use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User, UserAgent};
 use crate::policies::RepositoryPolicy;
 
 /// The publication as the page that confirms it showed it.
@@ -42,8 +42,9 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
 /// Publishes a draft, the changes to the form of a published repository, or reopens a closed one,
 /// as it was confirmed.
 pub async fn store(
-    user: Authenticated<User>,
+    Authenticated(user): Authenticated<User>,
     mut repository: Repository,
+    user_agent: UserAgent,
     Query(seen): Query<Seen>,
 ) -> laravel::Result<Redirect> {
     user.authorize(RepositoryPolicy::publish, &repository).await?;
@@ -55,7 +56,7 @@ pub async fn store(
     };
 
     repository
-        .publish_as_confirmed(&seen.version)
+        .publish_as_confirmed(&seen.version, &user, &user_agent)
         .await
         .map_err(for_the_confirmation)?;
     notice.flash()?;

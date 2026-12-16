@@ -21,7 +21,7 @@ pub use organization::{
 pub use passkey::Passkey;
 pub use repository::{
     Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
-    RepositoryState,
+    RepositoryState, RepositoryTransition,
 };
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
 pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};

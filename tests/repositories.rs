@@ -5,6 +5,13 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+/// Publishes the repository, as one who manages it would from their browser.
+async fn publish(repository: &mut Repository) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+
+    repository.publish(&manager, &UserAgent::new("Firefox")).await
+}
+
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
     format!("/repositories/{}", repository.id)
@@ -252,7 +259,7 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
         .await?
         .submit(&applicant, &UserAgent::new("Firefox"), &team)
         .await?;
-    repository.publish().await?;
+    publish(&mut repository).await?;
     Submission::start(&repository, &applicant)
         .await?
         .submit(&applicant, &UserAgent::new("Firefox"), &team)
@@ -297,7 +304,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
     let team = Team::factory().with_member(&reviewer).create().await?;
     let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
     repository.teams().attach(&team).await?;
-    repository.publish().await?;
+    publish(&mut repository).await?;
 
     let name = repository.draft_revision().first_or_fail().await?.schema.nodes()[0]
         .id
@@ -330,7 +337,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
         })
         .await?;
     app.travel(1.day());
-    repository.publish().await?;
+    publish(&mut repository).await?;
 
     // What is being prepared isn't asked of any application yet.
     repository

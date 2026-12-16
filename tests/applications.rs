@@ -176,7 +176,7 @@ async fn a_draft_takes_applications_from_its_own_people_only(app: Application) -
     app.assert_database_count("applications", 2).await;
 
     // Published, the repository is for everyone.
-    repository.publish().await?;
+    repository.publish(&manager, &UserAgent::new("Firefox")).await?;
 
     app.get(start(&repository)).acting_as(&stranger).await.assert_ok();
     app.post(start(&repository))

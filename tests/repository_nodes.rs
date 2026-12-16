@@ -1,6 +1,6 @@
 use app::http::handlers::repositories::schema;
 use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
-use app::models::{Organization, Repository, User};
+use app::models::{Organization, Repository, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -18,6 +18,14 @@ async fn fixture() -> laravel::Result<Fixture> {
     let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
+}
+
+/// Publishes the repository, as its manager would from their browser.
+async fn publish(fixture: &mut Fixture) -> laravel::Result<()> {
+    fixture
+        .repository
+        .publish(&fixture.manager, &UserAgent::new("Firefox"))
+        .await
 }
 
 fn nodes(repository: &Repository) -> String {
@@ -352,7 +360,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .equals(&format!("retypes.{age}.0"), "text")
         .missing(&format!("published_types.{age}"));
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     app.get(page(&fixture.repository))
         .acting_as(&fixture.manager)
@@ -432,7 +440,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
         .equals("nodes.0.unit", "cm")
         .missing(&format!("published_units.{height}"));
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     app.put(node_seen(&fixture.repository, &height, 1))
         .acting_as(&fixture.manager)
@@ -480,7 +488,7 @@ async fn a_text_takes_several_lines_once_it_is_asked_to(app: Application) -> lar
     )
     .await?;
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     app.put(node_seen(&fixture.repository, &story, 0))
         .acting_as(&fixture.manager)
@@ -524,7 +532,7 @@ async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) ->
         "options": [{ "id": french.0, "label": "French" }, { "id": welsh.0, "label": "Welsh" }],
     });
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     app.put(node_seen(&fixture.repository, &languages, 0))
         .acting_as(&fixture.manager)
@@ -569,7 +577,7 @@ async fn a_published_choice_saved_as_a_text_takes_its_options_back(app: Applicat
     .await?;
     let [single] = options_of(&schema_of(&fixture.repository).await?[0]);
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     // The page is told the options the choice was published with, once it has none.
     app.put(node_seen(&fixture.repository, &status, 0))
@@ -1002,7 +1010,7 @@ async fn a_node_is_for_whom_its_form_says_as_far_as_the_schema_lets_it(app: Appl
     assert_eq!(schema[0].children[0].attributes.audience, Audience::Reviewers);
     assert_eq!(schema[1].attributes.audience, Audience::Everyone);
 
-    fixture.repository.publish().await?;
+    publish(&mut fixture).await?;
 
     // The page is told which nodes were published for the reviewers, and so stay theirs.
     app.get(format!("/repositories/{}/schema", fixture.repository.id))

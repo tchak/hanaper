@@ -1,5 +1,5 @@
 use app::models::schema::{Audience, Children, NodeAttributes, NodeKind, Position, SchemaError};
-use app::models::{Organization, Repository, RepositoryRevision, Schema, Team, User};
+use app::models::{Organization, Repository, RepositoryRevision, Schema, Team, User, UserAgent};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -13,6 +13,13 @@ async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
 
 async fn fresh(repository: &Repository) -> laravel::Result<Repository> {
     Ok(repository.fresh().await?.expect("the repository exists"))
+}
+
+/// Publishes the repository, as one who manages it would from their browser.
+async fn publish(repository: &mut Repository) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+
+    repository.publish(&manager, &UserAgent::new("Firefox")).await
 }
 
 /// Where the organization's members manage the repository.
@@ -246,7 +253,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
         })
         .await?;
 
-    repository.publish().await?;
+    publish(&mut repository).await?;
 
     let published = repository
         .published_revision()
@@ -393,7 +400,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .has_count("revisions", 0)
         .equals("can.update", true);
 
-    repository.publish().await?;
+    publish(&mut repository).await?;
     app.travel(1.day());
 
     repository
@@ -421,7 +428,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .equals("revisions.0.changes.0.change", "added")
         .equals("revisions.0.changes.0.label", "Name");
 
-    repository.publish().await?;
+    publish(&mut repository).await?;
     app.travel(1.day());
 
     // Reopened as it was closed, the repository publishes a revision that changes nothing.
@@ -429,7 +436,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .acting_as(&manager)
         .await
         .assert_redirect();
-    fresh(&repository).await?.publish().await?;
+    publish(&mut fresh(&repository).await?).await?;
 
     app.get(history(&repository))
         .acting_as(&manager)
