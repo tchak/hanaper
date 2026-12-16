@@ -3,6 +3,7 @@ import { getLocalTimeZone, now, toCalendarDateTime, today } from '@international
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
 import { type ImportMode, isFilledIn, type OptionSetSummary, type StagedImport } from './optionImport';
+import { changedOptionsOf, hasSetEdits, isSetEditsField, noSetEdits, type SetEdits } from './setEdits';
 import {
   type AudienceLock,
   type ChoiceOption,
@@ -64,6 +65,8 @@ export interface NodeFormData {
   /** The list of options that was imported for the choice to take, and how it takes it. */
   import: StagedImport | null;
   import_mode: ImportMode;
+  /** What changes of the options an option set keeps for the choice. */
+  set_edits: SetEdits;
   condition: ConditionForm;
 }
 
@@ -79,7 +82,7 @@ export type PropertyTab = (typeof tabs)[number];
 export function tabOf(field: string): PropertyTab {
   const [name] = field.split('.');
 
-  if (name === 'import') return 'options';
+  if (name === 'import' || isSetEditsField(field)) return 'options';
 
   return name === 'options' || name === 'condition' ? name : 'general';
 }
@@ -125,13 +128,14 @@ export function initialData(target: DrawerTarget): NodeFormData {
     options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
     import: null,
     import_mode: 'replace',
+    set_edits: noSetEdits,
     condition: formOf(node?.condition),
   };
 }
 
 /** The properties as the server reads them. */
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
-  const { bounded: _bounded, options, import: staged, import_mode, condition, ...properties } = data;
+  const { bounded: _bounded, options, import: staged, import_mode, set_edits, condition, ...properties } = data;
   const saved = formOf(target.mode === 'edit' ? target.node.condition : undefined);
   const isChoice = hasOptions(properties.kind);
   // The rows that were left blank give way to an import, which is told apart from the others only.
@@ -145,6 +149,10 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
       ? { options: rows.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
       : {}),
     ...(isChoice && staged ? { import: staged.id, import_mode } : {}),
+    // An import has the last word on the options: what was changed of them one at a time waits for it to be given up.
+    ...(isChoice && !staged && keepsOptionsInSet(target) && hasSetEdits(set_edits)
+      ? { changed_options: changedOptionsOf(set_edits), removed_options: set_edits.removed }
+      : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.
     ...(isSameCondition(condition, saved) ? {} : { condition: conditionOf(condition) }),
   };

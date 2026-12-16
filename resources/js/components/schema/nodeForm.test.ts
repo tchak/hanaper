@@ -111,6 +111,33 @@ describe('payloadOf', () => {
     expect(payloadOf(retyped(initialData(former), 'choice'), former)).not.toHaveProperty('options');
   });
 
+  test('sends what changed of the options an option set keeps, unless a list was imported', () => {
+    const target = {
+      ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns' } }),
+      optionSet: { id: 'towns', count: 101, first: ['Paris'] },
+    };
+    const set_edits = { changed: { paris: { label: 'Paname', value: '' } }, removed: ['lyon'] };
+    const form = { ...initialData(target), set_edits };
+    const staged = {
+      id: 'villages',
+      count: 1,
+      first: ['Giverny'],
+      replace: { kept: 0, added: 1, removed: 101 },
+      add: { added: 1, skipped: 0 },
+    };
+
+    expect(payloadOf(initialData(target), target)).not.toHaveProperty('changed_options');
+    expect(payloadOf(initialData(target), target)).not.toHaveProperty('removed_options');
+    expect(payloadOf(form, target)).toMatchObject({
+      changed_options: [{ id: 'paris', label: 'Paname', value: '' }],
+      removed_options: ['lyon'],
+    });
+    expect(payloadOf(form, target)).not.toHaveProperty('set_edits');
+    expect(payloadOf({ ...form, import: staged }, target)).not.toHaveProperty('changed_options');
+    // What the server refuses of them is shown with the options.
+    expect(tabOf('changed_options.0.label')).toBe('options');
+  });
+
   test('sends the list that was imported, in place of the options that were left blank', () => {
     const staged = {
       id: 'towns',

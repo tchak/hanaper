@@ -15,7 +15,7 @@ use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
     NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
-use crate::models::{Import, ImportError, ImportMode, Repository, User};
+use crate::models::{Import, ImportError, ImportMode, Repository, SetChange, SetEdits, User};
 use crate::policies::RepositoryPolicy;
 
 /// A node as its form sends it: what every node has, and what its type takes of the rest.
@@ -52,9 +52,25 @@ pub struct NodeInput {
     /// The import a choice takes its options from: see `Import`.
     import: Option<Uuid>,
     import_mode: Option<ImportMode>,
+    /// The options that are given another label or another value, as they are from then on, and
+    /// those that are removed, for a choice whose options an option set keeps: see `SetEdits`.
+    #[validate(max_items(500))]
+    changed_options: Option<Vec<ChangedOptionInput>>,
+    #[validate(max_items(500))]
+    removed_options: Option<Vec<OptionId>>,
     /// When the node is shown, the way a condition is written: `[">=", "node:jqbms", 18]`. Sent
     /// as `null`, the node is always shown. Left out, a node that is updated keeps the one it has.
     condition: Sometimes<Option<serde_json::Value>>,
+}
+
+#[laravel::input]
+pub struct ChangedOptionInput {
+    #[validate(max_length(20))]
+    id: OptionId,
+    #[validate(required, max_length(200), SingleLine, label = "label")]
+    label: String,
+    #[validate(max_length(200), SingleLine, label = "value")]
+    value: Option<String>,
 }
 
 #[laravel::input]
@@ -98,10 +114,10 @@ pub struct Removal {
 pub async fn store(
     repository: Repository,
     Query(place): Query<Place>,
-    Valid(input): Valid<NodeInput>,
+    Valid(mut input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let node_type = input.kind;
-    let import = input.import();
+    let set_change = input.set_change();
     let lists_options = input.options.is_some();
     let mut attributes = input.into_attributes()?;
     let position = Position {
@@ -112,7 +128,7 @@ pub async fn store(
     let listed = listed(&attributes, lists_options);
 
     repository
-        .edit_node(import, None, listed, |schema, _, imported| {
+        .edit_node(set_change, None, listed, |schema, _, imported| {
             if let Some(options) = imported {
                 attributes.kind.set_options(options);
             }
@@ -133,18 +149,18 @@ pub async fn update(
     repository: Repository,
     Params(params): Params<NodeParams>,
     Query(seen): Query<Seen>,
-    Valid(input): Valid<NodeInput>,
+    Valid(mut input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let audience = input.audience;
     let keeps_condition = input.condition.is_missing();
     let node_type = input.kind;
-    let import = input.import();
+    let set_change = input.set_change();
     let lists_options = input.options.is_some();
     let mut attributes = input.into_attributes()?;
     let listed = listed(&attributes, lists_options);
 
     let incomplete = repository
-        .edit_node(import, Some(&params.node), listed, |schema, published, imported| {
+        .edit_node(set_change, Some(&params.node), listed, |schema, published, imported| {
             schema.check_edits(&params.node, seen.edits)?;
 
             if let Some(node) = schema.node(&params.node) {
@@ -201,15 +217,28 @@ pub async fn destroy(
 }
 
 impl NodeInput {
-    /// The import the node takes its options from, for a choice that is given one. It takes the
-    /// place of the options the choice had, unless it is to add to them.
-    fn import(&self) -> Option<Import> {
-        let is_choice = matches!(self.kind, NodeType::Choice | NodeType::ChoiceList);
+    /// What the node has an option set do, for a choice: take the import it is given, which
+    /// takes the place of the options the choice had unless it is to add to them, or else change
+    /// some of the options the set keeps.
+    fn set_change(&mut self) -> Option<SetChange> {
+        if !matches!(self.kind, NodeType::Choice | NodeType::ChoiceList) {
+            return None;
+        }
 
-        self.import.filter(|_| is_choice).map(|set| Import {
-            set,
-            mode: self.import_mode.unwrap_or_default(),
-        })
+        if let Some(set) = self.import {
+            return Some(SetChange::Import(Import {
+                set,
+                mode: self.import_mode.unwrap_or_default(),
+            }));
+        }
+
+        let changed = self.changed_options.take().unwrap_or_default();
+        let edits = SetEdits {
+            changed: changed.into_iter().map(ChangedOptionInput::into_option).collect(),
+            removed: self.removed_options.take().unwrap_or_default(),
+        };
+
+        (edits != SetEdits::default()).then_some(SetChange::Edits(edits))
     }
 
     fn into_attributes(self) -> laravel::Result<NodeAttributes> {
@@ -280,6 +309,16 @@ impl OptionInput {
     fn into_option(self) -> ChoiceOption {
         ChoiceOption {
             id: self.id.unwrap_or_default(),
+            label: self.label,
+            value: self.value,
+        }
+    }
+}
+
+impl ChangedOptionInput {
+    fn into_option(self) -> ChoiceOption {
+        ChoiceOption {
+            id: self.id,
             label: self.label,
             value: self.value,
         }
@@ -462,7 +501,8 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         | SchemaError::DuplicateOptionValue(_)
         | SchemaError::NoOptions
         | SchemaError::TooManyOptions
-        | SchemaError::OptionsInSet => "options",
+        | SchemaError::OptionsInSet
+        | SchemaError::OptionsNotInSet => "options",
         _ => "node",
     };
 

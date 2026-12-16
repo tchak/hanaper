@@ -10,6 +10,7 @@ import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { AnswerRules } from './AnswerRules';
 import { AnswerSettings } from './AnswerSettings';
 import { ChoiceOptions } from './ChoiceOptions';
+import { isSetEditsField, type SetEdits } from './setEdits';
 import { ConditionEditor } from './ConditionEditor';
 import { type ConditionCatalogue, type ConditionForm, isIncomplete, isOutOfScope, placementOf } from './conditions';
 import { GeneralProperties } from './GeneralProperties';
@@ -138,6 +139,15 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
     clearErrorsOf('options', edited);
   }
 
+  function setSetEdits(edits: SetEdits) {
+    form.setData('set_edits', edits);
+
+    const stale = fields.filter(isSetEditsField);
+
+    // Without a field to clear, every error would be.
+    if (stale.length > 0) form.clearErrors(...(stale as 'set_edits'[]));
+  }
+
   function setCondition(condition: ConditionForm, edited?: number) {
     form.setData('condition', condition);
     clearErrorsOf('condition', edited);
@@ -256,6 +266,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 onOptionsChange={setOptions}
                 onImport={(staged) => set('import', staged)}
                 onImportModeChange={(mode) => set('import_mode', mode)}
+                onSetEditsChange={setSetEdits}
                 max={limits.inline_options}
                 errors={errors}
               />

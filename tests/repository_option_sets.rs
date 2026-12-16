@@ -876,3 +876,248 @@ async fn the_changes_to_a_form_tell_the_options_of_option_sets_their_conditions_
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let id = |place: usize| before[place].0.as_str();
+
+    // The third and the fourth take the label of each other, and a value left blank is none.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Town",
+            "changed_options": [
+                { "id": id(0), "label": " Paris ", "value": "75" },
+                { "id": id(2), "label": "Town 4", "value": " " },
+                { "id": id(3), "label": "Town 3" },
+            ],
+            "removed_options": [id(1)],
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+    let after = options_of(&node).await?;
+
+    assert_eq!(set_of(&node), towns.id);
+    assert_eq!(after.len(), 100);
+    assert_eq!(
+        labels(&after[..4]),
+        [
+            ("Paris", Some("75")),
+            ("Town 4", None),
+            ("Town 3", None),
+            ("Town 5", None)
+        ]
+    );
+    assert_eq!([&after[0].0, &after[1].0, &after[2].0], [id(0), id(2), id(3)]);
+
+    // The option that is gone leaves a place that the first options are told without.
+    app.get(route!(schema::show, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&format!("option_sets.{}.count", towns.id), 100)
+        .equals(
+            &format!("option_sets.{}.first", towns.id),
+            json!(["Paris", "Town 4", "Town 3"]),
+        );
+
+    // Whoever looks for it finds the option under the label it has from then on.
+    app.get(options(&fixture.repository, &town, "search=pari"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_exact_json(json!({ "options": [{ "id": id(0), "label": "Paris", "value": "75" }] }));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_options_of_a_published_option_set_change_in_a_copy(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    publish(&mut fixture).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Country",
+            "changed_options": [{ "id": before[0].0, "label": "Paris" }],
+            "removed_options": [before[1].0],
+        }))
+        .await
+        .assert_redirect();
+
+    let copy = OptionSet::find_or_fail(set_of(&first_node(&fixture.repository).await?)).await?;
+    let towns = OptionSet::find_or_fail(towns.id).await?;
+
+    assert_ne!(copy.id, towns.id);
+    assert_eq!(copy.options().await?.len(), 100);
+    assert_eq!(towns.options().await?.len(), 101);
+    assert_eq!(towns.options().await?[0].label, "Town 1");
+
+    app.get(route!(repositories::publication::create, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(
+            "changes.0.properties",
+            json!([
+                { "property": "option_label", "before": "Town 1", "after": "Paris" },
+                { "property": "option_removed", "label": "Town 2" },
+            ]),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_refuses_the_changes_that_leave_its_options_alike_or_none(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns: Vec<(String, String)> = (1..=101)
+        .map(|town| (format!("Town {town}"), town.to_string()))
+        .collect();
+    let towns: Vec<(&str, Option<&str>)> = towns
+        .iter()
+        .map(|(label, value)| (label.as_str(), Some(value.as_str())))
+        .collect();
+    let towns = import(&fixture.repository, &towns).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let id = |place: usize| before[place].0.as_str();
+    let all: Vec<&str> = before.iter().map(|(id, ..)| id.as_str()).collect();
+
+    let refused = [
+        // The label, then the value, of an option the set keeps as it is.
+        json!({ "changed_options": [{ "id": id(0), "label": "Town 2", "value": "1" }] }),
+        json!({ "changed_options": [{ "id": id(0), "label": "Town 1", "value": "2" }] }),
+        // The same label for two of the options that change.
+        json!({ "changed_options": [
+            { "id": id(0), "label": "Paris", "value": "1" },
+            { "id": id(1), "label": "Paris", "value": "2" },
+        ] }),
+        json!({ "removed_options": all }),
+    ];
+
+    for change in refused {
+        let mut node = json!({ "kind": "choice", "label": "Town" });
+        node.as_object_mut()
+            .expect("a node")
+            .extend(change.as_object().expect("a change").clone());
+
+        app.put(node_seen(&fixture.repository, &town, 0))
+            .acting_as(&fixture.manager)
+            .json(node)
+            .await
+            .assert_invalid(&["options"]);
+    }
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "changed_options": [{ "id": id(0), "label": " " }] }))
+        .await
+        .assert_invalid(&["changed_options.0.label"]);
+
+    assert_eq!(options_of(&first_node(&fixture.repository).await?).await?, before);
+
+    // An option takes the label and the value of one that is removed with it.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Town",
+            "changed_options": [{ "id": id(0), "label": "Town 2", "value": "2" }],
+            "removed_options": [id(1)],
+        }))
+        .await
+        .assert_redirect();
+
+    // A choice that lists its options has no option set to change.
+    let fixture = self::fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "France" }, { "label": "Spain" }] }),
+    )
+    .await?;
+    let listed = options_of(&first_node(&fixture.repository).await?).await?;
+
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "removed_options": [listed[0].0] }))
+        .await
+        .assert_invalid(&["options"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_condition_loses_the_options_that_are_removed_from_an_option_set(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+    let source = format!("node:{town}");
+
+    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Street", "condition": ["in", source, saved[0].0, saved[1].0] }))
+        .await
+        .assert_redirect();
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "removed_options": [saved[0].0] }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("notice", "node_updated");
+
+    let street = node_labelled(&fixture.repository, "Street").await?;
+    assert_eq!(json!(street.attributes.condition), json!(["in", source, saved[1].0]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn managers_go_through_the_options_of_a_choice_a_page_at_a_time(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    app.get(options(&fixture.repository, &town, "page=1"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_json_path("total", 101)
+        .assert_json_path("per_page", 20)
+        .assert_json_count_at("options", 20)
+        .assert_json_path("options.0.label", "Town 1");
+
+    app.get(options(&fixture.repository, &town, "page=6"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_count_at("options", 1)
+        .assert_json_path("options.0.label", "Town 101");
+
+    // The pages of a search are those of the options whose label has the text, in their order.
+    app.get(options(&fixture.repository, &town, "page=1&search=town%201"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_path("total", 13)
+        .assert_json_path("options.0.label", "Town 1")
+        .assert_json_path("options.1.label", "Town 10")
+        .assert_json_path("options.12.label", "Town 101");
+
+    Ok(())
+}

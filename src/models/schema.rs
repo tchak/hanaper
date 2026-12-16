@@ -326,6 +326,9 @@ pub enum SchemaError {
     #[error("A choice can list {max} options itself.", max = Schema::MAX_INLINE_OPTIONS)]
     #[status(422)]
     TooManyOptions,
+    #[error("The options of this choice are listed with it, not kept in an option set.")]
+    #[status(422)]
+    OptionsNotInSet,
     #[error("The options of this choice are kept in an option set, which it can't list itself.")]
     #[status(422)]
     OptionsInSet,

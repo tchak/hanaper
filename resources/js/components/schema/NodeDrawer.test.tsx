@@ -63,19 +63,25 @@ async function open(target: DrawerTarget, nodes: SchemaNode[] = [], setOptions: 
  * Stands for the server where the options of a choice are looked up, until the test ends: it finds those whose label
  * has what is searched, or those that are asked for by their ids. Returns what it was asked, as it comes.
  */
-function serveOptions(options: { id: string; label: string }[]): string[] {
+function serveOptions(options: { id: string; label: string }[], perPage = 20): string[] {
   const asked: string[] = [];
   const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname, search, searchParams } = new URL(input instanceof Request ? input.url : input, location.href);
     const ids = searchParams.getAll('ids[]');
     const text = searchParams.get('search') ?? '';
-    const found = options.filter(({ id, label }) =>
-      ids.length > 0 ? ids.includes(id) : label.toLowerCase().includes(text.toLowerCase()),
-    );
+    const found = options
+      .filter(({ id, label }) => (ids.length > 0 ? ids.includes(id) : label.toLowerCase().includes(text.toLowerCase())))
+      .map((option) => ({ ...option, value: null }));
+    const page = Number(searchParams.get('page'));
 
     asked.push(pathname + search);
 
-    return Response.json({ options: found.map((option) => ({ ...option, value: null })) });
+    // Whoever goes through the options a page at a time is told how many there are.
+    return Response.json(
+      page > 0
+        ? { options: found.slice((page - 1) * perPage, page * perPage), total: found.length, per_page: perPage }
+        : { options: found },
+    );
   });
   onTestFinished(() => fetched.mockRestore());
 
@@ -538,5 +544,69 @@ describe('importing the options of a choice', () => {
 
     await expect.poll(() => requests).toMatchObject([{ data: { import: 'staged' } }]);
     expect(requests[0].data).not.toHaveProperty('options');
+  });
+
+  test('changes and removes the options of an option set one at a time, once it is saved', async () => {
+    const requests = fakeServer(
+      { 'changed_options.0.label': 'The label is too long.', options: 'Two options share the label `Paname`.' },
+      {},
+    );
+    const asked = serveOptions(
+      [
+        { id: 'paris', label: 'Paris' },
+        { id: 'lyon', label: 'Lyon' },
+        { id: 'orleans', label: 'Orleans' },
+      ],
+      2,
+    );
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns' } });
+    const target = { ...editing(town), optionSet: { id: 'towns', count: 3, first: ['Paris', 'Lyon', 'Orleans'] } };
+    await open(target, [town]);
+    await tab('Options').click();
+
+    // The options come a page at a time.
+    await expect.element(page.getByText(/^Page 1 of 2$/)).toBeVisible();
+    await expect.element(button('Remove Orleans')).not.toBeInTheDocument();
+    await button('Remove Lyon').click();
+    await button('Next').click();
+    await expect.element(button('Remove Orleans')).toBeVisible();
+    expect(asked).toContain('/repositories/repo/nodes/town/options?page=2&search=');
+
+    // Searching goes back to the first page of what is found, and Enter doesn't save the element.
+    await page.getByRole('searchbox', { name: 'Search the options' }).fill('par');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(button('Remove Paris')).toBeVisible();
+    await expect.element(button('Remove Orleans')).not.toBeInTheDocument();
+    expect(asked).toContain('/repositories/repo/nodes/town/options?page=1&search=par');
+    expect(requests).toEqual([]);
+
+    await field('Label').fill('Paname');
+    await expect.element(page.getByText(/^1 option changed · 1 removed\./)).toBeVisible();
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        {
+          data: { changed_options: [{ id: 'paris', label: 'Paname', value: '' }], removed_options: ['lyon'] },
+        },
+      ]);
+    expect(requests[0].data).not.toHaveProperty('options');
+
+    // What the server refuses is shown with the options, and under the field of the one it is about.
+    await expect.element(page.getByText('The label is too long.')).toBeVisible();
+    await expect.element(page.getByText('Two options share the label `Paname`.')).toBeVisible();
+
+    // An option that is written back as it was, and one that is kept after all, are left alone.
+    await field('Label').fill('Paris');
+    await expect.element(page.getByText('Two options share the label `Paname`.')).not.toBeInTheDocument();
+    await page.getByRole('searchbox', { name: 'Search the options' }).fill('lyo');
+    await button('Keep Lyon').click();
+    await expect.element(button('Discard the changes')).not.toBeInTheDocument();
+    await button('Save').click();
+
+    await expect.poll(() => requests).toHaveLength(2);
+    expect(requests[1].data).not.toHaveProperty('changed_options');
+    expect(requests[1].data).not.toHaveProperty('removed_options');
   });
 });

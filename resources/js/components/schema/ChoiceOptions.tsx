@@ -7,14 +7,17 @@ import { type DrawerTarget, keepsOptionsInSet, type NodeFormData, type OptionRow
 import { OptionImportDialog } from './OptionImportDialog';
 import { countAfter, countBefore, type ImportMode, listedOf, type StagedImport } from './optionImport';
 import { OptionsEditor } from './OptionsEditor';
+import type { SetEdits } from './setEdits';
+import { SetOptionsEditor } from './SetOptionsEditor';
 
 interface Props {
-  data: Pick<NodeFormData, 'options' | 'import' | 'import_mode'>;
+  data: Pick<NodeFormData, 'options' | 'import' | 'import_mode' | 'set_edits'>;
   target: DrawerTarget;
   onOptionsChange: (options: OptionRow[], edited?: number) => void;
   /** Takes the list that was imported for the choice, or none once it is given up. */
   onImport: (staged: StagedImport | null) => void;
   onImportModeChange: (mode: ImportMode) => void;
+  onSetEditsChange: (edits: SetEdits) => void;
   /** How many options a choice lists itself. */
   max: number;
   errors: Record<string, string>;
@@ -22,9 +25,19 @@ interface Props {
 
 /**
  * The options applicants pick from in a choice: those it lists itself, which are edited one by one, or those an option
- * set keeps, which are too many for that. Either way a list can be imported, which the choice takes when it is saved.
+ * set keeps, which are too many to list at once. Either way a list can be imported, which the choice takes when it is
+ * saved.
  */
-export function ChoiceOptions({ data, target, onOptionsChange, onImport, onImportModeChange, max, errors }: Props) {
+export function ChoiceOptions({
+  data,
+  target,
+  onOptionsChange,
+  onImport,
+  onImportModeChange,
+  onSetEditsChange,
+  max,
+  errors,
+}: Props) {
   const set = target.mode === 'edit' ? target.optionSet : null;
   const staged = data.import;
 
@@ -44,14 +57,23 @@ export function ChoiceOptions({ data, target, onOptionsChange, onImport, onImpor
 
   return (
     <>
-      {set ? (
-        <div className="flex flex-col gap-1">
-          <OptionCount count={set.count} first={set.first} />
-          <p className={muted}>
-            <Trans>
-              They are too many to be listed here. Applicants search them, and importing a list changes them.
-            </Trans>
-          </p>
+      {set && target.mode === 'edit' ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <OptionCount count={set.count} first={set.first} />
+            <p className={muted}>
+              <Trans>
+                They are too many to be listed at once, and applicants search them. Search for one to change or remove
+                it, or import a list to change many.
+              </Trans>
+            </p>
+          </div>
+          <SetOptionsEditor
+            nodeId={target.node.id}
+            edits={data.set_edits}
+            onChange={onSetEditsChange}
+            error={errors.options}
+          />
         </div>
       ) : (
         <OptionsEditor value={data.options} onChange={onOptionsChange} max={max} error={errors.options} />

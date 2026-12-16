@@ -48,6 +48,11 @@ msgstr "{0, plural, one {The form is full: it holds # element at most. Remove on
 msgid "{browser} on {system}"
 msgstr "{browser} on {system}"
 
+#. How many options of a choice field were given another label or value in its form, which is yet to be saved; followed by how many were removed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "{changed, plural, one {# option changed} other {# options changed}}"
+msgstr "{changed, plural, one {# option changed} other {# options changed}}"
+
 #. Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
@@ -200,6 +205,11 @@ msgstr "{name} will be published again, along with the changes made to its form 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
 msgstr "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
+
+#. How many options of a choice field were removed in its form, which is yet to be saved; follows how many options were changed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr "{removed, plural, one {# removed} other {# removed}}"
 
 #. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
 #: resources/js/components/schema/ChangeList.tsx
@@ -903,6 +913,11 @@ msgstr "Description changed"
 msgid "Description removed"
 msgstr "Description removed"
 
+#. Button that gives up what was changed and removed of the options of a choice field, before the field is saved
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Discard the changes"
+msgstr "Discard the changes"
+
 #. Button that gives up a list of options that was imported for a choice field, before the field is saved
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Discard the list"
@@ -1284,6 +1299,11 @@ msgstr "Its options will be removed."
 msgid "Its rules come on top of those above."
 msgstr "Its rules come on top of those above."
 
+#. Accessible name of the button that keeps an option of a choice field that was about to be removed; {label} is what the option is called
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Keep {label}"
+msgstr "Keep {label}"
+
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Keep it in the form"
@@ -1301,8 +1321,10 @@ msgstr "Kilometres"
 
 #. Label of the field for the label of an element of a form
 #. Label of the field for what applicants read for an option of a choice field
+#. Label of the field for what applicants read for an option of a choice field
 #: resources/js/components/schema/GeneralProperties.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -1369,6 +1391,11 @@ msgstr "Limit the number to a range"
 #: resources/js/components/schema/units.ts
 msgid "Litres"
 msgstr "Litres"
+
+#. Shown in place of the options of a choice field while they are fetched
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Loading the options…"
+msgstr "Loading the options…"
 
 #. Type of form element: a field that takes text over several lines
 #: resources/js/components/schema/nodeTypes.ts
@@ -1553,6 +1580,7 @@ msgstr "New password"
 msgid "New view"
 msgstr "New view"
 
+#. Button under a long list, that shows the page of it that comes after the one shown
 #. Link under a long list, to the page of it that comes after the one shown
 #: resources/js/components/Pagination.tsx
 msgid "Next"
@@ -1612,6 +1640,8 @@ msgid "No longer takes several options"
 msgstr "No longer takes several options"
 
 #. Shown in a long list of options to pick from, when none has what was searched for
+#. Shown in a long list of options to pick from, when none has what was searched for
+#: resources/js/components/schema/SetOptionsEditor.tsx
 #: resources/js/components/SearchSelect.tsx
 msgid "No option found."
 msgstr "No option found."
@@ -1747,6 +1777,7 @@ msgid "Option renamed: {before} → {after}"
 msgstr "Option renamed: {before} → {after}"
 
 #. Heading above the list of options applicants pick from in a choice field of a form
+#. Heading above the list of options applicants pick from in a choice field of a form
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Label of the field where the options of a choice field are typed or pasted, one to a line
@@ -1755,6 +1786,7 @@ msgstr "Option renamed: {before} → {after}"
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Options"
 msgstr "Options"
 
@@ -1850,6 +1882,7 @@ msgstr "People with a confirmed account join straight away. Anyone else gets an 
 msgid "Percent"
 msgstr "Percent"
 
+#. Button under a long list, that shows the page of it that comes before the one shown
 #. Link under a long list, to the page of it that comes before the one shown
 #: resources/js/components/Pagination.tsx
 msgid "Previous"
@@ -1985,7 +2018,9 @@ msgid "Remove {email}"
 msgstr "Remove {email}"
 
 #. Accessible name of the button on an element of a form that removes it; {label} is the element
+#. Accessible name of the button that removes an option of a choice field; {label} is what the option is called
 #: resources/js/components/schema/RemoveNodeDialog.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Remove {label}"
 msgstr "Remove {label}"
 
@@ -2170,6 +2205,11 @@ msgstr "Saving…"
 #: resources/js/components/SearchSelect.tsx
 msgid "Search"
 msgstr "Search"
+
+#. Label of the field that searches the many options of a choice field, to change or remove one
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Search the options"
+msgstr "Search the options"
 
 #. Placeholder of the field that searches a long list of options to pick from
 #: resources/js/components/SearchSelect.tsx
@@ -2568,6 +2608,10 @@ msgstr "The members of these teams review the applications submitted to {name}."
 msgid "The options are imported once the element is saved."
 msgstr "The options are imported once the element is saved."
 
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "The options change once the element is saved."
+msgstr "The options change once the element is saved."
+
 #: resources/js/components/Notice.tsx
 msgid "The organisation has been updated."
 msgstr "The organisation has been updated."
@@ -2673,8 +2717,8 @@ msgid "These paths were released by repositories of {organizationName} and lead 
 msgstr "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
 
 #: resources/js/components/schema/ChoiceOptions.tsx
-msgid "They are too many to be listed here. Applicants search them, and importing a list changes them."
-msgstr "They are too many to be listed here. Applicants search them, and importing a list changes them."
+msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
+msgstr "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
 
 #: resources/js/pages/Applications/Show.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
@@ -2812,7 +2856,9 @@ msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
 
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
+#. Label of the field for what an option of a choice field is known by outside the form, such as a code
 #: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Value"
 msgstr "Value"
 

@@ -10,6 +10,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
+use crate::models::schema::SchemaError;
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{
     ChoiceOption, ChoiceOptions, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, Values,
@@ -50,6 +51,30 @@ pub struct ImportedOption {
 pub struct Import {
     pub set: Uuid,
     pub mode: ImportMode,
+}
+
+/// What the form of a choice changes of the options an option set keeps for it, one at a time:
+/// those it gives another label or another value, as they are from then on, and those it removes.
+/// A value left blank is none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SetEdits {
+    pub changed: Vec<ChoiceOption>,
+    pub removed: Vec<OptionId>,
+}
+
+/// What the form of a choice has an option set do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SetChange {
+    Import(Import),
+    Edits(SetEdits),
+}
+
+/// Some of the options of a choice, and how many there are of which they are some.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OptionPage {
+    pub options: Vec<ChoiceOption>,
+    pub total: usize,
+    pub per_page: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -141,6 +166,14 @@ struct Held {
     label: String,
 }
 
+/// An option of a set as it is from then on, for the row that keeps it.
+struct ChangedOption<'a> {
+    id: &'a str,
+    label: &'a str,
+    value: Option<&'a str>,
+    search: String,
+}
+
 /// A row of `option_set_options` to add.
 struct NewOption<'a> {
     option_set_id: Uuid,
@@ -156,6 +189,9 @@ impl OptionSet {
 
     /// How long an import waits for a choice to take it.
     const IMPORT_HOURS: i64 = 24;
+
+    /// How many options whoever goes through them all is told at once.
+    pub const PAGE: usize = 20;
 
     /// How many of the options that changed the same way are told one by one.
     pub const CHANGES_SHOWN: usize = 5;
@@ -292,6 +328,48 @@ impl OptionSet {
         Ok(changes)
     }
 
+    /// A page of the options of a choice whose label has the text, in their order, for whoever
+    /// goes through them all. Pages are counted from 1.
+    pub async fn page(options: &ChoiceOptions, text: &str, page: usize) -> laravel::Result<OptionPage> {
+        let per_page = Self::PAGE;
+        let skipped = page.saturating_sub(1) * per_page;
+        let key = search_key(text.trim());
+
+        let (options, total) = match options {
+            ChoiceOptions::Inline { items } => {
+                let found = || items.iter().filter(|item| search_key(&item.label).contains(&key));
+
+                (found().skip(skipped).take(per_page).cloned().collect(), found().count())
+            }
+            ChoiceOptions::OptionSet { option_set_id } => {
+                let has = format!("%{}%", like(&key));
+                let limit = per_page as i64;
+                let offset = skipped as i64;
+                let total: i64 = db::query!(
+                    "SELECT count(*) FROM option_set_options WHERE option_set_id = {option_set_id} AND search LIKE {has}"
+                )
+                .scalar()
+                .await?
+                .unwrap_or(0);
+                let options = db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND search LIKE {has} \
+                     ORDER BY position LIMIT {limit} OFFSET {offset}"
+                )
+                .select_as()
+                .await?;
+
+                (options, total as usize)
+            }
+        };
+
+        Ok(OptionPage {
+            options,
+            total,
+            per_page,
+        })
+    }
+
     /// How many options each of the sets has, and what the first of them are.
     pub async fn summaries(sets: HashSet<Uuid>) -> laravel::Result<HashMap<Uuid, Summary>> {
         let mut summaries: HashMap<Uuid, Summary> = HashMap::new();
@@ -308,9 +386,14 @@ impl OptionSet {
         )
         .select_as()
         .await?;
+        // The places of the options have gaps once some were removed.
         let first: Vec<(Uuid, String)> = db::query!(
-            "SELECT option_set_id, label FROM option_set_options \
-             WHERE option_set_id IN ({...sets}) AND position < {shown} ORDER BY option_set_id, position"
+            "SELECT option_sets.id, first.label FROM option_sets \
+             CROSS JOIN LATERAL ( \
+                 SELECT label, position FROM option_set_options \
+                 WHERE option_set_id = option_sets.id ORDER BY position LIMIT {shown} \
+             ) first \
+             WHERE option_sets.id IN ({...sets}) ORDER BY option_sets.id, first.position"
         )
         .select_as()
         .await?;
@@ -472,6 +555,123 @@ impl OptionSet {
         Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
     }
 
+    /// Gives some of the options another label or another value, and removes others. A set that
+    /// was published is left as it is: a copy is changed, which the choice names from then on.
+    pub(super) async fn edit(self, edits: &SetEdits) -> laravel::Result<ChoiceOptions> {
+        let changed: Vec<ChangedOption> = edits
+            .changed
+            .iter()
+            .filter(|option| !edits.removed.contains(&option.id))
+            .map(|option| ChangedOption {
+                id: option.id.as_str(),
+                label: option.label.trim(),
+                value: option.value.as_deref().map(str::trim).filter(|value| !value.is_empty()),
+                search: search_key(option.label.trim()),
+            })
+            .collect();
+
+        if changed.iter().any(|option| option.label.is_empty()) {
+            return Err(SchemaError::BlankOptionLabel.into());
+        }
+        let removed: Vec<&str> = edits.removed.iter().map(OptionId::as_str).collect();
+
+        self.check_distinct(&changed, &removed).await?;
+
+        let set = match self.published_at {
+            Some(_) => self.fork().await?,
+            None => self,
+        };
+
+        if !removed.is_empty() {
+            db::query!("DELETE FROM option_set_options WHERE option_set_id = {set.id} AND id IN ({...removed})")
+                .delete()
+                .await?;
+        }
+
+        if !changed.is_empty() {
+            let ids: Vec<&str> = changed.iter().map(|option| option.id).collect();
+
+            // Two options may take the label or the value of each other, which the table refuses
+            // of one row at a time: they first let go of those they have.
+            db::query!(
+                "UPDATE option_set_options SET label = chr(1) || id, value = NULL \
+                 WHERE option_set_id = {set.id} AND id IN ({...ids})"
+            )
+            .update()
+            .await?;
+            db::query!(
+                "UPDATE option_set_options AS options \
+                 SET label = changed.label, value = changed.value, search = changed.search \
+                 FROM (VALUES {...changed(id, label, value, search)}) AS changed (id, label, value, search) \
+                 WHERE options.option_set_id = {set.id} AND options.id = changed.id"
+            )
+            .update()
+            .await?;
+        }
+
+        let left = db::query!("SELECT EXISTS (SELECT 1 FROM option_set_options WHERE option_set_id = {set.id})")
+            .scalar::<bool>()
+            .await?;
+
+        if left != Some(true) {
+            return Err(SchemaError::NoOptions.into());
+        }
+
+        Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
+    }
+
+    /// Checks that the options that change are given neither the label nor the value of another:
+    /// of one that changes too, or of one the set keeps as it is.
+    async fn check_distinct(&self, changed: &[ChangedOption<'_>], removed: &[&str]) -> laravel::Result<()> {
+        let labels: Vec<&str> = changed.iter().map(|option| option.label).collect();
+        let values: Vec<&str> = changed.iter().filter_map(|option| option.value).collect();
+
+        if let Some(label) = twice(&labels) {
+            return Err(SchemaError::DuplicateOptionLabel(label.to_owned()).into());
+        }
+
+        if let Some(value) = twice(&values) {
+            return Err(SchemaError::DuplicateOptionValue(value.to_owned()).into());
+        }
+
+        if changed.is_empty() {
+            return Ok(());
+        }
+
+        let leaving: Vec<&str> = changed
+            .iter()
+            .map(|option| option.id)
+            .chain(removed.iter().copied())
+            .collect();
+
+        let label: Option<String> = db::query!(
+            "SELECT label FROM option_set_options \
+             WHERE option_set_id = {self.id} AND label IN ({...labels}) AND id NOT IN ({...leaving}) LIMIT 1"
+        )
+        .scalar()
+        .await?;
+
+        if let Some(label) = label {
+            return Err(SchemaError::DuplicateOptionLabel(label).into());
+        }
+
+        if values.is_empty() {
+            return Ok(());
+        }
+
+        let value: Option<String> = db::query!(
+            "SELECT value FROM option_set_options \
+             WHERE option_set_id = {self.id} AND value IN ({...values}) AND id NOT IN ({...leaving}) LIMIT 1"
+        )
+        .scalar()
+        .await?;
+
+        match value {
+            Some(value) => Err(SchemaError::DuplicateOptionValue(value).into()),
+            None => Ok(()),
+        }
+    }
+
     /// A copy of the set to change, for a set that was published.
     async fn fork(&self) -> laravel::Result<OptionSet> {
         let taken_at: Timestamp = laravel::now().into();
@@ -616,6 +816,13 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .collect()
 }
 
+/// The first of the texts that is there twice, if one is.
+fn twice<'a>(texts: &[&'a str]) -> Option<&'a str> {
+    let mut seen = HashSet::new();
+
+    texts.iter().copied().find(|text| !seen.insert(*text))
+}
+
 /// The options of a choice as the database compares them to others: the set that keeps them, or
 /// those the choice lists itself, written out.
 fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, String)> {
@@ -708,7 +915,7 @@ impl ImportedOption {
 
 impl Summary {
     /// How many of the first options of a set are told.
-    const SHOWN: i32 = 3;
+    const SHOWN: i64 = 3;
 }
 
 impl Lookup {
