@@ -120,8 +120,8 @@ export function retyped(current: NodeFormData, kind: NodeType): NodeFormData {
   const next = {
     ...current,
     kind,
-    // An integer keeps within the bounds the decimal number had.
-    ...(current.kind === 'float' && kind === 'integer'
+    // An integer keeps within the bounds the decimal number had, even when it was of another type in between.
+    ...(kind === 'integer'
       ? {
           min: current.min === null ? null : Math.ceil(current.min),
           max: current.max === null ? null : Math.floor(current.max),
@@ -189,24 +189,30 @@ export function present(withTime: boolean): string {
 }
 
 /**
- * The bounds of a date given the other type of date. A date and a time spans the days the date did, as far as now when
- * it has to be in the past, and a date keeps the days the moments were on.
+ * The bounds of a date as the type of date writes them. A date and a time spans the days the date did, as far as now
+ * when it has to be in the past, and a date keeps the days the moments were on. It goes by how the bounds are written
+ * rather than by the type they come from: another type keeps them as they are, until one of a date is back.
  */
-function castDates(current: NodeFormData, kind: NodeType): Partial<NodeFormData> {
-  if (current.kind === 'date' && kind === 'datetime') {
-    const latest = current.latest && `${current.latest}T23:59:00`;
+function castDates({ earliest, latest, past }: NodeFormData, kind: NodeType): Partial<NodeFormData> {
+  if (kind === 'datetime') {
+    const end = withTimeOfDay(latest, '23:59:00');
 
     return {
-      earliest: current.earliest && `${current.earliest}T00:00:00`,
-      latest: latest && current.past ? earlier(latest, present(true)) : latest,
+      earliest: withTimeOfDay(earliest, '00:00:00'),
+      latest: end !== latest && past ? earlier(end, present(true)) : end,
     };
   }
 
-  if (current.kind === 'datetime' && kind === 'date') {
-    return { earliest: current.earliest?.slice(0, 10) ?? null, latest: current.latest?.slice(0, 10) ?? null };
+  if (kind === 'date') {
+    return { earliest: earliest?.slice(0, 10) ?? null, latest: latest?.slice(0, 10) ?? null };
   }
 
   return {};
+}
+
+/** The date written out with the time, unless it has one already. */
+function withTimeOfDay(date: string | null, time: string): string | null {
+  return date === null || date.includes('T') ? date : `${date}T${time}`;
 }
 
 /** The earlier of two dates written out the same way, either of which may be missing. */

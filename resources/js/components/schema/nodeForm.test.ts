@@ -136,6 +136,22 @@ describe('retyped', () => {
     expect(retyped(date, 'datetime').latest).toBe('2024-05-10T14:30:00');
   });
 
+  test('casts the bounds that went through a type without any', () => {
+    const number = data('float', { bounded: true, min: 0.5, max: 9.5 });
+    const datetime = data('datetime', {
+      bounded: true,
+      earliest: '2024-05-01T10:00:00',
+      latest: '2024-05-31T12:00:00',
+    });
+
+    expect(retyped(retyped(number, 'text'), 'integer')).toMatchObject({ min: 1, max: 9 });
+    expect(retyped(retyped(datetime, 'text'), 'date')).toMatchObject({ earliest: '2024-05-01', latest: '2024-05-31' });
+    expect(retyped(retyped(datetime, 'text'), 'datetime')).toMatchObject({
+      earliest: '2024-05-01T10:00:00',
+      latest: '2024-05-31T12:00:00',
+    });
+  });
+
   test('keeps a range that is being filled in open between numbers, and closes it otherwise', () => {
     const number = data('integer', { bounded: true });
 

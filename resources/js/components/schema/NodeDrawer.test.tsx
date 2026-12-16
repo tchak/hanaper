@@ -165,6 +165,16 @@ describe('the settings of a field', () => {
 
     await expect.element(field('Minimum (optional)')).toHaveValue('18');
   });
+
+  test('show the days of a range that had times, once it comes back through another type as a date', async () => {
+    const arrival = node('arrival', 'datetime', { min: '2024-05-01T10:00:00' });
+    await open(editing(arrival, ['text', 'date']), [arrival]);
+
+    await pick(/Type$/, 'Text');
+    await pick(/Type$/, 'Date');
+
+    await expect.element(page.getByRole('spinbutton', { name: /^year, Earliest/ })).toHaveTextContent('2024');
+  });
 });
 
 describe('the options of a choice', () => {
