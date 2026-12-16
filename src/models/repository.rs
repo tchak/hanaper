@@ -406,13 +406,7 @@ impl Repository {
         db::transaction(async |_| {
             self.locked().await?;
 
-            let mut draft = self.draft_revision().first_or_fail().await?;
-            let mut schema = draft.schema.clone();
-            let outcome = edit(&mut schema)?;
-
-            update!(draft { schema }).await?;
-
-            Ok(outcome)
+            self.edit_draft(edit).await
         })
         .await
     }
@@ -429,9 +423,20 @@ impl Repository {
 
             let published = self.published_revision().value(RepositoryRevision::schema).await?;
 
-            self.edit_schema(|schema| edit(schema, published.as_ref())).await
+            self.edit_draft(|schema| edit(schema, published.as_ref())).await
         })
         .await
+    }
+
+    /// Changes the schema of the draft revision, with the repository locked.
+    async fn edit_draft<T>(&self, edit: impl FnOnce(&mut Schema) -> Result<T, SchemaError>) -> laravel::Result<T> {
+        let mut draft = self.draft_revision().first_or_fail().await?;
+        let mut schema = draft.schema.clone();
+        let outcome = edit(&mut schema)?;
+
+        update!(draft { schema }).await?;
+
+        Ok(outcome)
     }
 
     /// Stops the team from being assigned to the repository, as long as it has none of its
