@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
-import { catalogue, limits, node, ratios } from '../../components/schema/testFixtures';
-import type { SchemaNode } from '../../components/schema/types';
+import { catalogue, limits, node, ratios } from './testFixtures';
+import type { SchemaNode } from './types';
 import { renderInApp, slowServer } from '../../testing/app';
-import Schema from './Schema';
+import Schema from '../../pages/Repositories/Schema';
 
 const button = (name: string) => page.getByRole('button', { name });
 
