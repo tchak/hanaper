@@ -51,8 +51,10 @@ export type SetProperty = <Field extends keyof NodeFormData>(field: Field, value
 /** The tabs of the properties, in their order. */
 export const tabs = ['general', 'options', 'condition'] as const;
 
+export type PropertyTab = (typeof tabs)[number];
+
 /** The tab a field is in: that of a choice's options, that of the condition, or the general one for any other. */
-export function tabOf(field: string): (typeof tabs)[number] {
+export function tabOf(field: string): PropertyTab {
   const [name] = field.split('.');
 
   return name === 'options' || name === 'condition' ? name : 'general';

@@ -13,12 +13,14 @@ interface Props {
   set: SetProperty;
   /** Why the node has to be for the reviewers only, when it does. */
   lock: AudienceLock | null;
+  /** Whether to start with the label. It is for the drawer that opens, not for the tab that is gone back to. */
+  autoFocus: boolean;
   /** What is particular to the fields, ahead of who gets to see the node. */
   children: ReactNode;
 }
 
 /** What every node has: its label, its description and who it is for. */
-export function GeneralProperties({ data, set, lock, children }: Props) {
+export function GeneralProperties({ data, set, lock, autoFocus, children }: Props) {
   const { t } = useLingui();
 
   return (
@@ -29,7 +31,7 @@ export function GeneralProperties({ data, set, lock, children }: Props) {
         value={data.label}
         onChange={(value) => set('label', value)}
         isRequired
-        autoFocus
+        autoFocus={autoFocus}
       />
       <TextField
         name="description"

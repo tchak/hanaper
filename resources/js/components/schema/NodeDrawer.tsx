@@ -17,6 +17,7 @@ import {
   initialData,
   type NodeFormData,
   type OptionRow,
+  type PropertyTab,
   payloadOf,
   retyped,
   tabOf,
@@ -76,7 +77,8 @@ function NodeForm({
 }: Props & { target: DrawerTarget }) {
   const { t } = useLingui();
   const form = useForm<NodeFormData>(initialData(target));
-  const [tab, setTab] = useState('general');
+  const [tab, setTab] = useState<PropertyTab>('general');
+  const [isOpening, setOpening] = useState(true);
   const isOpen = useRef(true);
   const { data } = form;
   const type = data.kind;
@@ -93,10 +95,14 @@ function NodeForm({
   );
   // Only a node with a field ahead of it to look at can be given a condition, and one that has one keeps it at hand.
   const isConditional = placement.sources.length > 0 || placement.conditioned.length > 0 || data.condition.enabled;
+  const offered: PropertyTab[] = ['general'];
+  if (hasOptions(type)) offered.push('options');
+  if (isConditional) offered.push('condition');
   const hasRuleToComplete = data.condition.enabled && data.condition.rows.some((row) => isIncomplete(row, conditions));
 
   useEffect(() => {
     isOpen.current = true;
+    setOpening(false);
 
     return () => {
       isOpen.current = false;
@@ -186,22 +192,6 @@ function NodeForm({
     }
   }
 
-  const general = (
-    <GeneralProperties data={data} set={set} lock={target.lock}>
-      <AnswerSettings data={data} target={target} units={units} onRetype={retype} onUnitChange={setUnit} />
-      {/* Only what applicants fill in has a family, as opposed to what holds or explains other nodes. */}
-      {familyOf(type) && (
-        <AnswerRules
-          data={data}
-          set={set}
-          decimals={limits.decimals}
-          onPastChange={setPast}
-          onBoundedChange={setBounded}
-        />
-      )}
-    </GeneralProperties>
-  );
-
   return (
     <FormValidationContext.Provider value={errors}>
       <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
@@ -216,63 +206,75 @@ function NodeForm({
           </p>
         )}
 
-        {hasOptions(type) || isConditional ? (
-          <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
-            <TabList
-              label={t({
-                comment: 'Accessible name of the tabs that split the properties of an element of a form',
-                message: 'Properties',
-              })}
-            >
-              <Tab id="general" isInvalid={fields.some((field) => tabOf(field) === 'general')}>
-                <Trans comment="Tab of the properties of an element of a form: its label, its description and its settings">
-                  General
-                </Trans>
-              </Tab>
-              {hasOptions(type) && (
-                <Tab id="options" isInvalid={fields.some((field) => tabOf(field) === 'options')}>
-                  <Trans comment="Tab of the options applicants pick from in a choice field of a form">Options</Trans>
-                </Tab>
-              )}
-              {isConditional && (
-                <Tab
-                  id="condition"
-                  isInvalid={hasRuleToComplete || fields.some((field) => tabOf(field) === 'condition')}
-                >
-                  <Trans comment="Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it">
-                    Condition
-                  </Trans>
-                </Tab>
-              )}
-            </TabList>
-            <TabPanel id="general">{general}</TabPanel>
+        {/* A single tab doesn't show, but stays one: its fields would lose the focus if they were put in tabs later. */}
+        <Tabs
+          selectedKey={offered.includes(tab) ? tab : 'general'}
+          onSelectionChange={(key) => setTab(key as PropertyTab)}
+        >
+          <TabList
+            isHidden={offered.length === 1}
+            label={t({
+              comment: 'Accessible name of the tabs that split the properties of an element of a form',
+              message: 'Properties',
+            })}
+          >
+            <Tab id="general" isInvalid={fields.some((field) => tabOf(field) === 'general')}>
+              <Trans comment="Tab of the properties of an element of a form: its label, its description and its settings">
+                General
+              </Trans>
+            </Tab>
             {hasOptions(type) && (
-              <TabPanel id="options">
-                <OptionsEditor
-                  value={data.options}
-                  onChange={setOptions}
-                  max={limits.inline_options}
-                  error={errors.options}
-                />
-              </TabPanel>
+              <Tab id="options" isInvalid={fields.some((field) => tabOf(field) === 'options')}>
+                <Trans comment="Tab of the options applicants pick from in a choice field of a form">Options</Trans>
+              </Tab>
             )}
             {isConditional && (
-              <TabPanel id="condition">
-                <ConditionEditor
-                  value={data.condition}
-                  onChange={setCondition}
-                  placement={placement}
-                  nodes={byId}
-                  catalogue={conditions}
-                  decimals={limits.decimals}
-                  errors={errors}
-                />
-              </TabPanel>
+              <Tab id="condition" isInvalid={hasRuleToComplete || fields.some((field) => tabOf(field) === 'condition')}>
+                <Trans comment="Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it">
+                  Condition
+                </Trans>
+              </Tab>
             )}
-          </Tabs>
-        ) : (
-          general
-        )}
+          </TabList>
+          <TabPanel id="general">
+            <GeneralProperties data={data} set={set} lock={target.lock} autoFocus={isOpening}>
+              <AnswerSettings data={data} target={target} units={units} onRetype={retype} onUnitChange={setUnit} />
+              {/* Only what applicants fill in has a family, as opposed to what holds or explains other nodes. */}
+              {familyOf(type) && (
+                <AnswerRules
+                  data={data}
+                  set={set}
+                  decimals={limits.decimals}
+                  onPastChange={setPast}
+                  onBoundedChange={setBounded}
+                />
+              )}
+            </GeneralProperties>
+          </TabPanel>
+          {hasOptions(type) && (
+            <TabPanel id="options">
+              <OptionsEditor
+                value={data.options}
+                onChange={setOptions}
+                max={limits.inline_options}
+                error={errors.options}
+              />
+            </TabPanel>
+          )}
+          {isConditional && (
+            <TabPanel id="condition">
+              <ConditionEditor
+                value={data.condition}
+                onChange={setCondition}
+                placement={placement}
+                nodes={byId}
+                catalogue={conditions}
+                decimals={limits.decimals}
+                errors={errors}
+              />
+            </TabPanel>
+          )}
+        </Tabs>
 
         <div className="mt-auto flex justify-end gap-3 pt-4">
           <Button variant="secondary" onPress={onClose}>

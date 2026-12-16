@@ -12,9 +12,16 @@ export function Tabs(props: Omit<AriaTabsProps, 'className'>) {
   return <AriaTabs {...props} className="flex flex-col gap-4" />;
 }
 
-export function TabList({ label, children }: { label: string; children: ReactNode }) {
+interface TabListProps {
+  label: string;
+  /** Leaves the list out of sight while there is a single tab, whose panel then looks like any content. */
+  isHidden?: boolean;
+  children: ReactNode;
+}
+
+export function TabList({ label, isHidden = false, children }: TabListProps) {
   return (
-    <AriaTabList aria-label={label} className="flex gap-4 border-b border-line">
+    <AriaTabList aria-label={label} className={isHidden ? 'hidden' : 'flex gap-4 border-b border-line'}>
       {children}
     </AriaTabList>
   );

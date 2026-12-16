@@ -227,6 +227,34 @@ describe('the settings of a field', () => {
   });
 });
 
+describe('the focus', () => {
+  const score = node('score', 'integer', { audience: 'reviewers' });
+
+  test('starts on the label, and stays on the tabs when they are gone through', async () => {
+    const country = node('country', 'choice', {
+      options: { source: 'inline', items: [{ id: 'fr', label: 'France', value: null }] },
+    });
+    await open(editing(country), [country]);
+    await expect.element(field('Label')).toHaveFocus();
+
+    await tab('Options').click();
+    await userEvent.keyboard('{ArrowLeft}');
+
+    await expect.element(field('Label')).toBeVisible();
+    await expect.element(tab('General')).toHaveFocus();
+  });
+
+  test('stays on the setting that brings another tab', async () => {
+    await open(adding('text', 'score'), [score]);
+    await expect.element(tab('General')).not.toBeInTheDocument();
+
+    await toggle('For reviewers only');
+
+    await expect.element(tab('Condition')).toBeVisible();
+    await expect.element(page.getByRole('switch', { name: 'For reviewers only' })).toHaveFocus();
+  });
+});
+
 describe('the options of a choice', () => {
   test('are sent in the order they were put in', async () => {
     const requests = fakeServer();
@@ -257,6 +285,16 @@ describe('the condition of a node', () => {
 
     await expect.element(field('Label')).toBeVisible();
     await expect.element(tab('Condition')).not.toBeInTheDocument();
+  });
+
+  test('gives way to the other properties once it is turned off with no field to look at', async () => {
+    const name = node('name', 'text', { condition: [null, null] });
+    await open(editing(name), [name]);
+
+    await tab('Condition').click();
+    await toggle('Show it only under a condition');
+
+    await expect.element(field('Label')).toBeVisible();
   });
 
   test('is sent with the field, the comparison and the value that are picked', async () => {
