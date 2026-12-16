@@ -28,7 +28,12 @@ function Test() {
 function pageWith(errors: Errors): Page {
   return {
     component: 'Test',
-    props: { errors: errors as Page['props']['errors'] },
+    props: {
+      errors: errors as Page['props']['errors'],
+      name: 'Test',
+      auth: { user: null },
+      navigation: { repositories: false, applications: false },
+    },
     url: location.pathname + location.search,
     version: null,
     flash: {},

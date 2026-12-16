@@ -1,8 +1,10 @@
+import type { Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 
 export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'aria-label'> {
   /** Names the button for assistive technology: it only shows an icon. */
   label: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** A button that shows an icon and nothing else. */

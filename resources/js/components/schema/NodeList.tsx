@@ -8,6 +8,7 @@ import {
   Plus,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
 import { Badge } from '../Badge';
@@ -63,13 +64,34 @@ interface CardProps extends Omit<Props, 'nodes'> {
 
 function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
-  const { isBusy, isFull, isFolded, setFolded, edit, move, nodeOf, hasConditionToComplete } = useSchemaEditor();
+  const { isFull, isFolded, setFolded, edit, move, nodeOf, hasConditionToComplete } = useSchemaEditor();
 
   const { label } = node;
   const { icon: Icon, name } = nodeTypes[node.type];
   const isContainer = holdsNodes(node);
   const folded = isFolded(node);
   const held = count(node.children);
+  const isFirst = index === 0;
+  const isLast = index === siblings.length - 1;
+
+  const up = useRef<HTMLButtonElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+  const wasMoved = useRef(false);
+
+  // Once the node can go no further, the button that took it there is disabled and loses the focus: it goes to the
+  // other one.
+  useEffect(() => {
+    if (!wasMoved.current) return;
+
+    wasMoved.current = false;
+    if (isFirst) down.current?.focus();
+    else if (isLast) up.current?.focus();
+  }, [index, isFirst, isLast]);
+
+  function moveAfter(sibling: SchemaNode | undefined) {
+    wasMoved.current = true;
+    move(node, parent, sibling?.id ?? null);
+  }
 
   const card = (
     <>
@@ -144,7 +166,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
             after={siblings[index - 1]?.id ?? null}
             trigger={
               <IconButton
-                isDisabled={isBusy || isFull}
+                isDisabled={isFull}
                 label={t({
                   comment:
                     'Accessible name of the button on an element of a form that adds a new element right before it; {label} is the element',
@@ -156,8 +178,9 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
             }
           />
           <IconButton
-            isDisabled={isBusy || index === 0}
-            onPress={() => move(node, parent, siblings[index - 2]?.id ?? null)}
+            ref={up}
+            isDisabled={isFirst}
+            onPress={() => moveAfter(siblings[index - 2])}
             label={t({
               comment:
                 'Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element',
@@ -167,8 +190,9 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
             <ArrowUp className="size-4" />
           </IconButton>
           <IconButton
-            isDisabled={isBusy || index === siblings.length - 1}
-            onPress={() => move(node, parent, siblings[index + 1]?.id ?? null)}
+            ref={down}
+            isDisabled={isLast}
+            onPress={() => moveAfter(siblings[index + 1])}
             label={t({
               comment:
                 'Accessible name of the button on an element of a form that moves it after the next one; {label} is the element',
@@ -179,7 +203,6 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           </IconButton>
           <RemoveNodeDialog node={node} />
           <IconButton
-            isDisabled={isBusy}
             onPress={() => edit(node, place)}
             label={t({
               comment:

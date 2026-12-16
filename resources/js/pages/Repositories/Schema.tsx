@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
@@ -71,7 +71,7 @@ export default function Schema({
   const { id, name } = repository;
   const [target, setTarget] = useState<DrawerTarget | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const [isBusy, setBusy] = useState(false);
+  const isMoving = useRef(false);
   const isFull = count(nodes) >= limits.nodes;
   const byId = nodesById(nodes);
   const toComplete = new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : [])));
@@ -83,7 +83,6 @@ export default function Schema({
     nodeOf: (node) => byId.get(node),
     hasConditionToComplete: (node) => toComplete.has(node.id),
     limits,
-    isBusy,
     isFull,
     isFolded: (node) => folded.has(node.id),
     setFolded: (node, isFolded) => {
@@ -108,12 +107,21 @@ export default function Schema({
         lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
       });
     },
-    move: (node, parent, after) =>
+    move: (node, parent, after) => {
+      if (isMoving.current) return;
+
+      isMoving.current = true;
       router.put(
         `/repositories/${id}/nodes/${node.id}/position`,
         { parent, after },
-        { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
-      ),
+        {
+          preserveScroll: true,
+          onFinish: () => {
+            isMoving.current = false;
+          },
+        },
+      );
+    },
   };
 
   return (

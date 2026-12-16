@@ -15,7 +15,7 @@ import { count, type SchemaNode } from './types';
  */
 export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
   const { t } = useLingui();
-  const { repositoryId, nodes, isBusy } = useSchemaEditor();
+  const { repositoryId, nodes } = useSchemaEditor();
   const [children, setChildren] = useState('lift');
 
   const { label } = node;
@@ -28,7 +28,6 @@ export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
     <ConfirmDialog
       trigger={
         <IconButton
-          isDisabled={isBusy}
           label={t({
             comment: 'Accessible name of the button on an element of a form that removes it; {label} is the element',
             message: `Remove ${label}`,

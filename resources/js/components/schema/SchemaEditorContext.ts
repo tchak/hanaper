@@ -13,8 +13,6 @@ export interface SchemaEditor {
   /** Whether the condition of the node lacks something, which keeps the form from being published. */
   hasConditionToComplete: (node: SchemaNode) => boolean;
   limits: SchemaLimits;
-  /** Whether a change is on its way to the server, during which no other is sent. */
-  isBusy: boolean;
   /** Whether the schema holds as many nodes as it can: the server would refuse another. */
   isFull: boolean;
   isFolded: (node: SchemaNode) => boolean;
@@ -23,6 +21,7 @@ export interface SchemaEditor {
   add: (type: NodeType, place: Place, parent: string | null, after: string | null) => void;
   /** Opens the properties of the node, which is at `place`. */
   edit: (node: SchemaNode, place: Place) => void;
+  /** Moves the node first in `parent`, or right after `after`. Does nothing while another move is on its way. */
   move: (node: SchemaNode, parent: string | null, after: string | null) => void;
 }
 
