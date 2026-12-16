@@ -1,23 +1,32 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { Badge } from '../Badge';
 import { List, ListItem } from '../List';
 import { ConditionSummary } from './ConditionSummary';
+import { type SetOptions, SetOptionsContext } from './conditionWording';
 import { dateAsWritten } from './dates';
 import { NodeBadges } from './NodeBadges';
 import { familyOf, nodeTypes } from './nodeTypes';
 import type { Bound, DescribedCondition, NodeChange, PropertyChange } from './types';
 import { quantity, symbolOf, type Unit } from './units';
 
+interface Props {
+  changes: NodeChange[];
+  /** What the options that the conditions among the changes name are called, for those an option set keeps. */
+  setOptions: SetOptions;
+}
+
 /** What changed from one schema to another: the nodes that were added, removed, moved or given other properties. */
-export function ChangeList({ changes }: { changes: NodeChange[] }) {
+export function ChangeList({ changes, setOptions }: Props) {
   return (
-    <List>
-      {changes.map((change) => (
-        <ChangedNode key={change.id} node={change} />
-      ))}
-    </List>
+    <SetOptionsContext.Provider value={setOptions}>
+      <List>
+        {changes.map((change) => (
+          <ChangedNode key={change.id} node={change} />
+        ))}
+      </List>
+    </SetOptionsContext.Provider>
   );
 }
 
@@ -108,6 +117,7 @@ function ChangedNode({ node }: { node: NodeChange }) {
 function keyOf(change: PropertyChange): string {
   if ('label' in change) return `${change.property}:${change.label}`;
   if (change.property === 'option_label') return `${change.property}:${change.before}`;
+  if (change.property === 'other_options') return `${change.property}:${change.change}`;
 
   return change.property;
 }
@@ -295,6 +305,8 @@ function ChangedProperty({
           Options reordered
         </Trans>
       );
+    case 'other_options':
+      return <OtherOptions change={change.change} count={change.count} />;
     case 'options_source':
       return (
         <Trans comment="A change to a choice field of a form: its options no longer come from the same list">
@@ -350,6 +362,50 @@ function ChangedProperty({
         </>
       );
     }
+  }
+}
+
+type OtherOptionsChange = Extract<PropertyChange, { property: 'other_options' }>;
+
+/** How many more options of a choice changed in a way than the changes tell one by one. */
+function OtherOptions({ change, count }: Pick<OtherOptionsChange, 'change' | 'count'>) {
+  switch (change) {
+    case 'added':
+      return (
+        <Plural
+          value={count}
+          one="# other option added"
+          other="# other options added"
+          comment="A change to a choice field of a form that has many options: after the first options that were added, how many more were"
+        />
+      );
+    case 'removed':
+      return (
+        <Plural
+          value={count}
+          one="# other option removed"
+          other="# other options removed"
+          comment="A change to a choice field of a form that has many options: after the first options that were removed, how many more were"
+        />
+      );
+    case 'renamed':
+      return (
+        <Plural
+          value={count}
+          one="# other option renamed"
+          other="# other options renamed"
+          comment="A change to a choice field of a form that has many options: after the first options that were given another label, how many more were"
+        />
+      );
+    case 'revalued':
+      return (
+        <Plural
+          value={count}
+          one="# other option given another value"
+          other="# other options given another value"
+          comment="A change to a choice field of a form that has many options: after the first options whose value changed, what they are known by outside the form, how many more had theirs changed"
+        />
+      );
   }
 }
 

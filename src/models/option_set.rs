@@ -11,7 +11,9 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::models::schema::condition::SetOption;
-use crate::models::schema::{ChoiceOption, ChoiceOptions, OptionId};
+use crate::models::schema::{
+    ChoiceOption, ChoiceOptions, OptionChange, OptionChanges, OptionId, PropertyChange, SchemaDiff, Values,
+};
 use crate::models::{Repository, Schema};
 
 pub use reader::{Columns, LineProblem, ReadError, Table, listed};
@@ -111,6 +113,26 @@ pub enum Lookup {
     Ids(Vec<OptionId>),
 }
 
+/// An option that changed from one list to another, in a way, with how many did in all.
+#[derive(db::FromRow)]
+struct Told {
+    change: String,
+    label: String,
+    before: Option<String>,
+    after: Option<String>,
+    total: i64,
+    position: i32,
+}
+
+/// An option a choice lists itself, with its place, as the database compares it to others.
+#[derive(Serialize)]
+struct Listed<'a> {
+    id: &'a str,
+    label: &'a str,
+    value: Option<&'a str>,
+    position: usize,
+}
+
 /// An option of a set, with the set it is one of.
 #[derive(db::FromRow)]
 struct Held {
@@ -134,6 +156,9 @@ impl OptionSet {
 
     /// How long an import waits for a choice to take it.
     const IMPORT_HOURS: i64 = 24;
+
+    /// How many of the options that changed the same way are told one by one.
+    pub const CHANGES_SHOWN: usize = 5;
 
     /// How many options are added at once: each takes six of the parameters a query can have.
     const BATCH: usize = 10_000;
@@ -189,6 +214,82 @@ impl OptionSet {
                 OptionSet::find_or_fail(*option_set_id).await?.options().await
             }
         }
+    }
+
+    /// What changed from the options a choice had to those it has, wherever they are kept: as
+    /// two schemas tell it of the options they list, with the first options only of those that
+    /// were added, renamed, given another value or removed, and how many others were. The
+    /// database compares them, so that no list is read whole.
+    pub async fn changes(before: &ChoiceOptions, after: &ChoiceOptions) -> laravel::Result<Vec<PropertyChange>> {
+        let (was_set, was_listed) = compared(before)?;
+        let (set, listed) = compared(after)?;
+        let shown = Self::CHANGES_SHOWN as i64;
+
+        let mut told: Vec<Told> = db::query!(
+            "WITH formerly AS ( \
+                 SELECT id, label, value, position FROM option_set_options WHERE option_set_id = {was_set} \
+                 UNION ALL \
+                 SELECT id, label, value, position \
+                 FROM jsonb_to_recordset({was_listed}::text::jsonb) AS listed(id text, label text, value text, position int) \
+             ), currently AS ( \
+                 SELECT id, label, value, position FROM option_set_options WHERE option_set_id = {set} \
+                 UNION ALL \
+                 SELECT id, label, value, position \
+                 FROM jsonb_to_recordset({listed}::text::jsonb) AS listed(id text, label text, value text, position int) \
+             ), kept AS ( \
+                 SELECT formerly.label AS was_label, formerly.value AS was_value, formerly.position AS was_position, \
+                        currently.label, currently.value, currently.position \
+                 FROM formerly JOIN currently USING (id) \
+             ) \
+             (SELECT 'added' AS change, label, NULL::text AS before, NULL::text AS after, count(*) OVER () AS total, position \
+              FROM currently WHERE NOT EXISTS (SELECT 1 FROM formerly WHERE formerly.id = currently.id) \
+              ORDER BY position LIMIT {shown}) \
+             UNION ALL \
+             (SELECT 'renamed', label, was_label, label, count(*) OVER (), position \
+              FROM kept WHERE was_label <> label ORDER BY position LIMIT {shown}) \
+             UNION ALL \
+             (SELECT 'revalued', label, was_value, value, count(*) OVER (), position \
+              FROM kept WHERE was_value IS DISTINCT FROM value ORDER BY position LIMIT {shown}) \
+             UNION ALL \
+             (SELECT 'removed', label, NULL, NULL, count(*) OVER (), position \
+              FROM formerly WHERE NOT EXISTS (SELECT 1 FROM currently WHERE currently.id = formerly.id) \
+              ORDER BY position LIMIT {shown}) \
+             UNION ALL \
+             (SELECT 'reordered', '', NULL, NULL, 1, 0 WHERE EXISTS ( \
+                  SELECT 1 FROM ( \
+                      SELECT row_number() OVER (ORDER BY was_position) AS was_rank, \
+                             row_number() OVER (ORDER BY position) AS rank \
+                      FROM kept \
+                  ) ranked WHERE was_rank <> rank))"
+        )
+        .select_as()
+        .await?;
+
+        told.sort_by_key(|told| told.position);
+
+        let mut changes = Vec::new();
+
+        for (name, change) in [
+            ("added", OptionChange::Added),
+            ("renamed", OptionChange::Renamed),
+            ("revalued", OptionChange::Revalued),
+            ("removed", OptionChange::Removed),
+        ] {
+            let told: Vec<&Told> = told.iter().filter(|told| told.change == name).collect();
+            let others = told.first().map_or(0, |first| first.total as usize) - told.len();
+
+            changes.extend(told.into_iter().map(|told| told.as_change(change)));
+
+            if others > 0 {
+                changes.push(PropertyChange::OtherOptions { change, count: others });
+            }
+        }
+
+        if told.iter().any(|told| told.change == "reordered") {
+            changes.push(PropertyChange::OptionsReordered);
+        }
+
+        Ok(changes)
     }
 
     /// How many options each of the sets has, and what the first of them are.
@@ -513,6 +614,63 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .filter(|option| !labels.contains(option.label.as_str()))
         .filter(|option| !option.value.as_deref().is_some_and(|value| values.contains(value)))
         .collect()
+}
+
+/// The options of a choice as the database compares them to others: the set that keeps them, or
+/// those the choice lists itself, written out.
+fn compared(options: &ChoiceOptions) -> laravel::Result<(Option<Uuid>, String)> {
+    let listed = |items: &[ChoiceOption]| {
+        let listed: Vec<Listed> = (0..)
+            .zip(items)
+            .map(|(position, item)| Listed {
+                id: item.id.as_str(),
+                label: &item.label,
+                value: item.value.as_deref(),
+                position,
+            })
+            .collect();
+
+        serde_json::to_string(&listed)
+    };
+
+    Ok(match options {
+        ChoiceOptions::Inline { items } => (None, listed(items)?),
+        ChoiceOptions::OptionSet { option_set_id } => (Some(*option_set_id), listed(&[])?),
+    })
+}
+
+impl Told {
+    fn as_change(&self, change: OptionChange) -> PropertyChange {
+        let label = self.label.clone();
+
+        match change {
+            OptionChange::Added => PropertyChange::OptionAdded { label },
+            OptionChange::Removed => PropertyChange::OptionRemoved { label },
+            OptionChange::Renamed => PropertyChange::OptionLabel(Values {
+                before: self.before.clone().unwrap_or_default(),
+                after: label,
+            }),
+            OptionChange::Revalued => PropertyChange::OptionValue {
+                label,
+                before: self.before.clone(),
+                after: self.after.clone(),
+            },
+        }
+    }
+}
+
+impl Schema {
+    /// What it takes to make this schema the other one, as `diff` tells it, with what changed
+    /// of the options that option sets keep, which the schemas only name.
+    pub async fn diff_with_option_sets(&self, after: &Schema) -> laravel::Result<SchemaDiff> {
+        let mut options = OptionChanges::new();
+
+        for (choice, had, has) in self.choices_compared(after) {
+            options.insert(choice.clone(), OptionSet::changes(had, has).await?);
+        }
+
+        Ok(self.diff_with(after, &options))
+    }
 }
 
 impl ImportOutcome {

@@ -173,6 +173,8 @@ export type PropertyChange =
   | ({ property: 'option_label' } & Values<string>)
   | ({ property: 'option_value'; label: string } & Values<string | null>)
   | { property: 'options_reordered' | 'options_source' }
+  /** How many more options changed the same way than are told one by one, where an option set keeps them. */
+  | { property: 'other_options'; change: 'added' | 'removed' | 'renamed' | 'revalued'; count: number }
   | ({ property: 'condition' } & Values<DescribedCondition | null>);
 
 /**

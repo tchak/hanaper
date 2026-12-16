@@ -6,6 +6,7 @@ import { Disclosure } from '../../components/Disclosure';
 import { EmptyList } from '../../components/List';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { ChangeList } from '../../components/schema/ChangeList';
+import type { SetOptions } from '../../components/schema/conditionWording';
 import { ChangeSummary } from '../../components/schema/ChangeSummary';
 import type { NodeChange } from '../../components/schema/types';
 import { muted } from '../../components/styles';
@@ -35,13 +36,15 @@ interface Props {
       at: string;
     }[];
   }[];
+  /** What the options that the conditions among the changes name are called, for those an option set keeps. */
+  set_options: SetOptions;
   can: {
     /** Whether the user manages the repository, and so builds its form: its reviewers only look back on it. */
     update: boolean;
   };
 }
 
-export default function Revisions({ repository, organization, revisions, can }: Props) {
+export default function Revisions({ repository, organization, revisions, set_options, can }: Props) {
   const { t, i18n } = useLingui();
   const { id, name, state } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -126,7 +129,7 @@ export default function Revisions({ repository, organization, revisions, can }: 
                   </p>
                 ) : (
                   <Disclosure title={<ChangeSummary changes={changes} />}>
-                    <ChangeList changes={changes} />
+                    <ChangeList changes={changes} setOptions={set_options} />
                   </Disclosure>
                 )}
                 {state_changes.length > 0 && (

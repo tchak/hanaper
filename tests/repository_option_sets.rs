@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use app::http::handlers::repositories::schema;
+use app::http::handlers::repositories::{self, schema};
 use app::models::schema::{ChoiceOptions, Node, NodeId};
 use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
 use laravel::model::create;
@@ -729,6 +729,150 @@ async fn the_page_of_a_form_tells_of_its_option_sets_what_it_doesnt_list(app: Ap
             &format!("option_sets.{}.first", towns.id),
             json!(["Town 1", "Town 2", "Town 3"]),
         );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_publication_tells_what_changed_of_the_options_an_option_set_keeps(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "France", "value": "fr" }, { "label": "Spain" }] }),
+    )
+    .await?;
+    publish(&mut fixture).await?;
+
+    // The options outgrow the schema: those it listed are the same ones, in an option set.
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": towns.id, "import_mode": "add" }))
+        .await
+        .assert_redirect();
+
+    let publication = route!(repositories::publication::create, &fixture.repository)?;
+    let added: Vec<serde_json::Value> = (1..=5)
+        .map(|town| json!({ "property": "option_added", "label": format!("Town {town}") }))
+        .chain([json!({ "property": "other_options", "change": "added", "count": 96 })])
+        .collect();
+
+    app.get(&publication)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count("changes", 1)
+        .equals("changes.0.properties", json!(added));
+    publish(&mut fixture).await?;
+
+    // France is told by its value, Spain by its label, and three towns are left, the other way round.
+    let fewer = import(
+        &fixture.repository,
+        &[
+            ("République française", Some("fr")),
+            ("Spain", Some("es")),
+            ("Town 3", None),
+            ("Town 2", None),
+            ("Town 1", None),
+            ("Atlantis", None),
+        ],
+    )
+    .await?;
+    app.put(node_seen(&fixture.repository, &country, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": fewer.id }))
+        .await
+        .assert_redirect();
+
+    let told = json!([
+        { "property": "option_added", "label": "Atlantis" },
+        { "property": "option_label", "before": "France", "after": "République française" },
+        { "property": "option_value", "label": "Spain", "before": null, "after": "es" },
+        { "property": "option_removed", "label": "Town 4" },
+        { "property": "option_removed", "label": "Town 5" },
+        { "property": "option_removed", "label": "Town 6" },
+        { "property": "option_removed", "label": "Town 7" },
+        { "property": "option_removed", "label": "Town 8" },
+        { "property": "other_options", "change": "removed", "count": 93 },
+        { "property": "options_reordered" },
+    ]);
+
+    app.get(&publication)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals("changes.0.properties", told.clone());
+    publish(&mut fixture).await?;
+
+    // The history tells the same of each publication, the latest first.
+    app.get(route!(repositories::revisions::index, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count("revisions", 3)
+        .equals("revisions.0.changes.0.properties", told)
+        .has_count("revisions.1.changes.0.properties", 6)
+        .equals("revisions.2.changes.0.change", "added");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_that_takes_the_options_it_has_from_another_set_is_unchanged(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    publish(&mut fixture).await?;
+
+    // The set was published, so the choice goes on with a copy, which nothing is added to.
+    let same = import_of(&fixture.repository, "Town", 101).await?;
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": same.id, "import_mode": "add" }))
+        .await
+        .assert_redirect();
+
+    assert_ne!(set_of(&first_node(&fixture.repository).await?), towns.id);
+    app.get(route!(repositories::publication::create, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .has_count("changes", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_changes_to_a_form_tell_the_options_of_option_sets_their_conditions_name(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+    let first = saved[0].0.as_str();
+
+    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Street", "condition": ["=", format!("node:{town}"), first] }))
+        .await
+        .assert_redirect();
+
+    let label = format!("set_options.{}.{first}", towns.id);
+
+    app.get(route!(repositories::publication::create, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&label, "Town 1");
+    publish(&mut fixture).await?;
+
+    app.get(route!(repositories::revisions::index, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_inertia()
+        .equals(&label, "Town 1");
 
     Ok(())
 }

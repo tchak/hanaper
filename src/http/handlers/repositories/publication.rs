@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories;
-use crate::models::{Organization, PublicationChanged, Repository, RepositoryState, User, UserAgent};
+use crate::models::{OptionSet, Organization, PublicationChanged, Repository, RepositoryState, User, UserAgent};
 use crate::policies::RepositoryPolicy;
 
 /// The publication as the page that confirms it showed it.
@@ -30,6 +30,9 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),
+            // The labels of the options that the conditions among the changes name, for those
+            // an option set keeps: the changes tell those a choice lists itself.
+            set_options => OptionSet::labels(&publication.changes.set_options_named()).await?,
             changes => publication.changes,
             issues => publication.issues,
             has_reviewers => publication.has_reviewers,

@@ -88,6 +88,26 @@ msgstr "{count, plural, one {# element removed} other {# elements removed}}"
 msgid "{count, plural, one {# option} other {# options}}"
 msgstr "{count, plural, one {# option} other {# options}}"
 
+#. A change to a choice field of a form that has many options: after the first options that were added, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option added} other {# other options added}}"
+msgstr "{count, plural, one {# other option added} other {# other options added}}"
+
+#. A change to a choice field of a form that has many options: after the first options whose value changed, what they are known by outside the form, how many more had theirs changed
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option given another value} other {# other options given another value}}"
+msgstr "{count, plural, one {# other option given another value} other {# other options given another value}}"
+
+#. A change to a choice field of a form that has many options: after the first options that were removed, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option removed} other {# other options removed}}"
+msgstr "{count, plural, one {# other option removed} other {# other options removed}}"
+
+#. A change to a choice field of a form that has many options: after the first options that were given another label, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option renamed} other {# other options renamed}}"
+msgstr "{count, plural, one {# other option renamed} other {# other options renamed}}"
+
 #. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, other {# changed}}"

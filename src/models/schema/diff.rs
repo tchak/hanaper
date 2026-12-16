@@ -1,10 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
 
+use laravel::str::Uuid;
 use laravel::time::civil;
 use serde::Serialize;
 
-use super::condition::Column;
+use super::condition::{Column, SetOption};
 use super::{
     Audience, ChoiceOption, ChoiceOptions, Condition, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, Placed,
     Schema, Unit,
@@ -77,10 +78,31 @@ pub enum PropertyChange {
         after: Option<String>,
     },
     OptionsReordered,
-    /// The options come from another option set, or no longer from the schema itself.
+    /// How many more options changed the same way than are told one by one, for a choice whose
+    /// options an option set keeps.
+    OtherOptions {
+        change: OptionChange,
+        count: usize,
+    },
+    /// The options come from another option set, or no longer from the schema itself: all that
+    /// two schemas tell of them. See `OptionChanges`.
     OptionsSource,
     Condition(Values<Option<DescribedCondition>>),
 }
+
+/// A way an option of a choice changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OptionChange {
+    Added,
+    Removed,
+    Renamed,
+    Revalued,
+}
+
+/// What changed of the options of the choices that `Schema::choices_compared` tells of, by
+/// choice: the schemas only name the option sets that keep them.
+pub type OptionChanges = HashMap<NodeId, Vec<PropertyChange>>;
 
 /// When a node is shown, with the fields its rules look at as its schema has them, in the order
 /// the rules have them: what it takes to spell the condition out.
@@ -119,6 +141,32 @@ impl Schema {
     /// What it takes to make this schema the other one. Nodes are followed by their ids, so one
     /// that changed in every way is still the same node.
     pub fn diff(&self, after: &Schema) -> SchemaDiff {
+        self.diff_with(after, &OptionChanges::new())
+    }
+
+    /// The choices of both schemas whose options an option set keeps, in one or in the other,
+    /// and that don't name the same options: each with those it had and those it has.
+    pub fn choices_compared<'a>(
+        &'a self,
+        after: &'a Schema,
+    ) -> Vec<(&'a NodeId, &'a ChoiceOptions, &'a ChoiceOptions)> {
+        let before = Placed::all(&self.nodes);
+        let was: HashMap<&NodeId, &Node> = before.iter().map(|placed| (&placed.node.id, placed.node)).collect();
+
+        Placed::all(&after.nodes)
+            .into_iter()
+            .filter_map(|now| {
+                let then = was.get(&now.node.id)?;
+                let (_, had) = choice(&then.attributes.kind)?;
+                let (_, has) = choice(&now.node.attributes.kind)?;
+
+                (had != has && !is_listed(had, has)).then_some((&now.node.id, had, has))
+            })
+            .collect()
+    }
+
+    /// As `diff`, with what changed of the options that option sets keep.
+    pub fn diff_with(&self, after: &Schema, options: &OptionChanges) -> SchemaDiff {
         let before = Placed::all(&self.nodes);
         let was: HashMap<&NodeId, &Placed> = before.iter().map(|placed| (&placed.node.id, placed)).collect();
 
@@ -135,7 +183,8 @@ impl Schema {
                 None => Change::Added,
                 Some(then) => {
                     let moved = then.parent != now.parent || reordered.contains(&now.node.id);
-                    let mut properties = property_changes(&then.node.attributes, &now.node.attributes);
+                    let options = options.get(&now.node.id);
+                    let mut properties = property_changes(&then.node.attributes, &now.node.attributes, options);
                     // A field that was only renamed, or given other options, makes for no other condition.
                     let conditions = values(&then.node.attributes.condition, &now.node.attributes.condition);
                     properties.extend(conditions.map(|Values { before, after }| {
@@ -171,6 +220,41 @@ impl SchemaDiff {
     pub fn changes(&self) -> &[NodeChange] {
         &self.0
     }
+
+    /// The options of option sets that the conditions told with the changes name.
+    pub fn set_options_named(&self) -> HashSet<SetOption> {
+        let mut named = HashSet::new();
+
+        for change in &self.0 {
+            if let Some(condition) = &change.attributes.condition {
+                name_set_options(condition, &change.condition_sources, &mut named);
+            }
+
+            let Change::Changed { properties, .. } = &change.change else {
+                continue;
+            };
+
+            for property in properties {
+                if let PropertyChange::Condition(Values { before, after }) = property {
+                    for described in [before, after].into_iter().flatten() {
+                        name_set_options(&described.condition, &described.sources, &mut named);
+                    }
+                }
+            }
+        }
+
+        named
+    }
+}
+
+/// Adds the options of option sets that the condition names, given the fields it looks at.
+fn name_set_options(condition: &Condition, sources: &[ConditionSource], named: &mut HashSet<SetOption>) {
+    let sets: HashMap<NodeId, Uuid> = sources
+        .iter()
+        .filter_map(|source| Some((source.id.clone(), source.kind.option_set()?)))
+        .collect();
+
+    condition.name_set_options(&sets, named);
 }
 
 impl Placed<'_> {
@@ -242,13 +326,17 @@ fn values<T: Clone + PartialEq>(before: &T, after: &T) -> Option<Values<T>> {
     })
 }
 
-fn property_changes(before: &NodeAttributes, after: &NodeAttributes) -> Vec<PropertyChange> {
+fn property_changes(
+    before: &NodeAttributes,
+    after: &NodeAttributes,
+    options: Option<&Vec<PropertyChange>>,
+) -> Vec<PropertyChange> {
     let mut changes = Vec::new();
 
     changes.extend(values(&before.label, &after.label).map(PropertyChange::Label));
     changes.extend(values(&before.description, &after.description).map(PropertyChange::Description));
     changes.extend(values(&before.audience, &after.audience).map(PropertyChange::Audience));
-    changes.extend(kind_changes(&before.kind, &after.kind));
+    changes.extend(kind_changes(&before.kind, &after.kind, options));
 
     changes
 }
@@ -279,7 +367,7 @@ fn sources(condition: &Condition, nodes: &HashMap<&NodeId, &Placed>) -> Vec<Cond
     sources
 }
 
-fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
+fn kind_changes(before: &NodeKind, after: &NodeKind, options: Option<&Vec<PropertyChange>>) -> Vec<PropertyChange> {
     use NodeKind::{Boolean, Notice, Repetition, Section};
 
     let mut changes = Vec::new();
@@ -302,12 +390,15 @@ fn kind_changes(before: &NodeKind, after: &NodeKind) -> Vec<PropertyChange> {
         return changes;
     }
 
-    if let (Some((was_required, was_options)), Some((is_required, options))) = (choice(before), choice(after)) {
+    if let (Some((was_required, was_options)), Some((is_required, is_options))) = (choice(before), choice(after)) {
         if before.node_type() != after.node_type() {
             changes.extend(values(before, after).map(PropertyChange::Type));
         }
         changes.extend(required(was_required, is_required));
-        changes.extend(option_changes(was_options, options));
+        changes.extend(match options {
+            Some(told) => told.clone(),
+            None => option_changes(was_options, is_options),
+        });
 
         return changes;
     }
@@ -404,6 +495,14 @@ fn choice(kind: &NodeKind) -> Option<(&bool, &ChoiceOptions)> {
         }
         _ => None,
     }
+}
+
+/// Whether both choices list their options themselves, and so tell what changed of them.
+fn is_listed(before: &ChoiceOptions, after: &ChoiceOptions) -> bool {
+    matches!(
+        (before, after),
+        (ChoiceOptions::Inline { .. }, ChoiceOptions::Inline { .. })
+    )
 }
 
 fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<PropertyChange> {

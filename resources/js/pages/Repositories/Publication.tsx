@@ -8,6 +8,7 @@ import { EmptyList } from '../../components/List';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
 import { ChangeList } from '../../components/schema/ChangeList';
+import type { SetOptions } from '../../components/schema/conditionWording';
 import type { NodeChange, SchemaIssue } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -24,6 +25,8 @@ interface Props {
   };
   /** What publishing changes of the form applicants fill in: from the published one, or from none, to the draft. */
   changes: NodeChange[];
+  /** What the options that the conditions among the changes name are called, for those an option set keeps. */
+  set_options: SetOptions;
   /** What the form lacks to be published. */
   issues: SchemaIssue[];
   /** Whether one of the repository's teams has a member, which it takes to publish it. */
@@ -36,7 +39,16 @@ interface Props {
   };
 }
 
-export default function Publication({ repository, organization, changes, issues, has_reviewers, version, can }: Props) {
+export default function Publication({
+  repository,
+  organization,
+  changes,
+  set_options,
+  issues,
+  has_reviewers,
+  version,
+  can,
+}: Props) {
   const { t } = useLingui();
   const { id, name, state } = repository;
   const manage = `/repositories/${id}`;
@@ -151,7 +163,7 @@ export default function Publication({ repository, organization, changes, issues,
         }
       >
         {changes.length > 0 ? (
-          <ChangeList changes={changes} />
+          <ChangeList changes={changes} setOptions={set_options} />
         ) : (
           <EmptyList>
             {state === 'draft' ? (

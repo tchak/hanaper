@@ -189,7 +189,11 @@ impl Condition {
         }
     }
 
-    fn name_set_options(&self, sets: &HashMap<NodeId, Uuid>, named: &mut HashSet<SetOption>) {
+    pub(in crate::models::schema) fn name_set_options(
+        &self,
+        sets: &HashMap<NodeId, Uuid>,
+        named: &mut HashSet<SetOption>,
+    ) {
         match self {
             Condition::All(operands) | Condition::Any(operands) => {
                 for operand in operands {

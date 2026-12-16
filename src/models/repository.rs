@@ -314,7 +314,10 @@ impl Repository {
 
         Ok(Publication {
             version: Publication::version_of(self.state, &draft)?,
-            changes: published.unwrap_or_default().diff(&draft.schema),
+            changes: published
+                .unwrap_or_default()
+                .diff_with_option_sets(&draft.schema)
+                .await?,
             issues: draft.schema.issues(),
             has_reviewers: self.has_reviewers().await?,
             state: self.state,
@@ -369,7 +372,7 @@ impl Repository {
             history.push(PublishedChanges {
                 number: history.len() + 1,
                 published_at,
-                changes: before.diff(&revision.schema),
+                changes: before.diff_with_option_sets(&revision.schema).await?,
                 state_changes: state_changes.remove(&revision.id).unwrap_or_default(),
             });
             before = revision.schema;

@@ -1,9 +1,10 @@
 use app::models::Schema;
 use app::models::schema::{
     Audience, Bound, Change, Children, ChoiceOption, ChoiceOptions, Condition, ConditionSource, DescribedCondition,
-    NodeAttributes, NodeId, NodeKind, OptionId, Position, PropertyChange, SchemaDiff, SchemaError, SchemaIssue, Unit,
-    Values,
+    NodeAttributes, NodeId, NodeKind, OptionChanges, OptionId, Position, PropertyChange, SchemaDiff, SchemaError,
+    SchemaIssue, Unit, Values,
 };
+use laravel::str::Uuid;
 use serde_json::json;
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
@@ -591,6 +592,53 @@ fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError
             },
         ]
     );
+
+    Ok(())
+}
+
+#[test]
+fn the_options_an_option_set_keeps_are_told_by_whoever_compares_them() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let country = published.add_node(choice("Country", vec![option("France")]), first())?;
+    let name = published.add_node(choice("Title", vec![option("Dr")]), after(&country))?;
+
+    let mut draft = published.clone();
+    let set = ChoiceOptions::OptionSet {
+        option_set_id: Uuid::from_bytes([7; 16]),
+    };
+    let mut kept = choice("Country", Vec::new());
+    kept.kind.set_options(set.clone());
+    draft.update_node(&country, kept, None)?;
+    draft.update_node(
+        &name,
+        choice("Title", vec![option("Dr"), option("Prof")]),
+        Some(&published),
+    )?;
+
+    // The schemas only name the set: that the options are elsewhere is all they tell.
+    assert_eq!(
+        properties_of(&published.diff(&draft), &country),
+        [PropertyChange::OptionsSource]
+    );
+
+    // Only the choice whose options a set keeps is left to whoever knows the set.
+    let had = published.node(&country).and_then(|node| node.attributes.kind.options());
+    assert_eq!(
+        published.choices_compared(&draft),
+        [(&country, had.expect("a choice"), &set)]
+    );
+
+    let told = vec![PropertyChange::OptionAdded {
+        label: "Spain".to_owned(),
+    }];
+    let options = OptionChanges::from([(country.clone(), told.clone())]);
+    assert_eq!(properties_of(&published.diff_with(&draft, &options), &country), told);
+
+    // A set that keeps the options the choice had makes for the same form.
+    let options = OptionChanges::from([(country.clone(), Vec::new())]);
+    let diff = published.diff_with(&draft, &options);
+    assert_eq!(diff.changes().len(), 1);
+    assert_eq!(diff.changes()[0].id, name);
 
     Ok(())
 }

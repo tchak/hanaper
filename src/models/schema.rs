@@ -18,7 +18,10 @@ use condition::{ConditionIssue, ParseError, Scope};
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use condition::Condition;
-pub use diff::{Bound, Change, ConditionSource, DescribedCondition, NodeChange, PropertyChange, SchemaDiff, Values};
+pub use diff::{
+    Bound, Change, ConditionSource, DescribedCondition, NodeChange, OptionChange, OptionChanges, PropertyChange,
+    SchemaDiff, Values,
+};
 pub use unit::{Dimension, Unit};
 
 /// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
