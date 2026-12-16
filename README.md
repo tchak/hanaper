@@ -39,6 +39,14 @@ npm run dev
 
 In development, emails are not sent: they are written to `storage/logs/laravel.<date>.log`, which is where to find the link that confirms a new account's address.
 
+## In production
+
+The app has scheduled tasks, such as deleting the sessions guests have left. Have cron run them every minute:
+
+```cron
+* * * * * cd /path/to/redpoll && ./redpoll schedule:run >> /dev/null 2>&1
+```
+
 ## Development
 
 | Task | Command |

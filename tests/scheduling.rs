@@ -1,0 +1,33 @@
+use app::console::forget_idle_guests;
+use app::models::{User, UserSession};
+use laravel::model::create;
+use laravel::str::Uuid;
+use laravel::testing::prelude::*;
+
+async fn session(id: &str, user_id: Option<Uuid>, minutes_ago: i64) -> laravel::Result<UserSession> {
+    create!(UserSession {
+        id,
+        user_id,
+        ip_address: "203.0.113.7",
+        user_agent: "Firefox",
+        payload: "",
+        last_activity: laravel::now().minus(minutes_ago.minutes()).timestamp(),
+    })
+    .await
+}
+
+#[laravel::test]
+async fn idle_guests_are_forgotten_before_users(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let idle = session("idle-guest", None, 121).await?;
+    let browsing = session("browsing-guest", None, 119).await?;
+    let signed_in = session("signed-in", Some(user.id), 60 * 24 * 7).await?;
+
+    forget_idle_guests().await?;
+
+    app.assert_model_missing(&idle).await;
+    app.assert_model_exists(&browsing).await;
+    app.assert_model_exists(&signed_in).await;
+
+    Ok(())
+}

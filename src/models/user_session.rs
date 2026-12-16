@@ -1,7 +1,8 @@
 use laravel::db::Condition;
 use laravel::model::model;
+use laravel::prelude::Dates;
 use laravel::str::Uuid;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -33,6 +34,9 @@ pub struct Device {
 }
 
 impl UserSession {
+    /// How long a guest can be away before their session is forgotten.
+    const GUEST_HOURS: i64 = 2;
+
     pub fn of(user: &User) -> Condition {
         UserSession::user_id.eq(user.id)
     }
@@ -47,6 +51,13 @@ impl UserSession {
             .unwrap_or(Timestamp::MIN);
 
         UserSession::last_activity.ge(idle_since)
+    }
+
+    /// Sessions nobody is signed in with, and that haven't been used for a while.
+    pub fn is_idle_guest() -> Condition {
+        let idle_since = laravel::now().minus(Self::GUEST_HOURS.hours()).timestamp();
+
+        UserSession::user_id.is_null() & UserSession::last_activity.lt(idle_since)
     }
 
     /// What the browser may know the session by, in place of its ID.

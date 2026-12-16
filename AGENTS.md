@@ -12,6 +12,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `src/policies/` — Authorization policies, one file per model.
 - `src/mail.rs` — Mailables; their templates live in `resources/views/mail/`.
 - `src/config/` — Application configuration structs.
+- `src/console/` — Scheduled tasks.
 - `src/listeners/` — Application listeners.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia React page components.

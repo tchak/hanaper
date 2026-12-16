@@ -1,5 +1,6 @@
 mod app;
 pub mod config;
+pub mod console;
 pub mod http;
 pub mod listeners;
 pub mod mail;
