@@ -14,7 +14,7 @@ msgid "{0, plural, one {The form is full: it holds # element at most. Remove one
 msgstr "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
 
 #. {browser} is the name of a web browser, {system} of an operating system, as in "Firefox on Windows"
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "{browser} on {system}"
 msgstr "{browser} on {system}"
 
@@ -259,7 +259,7 @@ msgstr "A draft has a single path, which you can change when you <0>edit it</0>.
 msgid "A passkey signs in to your account, so we check it is you adding it."
 msgstr "A passkey signs in to your account, so we check it is you adding it."
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
 msgstr "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
 
@@ -288,7 +288,7 @@ msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
 
 #. Heading above the list of browsers the user is signed in from
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "Active sessions"
 msgstr "Active sessions"
 
@@ -308,7 +308,7 @@ msgid "Add a view"
 msgstr "Add a view"
 
 #. Button that adds the email address typed in the field to the user's account
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Add address"
 msgstr "Add address"
 
@@ -422,12 +422,12 @@ msgid "Added"
 msgstr "Added"
 
 #. {addedOn} and {lastUsedOn} are dates, as in '11 December 2026'
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "Added on {addedOn} · Last used on {lastUsedOn}"
 msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
 
 #. {addedOn} is a date, as in '11 December 2026'
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "Added on {addedOn} · Never used"
 msgstr "Added on {addedOn} · Never used"
 
@@ -520,7 +520,7 @@ msgstr "Ask for a time too"
 msgid "At least 8 characters."
 msgstr "At least 8 characters."
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/ChangePassword.tsx
 msgid "At least 8 characters. Changing your password signs you out of your other sessions, and we confirm the change by email."
 msgstr "At least 8 characters. Changing your password signs you out of your other sessions, and we confirm the change by email."
 
@@ -579,18 +579,18 @@ msgid "Centimetres"
 msgstr "Centimetres"
 
 #. Button that saves the user's new password
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/ChangePassword.tsx
 msgctxt "button"
 msgid "Change password"
 msgstr "Change password"
 
 #. Heading above the form where users change their password
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/ChangePassword.tsx
 msgctxt "heading"
 msgid "Change password"
 msgstr "Change password"
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Change your primary address?"
 msgstr "Change your primary address?"
 
@@ -683,12 +683,12 @@ msgstr "Condition to complete"
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "Confirm your primary email address before adding a passkey."
 msgstr "Confirm your primary email address before adding a passkey."
 
 #. Badge next to an email address whose owner has opened the confirmation link sent to it
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Confirmed"
 msgstr "Confirmed"
 
@@ -715,7 +715,8 @@ msgstr "Current"
 #. Label of the field for the password the user has now, on the form that changes it
 #. Label of the field for the password the user has now, on the form that changes their primary email address
 #: resources/js/components/AddPasskeyForm.tsx
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/ChangePassword.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Current password"
 msgstr "Current password"
 
@@ -903,7 +904,7 @@ msgid "Email"
 msgstr "Email"
 
 #. Heading above the list of a user's email addresses
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Email addresses"
 msgstr "Email addresses"
 
@@ -1195,7 +1196,7 @@ msgid "Label: {before} → {after}"
 msgstr "Label: {before} → {after}"
 
 #. {lastActiveAt} is the date and time a session was last used
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "Last active on {lastActiveAt}"
 msgstr "Last active on {lastActiveAt}"
 
@@ -1254,7 +1255,7 @@ msgid "Long text"
 msgstr "Long text"
 
 #. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Make {email} your primary address"
 msgstr "Make {email} your primary address"
 
@@ -1271,7 +1272,7 @@ msgstr "Make canonical"
 
 #. Button next to a confirmed email address; makes it the one the user signs in with and is written to
 #. Button that confirms an email address should become the one the user signs in with
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Make primary"
 msgstr "Make primary"
 
@@ -1415,14 +1416,14 @@ msgid "New element"
 msgstr "New element"
 
 #. Label of the field for an email address the user adds to their account
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "New email address"
 msgstr "New email address"
 
 #. Label of the field for the password that replaces the one the user forgot
 #. Label of the field for the password the user wants from now on
+#: resources/js/components/profile/ChangePassword.tsx
 #: resources/js/pages/PasswordResets/Create.tsx
-#: resources/js/pages/Profile/Show.tsx
 msgid "New password"
 msgstr "New password"
 
@@ -1665,7 +1666,7 @@ msgid "Passkey name"
 msgstr "Passkey name"
 
 #. Heading above the list of a user's passkeys
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "Passkeys"
 msgstr "Passkeys"
 
@@ -1711,7 +1712,7 @@ msgid "Previous"
 msgstr "Previous"
 
 #. Badge next to the email address a user signs in with and is written to, in the list of their addresses
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Primary"
 msgstr "Primary"
 
@@ -1825,16 +1826,17 @@ msgstr "Remembered it? <0>Sign in</0>"
 #. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
+#: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/components/profile/Passkeys.tsx
 #: resources/js/components/RemoveMemberButton.tsx
-#: resources/js/pages/Profile/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove"
 msgstr "Remove"
 
 #. Accessible name of the Remove button in a list of members; {email} is the member's address
 #. Accessible name of the button that removes an email address from the user's account; {email} is that address
+#: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/RemoveMemberButton.tsx
-#: resources/js/pages/Profile/Show.tsx
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
@@ -1879,7 +1881,7 @@ msgid "Remove team"
 msgstr "Remove team"
 
 #. Accessible name of the button that removes a passkey from the user's account; {name} is what the user called the passkey
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Passkeys.tsx
 msgid "Remove the passkey {name}"
 msgstr "Remove the passkey {name}"
 
@@ -1962,12 +1964,12 @@ msgid "Required"
 msgstr "Required"
 
 #. Button next to an unconfirmed email address; sends the confirmation link to it again
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Resend confirmation"
 msgstr "Resend confirmation"
 
 #. Accessible name of the button that sends the confirmation link again; {email} is the address it is sent to
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Resend the confirmation link to {email}"
 msgstr "Resend the confirmation link to {email}"
 
@@ -2051,18 +2053,18 @@ msgstr "Sign in with a passkey"
 
 #. Button next to another of the user's active sessions; signs that browser out
 #. Item of the header menu that ends the user's session
+#: resources/js/components/profile/Sessions.tsx
 #: resources/js/layouts/AppLayout.tsx
-#: resources/js/pages/Profile/Show.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
 #. Accessible name of the Sign out button next to a session; {name} says which browser, as in "Firefox on Windows"
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "Sign out of {name}"
 msgstr "Sign out of {name}"
 
 #. Button above the list of active sessions; signs the user out of every browser but the one they are using
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "Sign out other sessions"
 msgstr "Sign out other sessions"
 
@@ -2283,7 +2285,7 @@ msgstr "The answers already given will lose their time."
 msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
 msgstr "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
 msgstr "The browsers you are signed in from. A session ends by itself once it is no longer used."
 
@@ -2534,7 +2536,7 @@ msgid "This repository is closed and no longer accepts applications."
 msgstr "This repository is closed and no longer accepts applications."
 
 #. Badge next to the session the user is reading the page from, in the list of their active sessions
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "This session"
 msgstr "This session"
 
@@ -2581,7 +2583,7 @@ msgid "Type: {before} → {after}"
 msgstr "Type: {before} → {after}"
 
 #. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Unconfirmed"
 msgstr "Unconfirmed"
 
@@ -2605,7 +2607,7 @@ msgstr "Unit"
 msgid "Unit: {before} → {after}"
 msgstr "Unit: {before} → {after}"
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/Sessions.tsx
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
@@ -2659,7 +2661,7 @@ msgstr "Was shown when"
 msgid "We don't know this passkey. It may have been removed from your account."
 msgstr "We don't know this passkey. It may have been removed from your account."
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "We'll send a link to this address for you to confirm it."
 msgstr "We'll send a link to this address for you to confirm it."
 
@@ -2756,7 +2758,7 @@ msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
 
 #. {email} is the email address that is about to become the user's primary one
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 
@@ -2788,7 +2790,7 @@ msgstr "Your password has been changed. We've confirmed it by email and signed y
 msgid "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
 msgstr "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
 
-#: resources/js/pages/Profile/Show.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
 msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
 msgstr "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
 
