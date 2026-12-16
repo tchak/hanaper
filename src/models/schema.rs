@@ -995,11 +995,13 @@ fn count(nodes: &[Node]) -> usize {
     nodes.iter().map(|node| 1 + count(&node.children)).sum()
 }
 
-/// Keeps to the reviewers what a node for the reviewers holds.
+/// Keeps to the reviewers what a node for the reviewers holds. A node this takes from everyone
+/// counts as changed, so a form that was opened before doesn't give it back.
 fn narrow(nodes: &mut [Node], audience: Audience) {
     for node in nodes {
-        if audience == Audience::Reviewers {
+        if audience.is_narrower_than(node.attributes.audience) {
             node.attributes.audience = audience;
+            node.edits = node.edits.wrapping_add(1);
         }
 
         narrow(&mut node.children, node.attributes.audience);

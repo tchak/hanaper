@@ -743,6 +743,27 @@ fn a_node_for_the_reviewers_stays_theirs_out_of_what_held_it() -> Result<(), Sch
 }
 
 #[test]
+fn a_form_opened_before_its_node_was_kept_to_the_reviewers_does_not_open_it_again() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let identity = schema.add_node(section("Identity"), first())?;
+    let name = schema.add_node(text("Name"), first_in(&identity))?;
+    let notes = schema.add_node(text("Notes"), first())?;
+
+    // Kept to them with the section that holds it, and then by going to it.
+    schema.update_node(&identity, for_reviewers(section("Identity")), None)?;
+    schema.move_node(&notes, first_in(&identity))?;
+
+    for node in [&name, &notes] {
+        schema.move_node(node, first())?;
+
+        assert_eq!(audience_of(&schema, node), Audience::Reviewers);
+        assert_eq!(schema.check_edits(node, 0), Err(SchemaError::NodeChanged));
+    }
+
+    Ok(())
+}
+
+#[test]
 fn a_node_published_for_the_reviewers_is_not_opened_to_everyone() -> Result<(), SchemaError> {
     let mut published = Schema::default();
     let rating = published.add_node(for_reviewers(text("Rating")), first())?;
