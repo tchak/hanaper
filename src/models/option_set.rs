@@ -551,7 +551,8 @@ impl OptionSet {
     }
 
     /// Adds to the set those of the imported options that it doesn't have, which get their ids
-    /// from the schema. A set that was published is left as it is: a copy takes them.
+    /// from the schema. A set that was published is left as it is: a copy takes them, when
+    /// there are any.
     async fn extend(
         self,
         schema: &mut Schema,
@@ -559,6 +560,10 @@ impl OptionSet {
         imported: Vec<ChoiceOption>,
     ) -> laravel::Result<ChoiceOptions> {
         let mut added = added(had, imported);
+
+        if added.is_empty() {
+            return Ok(ChoiceOptions::OptionSet { option_set_id: self.id });
+        }
 
         if had.len() + added.len() > Self::MAX_OPTIONS {
             return Err(ImportError::TooManyOptions.into());
@@ -577,12 +582,30 @@ impl OptionSet {
     }
 
     /// Gives some of the options another label or another value, and removes others. A set that
-    /// was published is left as it is: a copy is changed, which the choice names from then on.
+    /// was published is left as it is: a copy is changed, which the choice names from then on,
+    /// when there is anything to change.
     pub(super) async fn edit(self, edits: SetEdits) -> laravel::Result<ChoiceOptions> {
-        let SetEdits { mut changed, removed } = edits;
+        let SetEdits {
+            mut changed,
+            mut removed,
+        } = edits;
 
         changed.retain(|option| !removed.contains(&option.id));
         changed.iter_mut().for_each(ChoiceOption::trim);
+
+        // What changes nothing is left out: an option the set doesn't have, or one that is as it
+        // was. A set none of it changes is not copied.
+        let held = self
+            .held(changed.iter().map(|option| &option.id).chain(&removed))
+            .await?;
+
+        changed.retain(|option| held.iter().any(|held| held.id == option.id && held != option));
+        removed.retain(|id| held.iter().any(|held| held.id == *id));
+
+        if changed.is_empty() && removed.is_empty() {
+            return Ok(ChoiceOptions::OptionSet { option_set_id: self.id });
+        }
+
         ChoiceOption::check_distinct(&changed)?;
 
         let changed: Vec<ChangedOption> = changed
@@ -639,6 +662,21 @@ impl OptionSet {
         }
 
         Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
+    }
+
+    /// Those of the options of the ids that the set has, as it has them.
+    async fn held(&self, ids: impl Iterator<Item = &OptionId>) -> laravel::Result<Vec<ChoiceOption>> {
+        let ids: Vec<&str> = ids.map(OptionId::as_str).collect();
+
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        db::query!(
+            "SELECT id, label, value FROM option_set_options WHERE option_set_id = {self.id} AND id IN ({...ids})"
+        )
+        .select_as()
+        .await
     }
 
     /// Checks that the options that change, which are told apart, are given neither the label

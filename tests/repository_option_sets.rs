@@ -886,11 +886,11 @@ async fn a_choice_that_takes_the_options_it_has_from_another_set_is_unchanged(ap
     let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
     publish(&mut fixture).await?;
 
-    // The set was published, so the choice goes on with a copy, which nothing is added to.
+    // The import takes the place of the set, with the options the set has.
     let same = import_of(&fixture.repository, "Town", 101).await?;
     app.put(node_seen(&fixture.repository, &town, 0))
         .acting_as(&fixture.manager)
-        .json(json!({ "kind": "choice", "label": "Country", "import": same.id, "import_mode": "add" }))
+        .json(json!({ "kind": "choice", "label": "Country", "import": same.id }))
         .await
         .assert_redirect();
 
@@ -1037,6 +1037,43 @@ async fn the_options_of_a_published_option_set_change_in_a_copy(app: Application
                 { "property": "option_removed", "label": "Town 2" },
             ]),
         );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_published_option_set_is_not_copied_for_what_changes_nothing(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    publish(&mut fixture).await?;
+
+    // The options it has already, an option as it is, and one it never had.
+    let again = import_of(&fixture.repository, "Town", 101).await?;
+    let unchanged = [
+        json!({ "import": again.id, "import_mode": "add" }),
+        json!({ "changed_options": [{ "id": before[0].0, "label": " Town 1 " }] }),
+        json!({ "changed_options": [{ "id": "zzzzz", "label": "Town 2" }], "removed_options": ["zzzzz"] }),
+    ];
+
+    for (edits, said) in (0..).zip(unchanged) {
+        let mut node = json!({ "kind": "choice", "label": "Country" });
+        node.as_object_mut()
+            .expect("a node")
+            .extend(said.as_object().expect("what the choice is told").clone());
+
+        app.put(node_seen(&fixture.repository, &town, edits))
+            .acting_as(&fixture.manager)
+            .json(node)
+            .await
+            .assert_redirect();
+
+        assert_eq!(set_of(&first_node(&fixture.repository).await?), towns.id);
+    }
+
+    app.assert_database_count("option_sets", 1).await;
+    assert_eq!(options_of(&first_node(&fixture.repository).await?).await?, before);
 
     Ok(())
 }
