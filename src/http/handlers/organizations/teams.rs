@@ -1,6 +1,8 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::SingleLine;
@@ -48,9 +50,18 @@ pub async fn create(user: Authenticated<User>, organization: Organization) -> la
 }
 
 pub async fn store(organization: Organization, Valid(input): Valid<NewTeam>) -> laravel::Result<Redirect> {
-    let team = create!(Team {
-        organization: &organization,
-        ..input
+    let team = db::transaction(async |_| {
+        organization.locked().await?;
+
+        if organization.teams().count().await? >= Team::MAX_PER_ORGANIZATION {
+            invalid!(name => format!("An organisation can't have more than {} teams.", Team::MAX_PER_ORGANIZATION));
+        }
+
+        create!(Team {
+            organization: &organization,
+            ..input
+        })
+        .await
     })
     .await?;
 

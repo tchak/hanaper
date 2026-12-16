@@ -6,9 +6,11 @@ pub mod path_suggestion;
 pub mod repositories;
 pub mod teams;
 
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
 use crate::http::{Notice, SingleLine};
 use crate::models::{Organization, OrganizationMembership, Repository, User};
@@ -51,9 +53,24 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<NewOrganization>,
 ) -> laravel::Result<Redirect> {
-    create!(Organization {
-        memberships: [OrganizationMembership { user: &user }],
-        ..input
+    db::transaction(async |_| {
+        user.locked().await?;
+
+        let created = Organization::query()
+            .filter(Organization::created_by_id.eq(user.id))
+            .count()
+            .await?;
+
+        if created >= Organization::MAX_PER_CREATOR {
+            invalid!(name => format!("You can't create more than {} organisations.", Organization::MAX_PER_CREATOR));
+        }
+
+        create!(Organization {
+            created_by_id: user.id,
+            memberships: [OrganizationMembership { user: &user }],
+            ..input
+        })
+        .await
     })
     .await?;
 

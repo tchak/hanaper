@@ -107,7 +107,8 @@ pub fn routes(route: &mut Router) {
         resource!(applications::submission::{store}).single();
 
         route.middleware(RequireVerifiedEmail).group(|route| {
-            resource!(organizations::{index, create, store, show, edit, update});
+            resource!(organizations::{index, create, store, show, edit, update})
+                .middleware_for([Action::Store], throttle_creations());
             resource!(organizations::members::{index});
             resource!(organizations::memberships::{store, destroy})
                 .parameters([("memberships", "organization_membership")])
@@ -116,10 +117,12 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
-            resource!(organizations::teams::{index, create, store});
+            resource!(organizations::teams::{index, create, store})
+                .middleware_for([Action::Store], throttle_creations());
             resource!(organizations::path_availability::{show}).single();
             resource!(organizations::path_suggestion::{show}).single();
-            resource!(organizations::repositories::{create, store});
+            resource!(organizations::repositories::{create, store})
+                .middleware_for([Action::Store], throttle_creations());
 
             resource!(teams::{index, show, edit, update, destroy});
             resource!(teams::memberships::{store, destroy})
@@ -140,7 +143,8 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
             resource!(repositories::paths::{index, store, destroy})
                 .parameters([("paths", "repository_path")])
-                .scope_bindings();
+                .scope_bindings()
+                .middleware_for([Action::Store], throttle_creations());
             resource!(repositories::paths::promotion::{store})
                 .parameters([("paths", "repository_path")])
                 .single()
@@ -160,4 +164,10 @@ pub fn routes(route: &mut Router) {
 /// and teams share the limit.
 fn throttle_invitations() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
+}
+
+/// Organizations, teams, repositories and their paths share the limit. A path is taken from every
+/// other organization, and stays with its own once it is published.
+fn throttle_creations() -> Throttle {
+    Throttle::per_minute(20).and(Limit::per_day(200)).bucket("creations")
 }

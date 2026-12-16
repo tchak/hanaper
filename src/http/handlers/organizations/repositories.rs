@@ -42,6 +42,15 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewRepository
 
     // The repository, its draft revision and its path are created together or not at all.
     let repository = db::transaction(async |_| {
+        organization.locked().await?;
+
+        if organization.repositories().count().await? >= Repository::MAX_PER_ORGANIZATION {
+            invalid!(name => format!(
+                "An organisation can't have more than {} repositories.",
+                Repository::MAX_PER_ORGANIZATION
+            ));
+        }
+
         let repository = create!(Repository {
             organization: &organization,
             name,

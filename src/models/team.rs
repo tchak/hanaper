@@ -28,6 +28,8 @@ pub struct Team {
 }
 
 impl Team {
+    pub const MAX_PER_ORGANIZATION: u64 = 200;
+
     pub fn with_member(user: &User) -> db::Builder<Team> {
         Team::query().has_where(Team::memberships, TeamMembership::user_id.eq(user.id))
     }

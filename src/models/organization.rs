@@ -13,6 +13,9 @@ pub struct Organization {
     pub id: Uuid,
     pub name: String,
     pub description: Option<String>,
+    /// The user who created it, if it is known. They may have left it since.
+    #[serde(skip)]
+    pub created_by_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -30,8 +33,21 @@ pub struct Organization {
 }
 
 impl Organization {
+    /// How many organizations a user can create. They can't be deleted.
+    pub const MAX_PER_CREATOR: u64 = 20;
+
     pub fn with_member(user: &User) -> db::Builder<Organization> {
         Organization::query().has_where(Organization::memberships, OrganizationMembership::user_id.eq(user.id))
+    }
+
+    /// The organization as it is now, locked until the transaction ends. What adds to its members,
+    /// teams or repositories, and has to count them first, waits here for whatever else does.
+    pub async fn locked(&self) -> laravel::Result<Organization> {
+        Organization::query()
+            .filter(Organization::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
     }
 }
 
@@ -39,11 +55,7 @@ impl Invites for Organization {
     type Invitation = OrganizationInvitation;
 
     async fn lock(&self) -> laravel::Result<()> {
-        Organization::query()
-            .filter(Organization::id.eq(self.id))
-            .lock_for_update()
-            .first_or_fail()
-            .await?;
+        self.locked().await?;
 
         Ok(())
     }

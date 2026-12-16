@@ -49,6 +49,9 @@ pub struct RepositoryPath {
 impl RepositoryPath {
     pub const MAX_LENGTH: usize = 100;
 
+    /// Its canonical path included.
+    pub const MAX_PER_REPOSITORY: u64 = 20;
+
     const SUGGESTION_BATCH: usize = 20;
 
     /// Lowercase letters and digits, in words separated by single hyphens.

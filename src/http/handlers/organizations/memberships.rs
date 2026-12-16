@@ -46,11 +46,7 @@ pub async fn destroy(
     db::transaction(async |_| {
         // Removals of the same organization wait for each other here, so two members leaving at
         // once can't empty it.
-        Organization::query()
-            .filter(Organization::id.eq(organization.id))
-            .lock_for_update()
-            .first()
-            .await?;
+        organization.locked().await?;
 
         if organization.memberships().count().await? <= 1 {
             return Err(laravel::abort_with(

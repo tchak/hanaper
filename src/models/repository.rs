@@ -67,6 +67,8 @@ pub struct Repository {
 }
 
 impl Repository {
+    pub const MAX_PER_ORGANIZATION: u64 = 500;
+
     /// The repositories assigned to at least one of the user's teams.
     pub fn with_member(user: &User) -> db::Builder<Repository> {
         Repository::query().has_where(
@@ -274,7 +276,7 @@ impl Repository {
 
     /// The repository as it is now, locked until the transaction ends. What changes a repository's
     /// state, teams or paths waits here for whatever else is changing them.
-    async fn locked(&self) -> laravel::Result<Repository> {
+    pub async fn locked(&self) -> laravel::Result<Repository> {
         Repository::query()
             .filter(Repository::id.eq(self.id))
             .lock_for_update()
