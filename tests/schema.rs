@@ -579,6 +579,29 @@ fn a_schema_holds_a_limited_number_of_nodes() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn a_schema_holds_a_limited_amount_of_text() -> Result<(), SchemaError> {
+    let described = |length: usize| NodeAttributes {
+        description: Some("a".repeat(length)),
+        ..text("Notes")
+    };
+    let mut schema = Schema::default();
+    let notes = schema.add_node(described(Schema::MAX_SIZE / 2), first())?;
+    let before = schema.clone();
+
+    assert_eq!(
+        schema.add_node(described(Schema::MAX_SIZE / 2), first()),
+        Err(SchemaError::TooLarge)
+    );
+    assert_eq!(
+        schema.update_node(&notes, described(Schema::MAX_SIZE), None),
+        Err(SchemaError::TooLarge)
+    );
+    assert_eq!(schema, before);
+
+    Ok(())
+}
+
+#[test]
 fn a_choice_lists_a_limited_number_of_options_itself() {
     let mut schema = Schema::default();
     let options = |count| {

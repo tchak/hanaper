@@ -266,6 +266,9 @@ pub enum SchemaError {
     #[error("A schema can hold {max} nodes.", max = Schema::MAX_NODES)]
     #[status(409)]
     TooManyNodes,
+    #[error("The form holds more text than it can. Shorten or remove some of it first.")]
+    #[status(409)]
+    TooLarge,
     #[error("The node has been changed since its properties were opened. Open them again to change it as it is now.")]
     #[status(409)]
     NodeChanged,
@@ -356,6 +359,9 @@ impl Schema {
     pub const MAX_REPEATED_SECTION_DEPTH: usize = 1;
     /// How many nodes a schema holds in all, which keeps a change to it and a page of it light.
     pub const MAX_NODES: usize = 500;
+    /// How many bytes a schema takes at most once written. The limits on what each node holds add
+    /// up to hundreds of times this, and the schema is read and written whole.
+    pub const MAX_SIZE: usize = 2 * 1024 * 1024;
     pub const MAX_INLINE_OPTIONS: usize = 100;
     /// How many decimals a decimal number keeps, wherever the schema holds one or asks for one.
     pub const MAX_DECIMALS: usize = 3;
@@ -608,9 +614,18 @@ impl Schema {
 
         let incomplete = edited.settle_conditions(self)?;
 
+        if edited.size() > Self::MAX_SIZE {
+            return Err(SchemaError::TooLarge);
+        }
+
         *self = edited;
 
         Ok((outcome, incomplete))
+    }
+
+    /// How many bytes the schema takes once written. One that can't be written is too large.
+    fn size(&self) -> usize {
+        serde_json::to_vec(self).map_or(usize::MAX, |written| written.len())
     }
 
     fn insert(&mut self, node: Node, at: &Position) -> Result<(), SchemaError> {
