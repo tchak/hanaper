@@ -2,17 +2,32 @@ import { now, toCalendarDateTime, today } from '@internationalized/date';
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
-import { type AudienceLock, hasOptions, isText, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import {
+  type AudienceLock,
+  type ChoiceOption,
+  hasOptions,
+  isText,
+  type NodeType,
+  type SchemaLimits,
+  type SchemaNode,
+} from './types';
 import { convert, type Unit, type UnitRatio } from './units';
 
 /**
  * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
- * given, and the type and the unit it was published with, if it was. Its lock says whether it has to be for the
- * reviewers only.
+ * given, and the type, the unit and the options it was published with, if it was. Its lock says whether it has to be
+ * for the reviewers only.
  */
 export type DrawerTarget = { lock: AudienceLock | null } & (
   | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
-  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[]; published: NodeType | null; publishedUnit: Unit | null }
+  | {
+      mode: 'edit';
+      node: SchemaNode;
+      retypes: NodeType[];
+      published: NodeType | null;
+      publishedUnit: Unit | null;
+      publishedOptions: ChoiceOption[];
+    }
 );
 
 export interface OptionRow {
@@ -76,7 +91,9 @@ export function staleFields(fields: string[], list: 'options' | 'condition', edi
 
 export function initialData(target: DrawerTarget): NodeFormData {
   const node = target.mode === 'edit' ? target.node : null;
-  const options = node?.options?.source === 'inline' ? node.options.items : [];
+  // A choice that was turned into a text goes back to the options it was published with.
+  const former = target.mode === 'edit' && !node?.options ? target.publishedOptions : [];
+  const options = node?.options?.source === 'inline' ? node.options.items : former;
   // A choice needs at least one option, so a new one starts with one to fill in.
   const blank = target.mode === 'add' && hasOptions(target.type) ? [blankOption(0)] : [];
 

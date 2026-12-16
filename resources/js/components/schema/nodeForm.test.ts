@@ -30,6 +30,7 @@ function editing(type: NodeType, properties: Partial<SchemaNode> = {}): DrawerTa
     retypes: [],
     published: null,
     publishedUnit: null,
+    publishedOptions: [],
     lock: null,
   };
 }
@@ -67,6 +68,20 @@ describe('initialData', () => {
 
   test('goes back to the unit a number turned into a text was published with', () => {
     expect(initialData({ ...editing('text'), publishedUnit: 'cm' }).unit).toBe('cm');
+  });
+
+  test('goes back to the options a choice turned into a text was published with', () => {
+    const publishedOptions = [{ id: 'fr', label: 'France', value: null }];
+    const target = { ...editing('text'), publishedOptions };
+
+    expect(payloadOf(retyped(initialData(target), 'choice'), target).options).toEqual([
+      { id: 'fr', label: 'France', value: '' },
+    ]);
+
+    // One that is still a choice has the options it has by now.
+    const choice = editing('choice', { options: { source: 'inline', items: [] } });
+
+    expect(initialData({ ...choice, publishedOptions }).options).toEqual([]);
   });
 });
 

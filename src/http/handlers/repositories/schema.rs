@@ -37,6 +37,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             published_types => published.node_types(),
             // The unit each number was published with, which it then keeps one that converts to.
             published_units => published.units(),
+            // The options each choice was published with, which the answers it was given name.
+            published_options => published.inline_options(),
             // The units a number can be counted in, and what each is worth of the smallest of its dimension.
             units => Unit::ALL.map(|unit| json!({ "unit": unit, "dimension": unit.dimension(), "ratio": unit.ratio() })),
             has_history => repository.has_history(),

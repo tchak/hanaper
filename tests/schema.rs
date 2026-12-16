@@ -493,6 +493,33 @@ fn an_option_only_comes_with_an_id_the_node_gave_it() -> Result<(), SchemaError>
 }
 
 #[test]
+fn a_published_choice_takes_its_options_back() -> Result<(), SchemaError> {
+    let mut published = Schema::default();
+    let status = published.add_node(
+        choice("Status", vec![new_option("Single"), new_option("Married")]),
+        first(),
+    )?;
+    let options = options_of(&published, &status);
+    let mut draft = published.clone();
+
+    draft.update_node(&status, text("Status"), Some(&published))?;
+    assert_eq!(
+        draft.update_node(&status, choice("Status", options.clone()), None),
+        Err(SchemaError::UnknownOption(options[0].id.clone()))
+    );
+    draft.update_node(&status, choice("Status", options.clone()), Some(&published))?;
+    assert_eq!(options_of(&draft, &status), options);
+    assert!(published.diff(&draft).is_empty());
+
+    // One that was only dropped comes back too.
+    draft.update_node(&status, choice("Status", options[..1].to_vec()), Some(&published))?;
+    draft.update_node(&status, choice("Status", options.clone()), Some(&published))?;
+    assert_eq!(options_of(&draft, &status), options);
+
+    Ok(())
+}
+
+#[test]
 fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
     let valued = |label: &str, value: &str| ChoiceOption {

@@ -535,6 +535,40 @@ async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) ->
 }
 
 #[laravel::test]
+async fn a_published_choice_saved_as_a_text_takes_its_options_back(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let status = add(
+        &app,
+        &fixture,
+        json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }] }),
+    )
+    .await?;
+    let [single] = options_of(&schema_of(&fixture.repository).await?[0]);
+
+    fixture.repository.publish().await?;
+
+    // The page is told the options the choice was published with, once it has none.
+    app.put(node_seen(&fixture.repository, &status, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Status" }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .missing("nodes.0.options")
+        .equals(&format!("published_options.{status}.0.id"), single.0.as_str());
+
+    app.put(node_seen(&fixture.repository, &status, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Status", "options": [{ "id": single.0, "label": "Single" }] }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(options_of(&schema_of(&fixture.repository).await?[0]), [single]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let birth = add(

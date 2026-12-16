@@ -16,6 +16,7 @@ import {
   SchemaEditorContext,
 } from '../../components/schema/SchemaEditorContext';
 import {
+  type ChoiceOption,
   count,
   type NodeType,
   type Place,
@@ -49,6 +50,8 @@ interface Props {
   published_types: Record<string, NodeType>;
   /** The unit each number was published with, by id, for those that were published with one. */
   published_units: Record<string, Unit>;
+  /** The options each choice was published with, by id, for those that were. */
+  published_options: Record<string, ChoiceOption[]>;
   /** The units a number can be counted in, each dimension's together. */
   units: UnitRatio[];
   /** Whether the form was ever published, and so has a history to show. */
@@ -122,6 +125,7 @@ export default function Schema(props: Props) {
       retypes: rest.retypes[node.id] ?? [],
       published: rest.published_types[node.id] ?? null,
       publishedUnit: rest.published_units[node.id] ?? null,
+      publishedOptions: rest.published_options[node.id] ?? [],
       lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
     };
   }

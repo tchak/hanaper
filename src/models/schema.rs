@@ -440,6 +440,15 @@ impl Schema {
             .collect()
     }
 
+    /// The options each choice lists itself. Those of the published schema are what a choice that
+    /// became a text can have back.
+    pub fn inline_options(&self) -> HashMap<&NodeId, &[ChoiceOption]> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .filter_map(|placed| Some((&placed.node.id, placed.node.attributes.kind.inline_options()?)))
+            .collect()
+    }
+
     /// The other types each node can be given, for those that can be given any: see `retype`.
     pub fn retypes(&self, published: Option<&Schema>) -> HashMap<&NodeId, Vec<NodeType>> {
         Placed::all(&self.nodes)
@@ -497,7 +506,8 @@ impl Schema {
 
     /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
     /// published schema keeps to the reviewers stays theirs, and a number it counts in a unit
-    /// keeps to what `check_unit` allows. The conditions on a number that is given another unit are
+    /// keeps to what `check_unit` allows. A choice takes back the options it was published with,
+    /// which its answers name, even once it has lost them. The conditions on a number that is given another unit are
     /// counted in it. Like moving or removing a node, it returns the nodes whose conditions it left
     /// to complete: see `settle_conditions`.
     pub fn update_node(
@@ -525,7 +535,11 @@ impl Schema {
             }
 
             attributes.trim();
-            identify_options(&mut schema.next_id, &mut attributes.kind, &node.option_ids())?;
+
+            let mut known = node.option_ids();
+            known.extend(published.map(Node::option_ids).unwrap_or_default());
+            identify_options(&mut schema.next_id, &mut attributes.kind, &known)?;
+
             node.attributes = attributes;
             node.edits = node.edits.wrapping_add(1);
 
@@ -1084,7 +1098,7 @@ fn take_id(next_id: &mut u32) -> Result<String, SchemaError> {
 }
 
 /// Gives the new inline options of a choice their ids. An option that comes with one has to be
-/// one of `known`, the options the node already has.
+/// one of `known`, the options the node has or was published with.
 fn identify_options(next_id: &mut u32, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
     let Some(items) = kind.inline_options_mut() else {
         return Ok(());

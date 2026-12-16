@@ -53,7 +53,15 @@ function adding(type: NodeType, after: string | null = null): DrawerTarget {
 }
 
 function editing(edited: SchemaNode, retypes: NodeType[] = []): DrawerTarget {
-  return { mode: 'edit', node: edited, retypes, published: null, publishedUnit: null, lock: null };
+  return {
+    mode: 'edit',
+    node: edited,
+    retypes,
+    published: null,
+    publishedUnit: null,
+    publishedOptions: [],
+    lock: null,
+  };
 }
 
 describe('saving', () => {
