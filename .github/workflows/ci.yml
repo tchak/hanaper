@@ -75,6 +75,9 @@ jobs:
       - name: Lint and format
         run: npm run check
 
+      - name: Test
+        run: npm test
+
       - name: Check message catalogs
         run: npm run i18n:check
 

@@ -16,13 +16,18 @@ export default defineConfig({
     singleQuote: true,
     ignorePatterns: ['**/*.md', 'resources/views/**'],
   },
+  test: {
+    include: ['resources/js/**/*.test.{ts,tsx}'],
+  },
   plugins: lazyPlugins(() => [
-    laravel({
-      input: 'resources/js/app.tsx',
-      refresh: ['resources/views/**'],
-      // The Rust server uses HTTP by default.
-      detectTls: false,
-    }),
+    // It is about serving and building the assets, which the tests do without, and refuses to serve them in CI.
+    !process.env.VITEST &&
+      laravel({
+        input: 'resources/js/app.tsx',
+        refresh: ['resources/views/**'],
+        // The Rust server uses HTTP by default.
+        detectTls: false,
+      }),
     inertia(),
     react(),
     lingui({ macroTransform: true }),

@@ -24,6 +24,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
+- Run frontend tests: `npm test` (filter by file, e.g. `npm test -- conditions`)
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Extract/check frontend messages: `npm run i18n:extract` / `npm run i18n:check`
@@ -49,6 +50,7 @@ This repository uses [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) with a Git b
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+- Keep frontend logic that is worth testing in plain `.ts` modules, out of the components, and test it with [Vitest](https://vitest.dev/) in a `*.test.ts` file next to the module, importing from `vite-plus/test`. Leave wording, static markup and what React Aria does untested.
 
 ## UI Components
 
