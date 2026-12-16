@@ -7,7 +7,7 @@ use app::models::schema::condition::{
 };
 use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, OptionId, Position,
-    SchemaError, SchemaIssue,
+    SchemaError, SchemaIssue, Unit,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -799,6 +799,140 @@ fn a_source_that_changes_type_keeps_the_rules_its_new_type_takes() -> Result<(),
 
     assert_eq!(schema.update_node(&born, moment, None)?, std::slice::from_ref(&closing));
     assert_eq!(condition_of(&schema, &closing), json!(["<", column(&born)]));
+
+    Ok(())
+}
+
+/// A number counted in the unit: a decimal one, or a whole one.
+fn height(node_type: NodeType, counted_in: Unit) -> NodeAttributes {
+    let mut kind = of_type(node_type);
+
+    if let NodeKind::Integer { unit, .. } | NodeKind::Float { unit, .. } = &mut kind {
+        *unit = Some(counted_in);
+    }
+
+    field("Height", kind)
+}
+
+#[test]
+fn a_rule_counts_its_number_in_the_unit_its_source_is_given() -> Result<(), SchemaError> {
+    use NodeType::{Float, Integer};
+    use Unit::{Centimetre, Metre};
+
+    let cases = [
+        (
+            ">=",
+            150.0,
+            height(Integer, Centimetre),
+            height(Float, Metre),
+            Some(1.5),
+        ),
+        ("=", 150.0, height(Integer, Centimetre), height(Float, Metre), Some(1.5)),
+        (">=", 0.07, height(Float, Metre), height(Integer, Centimetre), Some(7.0)),
+        // What a whole number can't be goes to the next one that takes the same answers.
+        (
+            ">=",
+            150.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(2.0),
+        ),
+        (
+            "<",
+            150.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(2.0),
+        ),
+        (
+            "<=",
+            150.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(1.0),
+        ),
+        (
+            ">",
+            150.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(1.0),
+        ),
+        (
+            "<=",
+            -150.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(-2.0),
+        ),
+        (
+            "!=",
+            200.0,
+            height(Integer, Centimetre),
+            height(Integer, Metre),
+            Some(2.0),
+        ),
+        // No answer is equal to it, so it is left to complete.
+        ("=", 150.0, height(Integer, Centimetre), height(Integer, Metre), None),
+    ];
+
+    for (operator, number, from, to, expected) in cases {
+        let operator: Operator = operator.parse().expect("the operator exists");
+        let rule = |source: &NodeId, number: Option<f64>| {
+            rule(operator, source, number.map(Constant::Number).into_iter().collect())
+        };
+
+        let mut schema = Schema::default();
+        let source = schema.add_node(from, Position::default())?;
+        let shown = NodeAttributes {
+            condition: Some(rule(&source, Some(number))),
+            ..text("Notes")
+        };
+        let notes = schema.add_node(shown, after(&source))?;
+
+        let incomplete = schema.update_node(&source, to, None)?;
+        let node = schema.node(&notes).expect("the node exists");
+
+        assert_eq!(
+            node.attributes.condition,
+            Some(rule(&source, expected)),
+            "{operator} {number}"
+        );
+        assert_eq!(node.edits, 1);
+        assert_eq!(incomplete, if expected.is_none() { vec![notes] } else { vec![] });
+    }
+
+    Ok(())
+}
+
+#[test]
+fn a_rule_keeps_a_number_its_source_has_no_other_unit_to_count_in() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let source = schema.add_node(height(NodeType::Integer, Unit::Centimetre), Position::default())?;
+    let lacking = json!([
+        "or",
+        [">=", column(&source), 150],
+        [">=", column(&source)],
+        [null, null]
+    ]);
+    let notes = schema.add_node(shown_when(text("Notes"), lacking.clone()), after(&source))?;
+
+    let kilograms = height(NodeType::Integer, Unit::Kilogram);
+    let metres = height(NodeType::Integer, Unit::Metre);
+
+    assert_eq!(schema.update_node(&source, kilograms, None)?, []);
+    assert_eq!(schema.update_node(&source, integer("Height"), None)?, []);
+    assert_eq!(schema.update_node(&source, metres, None)?, []);
+    assert_eq!(condition_of(&schema, &notes), lacking);
+
+    // Already lacking, the condition isn't told as left to complete by what only counts it.
+    let millimetres = height(NodeType::Integer, Unit::Millimetre);
+
+    assert_eq!(schema.update_node(&source, millimetres, None)?, []);
+    assert_eq!(
+        condition_of(&schema, &notes)[1],
+        json!([">=", column(&source), 150_000])
+    );
 
     Ok(())
 }

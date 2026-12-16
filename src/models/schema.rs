@@ -497,8 +497,9 @@ impl Schema {
 
     /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
     /// published schema keeps to the reviewers stays theirs, and a number it counts in a unit
-    /// keeps to what `check_unit` allows. Like moving or removing a node, it returns the nodes
-    /// whose conditions it left to complete: see `settle_conditions`.
+    /// keeps to what `check_unit` allows. The conditions on a number that is given another unit are
+    /// counted in it. Like moving or removing a node, it returns the nodes whose conditions it left
+    /// to complete: see `settle_conditions`.
     pub fn update_node(
         &mut self,
         id: &NodeId,

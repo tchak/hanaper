@@ -86,7 +86,7 @@ impl<'a> Scope<'a> {
         &self.sources
     }
 
-    fn source(&self, column: &Column) -> Option<&'a Node> {
+    pub(super) fn source(&self, column: &Column) -> Option<&'a Node> {
         let Column::Node(id) = column;
 
         self.sources.iter().find(|source| source.id == *id).copied()
@@ -248,7 +248,7 @@ fn moment(value: &str) -> Result<civil::DateTime, RuleIssue> {
 }
 
 impl Operator {
-    fn comparison(self) -> Option<Comparison> {
+    pub(super) fn comparison(self) -> Option<Comparison> {
         match self {
             Operator::Eq => Some(Comparison::Eq),
             Operator::NotEq => Some(Comparison::NotEq),

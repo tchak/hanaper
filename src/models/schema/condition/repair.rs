@@ -2,22 +2,24 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value as Json;
 
-use super::{Column, Condition, Constant, ParseError, Rule, RuleIssue, Scope};
-use crate::models::schema::{Node, NodeId, Placed, Schema, SchemaError, node_mut};
+use super::{Column, Comparison, Condition, Constant, ParseError, Rule, RuleIssue, Scope};
+use crate::models::schema::{Node, NodeId, NodeKind, Placed, Schema, SchemaError, Unit, node_mut};
 
 impl Schema {
     /// Holds the conditions to the schema as a change left it, given the schema as it was
     /// `before`. A condition the change brought, with a new node or in place of the one a node
     /// had, is refused unless it is one that can be stored and the schema refuses nothing of
-    /// it. One that was there loses what the schema now refuses of it, and its node counts as
-    /// changed. The nodes this left with a condition to complete are returned: all of them but
-    /// those that only lost an option among several, which no answer could be any longer.
+    /// it. One that was there loses what the schema now refuses of it, and counts its numbers in
+    /// the units their sources now have; its node then counts as changed. The nodes this left with
+    /// a condition to complete are returned: those that lost something, other than an option among
+    /// several, which no answer could be any longer.
     pub(in crate::models::schema) fn settle_conditions(&mut self, before: &Schema) -> Result<Vec<NodeId>, SchemaError> {
         let mut were = HashMap::new();
         conditions(&before.nodes, &mut were);
 
+        let units = before.units();
         let placed = Placed::all(&self.nodes);
-        let mut repaired = Vec::new();
+        let mut settled = Vec::new();
 
         for (index, Placed { node, .. }) in placed.iter().enumerate() {
             let Some(condition) = &node.attributes.condition else {
@@ -28,10 +30,14 @@ impl Schema {
             if were.get(&node.id) == Some(&condition) {
                 let mut condition = condition.clone();
 
-                if condition.repair(&scope) {
-                    let is_incomplete = condition.check(&scope).is_err();
+                let repaired = condition.repair(&scope);
+                let was_complete = condition.check(&scope).is_ok();
+                let recounted = condition.recount(&scope, &units);
 
-                    repaired.push((node.id.clone(), condition, is_incomplete));
+                if repaired || recounted {
+                    let is_incomplete = condition.check(&scope).is_err() && (repaired || was_complete);
+
+                    settled.push((node.id.clone(), condition, is_incomplete));
                 }
             } else {
                 condition.read_back().map_err(SchemaError::ConditionMalformed)?;
@@ -47,7 +53,7 @@ impl Schema {
 
         let mut incomplete = Vec::new();
 
-        for (id, condition, is_incomplete) in repaired {
+        for (id, condition, is_incomplete) in settled {
             let node = node_mut(&mut self.nodes, &id)?;
 
             node.attributes.condition = Some(condition);
@@ -98,6 +104,22 @@ impl Condition {
         }
     }
 
+    /// Counts the numbers of its rules in the units their sources have, given those they had, and
+    /// tells whether there was any to count.
+    fn recount(&mut self, scope: &Scope<'_>, units: &HashMap<&NodeId, Unit>) -> bool {
+        match self {
+            Condition::All(operands) | Condition::Any(operands) => {
+                let recounted: Vec<bool> = operands
+                    .iter_mut()
+                    .map(|operand| operand.recount(scope, units))
+                    .collect();
+
+                recounted.contains(&true)
+            }
+            Condition::Rule(rule) => rule.recount(scope, units),
+        }
+    }
+
     /// Checks that the condition is written as one that is read back: what is stored has to be.
     fn read_back(&self) -> Result<(), ParseError> {
         let written = serde_json::to_value(self).unwrap_or(Json::Null);
@@ -133,6 +155,52 @@ impl Rule {
         }
 
         repaired
+    }
+
+    /// Counts the number its source is compared to in the unit the source has, given the one it
+    /// had, as long as one converts to the other: the number stands as it is otherwise, as the
+    /// bounds of the source do. What the new unit can't count exactly goes to the next number it
+    /// can on the side that takes the same answers: a whole number of metres is at least 1.5 when
+    /// it is at least 2. No answer is equal to one it can't count, which is left to complete.
+    fn recount(&mut self, scope: &Scope<'_>, units: &HashMap<&NodeId, Unit>) -> bool {
+        let Some(source) = self.source.as_ref().and_then(|column| scope.source(column)) else {
+            return false;
+        };
+        let (Some(&from), Some(to)) = (units.get(&source.id), source.attributes.kind.unit()) else {
+            return false;
+        };
+        let Some(comparison) = self.operator.and_then(|operator| operator.comparison()) else {
+            return false;
+        };
+
+        if from == to || !from.converts_to(to) || self.values.is_empty() {
+            return false;
+        }
+
+        let decimals = match source.attributes.kind {
+            NodeKind::Float { .. } => Schema::MAX_DECIMALS,
+            _ => 0,
+        };
+
+        self.values = self
+            .values
+            .iter()
+            .filter_map(|value| {
+                let Constant::Number(number) = value else {
+                    return None;
+                };
+                let (below, above) = from.count_in(*number, to, decimals)?;
+
+                match comparison {
+                    Comparison::Lt | Comparison::GtEq => Some(above),
+                    Comparison::LtEq | Comparison::Gt => Some(below),
+                    Comparison::Eq | Comparison::NotEq => (below == above).then_some(below),
+                }
+            })
+            .map(Constant::Number)
+            .collect();
+
+        true
     }
 
     fn refused(&self, scope: &Scope<'_>) -> Option<RuleIssue> {

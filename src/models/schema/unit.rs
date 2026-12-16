@@ -1,6 +1,8 @@
 use laravel::Enum;
 use serde::{Deserialize, Serialize};
 
+use super::Schema;
+
 /// What a number is counted in. The units of a dimension are worth each other by exact ratios,
 /// so what was counted in one can be counted in another: see `Schema::update_node`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
@@ -111,5 +113,24 @@ impl Unit {
     /// Whether what is counted in it can be counted in the other.
     pub fn converts_to(self, other: Unit) -> bool {
         self.dimension() == other.dimension()
+    }
+
+    /// The number, which is counted in it, as the other unit counts it with so many decimals: the
+    /// closest at or below it, and the closest at or above it, which are the same when the other
+    /// counts it exactly. None when it is out of reach. It is worked out in whole numbers, so
+    /// 0.07 m are 7 cm, where 0.07 × 100 is not quite.
+    pub(super) fn count_in(self, number: f64, other: Unit, decimals: usize) -> Option<(f64, f64)> {
+        let power = |decimals: usize| 10_i128.pow(decimals as u32);
+
+        let counted = (number * power(Schema::MAX_DECIMALS) as f64).round() as i128;
+        let counted = counted.checked_mul(i128::from(self.ratio()))?;
+        // What the last of the decimals is worth.
+        let step = i128::from(other.ratio()) * power(Schema::MAX_DECIMALS - decimals);
+
+        let below = counted.div_euclid(step);
+        let above = below + i128::from(counted.rem_euclid(step) != 0);
+        let written = |steps: i128| steps as f64 / power(decimals) as f64;
+
+        Some((written(below), written(above)))
     }
 }
