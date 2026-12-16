@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use app::http::handlers::repositories::{self, schema};
-use app::models::schema::{ChoiceOptions, Node, NodeId};
+use app::models::schema::{ChoiceOptions, Node, NodeId, OptionId};
 use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
 use laravel::model::create;
 use laravel::str::Uuid;
@@ -1156,6 +1156,34 @@ async fn an_option_set_refuses_the_changes_that_leave_its_options_alike_or_none(
         .json(json!({ "kind": "choice", "label": "Country", "removed_options": [listed[0].0] }))
         .await
         .assert_invalid(&["options"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_options_of_a_set_are_named_however_many_are_asked_for(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let set = set_of(&first_node(&fixture.repository).await?);
+
+    // More than a query takes parameters, with those of another set, which has none of them.
+    let held = OptionSet::find_or_fail(set).await?.options().await?;
+    let unknown: Vec<OptionId> =
+        serde_json::from_value(json!((0..70_000).map(|n| format!("unknown{n}")).collect::<Vec<_>>()))?;
+    let other = Uuid::from_bytes([7; 16]);
+    let asked: HashSet<_> = held
+        .iter()
+        .map(|option| &option.id)
+        .chain(&unknown)
+        .flat_map(|id| [(set, id.clone()), (other, id.clone())])
+        .collect();
+
+    let labels = OptionSet::labels(&asked).await?;
+
+    assert_eq!(labels.len(), 1);
+    assert_eq!(labels[&set].len(), 101);
+    assert_eq!(labels[&set][&held[0].id], "Town 1");
 
     Ok(())
 }

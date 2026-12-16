@@ -153,10 +153,9 @@ struct Listed<'a> {
     position: usize,
 }
 
-/// An option of a set, with the set it is one of.
+/// An option of a set, as far as it is named.
 #[derive(db::FromRow)]
 struct Held {
-    option_set_id: Uuid,
     id: OptionId,
     label: String,
 }
@@ -433,32 +432,27 @@ impl OptionSet {
     /// The labels of those of the options that their sets have, by set and by id.
     pub async fn labels(options: &HashSet<SetOption>) -> laravel::Result<HashMap<Uuid, HashMap<OptionId, String>>> {
         let mut labels: HashMap<Uuid, HashMap<OptionId, String>> = HashMap::new();
+        let mut by_set: HashMap<Uuid, Vec<&str>> = HashMap::new();
 
-        if options.is_empty() {
-            return Ok(labels);
+        for (set, id) in options {
+            by_set.entry(*set).or_default().push(id.as_str());
         }
 
-        let sets: HashSet<Uuid> = options.iter().map(|(set, _)| *set).collect();
-        let sets: Vec<Uuid> = sets.into_iter().collect();
-        let ids: HashSet<&str> = options.iter().map(|(_, id)| id.as_str()).collect();
-        let ids: Vec<&str> = ids.into_iter().collect();
+        // The conditions of a form may name more options than a query takes parameters.
+        for (option_set_id, ids) in by_set {
+            for ids in ids.chunks(Self::BATCH) {
+                let held: Vec<Held> = db::query!(
+                    "SELECT id, label FROM option_set_options WHERE option_set_id = {option_set_id} AND id IN ({...ids})"
+                )
+                .select_as()
+                .await?;
 
-        // An id may be that of an option of another of the sets, which wasn't asked for.
-        let held: Vec<Held> = db::query!(
-            "SELECT option_set_id, id, label FROM option_set_options \
-             WHERE option_set_id IN ({...sets}) AND id IN ({...ids})"
-        )
-        .select_as()
-        .await?;
-
-        for Held {
-            option_set_id,
-            id,
-            label,
-        } in held
-        {
-            if options.contains(&(option_set_id, id.clone())) {
-                labels.entry(option_set_id).or_default().insert(id, label);
+                if !held.is_empty() {
+                    labels
+                        .entry(option_set_id)
+                        .or_default()
+                        .extend(held.into_iter().map(|held| (held.id, held.label)));
+                }
             }
         }
 
