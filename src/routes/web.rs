@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{LimitBody, Throttle};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::routing::resource;
@@ -145,7 +145,8 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(repositories::schema::{show}).single();
             resource!(repositories::revisions::{index});
-            resource!(repositories::nodes::{store, update, destroy});
+            // A choice comes with all its options, and a condition with all its values.
+            resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(256 * 1024));
             resource!(repositories::nodes::position::{update}).single();
         });
     });

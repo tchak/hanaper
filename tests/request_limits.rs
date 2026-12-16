@@ -1,0 +1,54 @@
+use app::models::{Organization, Repository, User};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+#[laravel::test]
+async fn a_request_takes_no_more_than_a_form_needs(app: Application) {
+    let long = "a".repeat(65 * 1024);
+
+    app.post("/signin").form([("email", &long)]).await.assert_status(413);
+
+    // A form that comes with files is held to a limit of its own.
+    app.post("/signin")
+        .attach("file", Attachment::from_data(long.clone(), "file.txt"))
+        .await
+        .assert_status(413);
+
+    app.post("/signin")
+        .json(json!({ "email": long }))
+        .await
+        .assert_status(413);
+}
+
+#[laravel::test]
+async fn a_node_takes_as_much_as_its_options_do(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let nodes = format!("/repositories/{}/nodes", repository.id);
+
+    let choice = |length: usize| {
+        let options: Vec<_> = (0..100)
+            .map(|number| format!("{number:03}{}", "é".repeat(length)))
+            .map(|text| json!({ "label": text, "value": text }))
+            .collect();
+
+        json!({ "kind": "choice", "label": "Commune", "options": options })
+    };
+
+    // More than the limit of the other requests.
+    let long = choice(190);
+    assert!(long.to_string().len() > 64 * 1024);
+
+    app.post(&nodes).acting_as(&manager).json(long).await.assert_redirect();
+
+    app.post(&nodes)
+        .acting_as(&manager)
+        .json(choice(2_000))
+        .await
+        .assert_status(413);
+
+    Ok(())
+}

@@ -1,10 +1,16 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::{Application, inertia, model};
 
 use crate::config::appearance::Appearance;
 use crate::http::middleware::{HandleInertiaRequests, strip_null_characters};
 use crate::models::User;
 use crate::routes;
+
+/// The largest request there is, in bytes: the application's forms are short texts, and it takes no
+/// file. A form that is refused is kept in the session, which anyone can start, so this is also
+/// how much a guest can have stored at once.
+const MAX_BODY: usize = 64 * 1024;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -22,7 +28,10 @@ pub fn configure() -> ApplicationBuilder {
             views.share("theme", config.section::<Appearance>().theme);
         })
         .with_middleware(|middleware, _| {
-            middleware.prepend(strip_null_characters);
+            middleware
+                .prepend(strip_null_characters)
+                .append(LimitBody::bytes(MAX_BODY))
+                .append(LimitUploads::bytes(MAX_BODY));
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
