@@ -195,6 +195,30 @@ fn the_lines_that_cant_be_options_are_told_by_where_they_are() {
 }
 
 #[test]
+fn an_import_takes_no_label_that_the_form_of_a_choice_refuses() {
+    // What turns the text around, ends a line without being one, or can't be seen.
+    let table = Table::read("Town,Code\nPa\u{202e}ris,75\nLyon,6\u{2028}9\n\u{200b},13\n".as_bytes()).unwrap();
+
+    assert_eq!(
+        table.options(columns(0, Some(1))),
+        Err(ReadError::Lines {
+            problems: vec![
+                LineProblem::Unreadable { line: 2 },
+                LineProblem::Unreadable { line: 3 },
+                LineProblem::NoLabel { line: 4 },
+            ],
+            others: 0,
+        })
+    );
+
+    // A line or a value that shows nothing is blank.
+    let table = Table::read("Town,Code\nNice,\u{200b}\n\u{200b},\u{feff}\n".as_bytes()).unwrap();
+
+    assert_eq!(table.options(columns(0, Some(1))), Ok(vec![option("Nice", None)]));
+    assert_eq!(listed("\u{200b}\n\u{2060}"), Err(ReadError::NoOptions));
+}
+
+#[test]
 fn a_list_has_a_label_to_a_line_whatever_the_label_has() {
     assert_eq!(
         listed("Paris, France\n\n  Lyon; Rhône \r\nNice"),

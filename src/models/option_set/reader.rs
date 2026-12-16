@@ -6,6 +6,7 @@ use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
 
 use super::{ImportedOption, OptionSet, sheet};
+use crate::text;
 
 /// The rows of a file that holds a table, each cut into its cells, with the line of the file it
 /// starts on. A file that writes its table as text is read in the encoding it says it is in or,
@@ -159,7 +160,9 @@ pub fn listed(text: &str) -> Result<Vec<ImportedOption>, ReadError> {
     )
 }
 
-/// The options that the lines make, each a label and a value, either of which may be blank.
+/// The options that the lines make, each a label and a value, either of which may be blank. They
+/// are held to what the form of a choice takes of those that are typed: a label or a value that
+/// shows nothing is blank.
 fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<ImportedOption>, ReadError> {
     let mut options = Vec::new();
     let mut problems = Vec::new();
@@ -167,27 +170,31 @@ fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<Imp
     let mut values: HashMap<String, u64> = HashMap::new();
 
     for (line, label, value) in lines {
-        if label.is_empty() && value.is_empty() {
+        let value = Some(value).filter(|value| !text::is_invisible(value));
+
+        if text::is_invisible(&label) && value.is_none() {
             continue;
         }
 
-        let problem = if label.is_empty() {
+        let is_too_long = |text: &str| text.chars().count() > MAX_LENGTH;
+        let texts = || [Some(label.as_str()), value.as_deref()].into_iter().flatten();
+
+        let problem = if text::is_invisible(&label) {
             Some(LineProblem::NoLabel { line })
-        } else if label.chars().count() > MAX_LENGTH || value.chars().count() > MAX_LENGTH {
+        } else if texts().any(is_too_long) {
             Some(LineProblem::TooLong { line })
-        } else if label.chars().chain(value.chars()).any(char::is_control) {
+        } else if texts().any(text::breaks_the_line) {
             Some(LineProblem::Unreadable { line })
         } else if let Some(&first) = labels.get(&label) {
             Some(LineProblem::SameLabel { line, first, label })
-        } else if let Some(&first) = values.get(&value).filter(|_| !value.is_empty()) {
+        } else if let Some((value, &first)) = value.as_ref().and_then(|value| Some((value, values.get(value)?))) {
+            let value = value.clone();
+
             Some(LineProblem::SameValue { line, first, value })
         } else {
             labels.insert(label.clone(), line);
-            values.insert(value.clone(), line);
-            options.push(ImportedOption {
-                label,
-                value: Some(value).filter(|value| !value.is_empty()),
-            });
+            values.extend(value.clone().map(|value| (value, line)));
+            options.push(ImportedOption { label, value });
 
             None
         };
