@@ -226,7 +226,7 @@ fn option(source: &NodeKind, value: &Constant) -> Result<OptionId, RuleIssue> {
         return Err(RuleIssue::ValueMismatch);
     };
 
-    // The options of a list of its own are not the schema's to know: the id is taken as it is,
+    // The options of an option set are not the schema's to know: the id is taken as it is,
     // and one that names none of them is one no answer has.
     let is_known = source
         .inline_options()

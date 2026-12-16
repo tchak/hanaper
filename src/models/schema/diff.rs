@@ -77,7 +77,7 @@ pub enum PropertyChange {
         after: Option<String>,
     },
     OptionsReordered,
-    /// The options come from another list, or no longer from the schema itself.
+    /// The options come from another option set, or no longer from the schema itself.
     OptionsSource,
     Condition(Values<Option<DescribedCondition>>),
 }

@@ -169,13 +169,13 @@ pub enum NoticeLevel {
     Warning,
 }
 
-/// A short list of options is written in the schema. A long one is a list of its own, which the
+/// A few options are written in the schema. Many are kept, in order, in an option set, which the
 /// schema only names.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ChoiceOptions {
     Inline { items: Vec<ChoiceOption> },
-    List { list_id: Uuid },
+    OptionSet { option_set_id: Uuid },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

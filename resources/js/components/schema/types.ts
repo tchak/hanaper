@@ -80,7 +80,7 @@ export interface SchemaNode {
   /** Whether a date has to be in the past. */
   past?: boolean;
   level?: 'info' | 'warning';
-  options?: { source: 'inline'; items: ChoiceOption[] } | { source: 'list'; list_id: string };
+  options?: { source: 'inline'; items: ChoiceOption[] } | { source: 'option_set'; option_set_id: string };
 }
 
 export type Bound = number | string;

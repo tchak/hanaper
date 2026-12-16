@@ -147,7 +147,7 @@ export function useConditionWording() {
     if (typeof value === 'boolean') return String(value);
     if (isDate(source?.type)) return dateAsWritten(i18n, value);
 
-    // Only the options a choice lists itself are known here: one of a list of its own is told by its id.
+    // Only the options a choice lists itself are known here: one of an option set is told by its id.
     if (source?.options?.source === 'inline') {
       return source.options.items.find((option) => option.id === value)?.label ?? hole;
     }
