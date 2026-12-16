@@ -23,6 +23,9 @@ pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Resul
         Welcome::AlreadyInvited => {
             invalid!(email => "This person has already been invited.");
         }
+        Welcome::TooManyInvited => {
+            invalid!(email => "Too many invitations to the team are waiting for an answer. Cancel some, or wait for them to expire.");
+        }
         Welcome::Added => Notice::MemberAdded.flash()?,
         Welcome::Invited => Notice::MemberInvited.flash()?,
     }

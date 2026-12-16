@@ -24,6 +24,9 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewMember>) -
         Welcome::AlreadyInvited => {
             invalid!(email => "This person has already been invited.");
         }
+        Welcome::TooManyInvited => {
+            invalid!(email => "Too many invitations to the organisation are waiting for an answer. Cancel some, or wait for them to expire.");
+        }
         Welcome::Added => Notice::MemberAdded.flash()?,
         Welcome::Invited => Notice::MemberInvited.flash()?,
     }

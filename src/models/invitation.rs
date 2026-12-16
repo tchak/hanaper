@@ -7,6 +7,9 @@ use crate::models::User;
 /// How long an invitation waits for the person it was sent to.
 pub const DAYS_VALID: i64 = 7;
 
+/// How many invitations to the same organization, or to the same team, can wait at once.
+pub const MAX_WAITING: u64 = 200;
+
 /// When an invitation sent now stops waiting.
 pub fn expiry() -> Timestamp {
     laravel::now().plus(DAYS_VALID.days()).timestamp()
@@ -21,6 +24,8 @@ pub enum Welcome {
     AlreadyMember,
     /// An invitation that hasn't expired is waiting for them already.
     AlreadyInvited,
+    /// As many invitations are waiting as can: see `MAX_WAITING`.
+    TooManyInvited,
 }
 
 /// What an organization and a team have in common: people join them by email address. Each says
@@ -28,6 +33,9 @@ pub enum Welcome {
 #[allow(async_fn_in_trait)]
 pub trait Invites: Sized {
     type Invitation: Invitation<To = Self>;
+
+    /// Has whoever else adds a person wait until the transaction ends.
+    async fn lock(&self) -> laravel::Result<()>;
 
     async fn has_member(&self, user: &User) -> laravel::Result<bool>;
 
@@ -44,32 +52,49 @@ pub trait Invites: Sized {
     /// The invitations sent to any of the addresses, expired or not.
     async fn invitations_to(&self, addresses: &[String]) -> laravel::Result<Vec<Self::Invitation>>;
 
+    /// How many invitations haven't expired.
+    async fn count_waiting(&self) -> laravel::Result<u64>;
+
     /// Adds the person straight away when their address is confirmed, and invites them otherwise.
-    /// An invitation that expired is sent again.
+    /// An invitation that expired is sent again. One that can't be sent isn't kept.
     async fn welcome(&self, address: &str) -> laravel::Result<Welcome> {
-        let user = User::with_address(address).await?;
+        db::transaction(async |_| {
+            self.lock().await?;
 
-        if let Some((user, email)) = &user {
-            if self.has_member(user).await? {
-                return Ok(Welcome::AlreadyMember);
+            let user = User::with_address(address).await?;
+
+            if let Some((user, email)) = &user {
+                if self.has_member(user).await? {
+                    return Ok(Welcome::AlreadyMember);
+                }
+
+                if email.is_confirmed() {
+                    self.add_member(user).await?;
+
+                    return Ok(Welcome::Added);
+                }
             }
 
-            if email.is_confirmed() {
-                self.add_member(user).await?;
+            let invitation = self.invitations_to(&[address.to_owned()]).await?.pop();
 
-                return Ok(Welcome::Added);
+            if invitation.as_ref().is_some_and(|invitation| !invitation.is_expired()) {
+                return Ok(Welcome::AlreadyInvited);
             }
-        }
 
-        match self.invitations_to(&[address.to_owned()]).await?.pop() {
-            Some(invitation) if !invitation.is_expired() => return Ok(Welcome::AlreadyInvited),
-            Some(invitation) => invitation.renew().await?,
-            None => self.invite(address).await?,
-        }
+            if self.count_waiting().await? >= MAX_WAITING {
+                return Ok(Welcome::TooManyInvited);
+            }
 
-        self.send_invitation(address, user.is_some()).await?;
+            match invitation {
+                Some(expired) => expired.renew().await?,
+                None => self.invite(address).await?,
+            }
 
-        Ok(Welcome::Invited)
+            self.send_invitation(address, user.is_some()).await?;
+
+            Ok(Welcome::Invited)
+        })
+        .await
     }
 
     /// Makes the user a member, tells them by email, and drops the invitations that led here, if any.

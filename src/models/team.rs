@@ -77,6 +77,16 @@ impl Team {
 impl Invites for Team {
     type Invitation = TeamInvitation;
 
+    async fn lock(&self) -> laravel::Result<()> {
+        Team::query()
+            .filter(Team::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+
+        Ok(())
+    }
+
     async fn has_member(&self, user: &User) -> laravel::Result<bool> {
         self.memberships()
             .filter(TeamMembership::user_id.eq(user.id))
@@ -119,6 +129,13 @@ impl Invites for Team {
         self.invitations()
             .filter(TeamInvitation::email.is_in(addresses.iter().cloned()))
             .get()
+            .await
+    }
+
+    async fn count_waiting(&self) -> laravel::Result<u64> {
+        self.invitations()
+            .filter(TeamInvitation::expires_at.is_future())
+            .count()
             .await
     }
 }

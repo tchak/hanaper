@@ -1,6 +1,7 @@
 use app::http::handlers::organizations;
 use app::mail::{AddedToOrganization, InvitedToOrganization};
-use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User};
+use app::models::invitation::MAX_WAITING;
+use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, Team, User};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -315,6 +316,95 @@ async fn members_cannot_remove_members_of_another_organization(app: Application)
         .assert_not_found();
 
     app.assert_model_exists(&target).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invitations_are_throttled(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let member = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let organization = Organization::factory()
+        .with_member(&member)
+        .with_member(&other)
+        .create()
+        .await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+
+    let invite = |path: String, user: &User, email: &str| app.post(path).acting_as(user).form([("email", email)]);
+    let teams = format!("/teams/{}/memberships", team.id);
+
+    for number in 0..5 {
+        let email = format!("person{number}@example.com");
+
+        invite(memberships(&organization), &member, &email)
+            .await
+            .assert_redirect();
+        invite(teams.clone(), &member, &email).await.assert_redirect();
+    }
+
+    // Organizations and teams share the limit, which is each user's own.
+    invite(memberships(&organization), &member, "last@example.com")
+        .await
+        .assert_too_many_requests();
+    invite(teams, &member, "last@example.com")
+        .await
+        .assert_too_many_requests();
+    invite(memberships(&organization), &other, "last@example.com")
+        .await
+        .assert_redirect();
+
+    assert_eq!(organization.invitations().count().await?, 6);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_so_many_invitations_wait_at_once(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let member = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+
+    OrganizationInvitation::factory()
+        .for_(OrganizationInvitation::organization, &organization)
+        .count(MAX_WAITING as usize - 1)
+        .create()
+        .await?;
+    create!(OrganizationInvitation::factory().expired() { organization: &organization }).await?;
+
+    let invite = |email: &str| {
+        app.post(memberships(&organization))
+            .acting_as(&member)
+            .form([("email", email)])
+    };
+
+    // One that expired waits no more.
+    invite("taylor@example.com").await.assert_valid(&["email"]);
+    invite("jess@example.com").await.assert_invalid(&["email"]);
+
+    mail.assert_queued_times::<InvitedToOrganization>(1);
+
+    // Someone who has an account to add isn't invited.
+    let confirmed = User::factory().create().await?;
+    invite(&confirmed.email).await.assert_valid(&["email"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_that_cannot_be_sent_is_not_kept(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    // An email can't have such a subject.
+    let organization = create!(Organization::factory().with_member(&member) { name: "Acme\nCouncil" }).await?;
+
+    app.post(memberships(&organization))
+        .acting_as(&member)
+        .form([("email", "taylor@example.com")])
+        .await
+        .assert_internal_server_error();
+
+    assert_eq!(organization.invitations().count().await?, 0);
 
     Ok(())
 }

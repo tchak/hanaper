@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::http::middleware::{LimitBody, Throttle};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
-use laravel::routing::resource;
+use laravel::routing::{Action, resource};
 
 use crate::http::handlers::{
     applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
@@ -111,7 +111,8 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::members::{index});
             resource!(organizations::memberships::{store, destroy})
                 .parameters([("memberships", "organization_membership")])
-                .scope_bindings();
+                .scope_bindings()
+                .middleware_for([Action::Store], throttle_invitations());
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
@@ -123,7 +124,8 @@ pub fn routes(route: &mut Router) {
             resource!(teams::{index, show, edit, update, destroy});
             resource!(teams::memberships::{store, destroy})
                 .parameters([("memberships", "team_membership")])
-                .scope_bindings();
+                .scope_bindings()
+                .middleware_for([Action::Store], throttle_invitations());
             resource!(teams::invitations::{destroy})
                 .parameters([("invitations", "team_invitation")])
                 .scope_bindings();
@@ -152,4 +154,10 @@ pub fn routes(route: &mut Router) {
     });
 
     route.fallback(async || laravel::abort(404));
+}
+
+/// Adding a person writes to an address the user chooses, with a name they choose. Organizations
+/// and teams share the limit.
+fn throttle_invitations() -> Throttle {
+    Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
 }
