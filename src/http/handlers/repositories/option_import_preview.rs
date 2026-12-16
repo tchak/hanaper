@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::repositories::option_imports::refused;
-use crate::models::{Repository, Table};
+use crate::models::{Repository, Table, read_apart};
 use crate::policies::RepositoryPolicy;
 
 /// How many rows of a file are shown, and how much of each of their cells.
@@ -20,7 +20,10 @@ pub struct PreviewInput {
 /// Shows what a file is made of, for whoever imports options from it to say where they are in
 /// it: its first rows, cut into their cells. Nothing is kept of it.
 pub async fn store(_repository: Repository, Valid(input): Valid<PreviewInput>) -> laravel::Result<Json<Value>> {
-    let table = Table::first(&input.file.bytes().await?, ROWS).map_err(|error| refused("file", error))?;
+    let bytes = input.file.bytes().await?;
+    let table = read_apart(move || Table::first(&bytes, ROWS))
+        .await?
+        .map_err(|error| refused("file", error))?;
     let shown = |cell: &String| cell.chars().take(CELL_LENGTH).collect::<String>();
     let rows: Vec<Vec<String>> = table.rows().map(|cells| cells.iter().map(shown).collect()).collect();
 

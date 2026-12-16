@@ -1,7 +1,12 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::Duration;
+
 use app::http::handlers::repositories::schema;
 use app::models::schema::Node;
 use app::models::{
-    Columns, ImportedOption, LineProblem, OptionSet, Organization, ReadError, Repository, Table, User, listed,
+    Columns, ImportedOption, LineProblem, OptionSet, Organization, READERS, ReadError, Repository, Table, User, listed,
+    read_apart,
 };
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -483,6 +488,27 @@ fn what_is_packed_and_is_no_spreadsheet_is_refused() {
         ])),
         Err(ReadError::Unreadable)
     );
+}
+
+#[laravel::test]
+async fn files_are_read_a_few_at_a_time_and_away_from_what_asks_for_them(_app: Application) -> laravel::Result<()> {
+    static READING: AtomicUsize = AtomicUsize::new(0);
+    static MOST: AtomicUsize = AtomicUsize::new(0);
+
+    let read = || {
+        read_apart(|| {
+            MOST.fetch_max(READING.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+            thread::sleep(Duration::from_millis(50));
+            READING.fetch_sub(1, Ordering::SeqCst);
+        })
+    };
+
+    // Whatever asks for them here has one thread: no two would be read at once on it.
+    laravel::task::try_join!(read(), read(), read(), read(), read(), read())?;
+
+    assert_eq!(MOST.load(Ordering::SeqCst), READERS);
+
+    Ok(())
 }
 
 #[laravel::test]

@@ -4,7 +4,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use crate::models::schema::{ChoiceOption, NodeId, OptionId};
-use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed};
+use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
 use crate::policies::RepositoryPolicy;
 
 /// A list of options to import: a file that holds a table, of which a column has the labels and
@@ -48,9 +48,11 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
                 value: input.value_column,
                 has_header: input.has_header.unwrap_or(false),
             };
-            let table = Table::read(&file.bytes().await?).map_err(|error| refused("file", error))?;
+            let bytes = file.bytes().await?;
 
-            table.options(columns).map_err(|error| refused("file", error))?
+            read_apart(move || Table::read(&bytes)?.options(columns))
+                .await?
+                .map_err(|error| refused("file", error))?
         }
         (None, Some(text)) => listed(text).map_err(|error| refused("text", error))?,
         (None, None) => return Err(refused("text", ReadError::NoOptions)),

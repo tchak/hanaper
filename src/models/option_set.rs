@@ -19,7 +19,7 @@ use crate::models::schema::{
 };
 use crate::models::{Repository, Schema};
 
-pub use reader::{Columns, LineProblem, ReadError, Table, listed};
+pub use reader::{Columns, LineProblem, READERS, ReadError, Table, listed, read_apart};
 
 /// The options of a choice that has more of them than its schema lists, which only names the
 /// set, and the version of its options the choice goes by. A set starts as an import, which a

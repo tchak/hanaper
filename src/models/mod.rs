@@ -17,7 +17,7 @@ pub use application::{Application, ApplicationOwnership, ApplicationState, Appli
 pub use invitation::{Invitation, Invites, Welcome};
 pub use option_set::{
     Columns, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption, LineProblem, OptionPage,
-    OptionSet, ReadError, SetEdits, Table, listed,
+    OptionSet, READERS, ReadError, SetEdits, Table, listed, read_apart,
 };
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,

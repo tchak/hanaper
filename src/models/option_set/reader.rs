@@ -3,6 +3,8 @@ use std::fmt;
 
 use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
+use laravel::task;
+use tokio::sync::Semaphore;
 
 use super::{ImportedOption, OptionSet, sheet};
 use crate::models::schema::{Alike, Distinct};
@@ -17,6 +19,28 @@ use crate::text;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     rows: Vec<(u64, Vec<String>)>,
+}
+
+/// How many files are read at once. One may take seconds to read and tens of megabytes, which
+/// the others wait for rather than add to.
+pub const READERS: usize = 2;
+
+static READING: Semaphore = Semaphore::const_new(READERS);
+
+/// Reads a file away from the threads that answer requests, which it would keep from every
+/// other request for as long as it takes, and once fewer files than `READERS` are being read.
+pub async fn read_apart<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> laravel::Result<T> {
+    let turn = READING.acquire().await?;
+
+    // The turn goes with the reading, which goes on when whoever asked for it no longer waits.
+    let read = task::spawn_blocking(move || {
+        let _turn = turn;
+
+        read()
+    })
+    .await?;
+
+    Ok(read)
 }
 
 /// Where the options are in a table.
