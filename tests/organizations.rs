@@ -239,3 +239,28 @@ async fn members_can_rename_and_describe_an_organization(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_name_is_visible_and_on_one_line(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let create = |name: &str| app.post("/organizations").acting_as(&user).form([("name", name)]);
+
+    for name in [
+        "Acme\nCouncil",
+        "Acme\tCouncil",
+        "Acme\u{2028}Council",
+        "Acme\u{202e}Council",
+        "\u{200b}",
+        "\u{3164}",
+    ] {
+        create(name).await.assert_invalid(&["name"]);
+    }
+
+    for name in ["Mairie d’Évry", "بلدية", "👩‍👩‍👧 Family"] {
+        create(name).await.assert_valid(&["name"]);
+    }
+
+    app.assert_database_count("organizations", 3).await;
+
+    Ok(())
+}

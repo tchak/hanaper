@@ -4,6 +4,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
+use crate::http::SingleLine;
 use crate::http::handlers::repositories;
 use crate::models::{Organization, Repository, RepositoryPath, Slug, User};
 use crate::policies::OrganizationPolicy;
@@ -11,7 +12,7 @@ use crate::policies::OrganizationPolicy;
 #[laravel::input]
 #[validate(authorize(OrganizationPolicy::update, route("organization")))]
 pub struct NewRepository {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), SingleLine)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,

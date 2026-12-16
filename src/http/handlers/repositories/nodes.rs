@@ -7,8 +7,8 @@ use laravel::time::tz;
 use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
-use crate::http::Notice;
 use crate::http::handlers::repositories::schema;
+use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
     NoticeLevel, OptionId, Position, SchemaError, Unit,
@@ -20,7 +20,7 @@ use crate::policies::RepositoryPolicy;
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct NodeInput {
-    #[validate(required, max_length(200))]
+    #[validate(required, max_length(200), SingleLine)]
     label: String,
     #[validate(max_length(2000))]
     description: Option<String>,
@@ -54,9 +54,9 @@ pub struct OptionInput {
     /// Left out for a new option.
     id: Option<OptionId>,
     // Named without their place in the list: a message is shown under the field of its option.
-    #[validate(required, max_length(200), label = "label")]
+    #[validate(required, max_length(200), SingleLine, label = "label")]
     label: String,
-    #[validate(max_length(200), label = "value")]
+    #[validate(max_length(200), SingleLine, label = "value")]
     value: Option<String>,
 }
 

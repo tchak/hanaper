@@ -10,14 +10,14 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
-use crate::http::Notice;
+use crate::http::{Notice, SingleLine};
 use crate::models::{Organization, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
 #[validate(authenticated)]
 pub struct NewOrganization {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), SingleLine)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,
@@ -26,7 +26,7 @@ pub struct NewOrganization {
 #[laravel::input(fills = Organization)]
 #[validate(authorize(OrganizationPolicy::update, route("organization")))]
 pub struct OrganizationChanges {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), SingleLine)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,

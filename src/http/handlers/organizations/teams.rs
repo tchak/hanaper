@@ -3,6 +3,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::SingleLine;
 use crate::http::handlers::teams;
 use crate::models::{Organization, Team, User};
 use crate::policies::OrganizationPolicy;
@@ -10,7 +11,7 @@ use crate::policies::OrganizationPolicy;
 #[laravel::input(fills = Team)]
 #[validate(authorize(OrganizationPolicy::update, route("organization")))]
 pub struct NewTeam {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), SingleLine)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,

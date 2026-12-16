@@ -2,15 +2,15 @@ use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
 
-use crate::http::Notice;
 use crate::http::handlers::repositories;
+use crate::http::{Notice, SingleLine};
 use crate::models::{Repository, RepositoryView, User, ViewColumn, ViewColumns};
 use crate::policies::{RepositoryPolicy, RepositoryViewPolicy};
 
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::view, route("repository")))]
 pub struct NewView {
-    #[validate(required, max_length(50))]
+    #[validate(required, max_length(50), SingleLine)]
     name: String,
 }
 
@@ -18,7 +18,7 @@ pub struct NewView {
 #[laravel::input]
 #[validate(authorize(RepositoryViewPolicy::update, route("repository_view")))]
 pub struct ViewChanges {
-    #[validate(required, max_length(50))]
+    #[validate(required, max_length(50), SingleLine)]
     name: Sometimes<String>,
     /// The columns the view is to show, each by its name: see `ViewColumn`.
     #[validate(distinct)]

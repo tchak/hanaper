@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential};
 
-use crate::http::Notice;
 use crate::http::handlers::profile::{self, password_confirmation};
+use crate::http::{Notice, SingleLine};
 use crate::mail::PasskeyAdded;
 use crate::models::{Passkey, User};
 use crate::policies::PasskeyPolicy;
@@ -18,7 +18,7 @@ pub const REGISTRATION: &str = "passkeys.registration";
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NewPasskey {
-    #[validate(required, max_length(100))]
+    #[validate(required, max_length(100), SingleLine)]
     name: String,
     /// What the browser got from the authenticator, as `@laravel/passkeys` sends it.
     credential: Value,

@@ -208,6 +208,8 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
     let fixture = fixture().await?;
     let invalid = [
         (json!({ "kind": "text", "label": " " }), "label"),
+        (json!({ "kind": "text", "label": "\u{200b}" }), "label"),
+        (json!({ "kind": "text", "label": "First\nname" }), "label"),
         (json!({ "kind": "sheet", "label": "Name" }), "kind"),
         (
             json!({ "kind": "text", "label": "Name", "max_length": 0 }),
@@ -229,6 +231,10 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
         (
             json!({ "kind": "choice", "label": "Status", "options": [{ "label": "" }] }),
             "options.0.label",
+        ),
+        (
+            json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single", "value": "a\nb" }] }),
+            "options.0.value",
         ),
     ];
 

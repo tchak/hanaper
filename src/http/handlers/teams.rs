@@ -6,15 +6,15 @@ use laravel::model::update;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::Notice;
 use crate::http::handlers::organizations;
+use crate::http::{Notice, SingleLine};
 use crate::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use crate::policies::TeamPolicy;
 
 #[laravel::input(fills = Team)]
 #[validate(authorize(TeamPolicy::update, route("team")))]
 pub struct TeamChanges {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), SingleLine)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,
