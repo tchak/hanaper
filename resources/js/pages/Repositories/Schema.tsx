@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
-import { type DrawerTarget, NodeDrawer } from '../../components/schema/NodeDrawer';
+import { NodeDrawer } from '../../components/schema/NodeDrawer';
 import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
+import type { DrawerTarget } from '../../components/schema/nodeForm';
 import { NodeList } from '../../components/schema/NodeList';
 import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
 import {

@@ -1,0 +1,206 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
+
+import {
+  allows,
+  countedIn,
+  type DrawerTarget,
+  initialData,
+  nextKey,
+  type NodeFormData,
+  payloadOf,
+  retyped,
+  tabOf,
+  withBounds,
+} from './nodeForm';
+import { limits, node, ratios } from './testFixtures';
+import type { NodeType, SchemaNode } from './types';
+
+function adding(type: NodeType): DrawerTarget {
+  return { mode: 'add', type, parent: null, after: null, lock: null };
+}
+
+function editing(type: NodeType, properties: Partial<SchemaNode> = {}): DrawerTarget & { mode: 'edit' } {
+  return {
+    mode: 'edit',
+    node: node('it', type, properties),
+    retypes: [],
+    published: null,
+    publishedUnit: null,
+    lock: null,
+  };
+}
+
+function data(type: NodeType, changes: Partial<NodeFormData> = {}): NodeFormData {
+  return { ...initialData(adding(type)), ...changes };
+}
+
+describe('initialData', () => {
+  test('starts a new choice with an option to fill in, and no other type', () => {
+    expect(initialData(adding('choice')).options).toEqual([{ key: 0, id: null, label: '', value: '' }]);
+    expect(initialData(adding('text')).options).toEqual([]);
+  });
+
+  test('tells the bounds of a number from those of a date', () => {
+    expect(initialData(editing('integer', { min: 0, max: null }))).toMatchObject({
+      bounded: true,
+      min: 0,
+      max: null,
+      earliest: null,
+      latest: null,
+    });
+    expect(initialData(editing('date', { min: null, max: '2024-05-10' }))).toMatchObject({
+      bounded: true,
+      min: null,
+      max: null,
+      earliest: null,
+      latest: '2024-05-10',
+    });
+  });
+
+  test('is for the reviewers when the node has to be', () => {
+    expect(initialData({ ...adding('text'), lock: 'parent' }).audience).toBe('reviewers');
+  });
+
+  test('goes back to the unit a number turned into a text was published with', () => {
+    expect(initialData({ ...editing('text'), publishedUnit: 'cm' }).unit).toBe('cm');
+  });
+});
+
+describe('payloadOf', () => {
+  test('sends the condition only once it was changed', () => {
+    const target = editing('text', { condition: ['and', ['>=', 'node:age', 18]] });
+    const untouched = initialData(target);
+
+    expect(payloadOf(untouched, target)).not.toHaveProperty('condition');
+    expect(payloadOf({ ...untouched, condition: { ...untouched.condition, enabled: false } }, target)).toHaveProperty(
+      'condition',
+      null,
+    );
+  });
+
+  test('sends the id of the options that have one, and none of what is only for the form', () => {
+    const target = editing('choice', {
+      options: { source: 'inline', items: [{ id: 'fr', label: 'France', value: null }] },
+    });
+    const form = initialData(target);
+    const payload = payloadOf(
+      { ...form, options: [...form.options, { key: 1, id: null, label: 'Spain', value: 'ES' }] },
+      target,
+    );
+
+    expect(payload.options).toEqual([
+      { id: 'fr', label: 'France', value: '' },
+      { label: 'Spain', value: 'ES' },
+    ]);
+    expect(payload).not.toHaveProperty('bounded');
+  });
+});
+
+describe('allows', () => {
+  test('gives a new node any type, and another its own and those the server allows', () => {
+    const target = { ...editing('integer'), retypes: ['float' as const] };
+
+    expect(allows(adding('text'), 'date')).toBe(true);
+    expect(allows(target, 'integer')).toBe(true);
+    expect(allows(target, 'float')).toBe(true);
+    expect(allows(target, 'date')).toBe(false);
+  });
+});
+
+describe('retyped', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2024-05-10T14:30:45Z') });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('keeps a whole number within the bounds the decimal one had', () => {
+    const number = data('float', { bounded: true, min: 0.5, max: 9.5 });
+
+    expect(retyped(number, 'integer')).toMatchObject({ kind: 'integer', bounded: true, min: 1, max: 9 });
+  });
+
+  test('spans the days of a date once it has a time, and keeps them once it has none', () => {
+    const date = data('date', { bounded: true, earliest: '2024-05-01', latest: '2024-05-31' });
+    const datetime = retyped(date, 'datetime');
+
+    expect(datetime).toMatchObject({ earliest: '2024-05-01T00:00:00', latest: '2024-05-31T23:59:00' });
+    expect(retyped(datetime, 'date')).toMatchObject({ earliest: '2024-05-01', latest: '2024-05-31' });
+  });
+
+  test('spans the days of a date in the past no further than now', () => {
+    const date = data('date', { bounded: true, past: true, latest: '2024-05-10' });
+
+    expect(retyped(date, 'datetime').latest).toBe('2024-05-10T14:30:00');
+  });
+
+  test('keeps a range that is being filled in open between numbers, and closes it otherwise', () => {
+    const number = data('integer', { bounded: true });
+
+    expect(retyped(number, 'float').bounded).toBe(true);
+    expect(retyped(number, 'date').bounded).toBe(false);
+  });
+
+  test('opens the range of a number that comes back with its bounds', () => {
+    const text = retyped(data('integer', { bounded: true, min: 1 }), 'text');
+
+    expect(text.bounded).toBe(false);
+    expect(retyped(text, 'integer')).toMatchObject({ bounded: true, min: 1 });
+  });
+
+  test('gives a choice an option to fill in, unless it has some', () => {
+    const options = [{ key: 4, id: 'fr', label: 'France', value: '' }];
+
+    expect(retyped(data('text'), 'choice').options).toHaveLength(1);
+    expect(retyped(data('choice', { options }), 'choice_list').options).toBe(options);
+  });
+});
+
+describe('countedIn', () => {
+  test('counts the bounds in a unit of the same dimension, within the range they were in', () => {
+    const number = data('integer', { unit: 'cm', min: 150, max: 250 });
+
+    expect(countedIn(number, 'm', ratios, limits)).toMatchObject({ unit: 'm', min: 2, max: 2 });
+    expect(countedIn({ ...number, kind: 'float' }, 'm', ratios, limits)).toMatchObject({ min: 1.5, max: 2.5 });
+  });
+
+  test('leaves a bound that is not set out', () => {
+    expect(countedIn(data('integer', { unit: 'm', min: 1 }), 'cm', ratios, limits)).toMatchObject({
+      min: 100,
+      max: null,
+    });
+  });
+
+  test('leaves the bounds as they are in a unit they do not convert to', () => {
+    const number = data('integer', { unit: 'hour', min: 1, max: 2 });
+
+    expect(countedIn(number, 'month', ratios, limits)).toMatchObject({ unit: 'month', min: 1, max: 2 });
+    expect(countedIn(number, null, ratios, limits)).toMatchObject({ unit: null, min: 1, max: 2 });
+  });
+});
+
+test('withBounds empties the bounds that are turned off', () => {
+  const number = data('integer', { bounded: true, min: 1, max: 2 });
+
+  expect(withBounds(number, false)).toMatchObject({ bounded: false, min: null, max: null });
+  expect(withBounds(number, true)).toEqual(number);
+});
+
+test('tabOf finds the tab of an error by the field it is about', () => {
+  expect(tabOf('options.0.label')).toBe('options');
+  expect(tabOf('condition')).toBe('condition');
+  expect(tabOf('condition.1')).toBe('condition');
+  expect(tabOf('max_length')).toBe('general');
+});
+
+test('nextKey gives an option a key no other has', () => {
+  expect(nextKey([])).toBe(0);
+  expect(
+    nextKey([
+      { key: 3, id: null, label: '', value: '' },
+      { key: 1, id: null, label: '', value: '' },
+    ]),
+  ).toBe(4);
+});

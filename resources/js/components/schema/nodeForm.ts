@@ -1,0 +1,225 @@
+import { now, toCalendarDateTime, today } from '@internationalized/date';
+
+import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
+import { type AudienceLock, hasOptions, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import { convert, type Unit, type UnitRatio } from './units';
+
+/**
+ * The node whose properties are open: one to add at a place, or one of the schema, with the other types it can be
+ * given, and the type and the unit it was published with, if it was. Its lock says whether it has to be for the
+ * reviewers only.
+ */
+export type DrawerTarget = { lock: AudienceLock | null } & (
+  | { mode: 'add'; type: NodeType; parent: string | null; after: string | null }
+  | { mode: 'edit'; node: SchemaNode; retypes: NodeType[]; published: NodeType | null; publishedUnit: Unit | null }
+);
+
+export interface OptionRow {
+  /** Tells the rows apart while they are edited: a new option has no id yet. */
+  key: number;
+  id: string | null;
+  label: string;
+  value: string;
+}
+
+/** The properties of a node as they are edited. */
+export interface NodeFormData {
+  kind: NodeType;
+  label: string;
+  description: string;
+  audience: SchemaNode['audience'];
+  required: boolean;
+  max_length: number | null;
+  /** Whether the number or the date has bounds. Turned off, they are emptied. */
+  bounded: boolean;
+  min: number | null;
+  max: number | null;
+  /** What a number and its bounds are counted in, if anything. */
+  unit: Unit | null;
+  /** The bounds of a date, written out: `2024-05-10`, or `2024-05-10T14:30:00` with a time. */
+  earliest: string | null;
+  latest: string | null;
+  past: boolean;
+  level: 'info' | 'warning';
+  options: OptionRow[];
+  condition: ConditionForm;
+}
+
+/** Gives a property another value. */
+export type SetProperty = <Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) => void;
+
+/** The tabs of the properties, in their order. */
+export const tabs = ['general', 'options', 'condition'] as const;
+
+/** The tab a field is in: that of a choice's options, that of the condition, or the general one for any other. */
+export function tabOf(field: string): (typeof tabs)[number] {
+  const [name] = field.split('.');
+
+  return name === 'options' || name === 'condition' ? name : 'general';
+}
+
+export function initialData(target: DrawerTarget): NodeFormData {
+  const node = target.mode === 'edit' ? target.node : null;
+  const options = node?.options?.source === 'inline' ? node.options.items : [];
+  // A choice needs at least one option, so a new one starts with one to fill in.
+  const blank = target.mode === 'add' && hasOptions(target.type) ? [blankOption(0)] : [];
+
+  return {
+    kind: target.mode === 'add' ? target.type : target.node.type,
+    label: node?.label ?? '',
+    description: node?.description ?? '',
+    audience: target.lock ? 'reviewers' : (node?.audience ?? 'everyone'),
+    required: node?.required ?? false,
+    max_length: node?.max_length ?? null,
+    bounded: node?.min != null || node?.max != null,
+    // A number's bounds are numbers, and a date's are written out.
+    min: typeof node?.min === 'number' ? node.min : null,
+    max: typeof node?.max === 'number' ? node.max : null,
+    // A number that was turned into a text goes back to the unit it was published with.
+    unit: node?.unit ?? (target.mode === 'edit' ? target.publishedUnit : null),
+    earliest: typeof node?.min === 'string' ? node.min : null,
+    latest: typeof node?.max === 'string' ? node.max : null,
+    past: node?.past ?? false,
+    level: node?.level ?? 'info',
+    options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
+    condition: formOf(node?.condition),
+  };
+}
+
+/** The properties as the server reads them. */
+export function payloadOf(data: NodeFormData, target: DrawerTarget) {
+  const condition = formOf(target.mode === 'edit' ? target.node.condition : undefined);
+
+  return {
+    kind: data.kind,
+    label: data.label,
+    description: data.description,
+    audience: data.audience,
+    required: data.required,
+    max_length: data.max_length,
+    min: data.min,
+    max: data.max,
+    unit: data.unit,
+    earliest: data.earliest,
+    latest: data.latest,
+    past: data.past,
+    level: data.level,
+    options: data.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })),
+    // A condition that wasn't touched stays as the server has it, which may be written another way.
+    ...(isSameCondition(data.condition, condition) ? {} : { condition: conditionOf(data.condition) }),
+  };
+}
+
+/** Whether the node can be given the type: any for a new one, and what the server allows another. */
+export function allows(target: DrawerTarget, kind: NodeType): boolean {
+  return target.mode === 'add' || kind === target.node.type || target.retypes.includes(kind);
+}
+
+/** The properties once the node is given another type. */
+export function retyped(current: NodeFormData, kind: NodeType): NodeFormData {
+  const next = {
+    ...current,
+    kind,
+    // An integer keeps within the bounds the decimal number had.
+    ...(current.kind === 'float' && kind === 'integer'
+      ? {
+          min: current.min === null ? null : Math.ceil(current.min),
+          max: current.max === null ? null : Math.floor(current.max),
+        }
+      : {}),
+    ...castDates(current, kind),
+    // A choice needs at least one option.
+    options: hasOptions(kind) && current.options.length === 0 ? [blankOption(0)] : current.options,
+  };
+  const bounds = boundsOf(kind) === 'number' ? [next.min, next.max] : [next.earliest, next.latest];
+  // A range that is being filled in stays open while the type keeps to numbers, or to dates.
+  const staysOpen = current.bounded && boundsOf(kind) === boundsOf(current.kind);
+
+  return { ...next, bounded: staysOpen || bounds.some((bound) => bound !== null) };
+}
+
+/**
+ * The properties once the number is counted in the unit: so are its bounds when the one they were counted in converts
+ * to it, and they are left as they are otherwise.
+ */
+export function countedIn(
+  current: NodeFormData,
+  unit: Unit | null,
+  units: UnitRatio[],
+  limits: Pick<SchemaLimits, 'decimals'>,
+): NodeFormData {
+  const from = ratioOf(units, current.unit);
+  const to = ratioOf(units, unit);
+
+  if (!from || !to || from.dimension !== to.dimension) return { ...current, unit };
+
+  const decimals = current.kind === 'float' ? limits.decimals : 0;
+  const counted = (bound: number | null, round: 'up' | 'down') =>
+    bound === null ? null : convert(bound, from, to, { precision: limits.decimals, decimals, round });
+
+  return { ...current, unit, min: counted(current.min, 'up'), max: counted(current.max, 'down') };
+}
+
+export function ratioOf(units: UnitRatio[], unit: Unit | null): UnitRatio | undefined {
+  return units.find((ratio) => ratio.unit === unit);
+}
+
+/** The properties once the number or the date has bounds, or has none any more. */
+export function withBounds(current: NodeFormData, bounded: boolean): NodeFormData {
+  return {
+    ...current,
+    bounded,
+    ...(bounded ? {} : { min: null, max: null, earliest: null, latest: null }),
+  };
+}
+
+/** What a type takes as bounds, if anything. */
+export function boundsOf(type: NodeType): 'number' | 'date' | null {
+  if (type === 'integer' || type === 'float') return 'number';
+  if (type === 'date' || type === 'datetime') return 'date';
+
+  return null;
+}
+
+/** Today, or now to the minute, written out in no time zone: the server tells the past by its clock, in UTC. */
+export function present(withTime: boolean): string {
+  return withTime
+    ? toCalendarDateTime(now('UTC')).set({ second: 0, millisecond: 0 }).toString()
+    : today('UTC').toString();
+}
+
+/**
+ * The bounds of a date given the other type of date. A date and a time spans the days the date did, as far as now when
+ * it has to be in the past, and a date keeps the days the moments were on.
+ */
+function castDates(current: NodeFormData, kind: NodeType): Partial<NodeFormData> {
+  if (current.kind === 'date' && kind === 'datetime') {
+    const latest = current.latest && `${current.latest}T23:59:00`;
+
+    return {
+      earliest: current.earliest && `${current.earliest}T00:00:00`,
+      latest: latest && current.past ? earlier(latest, present(true)) : latest,
+    };
+  }
+
+  if (current.kind === 'datetime' && kind === 'date') {
+    return { earliest: current.earliest?.slice(0, 10) ?? null, latest: current.latest?.slice(0, 10) ?? null };
+  }
+
+  return {};
+}
+
+/** The earlier of two dates written out the same way, either of which may be missing. */
+export function earlier(one: string | null, other: string | null): string | null {
+  if (one === null || other === null) return one ?? other;
+
+  return one < other ? one : other;
+}
+
+export function blankOption(key: number): OptionRow {
+  return { key, id: null, label: '', value: '' };
+}
+
+export function nextKey(options: OptionRow[]): number {
+  return Math.max(-1, ...options.map((option) => option.key)) + 1;
+}

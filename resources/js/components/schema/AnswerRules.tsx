@@ -1,0 +1,139 @@
+import { Trans, useLingui } from '@lingui/react/macro';
+
+import { DatePicker } from '../DatePicker';
+import { NumberField } from '../NumberField';
+import { Switch } from '../Switch';
+import { boundsOf, earlier, type NodeFormData, present, type SetProperty } from './nodeForm';
+import { PropertyGroup } from './PropertyGroup';
+import { isText } from './types';
+import { symbolOf } from './units';
+
+interface Props {
+  data: NodeFormData;
+  set: SetProperty;
+  /** How many decimals a decimal number keeps. */
+  decimals: number;
+  onPastChange: (past: boolean) => void;
+  onBoundedChange: (bounded: boolean) => void;
+}
+
+const withoutDecimals = { maximumFractionDigits: 0 };
+
+/** What an answer has to respect: being given at all, and what its type can hold it to. */
+export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange }: Props) {
+  const { t, i18n } = useLingui();
+  const type = data.kind;
+  const numberFormat = type === 'float' ? { maximumFractionDigits: decimals } : withoutDecimals;
+  const boundUnit = data.unit ? symbolOf(i18n, data.unit) : undefined;
+  const withTime = type === 'datetime';
+  // A date in the past can't be bounded past today, or now.
+  const pastLimit = data.past ? present(withTime) : null;
+
+  return (
+    <PropertyGroup
+      title={
+        <Trans comment="Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range">
+          Rules
+        </Trans>
+      }
+    >
+      <Switch name="required" isSelected={data.required} onChange={(isSelected) => set('required', isSelected)}>
+        <Trans comment="Switch in the properties of a field of a form: applicants have to fill the field in">
+          Applicants have to fill it in
+        </Trans>
+      </Switch>
+      {isText(type) && (
+        <NumberField
+          name="max_length"
+          label={t({
+            comment: 'Label of the field for how many characters a text field of a form takes at most',
+            message: 'Maximum length',
+          })}
+          value={data.max_length}
+          onChange={(value) => set('max_length', value)}
+          minValue={1}
+          formatOptions={withoutDecimals}
+        />
+      )}
+      {boundsOf(type) === 'date' && (
+        <Switch name="past" isSelected={data.past} onChange={onPastChange}>
+          <Trans comment="Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth">
+            The date has to be in the past
+          </Trans>
+        </Switch>
+      )}
+      {boundsOf(type) === 'date' && (
+        <>
+          <Switch isSelected={data.bounded} onChange={onBoundedChange}>
+            <Trans comment="Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date">
+              Limit the date to a range
+            </Trans>
+          </Switch>
+          {data.bounded && (
+            // A date and a time fits half of the drawer at its full width, not half of a narrow screen.
+            <div className={`grid gap-3 ${withTime ? 'sm:grid-cols-2' : 'grid-cols-2'}`}>
+              <DatePicker
+                name="earliest"
+                label={t({
+                  comment: 'Label of the field for the earliest date a date field of a form takes',
+                  message: 'Earliest',
+                })}
+                value={data.earliest}
+                onChange={(value) => set('earliest', value)}
+                withTime={withTime}
+                maxValue={earlier(data.latest, pastLimit)}
+              />
+              <DatePicker
+                name="latest"
+                label={t({
+                  comment: 'Label of the field for the latest date a date field of a form takes',
+                  message: 'Latest',
+                })}
+                value={data.latest}
+                onChange={(value) => set('latest', value)}
+                withTime={withTime}
+                minValue={data.earliest}
+                maxValue={pastLimit}
+              />
+            </div>
+          )}
+        </>
+      )}
+      {boundsOf(type) === 'number' && (
+        <>
+          <Switch isSelected={data.bounded} onChange={onBoundedChange}>
+            <Trans comment="Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum">
+              Limit the number to a range
+            </Trans>
+          </Switch>
+          {data.bounded && (
+            <div className="grid grid-cols-2 gap-3">
+              <NumberField
+                name="min"
+                label={t({
+                  comment: 'Label of the field for the smallest number a field of a form takes',
+                  message: 'Minimum',
+                })}
+                value={data.min}
+                onChange={(value) => set('min', value)}
+                formatOptions={numberFormat}
+                unit={boundUnit}
+              />
+              <NumberField
+                name="max"
+                label={t({
+                  comment: 'Label of the field for the largest number a field of a form takes',
+                  message: 'Maximum',
+                })}
+                value={data.max}
+                onChange={(value) => set('max', value)}
+                formatOptions={numberFormat}
+                unit={boundUnit}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </PropertyGroup>
+  );
+}

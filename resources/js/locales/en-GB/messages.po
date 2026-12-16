@@ -335,7 +335,7 @@ msgid "Add member"
 msgstr "Add member"
 
 #. Button that adds an option to the list applicants pick from in a choice field
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Add option"
 msgstr "Add option"
 
@@ -464,17 +464,17 @@ msgid "and"
 msgstr "and"
 
 #. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "Answer"
 msgstr "Answer"
 
 #. Switch in the properties of a field of a form: applicants have to fill the field in
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Applicants have to fill it in"
 msgstr "Applicants have to fill it in"
 
 #. Under the switch that keeps an element of a form to reviewers: what turning it on does
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "Applicants neither see it nor fill it in."
 msgstr "Applicants neither see it nor fill it in."
 
@@ -797,7 +797,7 @@ msgstr "Deleting a repository removes it for every team it is assigned to."
 #. Label of the field for the description of an organisation, a team or a repository
 #. Label of the field for the text that explains an element of a form to applicants
 #: resources/js/components/DetailsForm.tsx
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "Description"
 msgstr "Description"
 
@@ -845,7 +845,7 @@ msgid "Each form lives in a repository, with the applications made to it. Put it
 msgstr "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
 
 #. Label of the field for the earliest date a date field of a form takes
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Earliest"
 msgstr "Earliest"
 
@@ -941,7 +941,7 @@ msgid "Fold {label}"
 msgstr "Fold {label}"
 
 #. Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "For reviewers only"
 msgstr "For reviewers only"
 
@@ -1045,7 +1045,7 @@ msgid "includes"
 msgstr "includes"
 
 #. Level of a notice of a form that explains something
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "Information"
 msgstr "Information"
 
@@ -1125,7 +1125,7 @@ msgid "is one of"
 msgstr "is one of"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "It is inside an element for reviewers only, so it is for them too."
 msgstr "It is inside an element for reviewers only, so it is for them too."
 
@@ -1139,17 +1139,17 @@ msgid "It needs a team with at least one member to review its applications. <0>C
 msgstr "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "It was published for reviewers only, and can no longer be opened to applicants."
 msgstr "It was published for reviewers only, and can no longer be opened to applicants."
 
 #. Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "It was published with a unit, so it only takes one the answers already given convert to."
 msgstr "It was published with a unit, so it only takes one the answers already given convert to."
 
 #. Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "It was published with this unit, which converts to no other."
 msgstr "It was published with this unit, which converts to no other."
 
@@ -1158,7 +1158,7 @@ msgid "Its form has no field to fill in. <0>Build the form</0>"
 msgstr "Its form has no field to fill in. <0>Build the form</0>"
 
 #. Under the type of a choice field of a form, once another type is picked for it
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "Its options will be removed."
 msgstr "Its options will be removed."
 
@@ -1184,7 +1184,8 @@ msgstr "Kilometres"
 
 #. Label of the field for the label of an element of a form
 #. Label of the field for what applicants read for an option of a choice field
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -1199,7 +1200,7 @@ msgid "Last active on {lastActiveAt}"
 msgstr "Last active on {lastActiveAt}"
 
 #. Label of the field for the latest date a date field of a form takes
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Latest"
 msgstr "Latest"
 
@@ -1228,17 +1229,17 @@ msgid "Length"
 msgstr "Length"
 
 #. Label of the field that says whether a notice of a form explains or warns
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "Level"
 msgstr "Level"
 
 #. Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Limit the date to a range"
 msgstr "Limit the date to a range"
 
 #. Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Limit the number to a range"
 msgstr "Limit the number to a range"
 
@@ -1293,12 +1294,12 @@ msgid "Mass"
 msgstr "Mass"
 
 #. Label of the field for the largest number a field of a form takes
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Maximum"
 msgstr "Maximum"
 
 #. Label of the field for how many characters a text field of a form takes at most
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Maximum length"
 msgstr "Maximum length"
 
@@ -1342,7 +1343,7 @@ msgid "Millimetres"
 msgstr "Millimetres"
 
 #. Label of the field for the smallest number a field of a form takes
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -1382,12 +1383,12 @@ msgid "Move {label} up"
 msgstr "Move {label} up"
 
 #. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move option {position} down"
 msgstr "Move option {position} down"
 
 #. Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move option {position} up"
 msgstr "Move option {position} up"
 
@@ -1493,7 +1494,7 @@ msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
 
 #. First option of the list of units of a number field of a form: the number is counted in nothing
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "No unit"
 msgstr "No unit"
 
@@ -1613,6 +1614,7 @@ msgstr "Option renamed: {before} → {after}"
 #. Tab of the options applicants pick from in a choice field of a form
 #: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Options"
 msgstr "Options"
 
@@ -1862,7 +1864,7 @@ msgid "Remove member"
 msgstr "Remove member"
 
 #. Accessible name of the button that removes an option of a choice field; {position} is its place in the list
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Remove option {position}"
 msgstr "Remove option {position}"
 
@@ -1991,8 +1993,8 @@ msgstr "Revision {number}"
 
 #. Heading above the rules that show an element of a form
 #. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
+#: resources/js/components/schema/AnswerRules.tsx
 #: resources/js/components/schema/ConditionEditor.tsx
-#: resources/js/components/schema/NodeDrawer.tsx
 msgid "Rules"
 msgstr "Rules"
 
@@ -2247,12 +2249,12 @@ msgid "The address has been removed."
 msgstr "The address has been removed."
 
 #. Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "The answers already given are kept as text. Once this is published, it stays a text field."
 msgstr "The answers already given are kept as text. Once this is published, it stays a text field."
 
 #. Under the unit of a number field of a form that was already published without a unit, once one is picked for it
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "The answers already given will be counted in this unit, as they are."
 msgstr "The answers already given will be counted in this unit, as they are."
 
@@ -2300,7 +2302,7 @@ msgid "The condition of {label} is not complete: complete it, or remove it. <0>E
 msgstr "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
 
 #. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerRules.tsx
 msgid "The date has to be in the past"
 msgstr "The date has to be in the past"
 
@@ -2564,12 +2566,12 @@ msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
 
 #. Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "Turn it into a text field"
 msgstr "Turn it into a text field"
 
 #. Label of the field for the type of an element of a form
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "Type"
 msgstr "Type"
 
@@ -2594,7 +2596,7 @@ msgid "Unfold {label}"
 msgstr "Unfold {label}"
 
 #. Label of the field for what the answers to a number field of a form are counted in, such as centimetres or hours
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
 msgid "Unit"
 msgstr "Unit"
 
@@ -2612,7 +2614,7 @@ msgid "Use lowercase letters and digits, in words separated by single hyphens."
 msgstr "Use lowercase letters and digits, in words separated by single hyphens."
 
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
 msgid "Value"
 msgstr "Value"
 
@@ -2632,7 +2634,7 @@ msgid "Views"
 msgstr "Views"
 
 #. Heading in the properties of an element of a form, above the setting for who gets to see it
-#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
 msgid "Visibility"
 msgstr "Visibility"
 
@@ -2643,8 +2645,8 @@ msgstr "Volume"
 
 #. Level of a notice of a form that warns of something
 #. Marks a notice of a form that warns, rather than explains
+#: resources/js/components/schema/GeneralProperties.tsx
 #: resources/js/components/schema/NodeBadges.tsx
-#: resources/js/components/schema/NodeDrawer.tsx
 msgid "Warning"
 msgstr "Warning"
 
