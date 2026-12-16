@@ -12,11 +12,12 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::models::schema::{
-    AggregateSchema, Audience, NodeAttributes, NodeKind, Position, SchemaDiff, SchemaError, SchemaIssue,
+    AggregateSchema, Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, Position, SchemaDiff,
+    SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, ApplicationState, Organization, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team,
-    TeamMembership, User, UserAgent,
+    Application, ApplicationState, Import, OptionSet, Organization, RepositoryPath, RepositoryPathState,
+    RepositoryView, Schema, Team, TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -82,6 +83,10 @@ pub struct Repository {
     /// Each change of its state since it was created, as it was made.
     #[has_many]
     pub transitions: HasMany<RepositoryTransition>,
+    /// The options of the choices of its form that have more than a schema lists, and the
+    /// imports waiting for a choice to take them.
+    #[has_many]
+    pub option_sets: HasMany<OptionSet>,
 }
 
 impl Repository {
@@ -557,15 +562,67 @@ impl Repository {
         .await
     }
 
+    /// Changes the schema like `edit_schema_against_published` does, for a change that has a
+    /// choice take an import: the change is given the options the choice goes by from then on.
+    /// `choice` is the node that takes it, unless the change adds it, and `listed` the options
+    /// its form lists, when it lists any: the import then adds to these, or takes their place,
+    /// rather than to those the choice was saved with.
+    pub async fn edit_schema_with_import<T>(
+        &self,
+        import: Import,
+        choice: Option<&NodeId>,
+        listed: Option<Vec<ChoiceOption>>,
+        edit: impl FnOnce(&mut Schema, Option<&Schema>, ChoiceOptions) -> Result<T, SchemaError>,
+    ) -> laravel::Result<T> {
+        db::transaction(async |_| {
+            self.locked().await?;
+
+            let published = self.published_revision().value(RepositoryRevision::schema).await?;
+            let draft = self.draft_revision().first_or_fail().await?;
+            let mut schema = draft.schema.clone();
+
+            let saved = choice.and_then(|id| schema.options_of(id, published.as_ref())).cloned();
+            let current = match (saved, listed) {
+                (Some(ChoiceOptions::OptionSet { .. }), Some(_)) => return Err(SchemaError::OptionsInSet.into()),
+                (saved, None) => saved,
+                (_, Some(items)) => Some(ChoiceOptions::Inline { items }),
+            };
+
+            let options = import.take(self, &mut schema, current).await?;
+            let outcome = edit(&mut schema, published.as_ref(), options)?;
+
+            self.save_draft(draft, schema).await?;
+
+            Ok(outcome)
+        })
+        .await
+    }
+
     /// Changes the schema of the draft revision, with the repository locked.
     async fn edit_draft<T>(&self, edit: impl FnOnce(&mut Schema) -> Result<T, SchemaError>) -> laravel::Result<T> {
-        let mut draft = self.draft_revision().first_or_fail().await?;
+        let draft = self.draft_revision().first_or_fail().await?;
         let mut schema = draft.schema.clone();
         let outcome = edit(&mut schema)?;
 
-        update!(draft { schema }).await?;
+        self.save_draft(draft, schema).await?;
 
         Ok(outcome)
+    }
+
+    /// Gives the draft revision the schema, and drops the option sets it named until then and
+    /// no longer does. Those a published revision names are kept with it.
+    async fn save_draft(&self, mut draft: RepositoryRevision, schema: Schema) -> laravel::Result<()> {
+        let named = schema.option_sets();
+        let left = draft
+            .schema
+            .option_sets()
+            .into_iter()
+            .filter(|set| !named.contains(set));
+        let left: Vec<Uuid> = left.collect();
+
+        update!(draft { schema }).await?;
+
+        OptionSet::drop_unpublished(left).await
     }
 
     /// Stops the team from being assigned to the repository, as long as it has none of its
@@ -621,6 +678,8 @@ impl Repository {
 
         // The draft has to be published before its successor is created: a repository can't have two.
         update!(draft { published_at }).await?;
+
+        OptionSet::freeze(draft.schema.option_sets(), published_at).await?;
 
         let schema = draft.schema;
         create!(RepositoryRevision {

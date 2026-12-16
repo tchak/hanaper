@@ -1,5 +1,5 @@
-use app::console::forget_idle_guests;
-use app::models::{User, UserSession};
+use app::console::{forget_abandoned_imports, forget_idle_guests};
+use app::models::{ImportedOption, OptionSet, Repository, User, UserSession};
 use laravel::model::create;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
@@ -28,6 +28,28 @@ async fn idle_guests_are_forgotten_before_users(app: Application) -> laravel::Re
     app.assert_model_missing(&idle).await;
     app.assert_model_exists(&browsing).await;
     app.assert_model_exists(&signed_in).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn imports_no_choice_took_are_forgotten_after_a_day(app: Application) -> laravel::Result<()> {
+    let repository = Repository::factory().create().await?;
+    let towns = [ImportedOption {
+        label: "Paris".to_owned(),
+        value: None,
+    }];
+    let abandoned = OptionSet::import(&repository, &towns).await?;
+
+    app.travel(23.hours());
+
+    let waiting = OptionSet::import(&repository, &towns).await?;
+
+    app.travel(2.hours());
+    forget_abandoned_imports().await?;
+
+    app.assert_model_missing(&abandoned).await;
+    app.assert_model_exists(&waiting).await;
 
     Ok(())
 }

@@ -98,6 +98,14 @@ describe('payloadOf', () => {
     );
   });
 
+  test('leaves the options of a choice to the option set that keeps them', () => {
+    const target = editing('choice', {
+      options: { source: 'option_set', option_set_id: '0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35' },
+    });
+
+    expect(payloadOf(initialData(target), target)).not.toHaveProperty('options');
+  });
+
   test('sends the id of the options that have one, and none of what is only for the form', () => {
     const target = editing('choice', {
       options: { source: 'inline', items: [{ id: 'fr', label: 'France', value: null }] },

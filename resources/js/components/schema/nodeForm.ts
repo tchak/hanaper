@@ -123,11 +123,13 @@ export function initialData(target: DrawerTarget): NodeFormData {
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
   const { bounded: _bounded, options, condition, ...properties } = data;
   const saved = formOf(target.mode === 'edit' ? target.node.condition : undefined);
+  // A choice whose options an option set keeps lists none: left out, it goes on with its set.
+  const keptInSet = target.mode === 'edit' && target.node.options?.source === 'option_set';
 
   return {
     ...properties,
     // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
-    ...(hasOptions(properties.kind)
+    ...(hasOptions(properties.kind) && !keptInSet
       ? { options: options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
       : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.

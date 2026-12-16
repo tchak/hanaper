@@ -178,7 +178,7 @@ pub enum ChoiceOptions {
     OptionSet { option_set_id: Uuid },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
 pub struct ChoiceOption {
     /// Left out for a new option, which the schema then gives one.
     #[serde(default)]
@@ -323,6 +323,9 @@ pub enum SchemaError {
     #[error("A choice can list {max} options itself.", max = Schema::MAX_INLINE_OPTIONS)]
     #[status(422)]
     TooManyOptions,
+    #[error("The options of this choice are kept in an option set, which it can't list itself.")]
+    #[status(422)]
+    OptionsInSet,
     #[error("The option `{0}` is not one of the node's options.")]
     #[status(409)]
     UnknownOption(OptionId),
@@ -455,6 +458,33 @@ impl Schema {
             .collect()
     }
 
+    /// The option sets the choices of the schema name.
+    pub fn option_sets(&self) -> HashSet<Uuid> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .filter_map(|placed| placed.node.attributes.kind.option_set())
+            .collect()
+    }
+
+    /// The options the node has or, once it has none, those it was published with: what a
+    /// choice goes by when it is given no others.
+    pub fn options_of<'a>(&'a self, id: &NodeId, published: Option<&'a Schema>) -> Option<&'a ChoiceOptions> {
+        let options = |schema: &'a Schema| schema.node(id)?.attributes.kind.options();
+
+        options(self).or_else(|| published.and_then(options))
+    }
+
+    /// Gives those of the options that have none an id of the schema's, for the options an
+    /// option set keeps: they are told apart the way the ones a choice lists itself are, and
+    /// keep their ids from one to the other.
+    pub fn identify(&mut self, options: &mut [ChoiceOption]) -> Result<(), SchemaError> {
+        for option in options.iter_mut().filter(|option| option.id.is_unassigned()) {
+            option.id = OptionId(take_id(&mut self.next_id)?);
+        }
+
+        Ok(())
+    }
+
     /// The other types each node can be given, for those that can be given any: see `retype`.
     pub fn retypes(&self, published: Option<&Schema>) -> HashMap<&NodeId, Vec<NodeType>> {
         Placed::all(&self.nodes)
@@ -513,7 +543,8 @@ impl Schema {
     /// Replaces the node's attributes, its type among them when `retype` allows it. A node the
     /// published schema keeps to the reviewers stays theirs, and a number it counts in a unit
     /// keeps to what `check_unit` allows. A choice takes back the options it was published with,
-    /// which its answers name, even once it has lost them. The conditions on a number that is given another unit are
+    /// which its answers name, even once it has lost them, and one whose options went to an
+    /// option set leaves them to one. The conditions on a number that is given another unit are
     /// counted in it. Like moving or removing a node, it returns the nodes whose conditions it left
     /// to complete: see `settle_conditions`.
     pub fn update_node(
@@ -538,6 +569,12 @@ impl Schema {
 
             if let NodeKind::Integer { unit, .. } | NodeKind::Float { unit, .. } = attributes.kind {
                 check_unit(unit, published.and_then(|published| published.attributes.kind.unit()))?;
+            }
+
+            let names_set = |node: &Node| node.attributes.kind.option_set().is_some();
+
+            if attributes.kind.inline_options().is_some() && (names_set(node) || published.is_some_and(names_set)) {
+                return Err(SchemaError::OptionsInSet);
             }
 
             attributes.trim();
@@ -745,32 +782,48 @@ impl NodeKind {
         }
     }
 
-    /// The options a choice lists itself, whether it takes one of them or several.
-    pub fn inline_options(&self) -> Option<&[ChoiceOption]> {
+    /// The options of a choice, wherever they are kept.
+    pub fn options(&self) -> Option<&ChoiceOptions> {
         match self {
-            NodeKind::Choice {
-                options: ChoiceOptions::Inline { items },
-                ..
-            }
-            | NodeKind::ChoiceList {
-                options: ChoiceOptions::Inline { items },
-                ..
-            } => Some(items),
+            NodeKind::Choice { options, .. } | NodeKind::ChoiceList { options, .. } => Some(options),
             _ => None,
         }
     }
 
-    fn inline_options_mut(&mut self) -> Option<&mut Vec<ChoiceOption>> {
+    fn options_mut(&mut self) -> Option<&mut ChoiceOptions> {
         match self {
-            NodeKind::Choice {
-                options: ChoiceOptions::Inline { items },
-                ..
-            }
-            | NodeKind::ChoiceList {
-                options: ChoiceOptions::Inline { items },
-                ..
-            } => Some(items),
+            NodeKind::Choice { options, .. } | NodeKind::ChoiceList { options, .. } => Some(options),
             _ => None,
+        }
+    }
+
+    /// Gives a choice the options, in place of those it has. Nothing else takes any.
+    pub fn set_options(&mut self, options: ChoiceOptions) {
+        if let Some(current) = self.options_mut() {
+            *current = options;
+        }
+    }
+
+    /// The options a choice lists itself, whether it takes one of them or several.
+    pub fn inline_options(&self) -> Option<&[ChoiceOption]> {
+        match self.options()? {
+            ChoiceOptions::Inline { items } => Some(items),
+            ChoiceOptions::OptionSet { .. } => None,
+        }
+    }
+
+    /// The option set that keeps the options of a choice that doesn't list them itself.
+    pub fn option_set(&self) -> Option<Uuid> {
+        match self.options()? {
+            ChoiceOptions::Inline { .. } => None,
+            ChoiceOptions::OptionSet { option_set_id } => Some(*option_set_id),
+        }
+    }
+
+    fn inline_options_mut(&mut self) -> Option<&mut Vec<ChoiceOption>> {
+        match self.options_mut()? {
+            ChoiceOptions::Inline { items } => Some(items),
+            ChoiceOptions::OptionSet { .. } => None,
         }
     }
 
@@ -937,7 +990,7 @@ impl OptionId {
         &self.0
     }
 
-    fn is_unassigned(&self) -> bool {
+    pub fn is_unassigned(&self) -> bool {
         self.0.is_empty()
     }
 }

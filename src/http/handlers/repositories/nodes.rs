@@ -3,6 +3,7 @@ pub mod position;
 use std::str::FromStr;
 
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::{civil, tz};
 use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
@@ -11,9 +12,9 @@ use crate::http::handlers::repositories::schema;
 use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
-    NoticeLevel, OptionId, Position, SchemaError, Unit,
+    NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
 };
-use crate::models::{Repository, User};
+use crate::models::{Import, ImportError, ImportMode, Repository, User};
 use crate::policies::RepositoryPolicy;
 
 /// A node as its form sends it: what every node has, and what its type takes of the rest.
@@ -43,8 +44,13 @@ pub struct NodeInput {
     latest: Option<String>,
     past: Option<bool>,
     level: Option<NoticeLevel>,
+    /// The options a choice lists itself. Left out, a choice whose options an option set keeps
+    /// goes on with them.
     #[validate(max_items(100))]
     options: Option<Vec<OptionInput>>,
+    /// The import a choice takes its options from: see `Import`.
+    import: Option<Uuid>,
+    import_mode: Option<ImportMode>,
     /// When the node is shown, the way a condition is written: `[">=", "node:jqbms", 18]`. Sent
     /// as `null`, the node is always shown. Left out, a node that is updated keeps the one it has.
     condition: Sometimes<Option<serde_json::Value>>,
@@ -94,16 +100,34 @@ pub async fn store(
     Valid(input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let node_type = input.kind;
-    let attributes = input.into_attributes()?;
+    let import = input.import();
+    let lists_options = input.options.is_some();
+    let mut attributes = input.into_attributes()?;
     let position = Position {
         parent: place.parent,
         after: place.after,
     };
 
-    repository
-        .edit_schema(|schema| schema.add_node(attributes, position))
-        .await
-        .map_err(|error| for_the_form(error, node_type))?;
+    let added = match import {
+        None => {
+            repository
+                .edit_schema(|schema| schema.add_node(attributes, position))
+                .await
+        }
+        Some(import) => {
+            let listed = listed(&attributes, lists_options);
+
+            repository
+                .edit_schema_with_import(import, None, listed, |schema, _, options| {
+                    attributes.kind.set_options(options);
+
+                    schema.add_node(attributes, position)
+                })
+                .await
+        }
+    };
+
+    added.map_err(|error| for_the_form(error, node_type))?;
 
     Notice::NodeAdded.flash()?;
 
@@ -119,26 +143,50 @@ pub async fn update(
     let audience = input.audience;
     let keeps_condition = input.condition.is_missing();
     let node_type = input.kind;
+    let import = input.import();
+    let lists_options = input.options.is_some();
     let mut attributes = input.into_attributes()?;
+    let listed = listed(&attributes, lists_options);
 
-    let incomplete = repository
-        .edit_schema_against_published(|schema, published| {
-            schema.check_edits(&params.node, seen.edits)?;
+    let change = |schema: &mut Schema, published: Option<&Schema>, imported: Option<ChoiceOptions>| {
+        schema.check_edits(&params.node, seen.edits)?;
 
-            if let Some(node) = schema.node(&params.node) {
-                if audience.is_none() {
-                    attributes.audience = node.attributes.audience;
-                }
-
-                if keeps_condition {
-                    attributes.condition = node.attributes.condition.clone();
-                }
+        if let Some(node) = schema.node(&params.node) {
+            if audience.is_none() {
+                attributes.audience = node.attributes.audience;
             }
 
-            schema.update_node(&params.node, attributes, published)
-        })
-        .await
-        .map_err(|error| for_the_form(error, node_type))?;
+            if keeps_condition {
+                attributes.condition = node.attributes.condition.clone();
+            }
+        }
+
+        // A choice that is told of no options goes on with the option set it has, or had.
+        let kept = || schema.options_of(&params.node, published).cloned();
+        let kept = || kept().filter(|options| !lists_options && matches!(options, ChoiceOptions::OptionSet { .. }));
+
+        if let Some(options) = imported.or_else(kept) {
+            attributes.kind.set_options(options);
+        }
+
+        schema.update_node(&params.node, attributes, published)
+    };
+
+    let incomplete = match import {
+        None => {
+            repository
+                .edit_schema_against_published(|schema, published| change(schema, published, None))
+                .await
+        }
+        Some(import) => {
+            repository
+                .edit_schema_with_import(import, Some(&params.node), listed, |schema, published, options| {
+                    change(schema, published, Some(options))
+                })
+                .await
+        }
+    }
+    .map_err(|error| for_the_form(error, node_type))?;
 
     match incomplete.is_empty() {
         true => Notice::NodeUpdated.flash()?,
@@ -171,6 +219,17 @@ pub async fn destroy(
 }
 
 impl NodeInput {
+    /// The import the node takes its options from, for a choice that is given one. It takes the
+    /// place of the options the choice had, unless it is to add to them.
+    fn import(&self) -> Option<Import> {
+        let is_choice = matches!(self.kind, NodeType::Choice | NodeType::ChoiceList);
+
+        self.import.filter(|_| is_choice).map(|set| Import {
+            set,
+            mode: self.import_mode.unwrap_or_default(),
+        })
+    }
+
     fn into_attributes(self) -> laravel::Result<NodeAttributes> {
         let required = self.required.unwrap_or(false);
 
@@ -254,6 +313,13 @@ fn inline(options: Option<Vec<OptionInput>>) -> ChoiceOptions {
             .map(OptionInput::into_option)
             .collect(),
     }
+}
+
+/// The options the form of a choice lists, when it lists any, for an import to go by.
+fn listed(attributes: &NodeAttributes, lists_options: bool) -> Option<Vec<ChoiceOption>> {
+    let options = attributes.kind.inline_options().filter(|_| lists_options)?;
+
+    Some(options.to_vec())
 }
 
 /// The condition the form sent, if it sent one, read from the lists it is written as.
@@ -372,6 +438,13 @@ fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
 /// when it comes of what the schema has become meanwhile. The bounds of a date are fields of their
 /// own, and so are the rules of a condition: `condition.1` for its second one.
 fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
+    if error.downcast_ref::<ImportError>().is_some() {
+        let mut errors = InvalidInput::new();
+        errors.add("import", error.to_string());
+
+        return errors.into();
+    }
+
     let Some(refusal) = error.downcast_ref::<SchemaError>() else {
         return error;
     };
@@ -406,7 +479,8 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         | SchemaError::BlankOptionValue
         | SchemaError::DuplicateOptionValue(_)
         | SchemaError::NoOptions
-        | SchemaError::TooManyOptions => "options",
+        | SchemaError::TooManyOptions
+        | SchemaError::OptionsInSet => "options",
         _ => "node",
     };
 

@@ -1,5 +1,6 @@
 mod application;
 pub mod invitation;
+mod option_set;
 mod organization;
 mod passkey;
 mod repository;
@@ -14,6 +15,7 @@ mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
 pub use invitation::{Invitation, Invites, Welcome};
+pub use option_set::{Import, ImportError, ImportMode, ImportedOption, OptionSet};
 pub use organization::{
     Organization, OrganizationFactory, OrganizationInvitation, OrganizationInvitationFactory, OrganizationMembership,
     OrganizationMembershipFactory,

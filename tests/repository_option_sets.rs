@@ -1,0 +1,516 @@
+use std::collections::HashSet;
+
+use app::http::handlers::repositories::schema;
+use app::models::schema::{ChoiceOptions, Node, NodeId};
+use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
+use laravel::model::create;
+use laravel::str::Uuid;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Fixture {
+    manager: User,
+    repository: Repository,
+}
+
+/// A draft repository of an organization that `manager` belongs to.
+async fn fixture() -> laravel::Result<Fixture> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+
+    Ok(Fixture { manager, repository })
+}
+
+async fn publish(fixture: &mut Fixture) -> laravel::Result<()> {
+    fixture
+        .repository
+        .publish(&fixture.manager, &UserAgent::new("Firefox"))
+        .await
+}
+
+fn nodes(repository: &Repository) -> String {
+    format!("/repositories/{}/nodes", repository.id)
+}
+
+/// The node, as a form that opened it after so many changes to it saves it.
+fn node_seen(repository: &Repository, id: &NodeId, edits: u32) -> String {
+    format!("{}/{id}?edits={edits}", nodes(repository))
+}
+
+async fn first_node(repository: &Repository) -> laravel::Result<Node> {
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    Ok(draft.schema.nodes()[0].clone())
+}
+
+/// An import of the options, each a label and the value it has, if any.
+async fn import(repository: &Repository, options: &[(&str, Option<&str>)]) -> laravel::Result<OptionSet> {
+    let options: Vec<ImportedOption> = options
+        .iter()
+        .map(|(label, value)| ImportedOption {
+            label: (*label).to_owned(),
+            value: value.map(str::to_owned),
+        })
+        .collect();
+
+    OptionSet::import(repository, &options).await
+}
+
+/// An import of so many options, which no other import of the kind shares: `Town 1`, `Town 2`…
+async fn import_of(repository: &Repository, kind: &str, count: usize) -> laravel::Result<OptionSet> {
+    let labels: Vec<String> = (1..=count).map(|number| format!("{kind} {number}")).collect();
+    let options: Vec<(&str, Option<&str>)> = labels.iter().map(|label| (label.as_str(), None)).collect();
+
+    import(repository, &options).await
+}
+
+/// Adds a choice through the application, and gives its id.
+async fn add_choice(app: &Application, fixture: &Fixture, choice: serde_json::Value) -> laravel::Result<NodeId> {
+    let mut node = json!({ "kind": "choice", "label": "Country" });
+    node.as_object_mut()
+        .expect("a node")
+        .extend(choice.as_object().expect("what the choice is given").clone());
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(node)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    Ok(first_node(&fixture.repository).await?.id)
+}
+
+/// The option set the choice names.
+fn set_of(node: &Node) -> Uuid {
+    node.attributes
+        .kind
+        .option_set()
+        .expect("a choice whose options an option set keeps")
+}
+
+/// The options of a choice as `(id, label, value)`, wherever they are kept.
+async fn options_of(node: &Node) -> laravel::Result<Vec<(String, String, Option<String>)>> {
+    let options = match node.attributes.kind.options().expect("a choice") {
+        ChoiceOptions::Inline { items } => items.clone(),
+        ChoiceOptions::OptionSet { option_set_id } => OptionSet::find_or_fail(*option_set_id).await?.options().await?,
+    };
+
+    Ok(options
+        .into_iter()
+        .map(|option| (option.id.as_str().to_owned(), option.label, option.value))
+        .collect())
+}
+
+fn labels(options: &[(String, String, Option<String>)]) -> Vec<(&str, Option<&str>)> {
+    options
+        .iter()
+        .map(|(_, label, value)| (label.as_str(), value.as_deref()))
+        .collect()
+}
+
+#[laravel::test]
+async fn a_choice_lists_the_options_of_a_short_import_itself(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let countries = import(&fixture.repository, &[("France", Some("fr")), ("Spain", None)]).await?;
+
+    add_choice(&app, &fixture, json!({ "import": countries.id })).await?;
+
+    let country = first_node(&fixture.repository).await?;
+    let options = options_of(&country).await?;
+
+    assert!(country.attributes.kind.inline_options().is_some());
+    assert_eq!(labels(&options), [("France", Some("fr")), ("Spain", None)]);
+    assert!(options.iter().all(|(id, ..)| !id.is_empty()));
+    app.assert_model_missing(&countries).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_leaves_a_long_import_to_an_option_set(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+
+    add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    let town = first_node(&fixture.repository).await?;
+    let options = options_of(&town).await?;
+    let ids: HashSet<&str> = options.iter().map(|(id, ..)| id.as_str()).collect();
+
+    assert_eq!(set_of(&town), towns.id);
+    assert_eq!(options.len(), 101);
+    assert_eq!(options[100].1, "Town 101");
+    assert_eq!(ids.len(), 101);
+    assert!(!ids.contains(""));
+    assert!(OptionSet::find_or_fail(towns.id).await?.taken_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_takes_more_options_than_are_added_at_once(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 10_001).await?;
+
+    add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    let options = options_of(&first_node(&fixture.repository).await?).await?;
+    let ids: HashSet<&str> = options.iter().map(|(id, ..)| id.as_str()).collect();
+
+    assert_eq!(options.len(), 10_001);
+    assert_eq!(options[10_000].1, "Town 10001");
+    assert_eq!(ids.len(), 10_001);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_that_replaces_options_keeps_those_it_matches(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [
+            { "label": "France", "value": "fr" },
+            { "label": "Belgium", "value": "be" },
+            { "label": "Spain" },
+        ] }),
+    )
+    .await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let [_, belgium, spain] = before.as_slice() else {
+        panic!("the choice has three options");
+    };
+
+    // Belgium is known by its value under another label, and Spain by its label.
+    let countries = import(
+        &fixture.repository,
+        &[("Italy", Some("it")), ("Belgique", Some("be")), ("Spain", Some("es"))],
+    )
+    .await?;
+
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": countries.id }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let after = options_of(&first_node(&fixture.repository).await?).await?;
+
+    assert_eq!(
+        labels(&after),
+        [("Italy", Some("it")), ("Belgique", Some("be")), ("Spain", Some("es"))]
+    );
+    assert_eq!(after[1].0, belgium.0);
+    assert_eq!(after[2].0, spain.0);
+    assert!(before.iter().all(|(id, ..)| *id != after[0].0));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_without_values_leaves_the_options_those_they_have(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "France", "value": "fr" }, { "label": "Spain", "value": "es" }] }),
+    )
+    .await?;
+    let countries = import(
+        &fixture.repository,
+        &[("Spain", None), ("Italy", None), ("France", None)],
+    )
+    .await?;
+
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": countries.id, "import_mode": "replace" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let options = options_of(&first_node(&fixture.repository).await?).await?;
+
+    assert_eq!(
+        labels(&options),
+        [("Spain", Some("es")), ("Italy", None), ("France", Some("fr"))]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_that_adds_options_skips_those_the_choice_has(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let country = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "France", "value": "fr" }, { "label": "Spain" }] }),
+    )
+    .await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+
+    // France is there under its value, and Spain under its label: neither is changed.
+    let countries = import(
+        &fixture.repository,
+        &[("Frankreich", Some("fr")), ("Spain", Some("es")), ("Italy", Some("it"))],
+    )
+    .await?;
+
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": countries.id, "import_mode": "add" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let after = options_of(&first_node(&fixture.repository).await?).await?;
+
+    assert_eq!(
+        labels(&after),
+        [("France", Some("fr")), ("Spain", None), ("Italy", Some("it"))]
+    );
+    assert_eq!(after[..2], before[..]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_goes_by_the_options_its_form_lists(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let country = add_choice(&app, &fixture, json!({ "options": [{ "label": "France" }] })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let countries = import(&fixture.repository, &[("Italy", None)]).await?;
+
+    // The form renamed the option it had and adds the import to it, all at once.
+    app.put(node_seen(&fixture.repository, &country, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Country",
+            "options": [{ "id": before[0].0, "label": "République française" }],
+            "import": countries.id,
+            "import_mode": "add",
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let after = options_of(&first_node(&fixture.repository).await?).await?;
+
+    assert_eq!(labels(&after), [("République française", None), ("Italy", None)]);
+    assert_eq!(after[0].0, before[0].0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn options_that_outgrow_their_schema_go_to_an_option_set_for_good(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let town = add_choice(
+        &app,
+        &fixture,
+        json!({ "options": [{ "label": "Paris", "value": "75" }] }),
+    )
+    .await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let towns = import_of(&fixture.repository, "Town", 100).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": towns.id, "import_mode": "add" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+    let options = options_of(&node).await?;
+
+    assert_eq!(set_of(&node), towns.id);
+    assert_eq!(options.len(), 101);
+    assert_eq!(options[0], before[0]);
+
+    // Fewer options than a schema lists stay where they are: Paris, which keeps its id, and Lyon.
+    let fewer = import(&fixture.repository, &[("Lyon", Some("69")), ("Paris", Some("75"))]).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": fewer.id }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+    let options = options_of(&node).await?;
+
+    assert_eq!(set_of(&node), fewer.id);
+    assert_eq!(labels(&options), [("Lyon", Some("69")), ("Paris", Some("75"))]);
+    assert_eq!(options[1].0, before[0].0);
+    // The set the draft named until then was never published: it goes.
+    app.assert_model_missing(&towns).await;
+
+    // Nor can the choice list its options itself again.
+    app.put(node_seen(&fixture.repository, &town, 2))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "options": [{ "label": "Paris" }] }))
+        .await
+        .assert_invalid(&["options"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_keeps_its_option_set_when_it_is_told_of_no_options(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice_list", "label": "Towns" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+
+    assert_eq!(node.attributes.label, "Towns");
+    assert_eq!(set_of(&node), towns.id);
+
+    // Once published, the set is there for a choice that became a text to have back.
+    publish(&mut fixture).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Towns" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    app.assert_model_exists(&towns).await;
+
+    app.put(node_seen(&fixture.repository, &town, 2))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice_list", "label": "Towns" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(set_of(&first_node(&fixture.repository).await?), towns.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_published_option_set_is_left_as_it_was(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    assert!(OptionSet::find_or_fail(towns.id).await?.published_at.is_none());
+
+    publish(&mut fixture).await?;
+
+    let towns = OptionSet::find_or_fail(towns.id).await?;
+    assert!(towns.published_at.is_some());
+
+    // What is added to the options is added to a copy of the set, which the draft names.
+    let villages = import_of(&fixture.repository, "Village", 2).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": villages.id, "import_mode": "add" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let node = first_node(&fixture.repository).await?;
+    let copy = OptionSet::find_or_fail(set_of(&node)).await?;
+
+    assert_ne!(copy.id, towns.id);
+    assert_eq!(copy.options().await?.len(), 103);
+    assert_eq!(copy.options().await?[..101], towns.options().await?[..]);
+    assert_eq!(towns.options().await?.len(), 101);
+    app.assert_model_missing(&villages).await;
+
+    // The copy is changed in place until it is published too.
+    let hamlets = import_of(&fixture.repository, "Hamlet", 1).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 1))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": hamlets.id, "import_mode": "add" }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    assert_eq!(set_of(&first_node(&fixture.repository).await?), copy.id);
+    assert_eq!(copy.options().await?.len(), 104);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_option_set_goes_with_the_draft_that_named_it_unless_it_was_published(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    publish(&mut fixture).await?;
+
+    let villages = import_of(&fixture.repository, "Village", 101).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": villages.id }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    app.delete(format!("{}/{town}?children=remove", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    app.assert_model_exists(&towns).await;
+    app.assert_model_missing(&villages).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_is_taken_once_and_by_its_own_repository(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let elsewhere = Repository::factory().create().await?;
+    let theirs = import_of(&elsewhere, "Town", 3).await?;
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": theirs.id }))
+        .await
+        .assert_invalid(&["import"]);
+
+    app.assert_model_exists(&theirs).await;
+
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Other town", "import": towns.id }))
+        .await
+        .assert_invalid(&["import"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_stays_for_a_choice_whose_form_is_corrected(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+
+    app.post(nodes(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": " ", "import": towns.id }))
+        .await
+        .assert_invalid(&["label"]);
+
+    let towns = OptionSet::find_or_fail(towns.id).await?;
+
+    assert!(towns.taken_at.is_none());
+    assert!(towns.options().await?.iter().all(|option| option.id.is_unassigned()));
+
+    Ok(())
+}
