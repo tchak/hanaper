@@ -571,8 +571,8 @@ impl Repository {
     /// options changed: the change is then given the options the choice goes by from then on.
     /// `choice` is the node that does, unless the change adds it, and `listed` the options its
     /// form lists, when it lists any: an import adds to these, or takes their place, rather than
-    /// to those the choice was saved with. The conditions the change leaves are held to the
-    /// option sets they name: see `Schema::forget_set_options`.
+    /// to those the choice was saved with, once they are checked. The conditions the change leaves
+    /// are held to the option sets they name: see `Schema::forget_set_options`.
     pub async fn edit_node(
         &self,
         options: Option<SetChange>,
@@ -603,7 +603,9 @@ impl Repository {
                             return Err(SchemaError::OptionsInSet.into());
                         }
                         (saved, None) => saved,
-                        (_, Some(items)) => Some(ChoiceOptions::Inline { items }),
+                        (_, Some(items)) => Some(ChoiceOptions::Inline {
+                            items: schema.listed(choice, published.as_ref(), items)?,
+                        }),
                     };
 
                     Some(import.take(self, &mut schema, current).await?)

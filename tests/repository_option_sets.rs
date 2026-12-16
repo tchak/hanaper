@@ -304,6 +304,63 @@ async fn an_import_goes_by_the_options_its_form_lists(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn an_import_takes_the_options_a_form_lists_once_they_are_checked(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let town = add_choice(&app, &fixture, json!({ "options": [{ "label": "Town 1" }] })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+    let towns = import_of(&fixture.repository, "Town", 150).await?;
+
+    // An option set would keep them as they are given: an id the choice never had, a label twice.
+    for (listed, field) in [
+        (json!([{ "id": "zzzzz", "label": "Town 1" }]), "node"),
+        (
+            json!([{ "id": before[0].0, "label": "Town 1" }, { "id": before[0].0, "label": "Town 2" }]),
+            "node",
+        ),
+        (json!([{ "label": "Lyon" }, { "label": "Lyon" }]), "options"),
+        (
+            json!([{ "label": "Lyon", "value": "69" }, { "label": "Nice", "value": "69" }]),
+            "options",
+        ),
+    ] {
+        for mode in ["replace", "add"] {
+            app.put(node_seen(&fixture.repository, &town, 0))
+                .acting_as(&fixture.manager)
+                .json(json!({
+                    "kind": "choice",
+                    "label": "Town",
+                    "options": listed,
+                    "import": towns.id,
+                    "import_mode": mode,
+                }))
+                .await
+                .assert_invalid(&[field]);
+        }
+    }
+
+    assert_eq!(options_of(&first_node(&fixture.repository).await?).await?, before);
+
+    // The option the choice has keeps its id in the set that takes it.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "choice",
+            "label": "Town",
+            "options": [{ "id": before[0].0, "label": "Town 1" }],
+            "import": towns.id,
+        }))
+        .await
+        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+
+    let after = options_of(&first_node(&fixture.repository).await?).await?;
+
+    assert_eq!(after.len(), 150);
+    assert_eq!(after[0], before[0]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn options_that_outgrow_their_schema_go_to_an_option_set_for_good(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let town = add_choice(

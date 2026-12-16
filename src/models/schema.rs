@@ -480,6 +480,28 @@ impl Schema {
         options(self).or_else(|| published.and_then(options))
     }
 
+    /// The options the form of a choice lists, checked as those the choice lists itself are, short
+    /// of how many they are: an import may yet add to them or take their place, and leave them to
+    /// an option set, which takes them as they are given. `choice` is the node, unless it is new.
+    pub fn listed(
+        &self,
+        choice: Option<&NodeId>,
+        published: Option<&Schema>,
+        mut items: Vec<ChoiceOption>,
+    ) -> Result<Vec<ChoiceOption>, SchemaError> {
+        let nodes = [Some(self), published].into_iter().flatten();
+        let known: Vec<OptionId> = nodes
+            .filter_map(|schema| schema.node(choice?))
+            .flat_map(Node::option_ids)
+            .collect();
+
+        items.iter_mut().for_each(ChoiceOption::trim);
+        check_known(&items, &known)?;
+        check_alike(&items)?;
+
+        Ok(items)
+    }
+
     /// Gives those of the options that have none an id of the schema's, for the options an
     /// option set keeps: they are told apart the way the ones a choice lists itself are, and
     /// keep their ids from one to the other.
@@ -780,12 +802,10 @@ impl NodeKind {
             }
         }
 
-        for option in self.inline_options_mut().into_iter().flatten() {
-            trim(&mut option.label);
-            if let Some(value) = &mut option.value {
-                trim(value);
-            }
-        }
+        self.inline_options_mut()
+            .into_iter()
+            .flatten()
+            .for_each(ChoiceOption::trim);
     }
 
     /// The options of a choice, wherever they are kept.
@@ -973,6 +993,17 @@ impl NodeType {
     }
 }
 
+impl ChoiceOption {
+    /// Takes the space from around its texts.
+    fn trim(&mut self) {
+        trim(&mut self.label);
+
+        if let Some(value) = &mut self.value {
+            trim(value);
+        }
+    }
+}
+
 impl NodeId {
     pub fn as_str(&self) -> &str {
         &self.0
@@ -1140,6 +1171,12 @@ fn check_options(options: &[ChoiceOption]) -> Result<(), SchemaError> {
         return Err(SchemaError::TooManyOptions);
     }
 
+    check_alike(options)
+}
+
+/// Checks that the options are told apart: by their labels, and by their values for those that
+/// have one.
+fn check_alike(options: &[ChoiceOption]) -> Result<(), SchemaError> {
     let labels = options.iter().map(|option| option.label.as_str());
     let values = options.iter().filter_map(|option| option.value.as_deref());
 
@@ -1197,14 +1234,25 @@ fn identify_options(next_id: &mut u32, kind: &mut NodeKind, known: &[OptionId]) 
         return Ok(());
     };
 
+    check_known(items, known)?;
+
+    for item in items.iter_mut().filter(|item| item.id.is_unassigned()) {
+        item.id = OptionId(take_id(next_id)?);
+    }
+
+    Ok(())
+}
+
+/// Checks that each option that comes with an id comes with one of `known`, and with its own.
+fn check_known(items: &[ChoiceOption], known: &[OptionId]) -> Result<(), SchemaError> {
     let mut kept = HashSet::new();
 
-    for item in items {
-        if item.id.is_unassigned() {
-            item.id = OptionId(take_id(next_id)?);
-        } else if !known.contains(&item.id) {
+    for item in items.iter().filter(|item| !item.id.is_unassigned()) {
+        if !known.contains(&item.id) {
             return Err(SchemaError::UnknownOption(item.id.clone()));
-        } else if !kept.insert(&item.id) {
+        }
+
+        if !kept.insert(&item.id) {
             return Err(SchemaError::DuplicateOption(item.id.clone()));
         }
     }
