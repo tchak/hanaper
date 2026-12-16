@@ -322,8 +322,8 @@ msgid "<0>{source}</0> is ticked"
 msgstr "<0>{source}</0> is ticked"
 
 #: resources/js/components/schema/OptionImportDialog.tsx
-msgid "A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first."
-msgstr "A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first."
+msgid "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
+msgstr "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
 
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."

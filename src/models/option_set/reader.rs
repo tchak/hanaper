@@ -5,13 +5,14 @@ use std::fmt;
 use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
 
-use super::{ImportedOption, OptionSet};
+use super::{ImportedOption, OptionSet, sheet};
 
-/// The rows of a file that writes a table as text, each cut into its cells, with the line of the
-/// file it starts on. The file is read in the encoding it says it is in or, when it says nothing,
-/// as UTF-8 if it reads as such and as Windows-1252 otherwise, which is what a spreadsheet saves.
-/// Its cells are told apart by whichever of a comma, a semicolon, a tab or a bar cuts its first
-/// rows the same way.
+/// The rows of a file that holds a table, each cut into its cells, with the line of the file it
+/// starts on. A file that writes its table as text is read in the encoding it says it is in or,
+/// when it says nothing, as UTF-8 if it reads as such and as Windows-1252 otherwise, which is
+/// what a spreadsheet saves. Its cells are told apart by whichever of a comma, a semicolon, a
+/// tab or a bar cuts its first rows the same way. An Excel or OpenDocument spreadsheet is read
+/// for its first sheet, whose rows that have nothing are left out: see `sheet::rows`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     rows: Vec<(u64, Vec<String>)>,
@@ -28,8 +29,16 @@ pub struct Columns {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ReadError {
-    #[error("This doesn't read as text. A spreadsheet has to be saved as CSV first.")]
+    #[error("This file can't be read. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file.")]
     NotText,
+    #[error("This file is not a spreadsheet. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file.")]
+    NotATable,
+    #[error("This spreadsheet can't be read. Saving it again, or as CSV, may help.")]
+    Unreadable,
+    #[error(
+        "This spreadsheet holds too much to be read. Keeping only the options in it, or saving it as CSV, may help."
+    )]
+    TooLarge,
     #[error("There is no option to import.")]
     NoOptions,
     #[error("A choice can have {max} options.", max = OptionSet::MAX_OPTIONS)]
@@ -99,6 +108,12 @@ impl Table {
 
     /// The first rows of a file, to show what it is made of.
     pub fn first(bytes: &[u8], rows: usize) -> Result<Table, ReadError> {
+        if sheet::is_packed(bytes) {
+            return Ok(Table {
+                rows: sheet::rows(bytes, rows)?,
+            });
+        }
+
         let text = decoded(bytes)?;
         let delimiter = delimiter(&text);
         let rows = records(&text, delimiter).take(rows).collect();

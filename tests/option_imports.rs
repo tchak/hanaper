@@ -128,7 +128,11 @@ fn a_file_is_read_in_the_encoding_a_spreadsheet_saved_it_in() {
         assert_eq!(table.options(columns(0, None)).unwrap(), [option("Orléans", None)]);
     }
 
-    assert_eq!(Table::read(b"PK\x03\x04\x00\x00\x08\x00"), Err(ReadError::NotText));
+    // An older Excel file is neither text nor one of the spreadsheets that are read.
+    assert_eq!(
+        Table::read(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1\x00\x00"),
+        Err(ReadError::NotText)
+    );
 }
 
 #[test]
@@ -215,6 +219,211 @@ fn a_choice_only_has_so_many_options() {
         listed(&list(OptionSet::MAX_OPTIONS + 1)),
         Err(ReadError::TooManyOptions)
     );
+}
+
+/// A spreadsheet LibreOffice saved, in the format of the extension: a row that names the columns,
+/// four towns, and a row left empty among them.
+fn spreadsheet(extension: &str) -> Vec<u8> {
+    std::fs::read(format!("tests/fixtures/towns.{extension}")).expect("a spreadsheet")
+}
+
+/// What packs the files the way a spreadsheet does.
+fn packed(files: &[(&str, &str)]) -> Vec<u8> {
+    use std::io::Write;
+
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+
+    for (name, content) in files {
+        archive
+            .start_file(*name, zip::write::SimpleFileOptions::default())
+            .expect("a file");
+        archive.write_all(content.as_bytes()).expect("its content");
+    }
+
+    archive.finish().expect("an archive").into_inner()
+}
+
+/// An OpenDocument spreadsheet whose first sheet has the rows.
+fn open_document(rows: &str) -> Vec<u8> {
+    let content = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+    xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+<office:body><office:spreadsheet>
+<table:table table:name="Towns">{rows}</table:table>
+<table:table table:name="Other"><table:table-row><table:table-cell><text:p>Elsewhere</text:p></table:table-cell></table:table-row></table:table>
+</office:spreadsheet></office:body></office:document-content>"#
+    );
+
+    packed(&[
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ("content.xml", &content),
+    ])
+}
+
+#[test]
+fn a_spreadsheet_is_read_for_the_rows_of_its_first_sheet() {
+    for extension in ["xlsx", "ods"] {
+        let table = Table::read(&spreadsheet(extension)).expect("a table");
+        let rows: Vec<&[String]> = table.rows().collect();
+
+        assert_eq!(table.width(), 4, "{extension}");
+        assert_eq!(rows.len(), 5, "{extension}");
+        assert_eq!(rows[0], ["Town", "Code", "Founded", "Open"], "{extension}");
+        assert_eq!(rows[1], ["Paris", "75001", "1850-03-01", "TRUE"], "{extension}");
+        assert_eq!(rows[2], ["Saint-Denis, La Réunion", "97400"], "{extension}");
+        assert_eq!(rows[3], ["Orléans", "45000", "2001-12-31", "FALSE"], "{extension}");
+        assert_eq!(rows[4], ["Lyon", "69001"], "{extension}");
+
+        assert_eq!(
+            table.options(columns(0, Some(1))),
+            Ok(vec![
+                option("Paris", Some("75001")),
+                option("Saint-Denis, La Réunion", Some("97400")),
+                option("Orléans", Some("45000")),
+                option("Lyon", Some("69001")),
+            ]),
+            "{extension}"
+        );
+
+        // The lines are the rows of the sheet, of which the fourth is empty.
+        let Err(ReadError::Lines { problems, .. }) = table.options(columns(2, Some(1))) else {
+            panic!("expected the rows without a date to be refused");
+        };
+
+        assert_eq!(
+            problems,
+            [LineProblem::NoLabel { line: 3 }, LineProblem::NoLabel { line: 6 }],
+            "{extension}"
+        );
+    }
+}
+
+#[test]
+fn an_open_document_sheet_reads_as_it_shows() {
+    let sheet = open_document(
+        r#"<table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="3"/></table:table-row>
+<table:table-row>
+  <table:table-cell office:value-type="string"><text:p>Saint<text:s text:c="2"/>Malo &amp; <text:span>C&#233;zembre</text:span></text:p><office:annotation><text:p>A note</text:p></office:annotation></table:table-cell>
+  <table:covered-table-cell/>
+  <table:table-cell office:value-type="float" office:value="35.288"><text:p>35,29 €</text:p></table:table-cell>
+  <table:table-cell office:value-type="float" office:value="12"/>
+</table:table-row>"#,
+    );
+    let table = Table::read(&sheet).expect("a table");
+
+    assert_eq!(
+        table.rows().collect::<Vec<_>>(),
+        [["Saint  Malo & Cézembre", "", "35,29 €", "12"]]
+    );
+
+    // The two rows that have nothing ahead of it are counted.
+    let no_label = Columns {
+        label: 1,
+        value: Some(0),
+        has_header: false,
+    };
+
+    assert_eq!(
+        table.options(no_label),
+        Err(ReadError::Lines {
+            problems: vec![LineProblem::NoLabel { line: 3 }],
+            others: 0
+        })
+    );
+}
+
+#[test]
+fn a_sheet_that_says_it_goes_on_and_on_is_only_read_so_far() {
+    let endless = open_document(
+        r#"<table:table-row table:number-rows-repeated="1000000"><table:table-cell table:number-columns-repeated="16000"><text:p>Paris</text:p></table:table-cell></table:table-row>"#,
+    );
+    let first = Table::first(&endless, 6).expect("its first rows");
+
+    assert_eq!(first.rows().count(), 6);
+    assert_eq!(first.width(), 100);
+    assert_eq!(Table::read(&endless), Err(ReadError::TooLarge));
+
+    let long = open_document(
+        r#"<table:table-row table:number-rows-repeated="1000000"><table:table-cell><text:p>Paris</text:p></table:table-cell></table:table-row>"#,
+    );
+
+    assert_eq!(Table::read(&long), Err(ReadError::TooManyOptions));
+
+    // Each row keeps room for its columns, however little it has in them.
+    let wide = open_document(
+        r#"<table:table-row table:number-rows-repeated="90000"><table:table-cell table:number-columns-repeated="99"/><table:table-cell><text:p>Paris</text:p></table:table-cell></table:table-row>"#,
+    );
+
+    assert_eq!(Table::read(&wide), Err(ReadError::TooLarge));
+}
+
+#[test]
+fn what_is_packed_and_is_no_spreadsheet_is_refused() {
+    let text = packed(&[
+        ("mimetype", "application/vnd.oasis.opendocument.text"),
+        ("content.xml", "<office:document-content/>"),
+    ]);
+    let mut cut = spreadsheet("xlsx");
+    cut.truncate(cut.len() / 2);
+
+    assert_eq!(Table::read(&text), Err(ReadError::NotATable));
+    assert_eq!(
+        Table::read(&packed(&[("notes.txt", "Paris")])),
+        Err(ReadError::NotATable)
+    );
+    assert_eq!(Table::read(&cut), Err(ReadError::Unreadable));
+    assert_eq!(
+        Table::read(&packed(&[
+            ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+            ("content.xml", "<table:table><table:table-row><table:table-cell>"),
+        ])),
+        Err(ReadError::Unreadable)
+    );
+}
+
+#[laravel::test]
+async fn managers_import_the_options_of_a_spreadsheet(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    app.post(preview(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach("file", Attachment::from_data(spreadsheet("xlsx"), "towns.xlsx"))
+        .await
+        .assert_ok()
+        .assert_json_path("columns", 4)
+        .assert_json_count_at("rows", 5)
+        .assert_json_path("rows.0", json!(["Town", "Code", "Founded", "Open"]))
+        .assert_json_path("rows.4", json!(["Lyon", "69001"]));
+
+    app.post(imports(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach("file", Attachment::from_data(spreadsheet("ods"), "towns.ods"))
+        .form(vec![
+            ("label_column", "0"),
+            ("value_column", "1"),
+            ("has_header", "true"),
+        ])
+        .await
+        .assert_ok()
+        .assert_json_path("count", 4)
+        .assert_json_path("first", json!(["Paris", "Saint-Denis, La Réunion", "Orléans"]));
+
+    // A spreadsheet of another kind says what it has to be saved as.
+    app.post(preview(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .header("accept", "application/json")
+        .attach(
+            "file",
+            Attachment::from_data(packed(&[("notes.txt", "Paris")]), "towns.xlsx"),
+        )
+        .await
+        .assert_invalid(&["file"]);
+
+    Ok(())
 }
 
 #[laravel::test]
@@ -395,7 +604,7 @@ async fn what_cant_be_imported_is_told_on_the_field_it_came_from(app: Applicatio
         .await
         .assert_status(422)
         .assert_json_path("errors.file", json!(["The file has 1 columns."]));
-    import_file(&app, &fixture, "towns.xlsx", "Paris\n", &[])
+    import_file(&app, &fixture, "towns.pdf", "Paris\n", &[])
         .await
         .assert_invalid(&["file"]);
 

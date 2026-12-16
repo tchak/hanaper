@@ -163,10 +163,20 @@ function OptionImport({ nodeId, listed, onImport, onClose }: Props & { onClose: 
               comment: 'Button that picks the file the options of a choice field are imported from',
               message: 'Choose a file',
             })}
-            description={t`A CSV file of 5 MB at most. A spreadsheet has to be saved as CSV first.`}
+            description={t`A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read.`}
             value={file}
             onChange={read}
-            accept={['.csv', '.tsv', '.txt', 'text/csv', 'text/plain']}
+            accept={[
+              '.csv',
+              '.tsv',
+              '.txt',
+              '.xlsx',
+              '.ods',
+              'text/csv',
+              'text/plain',
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              'application/vnd.oasis.opendocument.spreadsheet',
+            ]}
           />
           {preview && (
             <>

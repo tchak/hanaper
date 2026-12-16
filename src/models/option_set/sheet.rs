@@ -1,0 +1,349 @@
+use std::io::{BufReader, Cursor, Read};
+
+use calamine::{DataRef, ExcelDateTime, Reader as _, Xlsx};
+use laravel::time::{ToSpan, civil};
+use quick_xml::escape::{resolve_xml_entity, unescape};
+use quick_xml::events::{BytesStart, Event};
+use zip::ZipArchive;
+
+use super::ReadError;
+
+/// What a spreadsheet is at most once it is unpacked, and what is kept of its cells: a file
+/// packs far more than it weighs.
+const MAX_UNPACKED: usize = 64 * 1024 * 1024;
+
+/// How many of the columns of a sheet are read. Those further on are left out.
+const MAX_COLUMNS: usize = 100;
+
+/// How much of a cell is kept: more than a label or a value has, so that one that is too long
+/// is still told to be.
+const MAX_CELL: usize = 250;
+
+const ODS: &[u8] = b"application/vnd.oasis.opendocument.spreadsheet";
+
+type Row = (u64, Vec<String>);
+
+/// Whether the file is packed the way spreadsheets are, rather than written as text.
+pub(super) fn is_packed(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04")
+}
+
+/// The first rows of the first sheet of an Excel or OpenDocument spreadsheet that have
+/// something in them, with their numbers in the sheet. The cells read as they are shown, as far
+/// as the file tells: a date of an Excel file is written the same way whatever its format.
+pub(super) fn rows(bytes: &[u8], limit: usize) -> Result<Vec<Row>, ReadError> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadError::Unreadable)?;
+
+    // What a file says it unpacks to is as much as is read of it.
+    let mut unpacked: u64 = 0;
+
+    for index in 0..archive.len() {
+        let file = archive.by_index_raw(index).map_err(|_| ReadError::Unreadable)?;
+
+        unpacked = unpacked.saturating_add(file.size());
+    }
+
+    if unpacked > MAX_UNPACKED as u64 {
+        return Err(ReadError::TooLarge);
+    }
+
+    let mut kind = Vec::new();
+
+    if let Ok(mimetype) = archive.by_name("mimetype") {
+        mimetype
+            .take(ODS.len() as u64 + 1)
+            .read_to_end(&mut kind)
+            .map_err(|_| ReadError::Unreadable)?;
+    }
+
+    let mut rows = Rows::new(limit);
+
+    if kind == ODS {
+        let content = archive.by_name("content.xml").map_err(|_| ReadError::Unreadable)?;
+
+        read_ods(BufReader::new(content), &mut rows)?;
+    } else if archive.index_for_name("xl/workbook.xml").is_some() {
+        read_xlsx(bytes, &mut rows)?;
+    } else {
+        return Err(ReadError::NotATable);
+    }
+
+    Ok(rows.rows)
+}
+
+/// The rows of a sheet as they are read, a cell at a time, within what is kept of a sheet.
+struct Rows {
+    rows: Vec<Row>,
+    limit: usize,
+    /// How much more can be kept, counting the room each cell takes whatever it has.
+    left: usize,
+}
+
+impl Rows {
+    fn new(limit: usize) -> Self {
+        Rows {
+            rows: Vec::new(),
+            limit,
+            left: MAX_UNPACKED,
+        }
+    }
+
+    /// Whether as many rows were read as were asked for, so that a cell of another is one too
+    /// many.
+    fn is_full_before(&self, row: u64) -> bool {
+        self.rows.len() >= self.limit && self.rows.last().is_none_or(|(last, _)| *last != row)
+    }
+
+    /// Keeps a cell, given the number of its row in the sheet and its column from 0. The cells
+    /// come in the order of the rows. One that has nothing makes no row.
+    fn put(&mut self, row: u64, column: usize, text: &str) -> Result<(), ReadError> {
+        let text = text.trim();
+
+        if text.is_empty() || column >= MAX_COLUMNS || self.is_full_before(row) {
+            return Ok(());
+        }
+
+        match self.rows.last() {
+            Some((last, _)) if *last > row => return Err(ReadError::Unreadable),
+            Some((last, _)) if *last == row => (),
+            _ => self.rows.push((row, Vec::new())),
+        }
+
+        let Some((_, cells)) = self.rows.last_mut() else {
+            return Ok(());
+        };
+        let text: String = text.chars().take(MAX_CELL).collect();
+        let added = (column + 1).saturating_sub(cells.len());
+        let room = added * size_of::<String>() + text.len();
+
+        self.left = self.left.checked_sub(room).ok_or(ReadError::TooLarge)?;
+
+        if cells.len() <= column {
+            cells.resize(column + 1, String::new());
+        }
+        cells[column] = text;
+
+        Ok(())
+    }
+}
+
+fn read_xlsx(bytes: &[u8], rows: &mut Rows) -> Result<(), ReadError> {
+    let mut workbook: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).map_err(|_| ReadError::Unreadable)?;
+    let sheet = workbook.sheet_names().into_iter().next().ok_or(ReadError::NoOptions)?;
+    let mut cells = workbook
+        .worksheet_cells_reader(&sheet)
+        .map_err(|_| ReadError::Unreadable)?;
+
+    while let Some(cell) = cells.next_cell().map_err(|_| ReadError::Unreadable)? {
+        let (row, column) = cell.get_position();
+        let row = u64::from(row) + 1;
+
+        if rows.is_full_before(row) {
+            break;
+        }
+
+        rows.put(row, column as usize, &shown(cell.get_value()))?;
+    }
+
+    Ok(())
+}
+
+/// A cell of an Excel file as text.
+fn shown(value: &DataRef<'_>) -> String {
+    match value {
+        DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),
+        DataRef::SharedString(text) => (*text).to_owned(),
+        DataRef::Int(number) => number.to_string(),
+        DataRef::Float(number) => number.to_string(),
+        DataRef::Bool(true) => "TRUE".to_owned(),
+        DataRef::Bool(false) => "FALSE".to_owned(),
+        DataRef::DateTime(moment) => written(moment),
+        DataRef::Error(_) | DataRef::Empty => String::new(),
+    }
+}
+
+/// A date as `2026-12-16`, with its time when it has one, and a time alone as `14:30`.
+fn written(moment: &ExcelDateTime) -> String {
+    // Excel has no day before 1900, and LibreOffice counts back from the one its days start at.
+    if moment.as_f64() < 0.0 {
+        let days = moment.as_f64().floor() as i64;
+        let date = civil::date(1899, 12, 30).checked_add(days.days());
+
+        return date.map(|date| date.to_string()).unwrap_or_default();
+    }
+
+    let (year, month, day, hour, minute, second, _) = moment.to_ymd_hms_milli();
+    let date = format!("{year:04}-{month:02}-{day:02}");
+    let time = match second {
+        0 => format!("{hour:02}:{minute:02}"),
+        _ => format!("{hour:02}:{minute:02}:{second:02}"),
+    };
+
+    if moment.is_duration() || moment.as_f64() < 1.0 {
+        time
+    } else if (hour, minute, second) == (0, 0, 0) {
+        date
+    } else {
+        format!("{date} {time}")
+    }
+}
+
+/// A cell of an OpenDocument sheet as it is read: what it shows, and how many columns have it.
+struct OdsCell {
+    repeated: usize,
+    text: String,
+    paragraphs: usize,
+    /// What the cell holds, for one that doesn't say how it is shown.
+    value: Option<String>,
+}
+
+/// Reads the first sheet of the content of an OpenDocument spreadsheet. A row or a cell stands
+/// for as many as it says it is repeated: those that have nothing are only counted.
+fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadError> {
+    let mut xml = quick_xml::Reader::from_reader(content);
+    xml.config_mut().expand_empty_elements = true;
+
+    let mut buffer = Vec::new();
+    let mut skipped = Vec::new();
+    let mut row: u64 = 0;
+    let mut row_repeated: u64 = 1;
+    let mut row_cells: Vec<(usize, String)> = Vec::new();
+    let mut column: usize = 0;
+    let mut cell: Option<OdsCell> = None;
+    let mut is_in_sheet = false;
+
+    loop {
+        buffer.clear();
+
+        match xml.read_event_into(&mut buffer).map_err(|_| ReadError::Unreadable)? {
+            // A sheet that is cut short may lack options that nothing would tell of.
+            Event::Eof if is_in_sheet => return Err(ReadError::Unreadable),
+            Event::Eof => break,
+            Event::Start(start) => match (start.name().as_ref(), &mut cell) {
+                ("table:table", _) => is_in_sheet = true,
+                ("table:table-row", _) => {
+                    row_repeated = repeated(&start, "table:number-rows-repeated")? as u64;
+                    row_cells.clear();
+                    column = 0;
+                }
+                ("table:table-cell" | "table:covered-table-cell", _) => {
+                    cell = Some(OdsCell {
+                        repeated: repeated(&start, "table:number-columns-repeated")?,
+                        text: String::new(),
+                        paragraphs: 0,
+                        value: value(&start)?,
+                    });
+                }
+                ("office:annotation", _) => {
+                    xml.read_to_end_into(start.name(), &mut skipped)
+                        .map_err(|_| ReadError::Unreadable)?;
+                    skipped.clear();
+                }
+                ("text:p", Some(cell)) => {
+                    if cell.paragraphs > 0 {
+                        cell.text.push('\n');
+                    }
+                    cell.paragraphs += 1;
+                }
+                ("text:s", Some(cell)) => {
+                    let spaces = repeated(&start, "text:c")?.min(MAX_CELL);
+
+                    cell.text.extend(std::iter::repeat_n(' ', spaces));
+                }
+                ("text:tab", Some(cell)) => cell.text.push(' '),
+                ("text:line-break", Some(cell)) => cell.text.push('\n'),
+                _ => (),
+            },
+            Event::Text(text) => {
+                if let Some(cell) = cell
+                    .as_mut()
+                    .filter(|cell| cell.paragraphs > 0 && cell.text.len() <= 4 * MAX_CELL)
+                {
+                    cell.text.push_str(&text.xml10_content());
+                }
+            }
+            Event::GeneralRef(reference) => {
+                if let Some(cell) = cell.as_mut().filter(|cell| cell.paragraphs > 0) {
+                    match resolve_xml_entity(&reference) {
+                        Some(resolved) => cell.text.push_str(resolved),
+                        None => cell
+                            .text
+                            .extend(reference.resolve_char_ref().map_err(|_| ReadError::Unreadable)?),
+                    }
+                }
+            }
+            Event::End(end) => match end.name().as_ref() {
+                "table:table-cell" | "table:covered-table-cell" => {
+                    if let Some(OdsCell {
+                        repeated, text, value, ..
+                    }) = cell.take()
+                    {
+                        let text = Some(text).filter(|text| !text.trim().is_empty()).or(value);
+
+                        if let Some(text) = text {
+                            let last = column.saturating_add(repeated).min(MAX_COLUMNS);
+
+                            row_cells.extend((column..last).map(|column| (column, text.clone())));
+                        }
+
+                        column = column.saturating_add(repeated);
+                    }
+                }
+                "table:table-row" => {
+                    for copy in 0..row_repeated {
+                        if row_cells.is_empty() || rows.is_full_before(row + copy + 1) {
+                            break;
+                        }
+
+                        for (column, text) in &row_cells {
+                            rows.put(row + copy + 1, *column, text)?;
+                        }
+                    }
+
+                    row = row.saturating_add(row_repeated);
+
+                    if rows.rows.len() >= rows.limit {
+                        break;
+                    }
+                }
+                // The first sheet is the one that is read.
+                "table:table" => break,
+                _ => (),
+            },
+            _ => (),
+        }
+    }
+
+    Ok(())
+}
+
+/// How many times a row, a cell or a space stands for itself: once, unless it says otherwise.
+fn repeated(element: &BytesStart<'_>, name: &str) -> Result<usize, ReadError> {
+    let attribute = element.try_get_attribute(name).map_err(|_| ReadError::Unreadable)?;
+
+    match attribute {
+        Some(attribute) => attribute.value.parse().map_err(|_| ReadError::Unreadable),
+        None => Ok(1),
+    }
+}
+
+/// What a cell of an OpenDocument sheet holds, apart from how it shows it.
+fn value(cell: &BytesStart<'_>) -> Result<Option<String>, ReadError> {
+    for name in [
+        "office:string-value",
+        "office:value",
+        "office:date-value",
+        "office:time-value",
+        "office:boolean-value",
+    ] {
+        let attribute = cell.try_get_attribute(name).map_err(|_| ReadError::Unreadable)?;
+
+        if let Some(attribute) = attribute {
+            let value = unescape(&attribute.value).map_err(|_| ReadError::Unreadable)?;
+
+            return Ok(Some(value.into_owned()));
+        }
+    }
+
+    Ok(None)
+}

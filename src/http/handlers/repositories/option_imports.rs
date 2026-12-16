@@ -7,12 +7,12 @@ use crate::models::schema::{ChoiceOption, NodeId, OptionId};
 use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed};
 use crate::policies::RepositoryPolicy;
 
-/// A list of options to import: a file that writes a table, of which a column has the labels and
+/// A list of options to import: a file that holds a table, of which a column has the labels and
 /// another may have the values, or a text that has a label to a line.
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct ImportInput {
-    #[validate(extensions("csv", "tsv", "txt"), max_kilobytes(5120))]
+    #[validate(extensions("csv", "tsv", "txt", "xlsx", "ods"), max_kilobytes(5120))]
     file: Option<UploadedFile>,
     #[validate(max_length(2_000_000))]
     text: Option<String>,
