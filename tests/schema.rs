@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use app::models::Schema;
 use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId,
@@ -200,7 +202,34 @@ fn ids_look_alike_and_follow_a_fixed_order() -> Result<(), SchemaError> {
         schema.add_node(text("Three"), first())?,
     ];
 
-    assert_eq!(ids.each_ref().map(NodeId::as_str), ["jqbms", "z2574", "qdzvh"]);
+    assert_eq!(ids.each_ref().map(NodeId::as_str), ["cbms", "r574", "dzvh"]);
+
+    Ok(())
+}
+
+#[test]
+fn ids_get_longer_as_they_run_out() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let mut options = vec![new_option("Town"); 600_000];
+
+    schema.identify(&mut options)?;
+
+    let ids: Vec<&str> = options.iter().map(|option| option.id.as_str()).collect();
+    let (short, longer) = ids.split_at(540_000);
+
+    assert!(short.iter().all(|id| id.len() == 4));
+    assert!(longer.iter().all(|id| id.len() == 5));
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ids.len());
+
+    // The longest are the last: a schema has handed out fifteen billion ids by then.
+    let mut schema: Schema =
+        serde_json::from_value(json!({ "version": 1, "next_id": 15_082_739_999u64, "nodes": [] })).expect("a schema");
+
+    assert_eq!(schema.add_node(text("Last"), first())?.as_str(), "zztbj0d");
+    assert_eq!(
+        schema.add_node(text("One too many"), first()),
+        Err(SchemaError::OutOfIds)
+    );
 
     Ok(())
 }
@@ -1367,7 +1396,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
             "next_id": 5,
             "nodes": [
                 {
-                    "id": "w4n27",
+                    "id": "gn27",
                     "edits": 0,
                     "type": "notice",
                     "label": "Before you start",
@@ -1377,7 +1406,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                     "children": [],
                 },
                 {
-                    "id": "jqbms",
+                    "id": "cbms",
                     "edits": 0,
                     "type": "section",
                     "label": "Identity",
@@ -1385,7 +1414,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                     "audience": "everyone",
                     "children": [
                         {
-                            "id": "z2574",
+                            "id": "r574",
                             "edits": 0,
                             "type": "choice",
                             "label": "Status",
@@ -1395,8 +1424,8 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
                             "options": {
                                 "source": "inline",
                                 "items": [
-                                    { "id": "qdzvh", "label": "Single", "value": "single" },
-                                    { "id": "fstfw", "label": "Married", "value": null },
+                                    { "id": "dzvh", "label": "Single", "value": "single" },
+                                    { "id": "stfw", "label": "Married", "value": null },
                                 ],
                             },
                             "children": [],

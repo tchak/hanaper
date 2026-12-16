@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::mem;
+use std::ops::RangeInclusive;
 
 use laravel::db;
 use laravel::errors::Status;
@@ -32,7 +33,7 @@ pub struct Schema {
     version: u32,
     /// How many ids were handed out. It follows the schema from revision to revision and into a
     /// duplicate of its repository, so an id is never handed out twice, even once its node is gone.
-    next_id: u32,
+    next_id: u64,
     nodes: Vec<Node>,
 }
 
@@ -1241,7 +1242,7 @@ fn repetition<'a>(lineage: &[&'a Node]) -> Option<&'a NodeId> {
 }
 
 /// Hands out the next of the schema's ids, which `next_id` counts.
-fn take_id(next_id: &mut u32) -> Result<String, SchemaError> {
+fn take_id(next_id: &mut u64) -> Result<String, SchemaError> {
     let id = nth_id(*next_id).ok_or(SchemaError::OutOfIds)?;
     *next_id += 1;
 
@@ -1250,7 +1251,7 @@ fn take_id(next_id: &mut u32) -> Result<String, SchemaError> {
 
 /// Gives the new inline options of a choice their ids. An option that comes with one has to be
 /// one of `known`, the options the node has or was published with.
-fn identify_options(next_id: &mut u32, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
+fn identify_options(next_id: &mut u64, kind: &mut NodeKind, known: &[OptionId]) -> Result<(), SchemaError> {
     let Some(items) = kind.inline_options_mut() else {
         return Ok(());
     };
@@ -1371,30 +1372,46 @@ fn empty(siblings: &mut Vec<Node>, index: usize, children: Children) -> Result<(
 
 const ID_ALPHABET: &[u8; 30] = b"0123456789bcdfghjkmnpqrstvwxyz";
 const ID_LETTERS: &[u8] = ID_ALPHABET.split_at(10).1;
-/// A letter, then four letters or digits.
-const ID_SPACE: u64 = 20 * 30u64.pow(4);
-/// Shares no factor with the size of the space, so stepping by it reaches every id once.
+/// How long an id is: the first ones are the shortest, and they get longer as those of a length
+/// run out. A form of a few nodes has short ids, and one whose choices import their options
+/// by the tens of thousands, again and again, still has billions to hand out.
+const ID_LENGTHS: RangeInclusive<u32> = 4..=7;
+/// Shares no factor with how many ids there are of any length, so stepping by it reaches every
+/// id of a length once.
 const ID_STRIDE: u64 = 10_012_151;
 const ID_OFFSET: u64 = 5_436_563;
 
-/// The id for the nth one handed out: `jqbms`, `z2574`, `qdzvh`… They are numbered in a fixed
-/// order that looks like none, so the stride and the offset can never change. The leading letter
-/// keeps an id from being read as a number.
-fn nth_id(sequence: u32) -> Option<String> {
-    let sequence = u64::from(sequence);
+/// How many ids there are of a length: a letter, then letters or digits.
+const fn ids_of(length: u32) -> u64 {
+    20 * 30u64.pow(length - 1)
+}
 
-    if sequence >= ID_SPACE {
-        return None;
+/// The id for the nth one handed out: `cbms`, `r574`, `dzvh`… Those of a length are numbered in a fixed
+/// order that looks like none, so the lengths, the stride and the offset can never change. The
+/// leading letter keeps an id from being read as a number.
+fn nth_id(sequence: u64) -> Option<String> {
+    // Its place among the ids of its length, once those of the lengths before are counted out.
+    let mut place = sequence;
+
+    for length in ID_LENGTHS {
+        let ids = ids_of(length);
+
+        if place >= ids {
+            place -= ids;
+            continue;
+        }
+
+        let mut rest = (place * ID_STRIDE + ID_OFFSET) % ids;
+        let mut id = vec![0; length as usize];
+
+        for character in id[1..].iter_mut().rev() {
+            *character = ID_ALPHABET[(rest % 30) as usize];
+            rest /= 30;
+        }
+        id[0] = ID_LETTERS[rest as usize];
+
+        return Some(id.into_iter().map(char::from).collect());
     }
 
-    let mut rest = (sequence * ID_STRIDE + ID_OFFSET) % ID_SPACE;
-    let mut id = [0; 5];
-
-    for character in id[1..].iter_mut().rev() {
-        *character = ID_ALPHABET[(rest % 30) as usize];
-        rest /= 30;
-    }
-    id[0] = ID_LETTERS[rest as usize];
-
-    Some(id.into_iter().map(char::from).collect())
+    None
 }
