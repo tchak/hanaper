@@ -1,0 +1,218 @@
+import { describe, expect, test, vi } from 'vite-plus/test';
+import { page } from 'vite-plus/test/browser/context';
+
+import { fakeServer, renderInApp } from '../../testing/app';
+import { NodeDrawer } from './NodeDrawer';
+import type { DrawerTarget } from './nodeForm';
+import { catalogue, limits, node, ratios } from './testFixtures';
+import type { NodeType, SchemaNode } from './types';
+
+const button = (name: string | RegExp) => page.getByRole('button', { name });
+const field = (name: string) => page.getByRole('textbox', { name });
+const tab = (name: string) => page.getByRole('tab', { name });
+const toggle = (name: string) => page.getByText(name).click();
+
+async function pick(select: RegExp, option: string) {
+  await button(select).click();
+  await page.getByRole('option', { name: option }).click();
+}
+
+/** Opens the drawer on the target, in a schema made of the nodes. */
+async function open(target: DrawerTarget, nodes: SchemaNode[] = []) {
+  const onClose = vi.fn();
+
+  await renderInApp(
+    <NodeDrawer
+      repositoryId="repo"
+      nodes={nodes}
+      limits={limits}
+      conditions={catalogue}
+      units={ratios}
+      target={target}
+      onClose={onClose}
+    />,
+  );
+
+  return { onClose };
+}
+
+function adding(type: NodeType, after: string | null = null): DrawerTarget {
+  return { mode: 'add', type, parent: null, after, lock: null };
+}
+
+function editing(edited: SchemaNode, retypes: NodeType[] = []): DrawerTarget {
+  return { mode: 'edit', node: edited, retypes, published: null, publishedUnit: null, lock: null };
+}
+
+describe('saving', () => {
+  test('adds a node at its place, then closes', async () => {
+    const requests = fakeServer();
+    const { onClose } = await open({ mode: 'add', type: 'text', parent: 'household', after: 'name', lock: null }, [
+      node('household', 'section', { children: [node('name', 'text')] }),
+    ]);
+
+    await field('Label').fill('First name');
+    await button('Save').click();
+
+    await expect.poll(() => onClose).toHaveBeenCalledOnce();
+    expect(requests).toMatchObject([
+      {
+        method: 'post',
+        url: '/repositories/repo/nodes?parent=household&after=name',
+        data: { kind: 'text', label: 'First name' },
+      },
+    ]);
+  });
+
+  test('holds a change to the node as it was when it was opened', async () => {
+    const requests = fakeServer();
+    const name = node('name', 'text', { edits: 3 });
+    await open(editing(name), [name]);
+
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ method: 'put', url: '/repositories/repo/nodes/name?edits=3' }]);
+  });
+});
+
+describe('what the server refuses', () => {
+  const country = node('country', 'choice', {
+    options: {
+      source: 'inline',
+      items: [
+        { id: 'fr', label: 'France', value: 'same' },
+        { id: 'be', label: 'Belgium', value: 'same' },
+      ],
+    },
+  });
+
+  test('opens the tab of the first field to correct, until it is corrected', async () => {
+    fakeServer({ options: 'Two options share a value.' });
+    const { onClose } = await open(editing(country), [country]);
+    await expect.element(tab('General')).toHaveAttribute('aria-selected', 'true');
+
+    await button('Save').click();
+
+    await expect.element(tab('Options')).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByText('Two options share a value.')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await field('Value (optional)').first().fill('fr');
+
+    await expect.element(page.getByText('Two options share a value.')).not.toBeInTheDocument();
+  });
+
+  test('is shown on its field, and stays while another tab is corrected', async () => {
+    fakeServer({ label: 'The label is too long.', 'options.1.value': 'The value is taken.' });
+    await open(editing(country), [country]);
+
+    await button('Save').click();
+
+    await expect.element(field('Label')).toHaveAccessibleDescription('The label is too long.');
+
+    await tab('Options').click();
+    await expect.element(field('Value (optional)').nth(1)).toHaveAccessibleDescription('The value is taken.');
+    await field('Value (optional)').nth(1).fill('be');
+    await expect.element(page.getByText('The value is taken.')).not.toBeInTheDocument();
+
+    await tab('General').click();
+    await expect.element(page.getByText('The label is too long.')).toBeVisible();
+  });
+
+  test('is told above the tabs when no field can correct it, and leaves the tab open', async () => {
+    fakeServer({ node: 'The element has changed since.' });
+    await open(editing(country), [country]);
+    await tab('Options').click();
+
+    await button('Save').click();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('The element has changed since.');
+    await expect.element(tab('Options')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('the settings of a field', () => {
+  test('count its bounds in the unit that is picked', async () => {
+    const requests = fakeServer();
+    await open(adding('integer'));
+
+    await field('Label').fill('Height');
+    await toggle('Allow decimals');
+    await pick(/Unit$/, 'Metres (m)');
+    await toggle('Limit the number to a range');
+    await field('Minimum (optional)').fill('0.07');
+    await field('Maximum (optional)').fill('2.5');
+    await pick(/Unit$/, 'Centimetres (cm)');
+
+    await expect.element(field('Minimum (optional)')).toHaveValue('7');
+    await expect.element(field('Maximum (optional)')).toHaveValue('250');
+
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { kind: 'float', unit: 'cm', min: 7, max: 250 } }]);
+  });
+
+  test('follow the type it is given, and come back with the one it had', async () => {
+    const age = node('age', 'integer', { min: 18 });
+    await open(editing(age, ['text']), [age]);
+
+    await pick(/Type$/, 'Text');
+
+    await expect.element(field('Maximum length (optional)')).toBeVisible();
+    await expect.element(field('Minimum (optional)')).not.toBeInTheDocument();
+
+    await pick(/Type$/, 'Number');
+
+    await expect.element(field('Minimum (optional)')).toHaveValue('18');
+  });
+});
+
+describe('the options of a choice', () => {
+  test('are sent in the order they were put in', async () => {
+    const requests = fakeServer();
+    await open(adding('choice'));
+
+    await field('Label').fill('Country');
+    await tab('Options').click();
+    await field('Label').fill('France');
+    for (const [index, label] of ['Belgium', 'Spain'].entries()) {
+      await button('Add option').click();
+      await field('Label')
+        .nth(index + 1)
+        .fill(label);
+    }
+    await button('Move option 3 up').click();
+    await button('Remove option 1').click();
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ data: { options: [{ label: 'Spain' }, { label: 'Belgium' }] } }]);
+  });
+});
+
+describe('the condition of a node', () => {
+  test('is only offered once a field is ahead of it', async () => {
+    await open(adding('text'), [node('age', 'integer')]);
+
+    await expect.element(field('Label')).toBeVisible();
+    await expect.element(tab('Condition')).not.toBeInTheDocument();
+  });
+
+  test('is sent with the field, the comparison and the value that are picked', async () => {
+    const requests = fakeServer();
+    await open(adding('text', 'age'), [node('age', 'integer')]);
+
+    await field('Label').fill('Licence number');
+    await tab('Condition').click();
+    await toggle('Show it only under a condition');
+    await expect.element(page.getByText('To complete')).toBeVisible();
+
+    await pick(/Field$/, 'age');
+    await pick(/Comparison$/, 'is at least');
+    await field('Number').fill('18');
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { condition: ['>=', 'node:age', 18] } }]);
+  });
+});

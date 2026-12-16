@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { playwright } from 'vite-plus/test/browser-playwright';
 
 export default defineConfig({
   lint: {
@@ -17,7 +18,25 @@ export default defineConfig({
     ignorePatterns: ['**/*.md', 'resources/views/**'],
   },
   test: {
-    include: ['resources/js/**/*.test.{ts,tsx}'],
+    projects: [
+      { extends: true, test: { name: 'logic', include: ['resources/js/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: {
+          name: 'components',
+          include: ['resources/js/**/*.test.tsx'],
+          setupFiles: ['resources/js/testing/setup.ts'],
+          // React Aria goes by the focus, the pointer and the layout, which only a browser has.
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium', viewport: { width: 1280, height: 900 } }],
+            screenshotFailures: false,
+          },
+        },
+      },
+    ],
   },
   plugins: lazyPlugins(() => [
     // It is about serving and building the assets, which the tests do without, and refuses to serve them in CI.

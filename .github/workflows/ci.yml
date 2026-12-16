@@ -75,6 +75,9 @@ jobs:
       - name: Lint and format
         run: npm run check
 
+      - name: Install the browser of the tests
+        run: npx playwright install --with-deps --only-shell chromium
+
       - name: Test
         run: npm test
 

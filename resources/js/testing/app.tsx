@@ -1,0 +1,74 @@
+import { App, http } from '@inertiajs/react';
+import { I18nProvider } from '@lingui/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { onTestFinished } from 'vite-plus/test';
+import { render } from 'vitest-browser-react';
+
+import { i18n } from '../i18n';
+
+type Page = ComponentProps<typeof App>['initialPage'];
+
+/** What the server refuses, by the field it is about. */
+type Errors = Record<string, string>;
+
+interface Request {
+  method: string;
+  /** The path, and the query when there is one. */
+  url: string;
+  data: unknown;
+}
+
+let shown: ReactNode = null;
+
+/** The only page there is. Inertia keeps to the pages of the first app it renders, so every test shares this one. */
+function Test() {
+  return shown;
+}
+
+function pageWith(errors: Errors): Page {
+  return {
+    component: 'Test',
+    props: { errors: errors as Page['props']['errors'] },
+    url: location.pathname + location.search,
+    version: null,
+    flash: {},
+    rescuedProps: [],
+    rememberedState: {},
+  };
+}
+
+/** Renders something as the only page of the app, for what it sends to the server to go through Inertia. */
+export function renderInApp(children: ReactNode) {
+  shown = children;
+
+  return render(
+    <I18nProvider i18n={i18n}>
+      <App initialPage={pageWith({})} initialComponent={Test} resolveComponent={() => Test} />
+    </I18nProvider>,
+  );
+}
+
+/**
+ * Stands for the server until the test ends. It refuses the first requests with the errors it is given, one set for
+ * each, then accepts any other. Returns the requests, as they come.
+ */
+export function fakeServer(...refusals: Errors[]): Request[] {
+  const requests: Request[] = [];
+  const client = http.getClient();
+
+  http.setClient({
+    request: ({ method, url, data }) => {
+      const { pathname, search } = new URL(url, location.href);
+      requests.push({ method, url: pathname + search, data });
+
+      return Promise.resolve({
+        status: 200,
+        data: JSON.stringify(pageWith(refusals.shift() ?? {})),
+        headers: { 'x-inertia': 'true' },
+      });
+    },
+  });
+  onTestFinished(() => http.setClient(client));
+
+  return requests;
+}

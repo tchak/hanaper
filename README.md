@@ -44,7 +44,7 @@ In development, emails are not sent: they are written to `storage/logs/laravel.<
 | Task | Command |
 |---|---|
 | Run the tests | `cargo test` |
-| Run the frontend tests | `npm test` |
+| Run the frontend tests | `npm test`, after `npx playwright install chromium` the first time |
 | Lint and format Rust | `cargo clippy --all-targets`, `cargo fmt` |
 | Typecheck the frontend | `npm run types:check` |
 | Lint and format the frontend | `npm run check`, `npm run check:fix` |
