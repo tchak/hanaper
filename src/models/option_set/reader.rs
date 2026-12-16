@@ -1,11 +1,11 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::fmt;
 
 use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
 
 use super::{ImportedOption, OptionSet, sheet};
+use crate::models::schema::{Alike, Distinct};
 use crate::text;
 
 /// The rows of a file that holds a table, each cut into its cells, with the line of the file it
@@ -166,8 +166,7 @@ pub fn listed(text: &str) -> Result<Vec<ImportedOption>, ReadError> {
 fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<ImportedOption>, ReadError> {
     let mut options = Vec::new();
     let mut problems = Vec::new();
-    let mut labels: HashMap<String, u64> = HashMap::new();
-    let mut values: HashMap<String, u64> = HashMap::new();
+    let mut distinct = Distinct::default();
 
     for (line, label, value) in lines {
         let value = Some(value).filter(|value| !text::is_invisible(value));
@@ -185,18 +184,20 @@ fn options(lines: impl Iterator<Item = (u64, String, String)>) -> Result<Vec<Imp
             Some(LineProblem::TooLong { line })
         } else if texts().any(text::breaks_the_line) {
             Some(LineProblem::Unreadable { line })
-        } else if let Some(&first) = labels.get(&label) {
-            Some(LineProblem::SameLabel { line, first, label })
-        } else if let Some((value, &first)) = value.as_ref().and_then(|value| Some((value, values.get(value)?))) {
-            let value = value.clone();
-
-            Some(LineProblem::SameValue { line, first, value })
         } else {
-            labels.insert(label.clone(), line);
-            values.extend(value.clone().map(|value| (value, line)));
-            options.push(ImportedOption { label, value });
+            match distinct.take(line, &label, value.as_deref()) {
+                Err(Alike::Label(first)) => Some(LineProblem::SameLabel { line, first, label }),
+                Err(Alike::Value(first)) => {
+                    let value = value.unwrap_or_default();
 
-            None
+                    Some(LineProblem::SameValue { line, first, value })
+                }
+                Ok(()) => {
+                    options.push(ImportedOption { label, value });
+
+                    None
+                }
+            }
         };
 
         problems.extend(problem);

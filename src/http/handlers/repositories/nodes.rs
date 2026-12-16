@@ -497,7 +497,6 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",
         SchemaError::BlankOptionLabel
         | SchemaError::DuplicateOptionLabel(_)
-        | SchemaError::BlankOptionValue
         | SchemaError::DuplicateOptionValue(_)
         | SchemaError::NoOptions
         | SchemaError::TooManyOptions

@@ -595,7 +595,7 @@ impl Repository {
                         return Err(SchemaError::OptionsNotInSet.into());
                     };
 
-                    Some(OptionSet::find_or_fail(option_set_id).await?.edit(&edits).await?)
+                    Some(OptionSet::find_or_fail(option_set_id).await?.edit(edits).await?)
                 }
                 Some(SetChange::Import(import)) => {
                     let current = match (saved, listed) {

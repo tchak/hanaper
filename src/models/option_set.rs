@@ -558,25 +558,25 @@ impl OptionSet {
 
     /// Gives some of the options another label or another value, and removes others. A set that
     /// was published is left as it is: a copy is changed, which the choice names from then on.
-    pub(super) async fn edit(self, edits: &SetEdits) -> laravel::Result<ChoiceOptions> {
-        let changed: Vec<ChangedOption> = edits
-            .changed
+    pub(super) async fn edit(self, edits: SetEdits) -> laravel::Result<ChoiceOptions> {
+        let SetEdits { mut changed, removed } = edits;
+
+        changed.retain(|option| !removed.contains(&option.id));
+        changed.iter_mut().for_each(ChoiceOption::trim);
+        ChoiceOption::check_distinct(&changed)?;
+
+        let changed: Vec<ChangedOption> = changed
             .iter()
-            .filter(|option| !edits.removed.contains(&option.id))
             .map(|option| ChangedOption {
                 id: option.id.as_str(),
-                label: option.label.trim(),
-                value: option.value.as_deref().map(str::trim).filter(|value| !value.is_empty()),
-                search: search_key(option.label.trim()),
+                label: &option.label,
+                value: option.value.as_deref(),
+                search: search_key(&option.label),
             })
             .collect();
+        let removed: Vec<&str> = removed.iter().map(OptionId::as_str).collect();
 
-        if changed.iter().any(|option| option.label.is_empty()) {
-            return Err(SchemaError::BlankOptionLabel.into());
-        }
-        let removed: Vec<&str> = edits.removed.iter().map(OptionId::as_str).collect();
-
-        self.check_distinct(&changed, &removed).await?;
+        self.check_unlike_kept(&changed, &removed).await?;
 
         let set = match self.published_at {
             Some(_) => self.fork().await?,
@@ -621,23 +621,15 @@ impl OptionSet {
         Ok(ChoiceOptions::OptionSet { option_set_id: set.id })
     }
 
-    /// Checks that the options that change are given neither the label nor the value of another:
-    /// of one that changes too, or of one the set keeps as it is.
-    async fn check_distinct(&self, changed: &[ChangedOption<'_>], removed: &[&str]) -> laravel::Result<()> {
-        let labels: Vec<&str> = changed.iter().map(|option| option.label).collect();
-        let values: Vec<&str> = changed.iter().filter_map(|option| option.value).collect();
-
-        if let Some(label) = twice(&labels) {
-            return Err(SchemaError::DuplicateOptionLabel(label.to_owned()).into());
-        }
-
-        if let Some(value) = twice(&values) {
-            return Err(SchemaError::DuplicateOptionValue(value.to_owned()).into());
-        }
-
+    /// Checks that the options that change, which are told apart, are given neither the label
+    /// nor the value of one the set keeps as it is.
+    async fn check_unlike_kept(&self, changed: &[ChangedOption<'_>], removed: &[&str]) -> laravel::Result<()> {
         if changed.is_empty() {
             return Ok(());
         }
+
+        let labels: Vec<&str> = changed.iter().map(|option| option.label).collect();
+        let values: Vec<&str> = changed.iter().filter_map(|option| option.value).collect();
 
         let leaving: Vec<&str> = changed
             .iter()
@@ -815,13 +807,6 @@ fn added(had: &[ChoiceOption], imported: Vec<ChoiceOption>) -> Vec<ChoiceOption>
         .filter(|option| !labels.contains(option.label.as_str()))
         .filter(|option| !option.value.as_deref().is_some_and(|value| values.contains(value)))
         .collect()
-}
-
-/// The first of the texts that is there twice, if one is.
-fn twice<'a>(texts: &[&'a str]) -> Option<&'a str> {
-    let mut seen = HashSet::new();
-
-    texts.iter().copied().find(|text| !seen.insert(*text))
 }
 
 /// The options of a choice as the database compares them to others: the set that keeps them, or

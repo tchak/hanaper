@@ -192,6 +192,22 @@ pub struct ChoiceOption {
     pub value: Option<String>,
 }
 
+/// Tells options apart as they come, by their labels and, for those that have one, by their
+/// values. Each comes with its place, to tell which one another is like. The options a choice
+/// lists itself, those an option set is given and those an import brings are all told apart here.
+#[derive(Debug, Default)]
+pub struct Distinct {
+    labels: HashMap<String, u64>,
+    values: HashMap<String, u64>,
+}
+
+/// What an option has that one before it had, with the place of that one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Alike {
+    Label(u64),
+    Value(u64),
+}
+
 /// Names a node within its repository: the same node keeps its id from revision to revision and
 /// in a duplicate of the repository.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
@@ -314,9 +330,6 @@ pub enum SchemaError {
     #[error("Two options of a choice can't share the label `{0}`.")]
     #[status(422)]
     DuplicateOptionLabel(String),
-    #[error("An option's value can't be blank.")]
-    #[status(422)]
-    BlankOptionValue,
     #[error("Two options of a choice can't share the value `{0}`.")]
     #[status(422)]
     DuplicateOptionValue(String),
@@ -497,7 +510,7 @@ impl Schema {
 
         items.iter_mut().for_each(ChoiceOption::trim);
         check_known(&items, &known)?;
-        check_alike(&items)?;
+        ChoiceOption::check_distinct(&items)?;
 
         Ok(items)
     }
@@ -994,13 +1007,52 @@ impl NodeType {
 }
 
 impl ChoiceOption {
-    /// Takes the space from around its texts.
-    fn trim(&mut self) {
+    /// Takes the space from around its texts as they come in. A value left blank is none.
+    pub(in crate::models) fn trim(&mut self) {
         trim(&mut self.label);
 
         if let Some(value) = &mut self.value {
             trim(value);
         }
+        self.value.take_if(|value| value.is_empty());
+    }
+
+    /// Checks that each of the options has a label, and that they are told apart.
+    pub(in crate::models) fn check_distinct(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+        let mut distinct = Distinct::default();
+
+        for (place, option) in (0..).zip(options) {
+            if option.label.is_empty() {
+                return Err(SchemaError::BlankOptionLabel);
+            }
+
+            let taken = distinct.take(place, &option.label, option.value.as_deref());
+
+            taken.map_err(|alike| match alike {
+                Alike::Label(_) => SchemaError::DuplicateOptionLabel(option.label.clone()),
+                Alike::Value(_) => SchemaError::DuplicateOptionValue(option.value.clone().unwrap_or_default()),
+            })?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Distinct {
+    /// Takes an option among those the next ones are told from, unless it is like one of them.
+    pub fn take(&mut self, place: u64, label: &str, value: Option<&str>) -> Result<(), Alike> {
+        if let Some(&first) = self.labels.get(label) {
+            return Err(Alike::Label(first));
+        }
+
+        if let Some(&first) = value.and_then(|value| self.values.get(value)) {
+            return Err(Alike::Value(first));
+        }
+
+        self.labels.insert(label.to_owned(), place);
+        self.values.extend(value.map(|value| (value.to_owned(), place)));
+
+        Ok(())
     }
 }
 
@@ -1171,44 +1223,13 @@ fn check_options(options: &[ChoiceOption]) -> Result<(), SchemaError> {
         return Err(SchemaError::TooManyOptions);
     }
 
-    check_alike(options)
-}
-
-/// Checks that the options are told apart: by their labels, and by their values for those that
-/// have one.
-fn check_alike(options: &[ChoiceOption]) -> Result<(), SchemaError> {
-    let labels = options.iter().map(|option| option.label.as_str());
-    let values = options.iter().filter_map(|option| option.value.as_deref());
-
-    check_distinct(labels, SchemaError::BlankOptionLabel, SchemaError::DuplicateOptionLabel)?;
-    check_distinct(values, SchemaError::BlankOptionValue, SchemaError::DuplicateOptionValue)
+    ChoiceOption::check_distinct(options)
 }
 
 fn trim(text: &mut String) {
     if text.trim().len() < text.len() {
         *text = text.trim().to_owned();
     }
-}
-
-/// Checks that none of the texts is blank or there twice.
-fn check_distinct<'a>(
-    texts: impl Iterator<Item = &'a str>,
-    blank: SchemaError,
-    duplicate: impl Fn(String) -> SchemaError,
-) -> Result<(), SchemaError> {
-    let mut seen = HashSet::new();
-
-    for text in texts {
-        if text.is_empty() {
-            return Err(blank);
-        }
-
-        if !seen.insert(text) {
-            return Err(duplicate(text.to_owned()));
-        }
-    }
-
-    Ok(())
 }
 
 /// The repetition the last of the nodes is in, or is.

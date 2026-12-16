@@ -538,10 +538,6 @@ fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), 
         Err(SchemaError::DuplicateOptionLabel("Single".to_owned()))
     );
     assert_eq!(
-        schema.add_node(choice("Status", vec![valued("Single", " ")]), first()),
-        Err(SchemaError::BlankOptionValue)
-    );
-    assert_eq!(
         schema.add_node(
             choice("Status", vec![valued("Single", "s"), valued("Separated", "s")]),
             first()
@@ -557,6 +553,12 @@ fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), 
         first(),
     )?;
     schema.add_node(choice("Former status", vec![valued("Single", "s")]), first())?;
+
+    // A value left blank is none, as it is to an option set and to an import.
+    let blank = vec![valued("Single", " "), valued("Married", "")];
+    let id = schema.add_node(choice("Status then", blank), first())?;
+
+    assert!(options_of(&schema, &id).iter().all(|option| option.value.is_none()));
 
     Ok(())
 }
