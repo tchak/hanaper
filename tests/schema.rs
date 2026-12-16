@@ -423,7 +423,10 @@ fn attributes_have_to_make_sense() {
     );
     let endless = float("Ratio", None, Some(f64::INFINITY));
 
-    assert_eq!(schema.add_node(zero_length, first()), Err(SchemaError::ZeroMaxLength));
+    assert_eq!(
+        schema.add_node(zero_length, first()),
+        Err(SchemaError::MaxLengthOutOfRange)
+    );
     assert_eq!(
         schema.add_node(integer("Age", Some(10), Some(1)), first()),
         Err(SchemaError::MinAboveMax)
@@ -881,7 +884,7 @@ fn a_published_text_only_becomes_the_other_type_of_text() -> Result<(), SchemaEr
 
     assert_eq!(
         draft.update_node(&story, text_long("Story", Some(0)), published),
-        Err(SchemaError::ZeroMaxLength)
+        Err(SchemaError::MaxLengthOutOfRange)
     );
 
     let written = serde_json::to_value(draft.nodes()).expect("the schema is written");

@@ -545,6 +545,28 @@ fn an_answer_of_another_type_is_there_and_nothing_more() -> Result<(), SchemaErr
 }
 
 #[test]
+fn a_date_is_compared_to_one_that_a_browser_reads() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let day = schema.add_node(field("Day", of_type(NodeType::Date)), Position::default())?;
+    let moment = schema.add_node(field("Moment", of_type(NodeType::DateTime)), after(&day))?;
+    let notes = schema.add_node(text("Notes"), after(&moment))?;
+
+    for (source, value, issues) in [
+        (&day, "0001-01-01", vec![]),
+        (&day, "0000-01-01", vec![RuleIssue::ValueMismatch]),
+        (&day, "-009999-01-01", vec![RuleIssue::ValueMismatch]),
+        (&moment, "9999-12-31T23:59", vec![]),
+        (&moment, "-009999-01-01T00:00", vec![RuleIssue::ValueMismatch]),
+    ] {
+        let condition = parsed(json!(["<", column(source), value]));
+
+        assert_eq!(issues_of(&condition, &schema, &notes)?, issues, "{value}");
+    }
+
+    Ok(())
+}
+
+#[test]
 fn the_options_of_a_list_of_its_own_are_taken_as_they_are_written() -> Result<(), SchemaError> {
     let schema: Schema = serde_json::from_value(json!({
         "version": 1,

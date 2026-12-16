@@ -219,11 +219,28 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
             json!({ "kind": "text_long", "label": "Story", "max_length": 0 }),
             "max_length",
         ),
+        (
+            json!({ "kind": "text_long", "label": "Story", "max_length": 100_001 }),
+            "max_length",
+        ),
+        (
+            json!({ "kind": "date", "label": "Birth", "earliest": "-009999-01-01" }),
+            "earliest",
+        ),
+        (
+            json!({ "kind": "datetime", "label": "Birth", "latest": "0000-01-01T00:00" }),
+            "latest",
+        ),
         (json!({ "kind": "integer", "label": "Age", "min": 1.5 }), "min"),
         (json!({ "kind": "integer", "label": "Age", "max": 1e20 }), "max"),
         (json!({ "kind": "float", "label": "Ratio", "min": 2, "max": 1 }), "min"),
         (json!({ "kind": "float", "label": "Ratio", "max": 0.1234 }), "max"),
+        (json!({ "kind": "float", "label": "Ratio", "max": 1e300 }), "max"),
         (json!({ "kind": "choice", "label": "Status" }), "options"),
+        (
+            json!({ "kind": "choice", "label": "Status", "options": vec![json!({ "label": "Single" }); 101] }),
+            "options",
+        ),
         (
             json!({ "kind": "choice", "label": "Status", "options": [{ "label": "Single" }, { "label": "Single" }] }),
             "options",

@@ -203,6 +203,14 @@ async fn a_view_only_shows_columns_the_table_has(app: Application) -> laravel::R
             .assert_invalid(&["columns"]);
     }
 
+    let endless: Vec<_> = (0..1_001).map(|number| format!("node:{number}")).collect();
+
+    app.put(self::view(&view))
+        .acting_as(&reviewer)
+        .json(json!({ "columns": endless }))
+        .await
+        .assert_invalid(&["columns"]);
+
     Ok(())
 }
 

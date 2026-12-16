@@ -21,7 +21,7 @@ pub struct ViewChanges {
     #[validate(required, max_length(50), SingleLine)]
     name: Sometimes<String>,
     /// The columns the view is to show, each by its name: see `ViewColumn`.
-    #[validate(distinct)]
+    #[validate(bail, max_items(1_000), distinct)]
     columns: Sometimes<Vec<String>>,
 }
 

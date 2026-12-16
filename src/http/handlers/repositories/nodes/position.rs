@@ -10,7 +10,9 @@ use crate::policies::RepositoryPolicy;
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route("repository")))]
 pub struct NewPosition {
+    #[validate(max_length(20))]
     parent: Option<NodeId>,
+    #[validate(max_length(20))]
     after: Option<NodeId>,
 }
 

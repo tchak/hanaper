@@ -293,9 +293,9 @@ pub enum SchemaError {
     #[error("A node needs a label.")]
     #[status(422)]
     BlankLabel,
-    #[error("A maximum length has to be at least 1.")]
+    #[error("A maximum length has to be between 1 and {max}.", max = NodeKind::MAX_TEXT_LENGTH)]
     #[status(422)]
-    ZeroMaxLength,
+    MaxLengthOutOfRange,
     #[error("A minimum can't be above the maximum.")]
     #[status(422)]
     MinAboveMax,
@@ -726,6 +726,9 @@ impl NodeKind {
     /// The largest integer a browser's numbers hold exactly, which the bounds go through.
     pub const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
+    /// The most characters a text can be let have.
+    pub const MAX_TEXT_LENGTH: u32 = 100_000;
+
     /// Takes the space from around the texts of the options, and the seconds from a moment.
     fn trim(&mut self) {
         if let NodeKind::DateTime { min, max, .. } = self {
@@ -781,6 +784,18 @@ impl NodeKind {
             .is_none_or(|(_, decimals)| decimals.len() <= Schema::MAX_DECIMALS)
     }
 
+    /// Whether a decimal number can be bounded by the number, which is no further than an integer
+    /// can be.
+    pub fn is_in_range(number: f64) -> bool {
+        number.abs() <= Self::MAX_SAFE_INTEGER as f64
+    }
+
+    /// Whether a browser reads the date as it is written: its year is one of our era, in four
+    /// digits.
+    pub fn is_date_in_range(date: civil::Date) -> bool {
+        (1..=9999).contains(&date.year())
+    }
+
     /// What a number is counted in, when it is counted in anything.
     pub fn unit(&self) -> Option<Unit> {
         match self {
@@ -828,18 +843,20 @@ impl NodeKind {
 
         match self {
             NodeKind::Text {
-                max_length: Some(0), ..
+                max_length: Some(length),
+                ..
             }
             | NodeKind::TextLong {
-                max_length: Some(0), ..
-            } => Err(SchemaError::ZeroMaxLength),
+                max_length: Some(length),
+                ..
+            } if !(1..=Self::MAX_TEXT_LENGTH).contains(length) => Err(SchemaError::MaxLengthOutOfRange),
             NodeKind::Integer { min, max, .. } => {
                 let is_safe = |bound: &i64| bound.unsigned_abs() <= Self::MAX_SAFE_INTEGER;
 
                 check_bounds(min, max, is_safe)
             }
             NodeKind::Float { min, max, .. } => {
-                check_bounds(min, max, |bound| bound.is_finite())?;
+                check_bounds(min, max, |bound| Self::is_in_range(*bound))?;
 
                 if !min.iter().chain(max).all(|bound| Self::keeps_decimals(*bound)) {
                     return Err(SchemaError::TooManyDecimals);
@@ -847,8 +864,10 @@ impl NodeKind {
 
                 Ok(())
             }
-            NodeKind::Date { min, max, .. } => check_bounds(min, max, |_| true),
-            NodeKind::DateTime { min, max, .. } => check_bounds(min, max, |_| true),
+            NodeKind::Date { min, max, .. } => check_bounds(min, max, |date| Self::is_date_in_range(*date)),
+            NodeKind::DateTime { min, max, .. } => {
+                check_bounds(min, max, |moment| Self::is_date_in_range(moment.date()))
+            }
             _ => Ok(()),
         }
     }

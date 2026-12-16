@@ -3,7 +3,7 @@ pub mod position;
 use std::str::FromStr;
 
 use laravel::prelude::*;
-use laravel::time::tz;
+use laravel::time::{civil, tz};
 use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
@@ -43,6 +43,7 @@ pub struct NodeInput {
     latest: Option<String>,
     past: Option<bool>,
     level: Option<NoticeLevel>,
+    #[validate(max_items(100))]
     options: Option<Vec<OptionInput>>,
     /// When the node is shown, the way a condition is written: `[">=", "node:jqbms", 18]`. Sent
     /// as `null`, the node is always shown. Left out, a node that is updated keeps the one it has.
@@ -52,6 +53,7 @@ pub struct NodeInput {
 #[laravel::input]
 pub struct OptionInput {
     /// Left out for a new option.
+    #[validate(max_length(20))]
     id: Option<OptionId>,
     // Named without their place in the list: a message is shown under the field of its option.
     #[validate(required, max_length(200), SingleLine, label = "label")]
@@ -201,14 +203,14 @@ impl NodeInput {
             NodeType::Date => NodeKind::Date {
                 required,
                 past: self.past.unwrap_or(false),
-                min: written("earliest", self.earliest, "This has to be a date.")?,
-                max: written("latest", self.latest, "This has to be a date.")?,
+                min: date("earliest", self.earliest)?,
+                max: date("latest", self.latest)?,
             },
             NodeType::DateTime => NodeKind::DateTime {
                 required,
                 past: self.past.unwrap_or(false),
-                min: written("earliest", self.earliest, "This has to be a date and a time.")?,
-                max: written("latest", self.latest, "This has to be a date and a time.")?,
+                min: moment("earliest", self.earliest)?,
+                max: moment("latest", self.latest)?,
             },
             NodeType::Boolean => NodeKind::Boolean { required },
             NodeType::Choice => NodeKind::Choice {
@@ -266,15 +268,33 @@ fn condition(sent: &Sometimes<Option<serde_json::Value>>) -> laravel::Result<Opt
     }
 }
 
-/// The bound of a date or of a moment, which the form writes out.
-fn written<T: FromStr>(field: &str, bound: Option<String>, message: &str) -> laravel::Result<Option<T>> {
+/// The bound of a date, which the form writes out.
+fn date(field: &str, bound: Option<String>) -> laravel::Result<Option<civil::Date>> {
+    let is_in_range = |date: &civil::Date| NodeKind::is_date_in_range(*date);
+
+    written(field, bound, is_in_range, "This has to be a date.")
+}
+
+/// The bound of a date and a time, which the form writes out.
+fn moment(field: &str, bound: Option<String>) -> laravel::Result<Option<civil::DateTime>> {
+    let is_in_range = |moment: &civil::DateTime| NodeKind::is_date_in_range(moment.date());
+
+    written(field, bound, is_in_range, "This has to be a date and a time.")
+}
+
+fn written<T: FromStr>(
+    field: &str,
+    bound: Option<String>,
+    is_in_range: impl Fn(&T) -> bool,
+    message: &str,
+) -> laravel::Result<Option<T>> {
     let Some(bound) = bound else {
         return Ok(None);
     };
 
-    match bound.parse() {
-        Ok(bound) => Ok(Some(bound)),
-        Err(_) => invalid!(field.to_owned() => message.to_owned()),
+    match bound.parse().ok().filter(is_in_range) {
+        Some(bound) => Ok(Some(bound)),
+        None => invalid!(field.to_owned() => message.to_owned()),
     }
 }
 
@@ -333,6 +353,13 @@ fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
 
 /// The bound of a decimal number, which keeps only so many decimals.
 fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
+    if bound.is_some_and(|bound| !NodeKind::is_in_range(bound)) {
+        invalid!(field.to_owned() => format!(
+            "This has to be a number between -{max} and {max}.",
+            max = NodeKind::MAX_SAFE_INTEGER
+        ));
+    }
+
     if bound.is_some_and(|bound| !NodeKind::keeps_decimals(bound)) {
         invalid!(field.to_owned() => SchemaError::TooManyDecimals.to_string());
     }
@@ -367,8 +394,12 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened => "audience",
         SchemaError::UnitRemoved | SchemaError::UnitNotConvertible => "unit",
-        SchemaError::ZeroMaxLength => "max_length",
-        SchemaError::MinAboveMax if matches!(node_type, NodeType::Date | NodeType::DateTime) => "earliest",
+        SchemaError::MaxLengthOutOfRange => "max_length",
+        SchemaError::MinAboveMax | SchemaError::BoundOutOfRange
+            if matches!(node_type, NodeType::Date | NodeType::DateTime) =>
+        {
+            "earliest"
+        }
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange | SchemaError::TooManyDecimals => "min",
         SchemaError::BlankOptionLabel
         | SchemaError::DuplicateOptionLabel(_)

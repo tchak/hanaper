@@ -17,6 +17,9 @@ interface Props {
   onBoundedChange: (bounded: boolean) => void;
 }
 
+/** The most characters a text can be let have, which the server has the last word on. */
+const maxTextLength = 100_000;
+
 const withoutDecimals = { maximumFractionDigits: 0 };
 
 /** What an answer has to respect: being given at all, and what its type can hold it to. */
@@ -52,6 +55,7 @@ export function AnswerRules({ data, set, decimals, onPastChange, onBoundedChange
           value={data.max_length}
           onChange={(value) => set('max_length', value)}
           minValue={1}
+          maxValue={maxTextLength}
           formatOptions={withoutDecimals}
         />
       )}

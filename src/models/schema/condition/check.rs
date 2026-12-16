@@ -217,7 +217,7 @@ fn predicate(operator: Operator, source: &NodeKind, values: &[Constant]) -> Resu
 /// no more decimals than a decimal number keeps. Any other wouldn't be counted in another unit as
 /// it is.
 pub(super) fn is_countable(number: f64) -> bool {
-    number.abs() <= NodeKind::MAX_SAFE_INTEGER as f64 && NodeKind::keeps_decimals(number)
+    NodeKind::is_in_range(number) && NodeKind::keeps_decimals(number)
 }
 
 /// The option of a choice a value names.
@@ -242,7 +242,7 @@ fn option(source: &NodeKind, value: &Constant) -> Result<OptionId, RuleIssue> {
 fn date(value: &str) -> Result<civil::Date, RuleIssue> {
     let date: Option<civil::Date> = value.parse().ok();
 
-    date.filter(|date| date.to_string() == value)
+    date.filter(|date| date.to_string() == value && NodeKind::is_date_in_range(*date))
         .ok_or(RuleIssue::ValueMismatch)
 }
 
@@ -252,7 +252,7 @@ fn moment(value: &str) -> Result<civil::DateTime, RuleIssue> {
     let moment: Option<civil::DateTime> = value.parse().ok();
 
     moment
-        .filter(|moment| moment.to_string() == format!("{value}:00"))
+        .filter(|moment| moment.to_string() == format!("{value}:00") && NodeKind::is_date_in_range(moment.date()))
         .ok_or(RuleIssue::ValueMismatch)
 }
 
