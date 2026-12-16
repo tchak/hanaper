@@ -8,9 +8,12 @@ import {
   nextKey,
   type NodeFormData,
   payloadOf,
+  pickableFamilies,
+  pickableUnits,
   retyped,
   staleFields,
   tabOf,
+  typeBeforeText,
   withBounds,
 } from './nodeForm';
 import { limits, node, ratios } from './testFixtures';
@@ -112,6 +115,36 @@ describe('allows', () => {
     expect(allows(target, 'integer')).toBe(true);
     expect(allows(target, 'float')).toBe(true);
     expect(allows(target, 'date')).toBe(false);
+  });
+});
+
+describe('what a field can become', () => {
+  const bases = (target: DrawerTarget, kind: NodeType) => pickableFamilies(target, kind).map(({ base }) => base);
+
+  test('is one of the families the server allows, until it is published', () => {
+    const target = { ...editing('float'), retypes: ['text' as const, 'date' as const] };
+
+    expect(bases(target, 'float')).toEqual(['text', 'integer', 'date']);
+    expect(bases({ ...target, published: 'float' }, 'float')).toEqual([]);
+    expect(bases(adding('float'), 'float')).toEqual([]);
+  });
+
+  test('is a text once it is published, and back to what it was until that is too', () => {
+    const published = { ...editing('float'), published: 'integer' as const, retypes: ['text' as const] };
+
+    expect(typeBeforeText(published)).toBe('float');
+    expect(typeBeforeText({ ...published, node: node('it', 'text_long') })).toBe('integer');
+    expect(typeBeforeText({ ...published, retypes: [] })).toBeNull();
+    expect(typeBeforeText({ ...published, published: null })).toBeNull();
+    expect(typeBeforeText({ ...editing('text_long'), published: 'text', retypes: ['text'] })).toBeNull();
+  });
+
+  test('is counted in any unit or none, unless it was published with one', () => {
+    const published = pickableUnits({ ...editing('integer'), publishedUnit: 'cm' }, ratios);
+
+    expect(published.units.map(({ unit }) => unit)).toEqual(['mm', 'cm', 'm']);
+    expect(published.isOptional).toBe(false);
+    expect(pickableUnits(editing('integer'), ratios)).toEqual({ units: ratios, isOptional: true });
   });
 });
 
@@ -227,12 +260,7 @@ test('staleFields finds what was said of the item that was edited, or of all of 
   expect(staleFields(fields, 'condition', 1)).toEqual(['condition.1']);
 });
 
-test('nextKey gives an option a key no other has', () => {
+test('nextKey gives a row a key no other has', () => {
   expect(nextKey([])).toBe(0);
-  expect(
-    nextKey([
-      { key: 3, id: null, label: '', value: '' },
-      { key: 1, id: null, label: '', value: '' },
-    ]),
-  ).toBe(4);
+  expect(nextKey([{ key: 3 }, { key: 1 }])).toBe(4);
 });

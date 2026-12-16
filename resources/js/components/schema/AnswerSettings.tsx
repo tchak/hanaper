@@ -2,8 +2,16 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Select, type SelectOption, type SelectSection } from '../Select';
 import { Switch } from '../Switch';
-import { allows, boundsOf, type DrawerTarget, type NodeFormData, ratioOf } from './nodeForm';
-import { familyOf, fieldFamilies } from './nodeTypes';
+import {
+  allows,
+  boundsOf,
+  type DrawerTarget,
+  type NodeFormData,
+  pickableFamilies,
+  pickableUnits,
+  typeBeforeText,
+} from './nodeForm';
+import { familyOf } from './nodeTypes';
 import { PropertyGroup } from './PropertyGroup';
 import { hasOptions, isText, type NodeType } from './types';
 import { dimensions, nameOf, type Unit, type UnitRatio } from './units';
@@ -26,23 +34,17 @@ export function AnswerSettings({ data, target, units, onRetype, onUnitChange }: 
   const published = target.mode === 'edit' ? target.published : null;
   // Only what applicants fill in has a family, as opposed to what holds or explains other nodes.
   const family = familyOf(type);
-  // A field that was never published takes any family.
-  const families =
-    saved && !published ? fieldFamilies.filter((option) => option === family || allows(target, option.base)) : [];
-  // One that was only becomes text, and comes back from it until that is published: to the type it is back to.
-  const beforeText =
-    published && saved && !isText(published) && allows(target, 'text') ? (isText(saved) ? published : saved) : null;
+  const families = pickableFamilies(target, type);
+  const beforeText = typeBeforeText(target);
   // Whether there is anything to say of the kind of answer the field takes: another type, or its family's setting.
   const hasTypeSettings = families.length > 1 || beforeText !== null || family?.variant !== undefined;
 
   if (!hasTypeSettings) return null;
 
-  // A number that was published with a unit keeps one of its dimension, which the answers it was given convert to.
-  const publishedUnit = target.mode === 'edit' ? target.publishedUnit : null;
-  const keptDimension = ratioOf(units, publishedUnit)?.dimension;
-  const unitOptions = keptDimension
-    ? units.filter(({ dimension }) => dimension === keptDimension).map(({ unit }) => unitOption(unit))
-    : [
+  const { units: pickable, isOptional } = pickableUnits(target, units);
+  const isOnlyUnit = !isOptional && pickable.length === 1;
+  const unitOptions = isOptional
+    ? [
         {
           id: 'none',
           name: t({
@@ -51,7 +53,8 @@ export function AnswerSettings({ data, target, units, onRetype, onUnitChange }: 
           }),
         },
         ...unitSections(),
-      ];
+      ]
+    : pickable.map(({ unit }) => unitOption(unit));
 
   function unitOption(unit: Unit): SelectOption {
     return { id: unit, name: nameOf(i18n, unit) };
@@ -61,7 +64,7 @@ export function AnswerSettings({ data, target, units, onRetype, onUnitChange }: 
   function unitSections(): SelectSection[] {
     const sections: SelectSection[] = [];
 
-    for (const { unit, dimension } of units) {
+    for (const { unit, dimension } of pickable) {
       const id = `dimension:${dimension}`;
       if (sections.at(-1)?.id !== id) sections.push({ id, title: t(dimensions[dimension]), options: [] });
 
@@ -136,18 +139,16 @@ export function AnswerSettings({ data, target, units, onRetype, onUnitChange }: 
           selectedKey={data.unit ?? 'none'}
           onSelectionChange={(key) => onUnitChange(key === 'none' ? null : (key as Unit))}
           options={unitOptions}
-          isDisabled={keptDimension !== undefined && unitOptions.length === 1}
+          isDisabled={isOnlyUnit}
           description={
-            keptDimension ? (
-              unitOptions.length === 1 ? (
-                <Trans comment="Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other">
-                  It was published with this unit, which converts to no other.
-                </Trans>
-              ) : (
-                <Trans comment="Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres">
-                  It was published with a unit, so it only takes one the answers already given convert to.
-                </Trans>
-              )
+            isOnlyUnit ? (
+              <Trans comment="Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other">
+                It was published with this unit, which converts to no other.
+              </Trans>
+            ) : !isOptional ? (
+              <Trans comment="Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres">
+                It was published with a unit, so it only takes one the answers already given convert to.
+              </Trans>
             ) : (
               published &&
               data.unit && (

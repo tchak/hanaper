@@ -3,8 +3,10 @@ import { describe, expect, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeServer, renderInApp, slowServer } from '../../testing/app';
+import { nodesById } from './conditions';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
+import { type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
 import { catalogue, limits, node, ratios } from './testFixtures';
 import type { NodeType, SchemaNode } from './types';
 
@@ -18,21 +20,32 @@ async function pick(select: RegExp, option: string) {
   await page.getByRole('option', { name: option }).click();
 }
 
+/** The drawer, in the editor of a schema made of the nodes. */
+function Drawer({ nodes, ...props }: { nodes: SchemaNode[]; target: DrawerTarget | null; onClose: () => void }) {
+  const editor: SchemaEditor = {
+    repositoryId: 'repo',
+    nodes,
+    byId: nodesById(nodes),
+    hasConditionToComplete: () => false,
+    limits,
+    isFull: false,
+    add: vi.fn(),
+    edit: vi.fn(),
+    move: vi.fn(),
+  };
+
+  return (
+    <SchemaEditorContext.Provider value={editor}>
+      <NodeDrawer conditions={catalogue} units={ratios} {...props} />
+    </SchemaEditorContext.Provider>
+  );
+}
+
 /** Opens the drawer on the target, in a schema made of the nodes. */
 async function open(target: DrawerTarget, nodes: SchemaNode[] = []) {
   const onClose = vi.fn();
 
-  await renderInApp(
-    <NodeDrawer
-      repositoryId="repo"
-      nodes={nodes}
-      limits={limits}
-      conditions={catalogue}
-      units={ratios}
-      target={target}
-      onClose={onClose}
-    />,
-  );
+  await renderInApp(<Drawer nodes={nodes} target={target} onClose={onClose} />);
 
   return { onClose };
 }
@@ -98,15 +111,7 @@ describe('saving', () => {
       return (
         <>
           <button onClick={() => setTarget(editing(nodes[1]))}>Open age</button>
-          <NodeDrawer
-            repositoryId="repo"
-            nodes={nodes}
-            limits={limits}
-            conditions={catalogue}
-            units={ratios}
-            target={target}
-            onClose={() => setTarget(null)}
-          />
+          <Drawer nodes={nodes} target={target} onClose={() => setTarget(null)} />
         </>
       );
     }

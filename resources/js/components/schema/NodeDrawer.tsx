@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -9,14 +9,7 @@ import { Tab, TabList, TabPanel, Tabs } from '../Tabs';
 import { AnswerRules } from './AnswerRules';
 import { AnswerSettings } from './AnswerSettings';
 import { ConditionEditor } from './ConditionEditor';
-import {
-  type ConditionCatalogue,
-  type ConditionForm,
-  isIncomplete,
-  isOutOfScope,
-  nodesById,
-  placementOf,
-} from './conditions';
+import { type ConditionCatalogue, type ConditionForm, isIncomplete, isOutOfScope, placementOf } from './conditions';
 import { GeneralProperties } from './GeneralProperties';
 import {
   countedIn,
@@ -34,14 +27,11 @@ import {
 } from './nodeForm';
 import { familyOf, nodeTypes } from './nodeTypes';
 import { OptionsEditor } from './OptionsEditor';
-import { hasOptions, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import { useSchemaEditor } from './SchemaEditorContext';
+import { hasOptions, type NodeType } from './types';
 import type { Unit, UnitRatio } from './units';
 
 interface Props {
-  repositoryId: string;
-  /** The schema the node is in, or is added to. */
-  nodes: SchemaNode[];
-  limits: SchemaLimits;
   /** What a condition can be. */
   conditions: ConditionCatalogue;
   /** The units a number can be counted in. */
@@ -51,7 +41,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** The drawer that holds the properties of a node. Nothing is saved until its form is submitted. */
+/** The drawer that holds the properties of a node of the schema. Nothing is saved until its form is submitted. */
 export function NodeDrawer({ target, onClose, ...props }: Props) {
   return (
     <Drawer
@@ -74,16 +64,9 @@ export function NodeDrawer({ target, onClose, ...props }: Props) {
   );
 }
 
-function NodeForm({
-  repositoryId,
-  nodes,
-  limits,
-  conditions,
-  units,
-  target,
-  onClose,
-}: Props & { target: DrawerTarget }) {
+function NodeForm({ conditions, units, target, onClose }: Props & { target: DrawerTarget }) {
   const { t } = useLingui();
+  const { repositoryId, nodes, byId, limits } = useSchemaEditor();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
   const [isOpening, setOpening] = useState(true);
@@ -94,7 +77,6 @@ function NodeForm({
   // The server also says, under `node`, what it refuses that no field can correct.
   const errors: Record<string, string> = form.errors;
   const fields = Object.keys(errors).filter((field) => field !== 'node');
-  const byId = useMemo(() => nodesById(nodes), [nodes]);
   const placement = placementOf(
     nodes,
     target.mode === 'edit' ? { id: target.node.id } : { parent: target.parent, after: target.after },

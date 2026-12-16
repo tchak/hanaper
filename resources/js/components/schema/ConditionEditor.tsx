@@ -22,6 +22,7 @@ import {
 } from './conditions';
 import { ConditionSentence } from './ConditionSummary';
 import { type SourceLookup, useConditionWording } from './conditionWording';
+import { nextKey } from './nodeForm';
 import { nodeTypes } from './nodeTypes';
 import type { ConditionValue, Operator, SchemaNode } from './types';
 import { symbolOf } from './units';
@@ -160,9 +161,7 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
             variant="secondary"
             className="self-start"
             isDisabled={rows.length >= catalogue.max_rules}
-            onPress={() =>
-              onChange({ ...value, rows: [...rows, blankRow(Math.max(-1, ...rows.map((row) => row.key)) + 1)] })
-            }
+            onPress={() => onChange({ ...value, rows: [...rows, blankRow(nextKey(rows))] })}
           >
             <Trans comment="Button that adds a rule to those that show an element of a form">Add rule</Trans>
           </Button>

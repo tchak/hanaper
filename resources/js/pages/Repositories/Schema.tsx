@@ -191,17 +191,9 @@ export default function Schema({
           )}
           <NodeList nodes={nodes} parent={null} place={top} />
         </div>
-      </SchemaEditorContext.Provider>
 
-      <NodeDrawer
-        repositoryId={id}
-        nodes={nodes}
-        limits={limits}
-        conditions={conditions}
-        units={units}
-        target={target}
-        onClose={() => setTarget(null)}
-      />
+        <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setTarget(null)} />
+      </SchemaEditorContext.Provider>
     </AppLayout>
   );
 }

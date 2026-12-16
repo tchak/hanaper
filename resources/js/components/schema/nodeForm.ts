@@ -1,7 +1,8 @@
 import { now, toCalendarDateTime, today } from '@internationalized/date';
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
-import { type AudienceLock, hasOptions, type NodeType, type SchemaLimits, type SchemaNode } from './types';
+import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
+import { type AudienceLock, hasOptions, isText, type NodeType, type SchemaLimits, type SchemaNode } from './types';
 import { convert, type Unit, type UnitRatio } from './units';
 
 /**
@@ -103,34 +104,56 @@ export function initialData(target: DrawerTarget): NodeFormData {
 
 /** The properties as the server reads them. */
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
-  const condition = formOf(target.mode === 'edit' ? target.node.condition : undefined);
+  const { bounded: _bounded, options, condition, ...properties } = data;
+  const saved = formOf(target.mode === 'edit' ? target.node.condition : undefined);
 
   return {
-    kind: data.kind,
-    label: data.label,
-    description: data.description,
-    audience: data.audience,
-    required: data.required,
-    max_length: data.max_length,
-    min: data.min,
-    max: data.max,
-    unit: data.unit,
-    earliest: data.earliest,
-    latest: data.latest,
-    past: data.past,
-    level: data.level,
+    ...properties,
     // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
-    ...(hasOptions(data.kind)
-      ? { options: data.options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
+    ...(hasOptions(properties.kind)
+      ? { options: options.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
       : {}),
     // A condition that wasn't touched stays as the server has it, which may be written another way.
-    ...(isSameCondition(data.condition, condition) ? {} : { condition: conditionOf(data.condition) }),
+    ...(isSameCondition(condition, saved) ? {} : { condition: conditionOf(condition) }),
   };
 }
 
 /** Whether the node can be given the type: any for a new one, and what the server allows another. */
 export function allows(target: DrawerTarget, kind: NodeType): boolean {
   return target.mode === 'add' || kind === target.node.type || target.retypes.includes(kind);
+}
+
+/**
+ * The families of fields the node can be picked one of: any for a field that was never published, and none for
+ * another. A new node was given its own from the menu that added it.
+ */
+export function pickableFamilies(target: DrawerTarget, kind: NodeType): FieldFamily[] {
+  if (target.mode === 'add' || target.published) return [];
+
+  return fieldFamilies.filter((family) => family === familyOf(kind) || allows(target, family.base));
+}
+
+/**
+ * The type a published field goes back to when it is turned into a text and back, which is all it can become until
+ * that is published: the type it has or, once it was saved as a text, the one it was published with. None for a field
+ * that can't be turned into a text, or was published as one.
+ */
+export function typeBeforeText(target: DrawerTarget): NodeType | null {
+  if (target.mode === 'add' || !target.published || isText(target.published) || !allows(target, 'text')) return null;
+
+  return isText(target.node.type) ? target.published : target.node.type;
+}
+
+/**
+ * The units a number can be given. One that was published with a unit keeps one of its dimension, which the answers it
+ * was given convert to, and any other number can go without a unit.
+ */
+export function pickableUnits(target: DrawerTarget, units: UnitRatio[]): { units: UnitRatio[]; isOptional: boolean } {
+  const published = ratioOf(units, target.mode === 'edit' ? target.publishedUnit : null);
+
+  return published
+    ? { units: units.filter(({ dimension }) => dimension === published.dimension), isOptional: false }
+    : { units, isOptional: true };
 }
 
 /** The properties once the node is given another type. */
@@ -244,6 +267,7 @@ export function blankOption(key: number): OptionRow {
   return { key, id: null, label: '', value: '' };
 }
 
-export function nextKey(options: OptionRow[]): number {
-  return Math.max(-1, ...options.map((option) => option.key)) + 1;
+/** A key that tells a new row, an option or a rule, from those there are. */
+export function nextKey(rows: { key: number }[]): number {
+  return Math.max(-1, ...rows.map((row) => row.key)) + 1;
 }
