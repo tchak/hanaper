@@ -293,6 +293,18 @@
       "issues": []
     },
     {
+      "name": "a number with more decimals than one keeps",
+      "target": "notes",
+      "condition": ["<", "node:height", 172.5001],
+      "issues": [{ "rule": [], "issue": "value_mismatch" }]
+    },
+    {
+      "name": "a number too large to be held exactly",
+      "target": "notes",
+      "condition": ["<", "node:height", 1e300],
+      "issues": [{ "rule": [], "issue": "value_mismatch" }]
+    },
+    {
       "name": "a rule on every type",
       "target": "notes",
       "condition": [

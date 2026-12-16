@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value as Json;
 
+use super::check::is_countable;
 use super::{Column, Comparison, Condition, Constant, ParseError, Rule, RuleIssue, Scope};
 use crate::models::schema::{Node, NodeId, NodeKind, Placed, Schema, SchemaError, Unit, node_mut};
 
@@ -161,7 +162,8 @@ impl Rule {
     /// had, as long as one converts to the other: the number stands as it is otherwise, as the
     /// bounds of the source do. What the new unit can't count exactly goes to the next number it
     /// can on the side that takes the same answers: a whole number of metres is at least 1.5 when
-    /// it is at least 2. No answer is equal to one it can't count, which is left to complete.
+    /// it is at least 2. No answer is equal to one it can't count, which is left to complete, as is
+    /// one that gets too large.
     fn recount(&mut self, scope: &Scope<'_>, units: &HashMap<&NodeId, Unit>) -> bool {
         let Some(source) = self.source.as_ref().and_then(|column| scope.source(column)) else {
             return false;
@@ -197,6 +199,7 @@ impl Rule {
                     Comparison::Eq | Comparison::NotEq => (below == above).then_some(below),
                 }
             })
+            .filter(|number| is_countable(*number))
             .map(Constant::Number)
             .collect();
 

@@ -199,7 +199,9 @@ fn predicate(operator: Operator, source: &NodeKind, values: &[Constant]) -> Resu
     match (operator, value_type, values) {
         (Operator::Blank, _, _) => Ok(Predicate::Blank),
         (Operator::Present, _, _) => Ok(Predicate::Present),
-        (_, ValueType::Number, [Constant::Number(number)]) => Ok(Predicate::Number(comparison?, *number)),
+        (_, ValueType::Number, [Constant::Number(number)]) if is_countable(*number) => {
+            Ok(Predicate::Number(comparison?, *number))
+        }
         (Operator::Eq, ValueType::Boolean, [Constant::Boolean(boolean)]) => Ok(Predicate::Boolean(*boolean)),
         (Operator::Eq | Operator::In, ValueType::Choice, _) => options().map(Predicate::OneOf),
         (Operator::NotEq | Operator::NotIn, ValueType::Choice, _) => options().map(Predicate::NoneOf),
@@ -209,6 +211,13 @@ fn predicate(operator: Operator, source: &NodeKind, values: &[Constant]) -> Resu
         (_, ValueType::DateTime, [Constant::Text(value)]) => Ok(Predicate::DateTime(comparison?, moment(value)?)),
         _ => Err(RuleIssue::ValueMismatch),
     }
+}
+
+/// Whether a rule can compare answers to the number: one that a browser's numbers hold exactly, with
+/// no more decimals than a decimal number keeps. Any other wouldn't be counted in another unit as
+/// it is.
+pub(super) fn is_countable(number: f64) -> bool {
+    number.abs() <= NodeKind::MAX_SAFE_INTEGER as f64 && NodeKind::keeps_decimals(number)
 }
 
 /// The option of a choice a value names.

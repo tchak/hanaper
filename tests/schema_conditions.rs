@@ -938,6 +938,24 @@ fn a_rule_keeps_a_number_its_source_has_no_other_unit_to_count_in() -> Result<()
 }
 
 #[test]
+fn a_rule_loses_a_number_that_gets_too_large_in_the_unit_its_source_is_given() -> Result<(), SchemaError> {
+    let mut schema = Schema::default();
+    let source = schema.add_node(height(NodeType::Integer, Unit::Kilometre), Position::default())?;
+    let far = json!([">=", column(&source), 9_000_000_000_000_i64]);
+    let notes = schema.add_node(shown_when(text("Notes"), far), after(&source))?;
+
+    let millimetres = height(NodeType::Integer, Unit::Millimetre);
+
+    assert_eq!(
+        schema.update_node(&source, millimetres, None)?,
+        std::slice::from_ref(&notes)
+    );
+    assert_eq!(condition_of(&schema, &notes), json!([">=", column(&source)]));
+
+    Ok(())
+}
+
+#[test]
 fn a_rule_loses_the_options_its_source_no_longer_has() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
     let country = schema.add_node(
