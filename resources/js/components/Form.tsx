@@ -12,7 +12,7 @@ export interface FormProps extends Omit<ComponentProps<typeof InertiaForm>, 'chi
 type FormRef = NonNullable<ReturnType<typeof useFormContext<Record<string, string>>>>;
 
 /** An Inertia form that hands the server's validation errors to the React Aria fields inside it. */
-export function Form({ children, ...props }: FormProps) {
+export function Form({ children, onBefore, ...props }: FormProps) {
   const form = useRef<FormRef>(null);
 
   // A field's error goes as soon as the field is edited. React Aria would keep it until the field
@@ -23,8 +23,11 @@ export function Form({ children, ...props }: FormProps) {
     if (name && form.current?.errors[name]) form.current.clearErrors(name);
   }
 
+  // The button is out of use while the form is sent, but Enter still submits a form that has a single text field.
+  const sendOnce: FormProps['onBefore'] = (visit) => (form.current?.processing ? false : onBefore?.(visit));
+
   return (
-    <InertiaForm {...props} ref={form} onInput={clearError}>
+    <InertiaForm {...props} ref={form} onInput={clearError} onBefore={sendOnce}>
       {({ errors, processing }) => (
         <FormValidationContext.Provider value={errors}>
           {typeof children === 'function' ? children({ processing, errors }) : children}

@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
-import { page } from 'vite-plus/test/browser/context';
+import { page, userEvent } from 'vite-plus/test/browser/context';
 
-import { fakeServer, renderInApp } from '../testing/app';
+import { fakeServer, renderInApp, slowServer } from '../testing/app';
 import { Button } from './Button';
 import { Form } from './Form';
 import { TextField } from './TextField';
@@ -35,4 +35,31 @@ test('shows what the server refuses on its field, until the field is edited', as
   await page.getByRole('button', { name: 'Add' }).click();
 
   await expect.poll(() => requests).toMatchObject([{}, { url: '/people', data: { email: 'grace@example.com' } }]);
+});
+
+test('is sent once, however many times Enter is pressed, and again once it was answered', async () => {
+  const { requests, answer } = slowServer();
+  await renderInApp(
+    <Form action="/teams" method="post">
+      {({ processing }) => (
+        <>
+          <TextField name="name" label="Name" isRequired />
+          <Button type="submit" isPending={processing}>
+            Create
+          </Button>
+        </>
+      )}
+    </Form>,
+  );
+
+  await page.getByRole('textbox', { name: 'Name' }).fill('Reviewers');
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{Enter}');
+  expect(requests).toHaveLength(1);
+
+  answer();
+  await expect.element(page.getByRole('button', { name: 'Create' })).not.toHaveAttribute('data-pending');
+  await userEvent.keyboard('{Enter}');
+
+  await expect.poll(() => requests).toHaveLength(2);
 });
