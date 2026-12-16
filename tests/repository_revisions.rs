@@ -289,7 +289,49 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
 }
 
 #[laravel::test]
-async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -> laravel::Result<()> {
+async fn a_repository_reopened_as_it_was_keeps_its_revisions(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let first = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("a published repository has a published revision");
+    let second = repository.draft_revision().first_or_fail().await?;
+
+    app.travel(1.day());
+
+    app.post(closure(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    app.travel(1.day());
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    let repository = fresh(&repository).await?;
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("the repository keeps a published revision");
+
+    // The form has nothing new to publish: the reopening dates the repository, not a revision.
+    assert_eq!(published.id, first.id);
+    assert_eq!(published.published_at, first.published_at);
+    assert!(repository.published_at > first.published_at);
+    assert_eq!(repository.revisions().count().await?, 2);
+    assert_eq!(repository.draft_revision().first_or_fail().await?.id, second.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reopening_a_repository_publishes_the_changes_to_its_form(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
     let first = repository
@@ -309,6 +351,10 @@ async fn reopening_a_repository_publishes_its_draft_revision(app: Application) -
     // Closing leaves the revisions alone.
     assert_eq!(repository.revisions().count().await?, 2);
     assert_eq!(repository.draft_revision().first_or_fail().await?.id, second.id);
+
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
 
     app.travel(1.day());
 
@@ -431,7 +477,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
     publish(&mut repository).await?;
     app.travel(1.day());
 
-    // Reopened as it was closed, the repository publishes a revision that changes nothing.
+    // Reopened as it was closed, the repository publishes nothing: its form has no more history.
     app.post(closure(&repository))
         .acting_as(&manager)
         .await
@@ -444,19 +490,17 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "published")
-        .has_count("revisions", 3)
-        .equals("revisions.0.number", 3)
-        .has_count("revisions.0.changes", 0)
-        .equals("revisions.1.number", 2)
-        .has_count("revisions.1.changes", 2)
-        .equals("revisions.1.changes.0.change", "added")
-        .equals("revisions.1.changes.0.label", "Email")
-        .equals("revisions.1.changes.1.change", "changed")
-        .equals("revisions.1.changes.1.properties.0.property", "label")
-        .equals("revisions.1.changes.1.properties.0.before", "Name")
-        .equals("revisions.2.number", 1)
-        .has_count("revisions.2.changes", 1)
-        .equals("revisions.2.changes.0.label", "Name");
+        .has_count("revisions", 2)
+        .equals("revisions.0.number", 2)
+        .has_count("revisions.0.changes", 2)
+        .equals("revisions.0.changes.0.change", "added")
+        .equals("revisions.0.changes.0.label", "Email")
+        .equals("revisions.0.changes.1.change", "changed")
+        .equals("revisions.0.changes.1.properties.0.property", "label")
+        .equals("revisions.0.changes.1.properties.0.before", "Name")
+        .equals("revisions.1.number", 1)
+        .has_count("revisions.1.changes", 1)
+        .equals("revisions.1.changes.0.label", "Name");
 
     Ok(())
 }

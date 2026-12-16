@@ -125,7 +125,7 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
     let reopened = fresh(&repository).await?;
 
     assert_eq!(reopened.state, RepositoryState::Published);
-    // Reopening is publishing again, and the last closure stays on record.
+    // Reopening dates the repository again, and the last closure stays on record.
     assert!(reopened.published_at.expect("reopening dates the repository") > closed_at);
     assert_eq!(reopened.closed_at, Some(closed_at));
 
@@ -230,11 +230,10 @@ async fn a_change_of_state_is_logged_as_a_transition(app: Application) -> larave
         assert_eq!(transition.user_agent, BROWSER);
     }
 
-    // A closure names the revision that was published until then.
-    assert_eq!(
-        transitions[1].repository_revision_id,
-        transitions[0].repository_revision_id
-    );
+    // The repository was closed and reopened as it was published: on the same revision.
+    for transition in &transitions[1..] {
+        assert_eq!(transition.repository_revision_id, transitions[0].repository_revision_id);
+    }
     assert_eq!(Some(transitions[1].created_at), reopened.closed_at);
     assert_eq!(Some(transitions[2].created_at), reopened.published_at);
 

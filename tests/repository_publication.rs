@@ -543,7 +543,7 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
 }
 
 #[laravel::test]
-async fn reopening_a_repository_moves_the_pending_applications_to_the_new_revision(
+async fn reopening_a_repository_with_changes_moves_the_pending_applications_to_the_new_revision(
     app: Application,
 ) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
@@ -558,6 +558,26 @@ async fn reopening_a_repository_moves_the_pending_applications_to_the_new_revisi
         closed_at: laravel::now(),
     })
     .await?;
+
+    // Reopened as it was closed, the repository keeps its revision, and so do its applications.
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(fresh(&repository).await?.active_revision_id().await?, first);
+    assert_eq!(revision_of(&submitted).await?, first);
+
+    let mut repository = fresh(&repository).await?;
+
+    update!(repository {
+        state: RepositoryState::Closed,
+        closed_at: laravel::now(),
+    })
+    .await?;
+    repository
+        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .await?;
 
     app.post(confirmed(&repository).await?)
         .acting_as(&manager)

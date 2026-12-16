@@ -374,7 +374,7 @@ impl Repository {
     /// closed one. Its draft revision becomes the active one and a new draft takes its place,
     /// which starts from the schema that was published. The applications that are pending move
     /// to the revision that is published. A draft's path becomes its canonical one. A closed
-    /// repository whose form has no changes reopens on the revision it had.
+    /// repository whose form has no changes reopens on the revision it had, and publishes none.
     pub async fn publish(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         self.publish_when(None, user, user_agent).await
     }
@@ -414,8 +414,18 @@ impl Repository {
             let published_at: Timestamp = laravel::now().into();
 
             self.publish_draft_path().await?;
-            let published = self.publish_draft_revision(published_at).await?;
-            self.move_pending_applications_to(published).await?;
+
+            let published = match current.state {
+                // Reopened as it was closed, a repository keeps the revision it had: there is
+                // nothing to publish, and its pending applications answer that revision already.
+                RepositoryState::Closed if publication.changes.is_empty() => current.active_revision_id().await?,
+                _ => {
+                    let published = self.publish_draft_revision(published_at).await?;
+                    self.move_pending_applications_to(published).await?;
+
+                    published
+                }
+            };
 
             // A repository whose changes are published stays published since when it was.
             if current.state != RepositoryState::Published {
@@ -735,7 +745,7 @@ pub struct PublishedChanges {
     /// Which of the repository's publications it was, from 1.
     pub number: usize,
     pub published_at: Timestamp,
-    /// None for a repository that was reopened as it had been closed.
+    /// None for a revision that a reopening published as the form was, as reopenings once did.
     pub changes: SchemaDiff,
 }
 
