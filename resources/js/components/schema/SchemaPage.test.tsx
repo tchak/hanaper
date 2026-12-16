@@ -72,3 +72,14 @@ describe('moving a node', () => {
     await expect.element(button('Move name up')).toHaveFocus();
   });
 });
+
+test('a condition follows the field it looks at, though its own node did not change', async () => {
+  const age = node('age', 'integer');
+  const notes = node('notes', 'text', { condition: ['>=', 'node:age', 18] });
+  const { change } = await open([age, notes]);
+  await expect.element(page.getByText(/^age is at least 18$/)).toBeVisible();
+
+  change(structuredClone([{ ...age, label: 'Years', edits: 1 }, notes]));
+
+  await expect.element(page.getByText(/^Years is at least 18$/)).toBeVisible();
+});

@@ -19,8 +19,8 @@ import { ConditionSummary } from './ConditionSummary';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
-import { useSchemaEditor } from './SchemaEditorContext';
-import { count, holdsNodes, type Place, type SchemaNode, within } from './types';
+import { useSchema, useSchemaEditor } from './SchemaEditorContext';
+import { type Condition, count, holdsNodes, type Place, type SchemaNode, within } from './types';
 import { symbolOf } from './units';
 
 interface Props {
@@ -30,17 +30,22 @@ interface Props {
   place: Place;
 }
 
-/**
- * The cards of the nodes, followed by a button that adds one after them. They are left as they are when the page is
- * drawn again for something else, such as the drawer it opens.
- */
+/** The cards of the nodes, followed by a button that adds one after them. */
 export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) {
   const { isFull } = useSchemaEditor();
 
   return (
     <div className="flex flex-col gap-3">
       {nodes.map((node, index) => (
-        <NodeCard key={node.id} node={node} siblings={nodes} index={index} parent={parent} place={place} />
+        <NodeCard
+          key={node.id}
+          node={node}
+          previous={nodes[index - 1]?.id ?? null}
+          beforePrevious={nodes[index - 2]?.id ?? null}
+          next={nodes[index + 1]?.id ?? null}
+          parent={parent}
+          place={place}
+        />
       ))}
       <AddNodeMenu
         place={place}
@@ -61,21 +66,27 @@ export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) 
 
 interface CardProps extends Omit<Props, 'nodes'> {
   node: SchemaNode;
-  siblings: SchemaNode[];
-  index: number;
+  /** The ids of the nodes around it. */
+  previous: string | null;
+  beforePrevious: string | null;
+  next: string | null;
 }
 
-function NodeCard({ node, siblings, index, parent, place }: CardProps) {
+/**
+ * The card of a node. There can be hundreds, so it is only drawn again for a change to its node or to those right
+ * around it: what depends on the rest of the schema is left to `ConditionToComplete` and `NodeCondition`.
+ */
+const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
-  const { isFull, edit, move, byId, hasConditionToComplete } = useSchemaEditor();
+  const { isFull, edit, move } = useSchemaEditor();
 
-  const { label } = node;
-  const { icon: Icon, name } = nodeTypes[node.type];
+  const { label, type, audience } = node;
+  const { icon: Icon, name } = nodeTypes[type];
   const isContainer = holdsNodes(node);
   const [isFolded, setFolded] = useState(false);
   const held = count(node.children);
-  const isFirst = index === 0;
-  const isLast = index === siblings.length - 1;
+  const isFirst = previous === null;
+  const isLast = next === null;
 
   const up = useRef<HTMLButtonElement>(null);
   const down = useRef<HTMLButtonElement>(null);
@@ -89,11 +100,11 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
     wasMoved.current = false;
     if (isFirst) down.current?.focus();
     else if (isLast) up.current?.focus();
-  }, [index, isFirst, isLast]);
+  }, [previous, isFirst, isLast]);
 
-  function moveAfter(sibling: SchemaNode | undefined) {
+  function moveAfter(sibling: string | null) {
     wasMoved.current = true;
-    move(node, parent, sibling?.id ?? null);
+    move(node, parent, sibling);
   }
 
   const card = (
@@ -108,18 +119,12 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere">{label}</span>
             <NodeBadges node={node} />
-            {hasConditionToComplete(node) && (
-              <Badge tone="warning">
-                <Trans comment="Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed">
-                  Condition to complete
-                </Trans>
-              </Badge>
-            )}
+            <ConditionToComplete node={node} />
           </span>
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>
           )}
-          {node.condition && <ConditionSummary condition={node.condition} lookup={(id) => byId.get(id)} />}
+          {node.condition && <NodeCondition condition={node.condition} />}
           {isContainer && isFolded && (
             <span className="text-sm text-fg-subtle">
               <Plural
@@ -156,7 +161,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
 
       {isContainer && (
         <DisclosurePanel className="ml-2 border-l border-line pl-4">
-          <NodeList nodes={node.children} parent={node.id} place={within(node, place)} />
+          <NodeList nodes={node.children} parent={node.id} place={within({ type, audience }, place)} />
         </DisclosurePanel>
       )}
 
@@ -166,7 +171,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <AddNodeMenu
             place={place}
             parent={parent}
-            after={siblings[index - 1]?.id ?? null}
+            after={previous}
             trigger={
               <IconButton
                 isDisabled={isFull}
@@ -183,7 +188,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <IconButton
             ref={up}
             isDisabled={isFirst}
-            onPress={() => moveAfter(siblings[index - 2])}
+            onPress={() => moveAfter(beforePrevious)}
             label={t({
               comment:
                 'Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element',
@@ -195,7 +200,7 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
           <IconButton
             ref={down}
             isDisabled={isLast}
-            onPress={() => moveAfter(siblings[index + 1])}
+            onPress={() => moveAfter(next)}
             label={t({
               comment:
                 'Accessible name of the button on an element of a form that moves it after the next one; {label} is the element',
@@ -232,6 +237,26 @@ function NodeCard({ node, siblings, index, parent, place }: CardProps) {
   ) : (
     <div className={cardClassName}>{card}</div>
   );
+});
+
+function ConditionToComplete({ node }: { node: SchemaNode }) {
+  const { hasConditionToComplete } = useSchema();
+
+  return (
+    hasConditionToComplete(node) && (
+      <Badge tone="warning">
+        <Trans comment="Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed">
+          Condition to complete
+        </Trans>
+      </Badge>
+    )
+  );
+}
+
+function NodeCondition({ condition }: { condition: Condition }) {
+  const { byId } = useSchema();
+
+  return <ConditionSummary condition={condition} lookup={(id) => byId.get(id)} />;
 }
 
 const cardClassName = 'flex flex-col gap-3 rounded-box border border-line bg-surface p-4';

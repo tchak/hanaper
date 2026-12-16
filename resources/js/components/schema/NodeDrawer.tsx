@@ -28,7 +28,7 @@ import {
 } from './nodeForm';
 import { familyOf, nodeTypes } from './nodeTypes';
 import { OptionsEditor } from './OptionsEditor';
-import { useSchemaEditor } from './SchemaEditorContext';
+import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { hasOptions, type NodeType } from './types';
 import type { Unit, UnitRatio } from './units';
 
@@ -80,7 +80,8 @@ interface FormProps extends Props {
 
 function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange }: FormProps) {
   const { t } = useLingui();
-  const { repositoryId, nodes, byId, limits } = useSchemaEditor();
+  const { repositoryId, limits } = useSchemaEditor();
+  const { nodes, byId } = useSchema();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
   const [isOpening, setOpening] = useState(true);

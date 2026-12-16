@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import { IconButton } from '../IconButton';
 import { Radio, RadioGroup } from '../RadioGroup';
 import { dependentsOf } from './conditions';
-import { useSchemaEditor } from './SchemaEditorContext';
+import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { count, type SchemaNode } from './types';
 
 /**
@@ -103,7 +103,7 @@ export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
  * until the dialog is open.
  */
 function Dependents({ node, withChildren }: { node: SchemaNode; withChildren: boolean }) {
-  const { nodes } = useSchemaEditor();
+  const { nodes } = useSchema();
   const dependents = dependentsOf(nodes, node, withChildren).length;
 
   if (dependents === 0) return null;

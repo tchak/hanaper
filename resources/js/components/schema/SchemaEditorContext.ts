@@ -3,17 +3,11 @@ import { createContext, useContext } from 'react';
 import type { NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
 /**
- * What the cards of a schema share: the repository they edit, and what the page does for them. It only changes along
- * with the schema, as every card is drawn again when it does, of which there can be hundreds.
+ * What the cards of a schema share to change it. It stays the same from a change to the next: every card is drawn
+ * again when it doesn't, of which there can be hundreds. What does change is in `Schema`.
  */
 export interface SchemaEditor {
   repositoryId: string;
-  /** The whole schema, from its top. */
-  nodes: SchemaNode[];
-  /** Every node of the schema by its id. */
-  byId: ReadonlyMap<string, SchemaNode>;
-  /** Whether the condition of the node lacks something, which keeps the form from being published. */
-  hasConditionToComplete: (node: SchemaNode) => boolean;
   limits: SchemaLimits;
   /** Whether the schema holds as many nodes as it can: the server would refuse another. */
   isFull: boolean;
@@ -25,12 +19,29 @@ export interface SchemaEditor {
   move: (node: SchemaNode, parent: string | null, after: string | null) => void;
 }
 
+/** The schema being edited, for what has to look further than a node. A card leaves it to the parts that do. */
+export interface Schema {
+  /** The whole schema, from its top. */
+  nodes: SchemaNode[];
+  /** Every node of the schema by its id. */
+  byId: ReadonlyMap<string, SchemaNode>;
+  /** Whether the condition of the node lacks something, which keeps the form from being published. */
+  hasConditionToComplete: (node: SchemaNode) => boolean;
+}
+
 export const SchemaEditorContext = createContext<SchemaEditor | null>(null);
+export const SchemaContext = createContext<Schema | null>(null);
 
 export function useSchemaEditor(): SchemaEditor {
-  const editor = useContext(SchemaEditorContext);
+  return provided(useContext(SchemaEditorContext));
+}
 
-  if (!editor) throw new Error('The cards of a schema are shown inside its editor.');
+export function useSchema(): Schema {
+  return provided(useContext(SchemaContext));
+}
 
-  return editor;
+function provided<T>(value: T | null): T {
+  if (!value) throw new Error('The cards of a schema are shown inside its editor.');
+
+  return value;
 }

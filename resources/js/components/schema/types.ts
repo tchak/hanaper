@@ -115,7 +115,7 @@ export const top: Place = { sections: 0, isRepeated: false, isForReviewers: fals
 export type AudienceLock = 'parent' | 'published';
 
 /** Where the nodes a section or a repetition holds are, given where it is itself. */
-export function within(node: SchemaNode, place: Place): Place {
+export function within(node: Pick<SchemaNode, 'type' | 'audience'>, place: Place): Place {
   const isForReviewers = node.audience === 'reviewers';
 
   return node.type === 'repetition'

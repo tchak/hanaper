@@ -5,7 +5,7 @@ import { fakeServer, renderInApp, slowServer } from '../../testing/app';
 import { nodesById } from './conditions';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
-import { type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
+import { SchemaContext, type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
 import { catalogue, limits, node, ratios } from './testFixtures';
 import type { NodeType, SchemaNode } from './types';
 
@@ -23,9 +23,6 @@ async function pick(select: RegExp, option: string) {
 function Drawer({ nodes, ...props }: { nodes: SchemaNode[]; target: DrawerTarget | null; onClose: () => void }) {
   const editor: SchemaEditor = {
     repositoryId: 'repo',
-    nodes,
-    byId: nodesById(nodes),
-    hasConditionToComplete: () => false,
     limits,
     isFull: false,
     add: vi.fn(),
@@ -35,7 +32,9 @@ function Drawer({ nodes, ...props }: { nodes: SchemaNode[]; target: DrawerTarget
 
   return (
     <SchemaEditorContext.Provider value={editor}>
-      <NodeDrawer conditions={catalogue} units={ratios} {...props} />
+      <SchemaContext.Provider value={{ nodes, byId: nodesById(nodes), hasConditionToComplete: () => false }}>
+        <NodeDrawer conditions={catalogue} units={ratios} {...props} />
+      </SchemaContext.Provider>
     </SchemaEditorContext.Provider>
   );
 }

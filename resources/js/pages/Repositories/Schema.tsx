@@ -9,10 +9,16 @@ import { NodeDrawer } from '../../components/schema/NodeDrawer';
 import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
 import type { DrawerTarget } from '../../components/schema/nodeForm';
 import { NodeList } from '../../components/schema/NodeList';
-import { type SchemaEditor, SchemaEditorContext } from '../../components/schema/SchemaEditorContext';
+import {
+  type Schema as EditedSchema,
+  SchemaContext,
+  type SchemaEditor,
+  SchemaEditorContext,
+} from '../../components/schema/SchemaEditorContext';
 import {
   count,
   type NodeType,
+  type Place,
   type SchemaIssue,
   type SchemaLimits,
   type SchemaNode,
@@ -20,6 +26,7 @@ import {
 } from '../../components/schema/types';
 import type { Unit, UnitRatio } from '../../components/schema/units';
 import { muted } from '../../components/styles';
+import { useKept } from '../../kept';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
@@ -53,23 +60,15 @@ interface Props {
   conditions: ConditionCatalogue;
 }
 
-export default function Schema({
-  repository,
-  organization,
-  nodes,
-  kept_to_reviewers,
-  retypes,
-  published_types,
-  published_units,
-  units,
-  has_history,
-  limits,
-  issues,
-  conditions,
-}: Props) {
+/** What the drawer was opened on. */
+type Opened = Extract<DrawerTarget, { mode: 'add' }> | { mode: 'edit'; node: SchemaNode; place: Place };
+
+export default function Schema(props: Props) {
+  // A change to a node is answered with the whole schema, of which only its card is then drawn again.
+  const { repository, organization, nodes, units, has_history, limits, issues, conditions, ...rest } = useKept(props);
   const { t } = useLingui();
   const { id, name } = repository;
-  const [target, setTarget] = useState<DrawerTarget | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
   const isFull = count(nodes) >= limits.nodes;
   const toComplete = useMemo(
@@ -78,28 +77,23 @@ export default function Schema({
   );
   const conditionsToComplete = toComplete.size;
 
-  const editor = useMemo(
-    (): SchemaEditor => ({
-      repositoryId: id,
+  const schema = useMemo(
+    (): EditedSchema => ({
       nodes,
       byId: nodesById(nodes),
       hasConditionToComplete: (node) => toComplete.has(node.id),
+    }),
+    [nodes, toComplete],
+  );
+
+  const editor = useMemo(
+    (): SchemaEditor => ({
+      repositoryId: id,
       limits,
       isFull,
       add: (type, place, parent, after) =>
-        setTarget({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
-      edit: (node, place) => {
-        const isKept = kept_to_reviewers.includes(node.id);
-
-        setTarget({
-          mode: 'edit',
-          node,
-          retypes: retypes[node.id] ?? [],
-          published: published_types[node.id] ?? null,
-          publishedUnit: published_units[node.id] ?? null,
-          lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
-        });
-      },
+        setOpened({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
+      edit: (node, place) => setOpened({ mode: 'edit', node, place }),
       move: (node, parent, after) => {
         if (isMoving.current) return;
 
@@ -116,8 +110,23 @@ export default function Schema({
         );
       },
     }),
-    [id, nodes, toComplete, limits, isFull, kept_to_reviewers, retypes, published_types, published_units],
+    [id, limits, isFull],
   );
+
+  function targetOf({ node, place }: Extract<Opened, { mode: 'edit' }>): DrawerTarget {
+    const isKept = rest.kept_to_reviewers.includes(node.id);
+
+    return {
+      mode: 'edit',
+      node,
+      retypes: rest.retypes[node.id] ?? [],
+      published: rest.published_types[node.id] ?? null,
+      publishedUnit: rest.published_units[node.id] ?? null,
+      lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
+    };
+  }
+
+  const target = opened?.mode === 'edit' ? targetOf(opened) : opened;
 
   return (
     <AppLayout
@@ -163,36 +172,38 @@ export default function Schema({
       </div>
 
       <SchemaEditorContext.Provider value={editor}>
-        <div className="flex max-w-3xl flex-col gap-2">
-          {nodes.length === 0 && (
-            <p className={muted}>
-              <Trans>The form is empty. Add its first element.</Trans>
-            </p>
-          )}
-          {isFull && (
-            <p className={muted}>
-              <Plural
-                value={limits.nodes}
-                one="The form is full: it holds # element at most. Remove one to add another."
-                other="The form is full: it holds # elements at most. Remove one to add another."
-                comment="Shown above a form that has as many elements as a form can hold, where no more can be added"
-              />
-            </p>
-          )}
-          {conditionsToComplete > 0 && (
-            <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
-              <Plural
-                value={conditionsToComplete}
-                one="# element has a condition to complete: the form can't be published until it is."
-                other="# elements have a condition to complete: the form can't be published until they are."
-                comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
-              />
-            </p>
-          )}
-          <NodeList nodes={nodes} parent={null} place={top} />
-        </div>
+        <SchemaContext.Provider value={schema}>
+          <div className="flex max-w-3xl flex-col gap-2">
+            {nodes.length === 0 && (
+              <p className={muted}>
+                <Trans>The form is empty. Add its first element.</Trans>
+              </p>
+            )}
+            {isFull && (
+              <p className={muted}>
+                <Plural
+                  value={limits.nodes}
+                  one="The form is full: it holds # element at most. Remove one to add another."
+                  other="The form is full: it holds # elements at most. Remove one to add another."
+                  comment="Shown above a form that has as many elements as a form can hold, where no more can be added"
+                />
+              </p>
+            )}
+            {conditionsToComplete > 0 && (
+              <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+                <Plural
+                  value={conditionsToComplete}
+                  one="# element has a condition to complete: the form can't be published until it is."
+                  other="# elements have a condition to complete: the form can't be published until they are."
+                  comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
+                />
+              </p>
+            )}
+            <NodeList nodes={nodes} parent={null} place={top} />
+          </div>
 
-        <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setTarget(null)} />
+          <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setOpened(null)} />
+        </SchemaContext.Provider>
       </SchemaEditorContext.Provider>
     </AppLayout>
   );
