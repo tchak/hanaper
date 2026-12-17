@@ -566,6 +566,11 @@ msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
 msgid "Added on {addedOn} · Never used"
 msgstr "Added on {addedOn} · Never used"
 
+#. Place an element of a form can be moved to: right after another element, {label}
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "After {label}"
+msgstr "After {label}"
+
 #. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Allow decimals"
@@ -666,6 +671,16 @@ msgstr "At least 8 characters. Changing your password signs you out of your othe
 #: resources/js/pages/PasswordResets/Create.tsx
 msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
+
+#. Place an element of a form can be moved to: ahead of all that a section, {label}, holds
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "At the start of {label}"
+msgstr "At the start of {label}"
+
+#. Place an element of a form can be moved to: ahead of all the others
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "At the start of the form"
+msgstr "At the start of the form"
 
 #. Accessible name of the trail of links, above the title of a page, from the main lists to that page
 #: resources/js/components/Breadcrumbs.tsx
@@ -1146,8 +1161,10 @@ msgstr "Forgot your password?"
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
+#. The form itself, as a place to move an element to
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
+#: resources/js/components/schema/MoveNodeMenu.tsx
 #: resources/js/components/views/ViewToolbar.tsx
 #: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
@@ -1616,6 +1633,11 @@ msgstr "Months"
 msgid "Move {label} down"
 msgstr "Move {label} down"
 
+#. Accessible name of the button on an element of a form that opens the list of the places it can be moved to; {label} is the element
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "Move {label} elsewhere"
+msgstr "Move {label} elsewhere"
+
 #. Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
 msgid "Move {label} up"
@@ -1627,6 +1649,11 @@ msgstr "Move {label} up"
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move down"
 msgstr "Move down"
+
+#. Tooltip of the button on an element of a form that opens the list of the places it can be moved to
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "Move elsewhere"
+msgstr "Move elsewhere"
 
 #. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
 #: resources/js/components/schema/OptionsEditor.tsx
@@ -2910,6 +2937,11 @@ msgstr "The view has been renamed."
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "There is no other team in {organizationName} to assign."
 msgstr "There is no other team in {organizationName} to assign."
+
+#. In place of the list of the places an element of a form can be moved to, when there are none
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "There is nowhere else to move it."
+msgstr "There is nowhere else to move it."
 
 #. {organizationName} is the organisation's name
 #: resources/js/pages/Repositories/Paths.tsx

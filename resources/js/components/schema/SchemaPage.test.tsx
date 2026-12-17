@@ -75,6 +75,40 @@ describe('moving a node', () => {
     change([age, notes, name]);
     await expect.element(button('Move name up')).toHaveFocus();
   });
+
+  test('sends the place picked from its menu, and has the focus follow it there', async () => {
+    const { requests } = slowServer();
+    const contact = node('contact', 'section', { children: [age] });
+    const { change } = await open([name, contact]);
+
+    await button('Move name elsewhere').click();
+    await expect
+      .poll(() =>
+        page
+          .getByRole('menuitem')
+          .elements()
+          .map((item) => item.textContent),
+      )
+      .toEqual(['At the start of contactcontact', 'After ageage', 'After contactcontact']);
+    await page.getByRole('menuitem', { name: 'After age age' }).click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        { method: 'put', url: '/repositories/repo/nodes/name/position', data: { parent: 'contact', after: 'age' } },
+      ]);
+
+    change([{ ...contact, children: [age, name] }]);
+    await expect.element(button('Move name elsewhere')).toHaveFocus();
+  });
+
+  test('says so when there is nowhere else for it to go', async () => {
+    await open([name]);
+
+    await button('Move name elsewhere').click();
+
+    await expect.element(page.getByText('There is nowhere else to move it.')).toBeVisible();
+  });
 });
 
 describe('adding a node', () => {

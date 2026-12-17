@@ -8,6 +8,7 @@ import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { AddNodeMenu } from './AddNodeMenu';
 import { ConditionSummary } from './ConditionSummary';
+import { MoveNodeMenu } from './MoveNodeMenu';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
@@ -232,6 +233,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
           >
             <ArrowDown className="size-4" />
           </IconButton>
+          <MoveNodeMenu node={node} parent={parent} previous={previous} />
           <RemoveNodeDialog node={node} />
           <IconButton
             onPress={() => edit(node, place)}

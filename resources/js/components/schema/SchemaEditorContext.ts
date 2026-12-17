@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, type RefObject, useContext } from 'react';
 
 import type { NeverMet, NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
@@ -15,8 +15,13 @@ export interface SchemaEditor {
   add: (type: NodeType, place: Place, parent: string | null, after: string | null) => void;
   /** Opens the properties of the node, which is at `place`. */
   edit: (node: SchemaNode, place: Place) => void;
-  /** Moves the node first in `parent`, or right after `after`. Does nothing while another move is on its way. */
-  move: (node: SchemaNode, parent: string | null, after: string | null) => void;
+  /**
+   * Moves the node first in `parent`, or right after `after`. Does nothing while another move is on its way. The
+   * focus goes after the node when it is followed.
+   */
+  move: (node: SchemaNode, parent: string | null, after: string | null, isFollowed?: boolean) => void;
+  /** The id of the node being moved that the focus goes after, until it does. */
+  followed: RefObject<string | null>;
 }
 
 /** The schema being edited, for what has to look further than a node. A card leaves it to the parts that do. */

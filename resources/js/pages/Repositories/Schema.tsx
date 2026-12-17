@@ -82,6 +82,7 @@ export default function Schema(props: Props) {
   const { id, name } = repository;
   const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
+  const followed = useRef<string | null>(null);
   const isFull = count(nodes) >= limits.nodes;
   const toComplete = useMemo(
     () => new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : []))),
@@ -117,15 +118,20 @@ export default function Schema(props: Props) {
       add: (type, place, parent, after) =>
         setOpened({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
-      move: (node, parent, after) => {
+      followed,
+      move: (node, parent, after, isFollowed = false) => {
         if (isMoving.current) return;
 
         isMoving.current = true;
+        followed.current = isFollowed ? node.id : null;
         router.put(
           `/repositories/${id}/nodes/${node.id}/position`,
           { parent, after },
           {
             preserveScroll: true,
+            onError: () => {
+              followed.current = null;
+            },
             onFinish: () => {
               isMoving.current = false;
             },

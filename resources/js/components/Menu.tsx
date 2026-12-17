@@ -17,7 +17,11 @@ import {
 /** What makes the items of a menu ones to pick, each by its `id`, rather than things to do. */
 type Selection = Pick<AriaMenuProps<object>, 'selectionMode' | 'selectedKeys' | 'disabledKeys' | 'onSelectionChange'>;
 
-type MenuProps = { children: ReactNode } & Selection &
+type MenuProps = {
+  children: ReactNode;
+  /** What the menu says when it has no items. */
+  empty?: ReactNode;
+} & Selection &
   (
     | {
         /** Names the button for assistive technology: it only shows the three lines of a menu. */
@@ -32,7 +36,7 @@ type MenuProps = { children: ReactNode } & Selection &
   );
 
 /** A button that opens a list of links and actions, or of items to pick. */
-export function Menu({ label, trigger, children, ...selection }: MenuProps) {
+export function Menu({ label, trigger, children, empty, ...selection }: MenuProps) {
   return (
     <MenuTrigger>
       {trigger ?? (
@@ -53,6 +57,7 @@ export function Menu({ label, trigger, children, ...selection }: MenuProps) {
         <AriaMenu
           {...selection}
           shouldCloseOnSelect={selection.selectionMode === 'multiple' ? false : undefined}
+          renderEmptyState={() => <div className="px-3 py-1.5 text-sm text-fg-muted">{empty}</div>}
           className="outline-none"
         >
           {children}

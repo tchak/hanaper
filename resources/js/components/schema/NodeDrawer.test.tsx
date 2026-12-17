@@ -38,6 +38,7 @@ function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
     add: vi.fn(),
     edit: vi.fn(),
     move: vi.fn(),
+    followed: { current: null },
   };
 
   return (
