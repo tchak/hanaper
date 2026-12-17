@@ -5,7 +5,7 @@ import { page, userEvent } from 'vite-plus/test/browser/context';
 import { nodeTypes } from './nodeTypes';
 import { catalogue, limits, node, ratios } from './testFixtures';
 import type { SchemaIssue, SchemaNode } from './types';
-import { renderInApp, slowServer } from '../../testing/app';
+import { failingServer, fakeServer, renderInApp, slowServer } from '../../testing/app';
 import Schema from '../../pages/Repositories/Schema';
 
 const button = (name: string) => page.getByRole('button', { name });
@@ -72,7 +72,7 @@ describe('moving a node', () => {
   });
 
   test('keeps the focus on its button, then on the other one once it can go no further', async () => {
-    slowServer();
+    const requests = fakeServer();
     const { change } = await open([name, age, notes]);
 
     button('Move name down').element().focus();
@@ -84,6 +84,7 @@ describe('moving a node', () => {
     await expect.element(button('Move name down')).toHaveFocus();
 
     await userEvent.keyboard('{Enter}');
+    await expect.poll(() => requests).toHaveLength(2);
     change([age, notes, name]);
     await expect.element(button('Move name up')).toHaveFocus();
   });
@@ -129,6 +130,23 @@ describe('moving a node', () => {
     await expect.element(button('Move name elsewhere')).toHaveFocus();
     await expect.element(button('Fold contact')).toBeVisible();
     await expect.element(button('Fold address')).toBeVisible();
+  });
+
+  test('leaves the focus alone once it failed, and can be tried again', async () => {
+    const requests = failingServer(409);
+    const { change } = await open([name, age, notes]);
+
+    await button('Move age up').click();
+    await expect.poll(() => requests).toHaveLength(1);
+    await button('Move age up').click();
+    await expect.poll(() => requests).toHaveLength(2);
+
+    button('Properties of notes').element().focus();
+    // Age comes first all the same, as what was ahead of it is gone.
+    change([age, notes]);
+
+    await expect.element(button('Move age up')).toBeDisabled();
+    await expect.element(button('Properties of notes')).toHaveFocus();
   });
 
   test('says so when there is nowhere else for it to go', async () => {
@@ -347,6 +365,21 @@ describe('the pages of a form', () => {
 
     await expect.element(tab('work')).toHaveAttribute('aria-selected', 'true');
     await expect.element(button('Move age elsewhere')).toHaveFocus();
+  });
+
+  test('are not left for a node that could not be sent to another', async () => {
+    const requests = failingServer(409);
+    const { change } = await openPages([contact, work]);
+
+    await button('Move age elsewhere').click();
+    await page.getByRole('menuitem', { name: 'After salary salary' }).click();
+    await expect.poll(() => requests).toHaveLength(1);
+    await tab('work').click();
+
+    change([contact, { ...work, children: [{ ...salary, label: 'pay' }] }]);
+
+    await expect.element(button('Properties of pay')).toBeVisible();
+    await expect.element(tab('work')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('come back with their sections folded as they were', async () => {

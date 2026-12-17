@@ -72,7 +72,7 @@ function Destinations({ node }: { node: SchemaNode }) {
 
     // It is to be seen where it lands, and to take the focus there, which it can't in what is folded.
     folding.unfold(parent.id, ...holders.map((holder) => holder.id));
-    move(node, parent.id, after?.id ?? null, true);
+    move(node, parent.id, after?.id ?? null, { isFollowed: true });
   }
 
   return destinationsOf(nodes, node, limits).map(({ parent, after, depth }) => {

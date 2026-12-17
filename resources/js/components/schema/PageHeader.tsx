@@ -22,11 +22,10 @@ export function PageHeader({ pages, index }: Props) {
   const { label } = page;
   const previous = pages[index - 1] ?? null;
   const next = pages[index + 1] ?? null;
-  const { back, forth, moved } = useMoveFocus(previous?.id ?? null, next?.id ?? null);
+  const { back, forth, moved, stayed } = useMoveFocus(previous?.id ?? null, next?.id ?? null);
 
   function moveAfter(sibling: SchemaNode | undefined) {
-    moved();
-    move(page, null, sibling?.id ?? null);
+    if (move(page, null, sibling?.id ?? null, { onFailure: stayed })) moved();
   }
 
   return (

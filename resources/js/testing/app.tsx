@@ -1,4 +1,4 @@
-import { App, http } from '@inertiajs/react';
+import { App, http, router } from '@inertiajs/react';
 import { I18nProvider } from '@lingui/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { onTestFinished } from 'vite-plus/test';
@@ -72,6 +72,28 @@ export function slowServer(...refusals: Errors[]): { requests: Request[]; answer
   const { promise, resolve } = Promise.withResolvers<void>();
 
   return { requests: serve(promise, refusals), answer: resolve };
+}
+
+/** Stands for a server that fails every request with the status, the way it does when it has no page to answer with. */
+export function failingServer(status: number): Request[] {
+  const requests: Request[] = [];
+  const client = http.getClient();
+
+  http.setClient({
+    request: async ({ method, url, data }) => {
+      requests.push({ method, url, data });
+
+      return { status, data: '', headers: {} };
+    },
+  });
+  // Inertia would show the answer over the page.
+  const showAgain = router.on('httpException', (event) => event.preventDefault());
+  onTestFinished(() => {
+    http.setClient(client);
+    showAgain();
+  });
+
+  return requests;
 }
 
 /**

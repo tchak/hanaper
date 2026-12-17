@@ -20,14 +20,21 @@ export interface SchemaEditor {
   /** Opens the properties of the node, which is at `place`, unless it is a page. */
   edit: (node: SchemaNode, place: Place | null) => void;
   /**
-   * Moves the node first in `parent`, or right after `after`. Only a page has no parent. Does nothing while another move is on its way. The
-   * focus goes after the node when it is followed.
+   * Moves the node first in `parent`, or right after `after`. Only a page has no parent. Does nothing while another
+   * move is on its way, and tells whether it did.
    */
-  move: (node: SchemaNode, parent: string | null, after: string | null, isFollowed?: boolean) => void;
+  move: (node: SchemaNode, parent: string | null, after: string | null, options?: MoveOptions) => boolean;
   /** The id of the node being moved that the focus goes after, until it does. */
   followed: RefObject<string | null>;
   /** What is folded of the schema. */
   folding: Folding;
+}
+
+export interface MoveOptions {
+  /** Whether the focus goes after the node. */
+  isFollowed?: boolean;
+  /** Called when the node stays where it is after all, as when the server refuses the move. */
+  onFailure?: () => void;
 }
 
 /** The schema being edited, for what has to look further than a node. A card leaves it to the parts that do. */

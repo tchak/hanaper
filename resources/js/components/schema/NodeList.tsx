@@ -93,11 +93,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
   const isFirst = previous === null;
   const isLast = next === null;
 
-  const { back, forth, moved } = useMoveFocus(previous, next);
+  const { back, forth, moved, stayed } = useMoveFocus(previous, next);
 
   function moveAfter(sibling: string | null) {
-    moved();
-    move(node, parent, sibling);
+    if (move(node, parent, sibling, { onFailure: stayed })) moved();
   }
 
   const card = (

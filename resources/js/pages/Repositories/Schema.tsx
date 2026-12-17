@@ -19,6 +19,7 @@ import { sectionNumbers } from '../../components/schema/numbering';
 import { PageHeader } from '../../components/schema/PageHeader';
 import { pageHolding, pageToShow } from '../../components/schema/pages';
 import {
+  type MoveOptions,
   type Schema as EditedSchema,
   SchemaContext,
   type SchemaEditor,
@@ -153,8 +154,10 @@ export default function Schema(props: Props) {
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
       followed,
       folding,
-      move: (node, parent, after, isFollowed = false) => {
-        if (isMoving.current) return;
+      move: (node, parent, after, { isFollowed = false, onFailure }: MoveOptions = {}) => {
+        if (isMoving.current) return false;
+
+        let hasMoved = false;
 
         isMoving.current = true;
         followed.current = isFollowed ? node.id : null;
@@ -163,14 +166,21 @@ export default function Schema(props: Props) {
           { parent, after },
           {
             preserveScroll: true,
-            onError: () => {
-              followed.current = null;
+            onSuccess: () => {
+              hasMoved = true;
             },
+            // Not all that fails is an error of a field: a move can come too late, or never reach the server.
             onFinish: () => {
               isMoving.current = false;
+              if (hasMoved) return;
+
+              followed.current = null;
+              onFailure?.();
             },
           },
         );
+
+        return true;
       },
     }),
     [id, limits, isFull, folding],
