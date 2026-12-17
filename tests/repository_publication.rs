@@ -4,6 +4,8 @@ use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
 /// An organization and one of its members, who gets to manage its repositories.
 async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
     let manager = User::factory().create().await?;
@@ -60,11 +62,12 @@ fn text(label: &str) -> NodeAttributes {
 #[laravel::test]
 async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     repository
         .edit_schema(|schema| {
-            let identity = schema.add_node(labelled("Identity", NodeKind::Section), Position::default())?;
+            let identity = schema.add_node(labelled("Identity", NodeKind::Section), support::first())?;
             let inside = Position {
                 parent: Some(identity),
                 after: None,
@@ -89,14 +92,17 @@ async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Applicat
         .component("Repositories/Publication")
         .equals("repository.state", "draft")
         .equals("organization.id", repository.organization_id)
-        .has_count("changes", 2)
+        .has_count("changes", 3)
         .equals("changes.0.change", "added")
-        .equals("changes.0.type", "section")
-        .equals("changes.0.label", "Identity")
+        .equals("changes.0.type", "page")
         .has_count("changes.0.path", 0)
         .equals("changes.1.change", "added")
-        .equals("changes.1.label", "Name")
-        .equals("changes.1.path.0", "Identity")
+        .equals("changes.1.type", "section")
+        .equals("changes.1.label", "Identity")
+        .equals("changes.1.path", json!(["Page"]))
+        .equals("changes.2.change", "added")
+        .equals("changes.2.label", "Name")
+        .equals("changes.2.path", json!(["Page", "Identity"]))
         .has_count("issues", 0)
         .equals("has_reviewers", true)
         .equals("can.publish", true);
@@ -129,8 +135,9 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
 
     let identity = repository
         .edit_schema(|schema| {
-            schema.add_node(text("Name"), Position::default())?;
-            schema.add_node(labelled("Identity", NodeKind::Section), Position::default())
+            schema.add_node(labelled("Page", NodeKind::Page), Position::default())?;
+            schema.add_node(text("Name"), support::first())?;
+            schema.add_node(labelled("Identity", NodeKind::Section), support::first())
         })
         .await?;
 
@@ -139,7 +146,7 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("changes", 2)
+        .has_count("changes", 3)
         .has_count("issues", 1)
         .equals("issues.0.issue", "empty_container")
         .equals("issues.0.id", identity.as_str())
@@ -184,15 +191,13 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
 #[laravel::test]
 async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let mut repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     let notes = repository
         .edit_schema(|schema| {
-            let age = schema.add_node(text("Age"), Position::default())?;
-            let after_age = Position {
-                parent: None,
-                after: Some(age.clone()),
-            };
+            let age = schema.add_node(text("Age"), support::first())?;
+            let after_age = support::after(&age);
             let on_age = Condition::parse(&json!(["present?", format!("node:{age}")])).ok();
             let notes = NodeAttributes {
                 condition: on_age,
@@ -200,13 +205,7 @@ async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) 
             };
 
             let notes = schema.add_node(notes, after_age)?;
-            schema.move_node(
-                &age,
-                Position {
-                    parent: None,
-                    after: Some(notes.clone()),
-                },
-            )?;
+            schema.move_node(&age, support::after(&notes))?;
 
             Ok(notes)
         })
@@ -237,7 +236,8 @@ async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) 
 #[laravel::test]
 async fn a_form_with_a_condition_that_never_holds_is_not_published(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let mut repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
     let shown_when = |condition: serde_json::Value| NodeAttributes {
         condition: Condition::parse(&condition).ok(),
         ..text("Notes")
@@ -252,12 +252,9 @@ async fn a_form_with_a_condition_that_never_holds_is_not_published(app: Applicat
                 max: None,
                 unit: None,
             };
-            let age = schema.add_node(labelled("Age", positive), Position::default())?;
+            let age = schema.add_node(labelled("Age", positive), support::first())?;
             let column = format!("node:{age}");
-            let after_age = Position {
-                parent: None,
-                after: Some(age.clone()),
-            };
+            let after_age = support::after(&age);
             let never = shown_when(json!(["and", [">=", column, 65], ["<", column, 18]]));
             let notes = schema.add_node(never, after_age)?;
 
@@ -331,7 +328,7 @@ async fn a_published_repository_publishes_the_changes_to_its_form(app: Applicati
         .first()
         .await?
         .expect("a published repository has a published revision");
-    let name = first.schema.nodes()[0].id.clone();
+    let name = first.schema.nodes()[0].children[0].id.clone();
 
     // Its draft starts from what was published: there is nothing to publish yet.
     app.get(manage(&repository))
@@ -358,7 +355,7 @@ async fn a_published_repository_publishes_the_changes_to_its_form(app: Applicati
     repository
         .edit_schema_against_published(|schema, published| {
             schema.update_node(&name, text("Full name"), published)?;
-            schema.add_node(text("Email"), Position::default())
+            schema.add_node(text("Email"), support::first())
         })
         .await?;
     let second = repository.draft_revision().first_or_fail().await?;
@@ -441,7 +438,7 @@ async fn a_closed_repository_reopens_with_or_without_changes_to_its_form(app: Ap
         .equals("can.publish", true);
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
 
     app.get(confirmation(&repository))
@@ -524,7 +521,7 @@ async fn publishing_changes_moves_the_pending_applications_to_the_new_revision(
     let unrelated = application_in(&elsewhere, ApplicationState::Draft).await?;
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
     let second = repository.draft_revision().first_or_fail().await?.id;
 
@@ -563,7 +560,7 @@ async fn a_reopened_application_moves_to_the_revision_published_since_its_decisi
     let mut application = application_in(&repository, ApplicationState::Rejected).await?;
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
     app.post(confirmed(&repository).await?)
         .acting_as(&manager)
@@ -605,7 +602,7 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
     let mut after = models::Application::start(&repository, &applicant).await?;
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
 
     app.post(confirmed(&repository).await?)
@@ -664,7 +661,7 @@ async fn reopening_a_repository_with_changes_moves_the_pending_applications_to_t
     })
     .await?;
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
 
     app.post(confirmed(&repository).await?)
@@ -687,13 +684,13 @@ async fn a_publication_is_made_as_it_was_confirmed(app: Application) -> laravel:
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
     let seen = confirmed(&repository).await?;
 
     // The form changes while the publication of what it was is being confirmed.
     repository
-        .edit_schema(|schema| schema.add_node(text("Phone"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Phone"), support::first()))
         .await?;
 
     app.post(seen)
@@ -730,7 +727,7 @@ async fn changes_confirmed_before_a_repository_was_closed_do_not_reopen_it(app: 
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
     let seen = confirmed(&repository).await?;
 

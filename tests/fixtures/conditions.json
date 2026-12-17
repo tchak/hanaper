@@ -4,102 +4,117 @@
     "version": 1,
     "next_id": 0,
     "nodes": [
-      { "id": "age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
-      { "id": "height", "type": "float", "label": "Height", "required": false, "min": null, "max": null, "unit": "cm" },
-      { "id": "member", "type": "boolean", "label": "Already a member", "required": false },
       {
-        "id": "country",
-        "type": "choice",
-        "label": "Country",
-        "required": false,
-        "options": {
-          "source": "inline",
-          "items": [
-            { "id": "france", "label": "France" },
-            { "id": "belgium", "label": "Belgium" },
-            { "id": "canada", "label": "Canada" }
-          ]
-        }
-      },
-      {
-        "id": "languages",
-        "type": "choice_list",
-        "label": "Languages",
-        "required": false,
-        "options": {
-          "source": "inline",
-          "items": [
-            { "id": "english", "label": "English" },
-            { "id": "french", "label": "French" },
-            { "id": "german", "label": "German" }
-          ]
-        }
-      },
-      {
-        "id": "born",
-        "type": "date",
-        "label": "Date of birth",
-        "required": false,
-        "past": true,
-        "min": null,
-        "max": null
-      },
-      {
-        "id": "arrival",
-        "type": "datetime",
-        "label": "Arrival",
-        "required": false,
-        "past": false,
-        "min": null,
-        "max": null
-      },
-      { "id": "name", "type": "text", "label": "Name", "required": false, "max_length": null },
-      {
-        "id": "household",
-        "type": "section",
-        "label": "Household",
+        "id": "page",
+        "type": "page",
+        "label": "Page",
         "children": [
-          { "id": "partner", "type": "text", "label": "Partner", "required": false, "max_length": null },
-          { "id": "advice", "type": "notice", "label": "Advice", "level": "info" }
-        ]
-      },
-      {
-        "id": "children",
-        "type": "repetition",
-        "label": "Children",
-        "children": [
-          { "id": "child_name", "type": "text", "label": "Name", "required": false, "max_length": null },
-          { "id": "child_age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
-          { "id": "child_note", "type": "text_long", "label": "Note", "required": false, "max_length": null }
-        ]
-      },
-      { "id": "notes", "type": "text_long", "label": "Notes", "required": false, "max_length": null },
-      {
-        "id": "review",
-        "type": "section",
-        "label": "Review",
-        "audience": "reviewers",
-        "children": [
+          { "id": "age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
           {
-            "id": "score",
-            "type": "integer",
-            "label": "Score",
-            "audience": "reviewers",
+            "id": "height",
+            "type": "float",
+            "label": "Height",
             "required": false,
+            "min": null,
+            "max": null,
+            "unit": "cm"
+          },
+          { "id": "member", "type": "boolean", "label": "Already a member", "required": false },
+          {
+            "id": "country",
+            "type": "choice",
+            "label": "Country",
+            "required": false,
+            "options": {
+              "source": "inline",
+              "items": [
+                { "id": "france", "label": "France" },
+                { "id": "belgium", "label": "Belgium" },
+                { "id": "canada", "label": "Canada" }
+              ]
+            }
+          },
+          {
+            "id": "languages",
+            "type": "choice_list",
+            "label": "Languages",
+            "required": false,
+            "options": {
+              "source": "inline",
+              "items": [
+                { "id": "english", "label": "English" },
+                { "id": "french", "label": "French" },
+                { "id": "german", "label": "German" }
+              ]
+            }
+          },
+          {
+            "id": "born",
+            "type": "date",
+            "label": "Date of birth",
+            "required": false,
+            "past": true,
             "min": null,
             "max": null
           },
           {
-            "id": "verdict",
-            "type": "text",
-            "label": "Verdict",
-            "audience": "reviewers",
+            "id": "arrival",
+            "type": "datetime",
+            "label": "Arrival",
             "required": false,
-            "max_length": null
-          }
+            "past": false,
+            "min": null,
+            "max": null
+          },
+          { "id": "name", "type": "text", "label": "Name", "required": false, "max_length": null },
+          {
+            "id": "household",
+            "type": "section",
+            "label": "Household",
+            "children": [
+              { "id": "partner", "type": "text", "label": "Partner", "required": false, "max_length": null },
+              { "id": "advice", "type": "notice", "label": "Advice", "level": "info" }
+            ]
+          },
+          {
+            "id": "children",
+            "type": "repetition",
+            "label": "Children",
+            "children": [
+              { "id": "child_name", "type": "text", "label": "Name", "required": false, "max_length": null },
+              { "id": "child_age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
+              { "id": "child_note", "type": "text_long", "label": "Note", "required": false, "max_length": null }
+            ]
+          },
+          { "id": "notes", "type": "text_long", "label": "Notes", "required": false, "max_length": null },
+          {
+            "id": "review",
+            "type": "section",
+            "label": "Review",
+            "audience": "reviewers",
+            "children": [
+              {
+                "id": "score",
+                "type": "integer",
+                "label": "Score",
+                "audience": "reviewers",
+                "required": false,
+                "min": null,
+                "max": null
+              },
+              {
+                "id": "verdict",
+                "type": "text",
+                "label": "Verdict",
+                "audience": "reviewers",
+                "required": false,
+                "max_length": null
+              }
+            ]
+          },
+          { "id": "closing", "type": "notice", "label": "Closing", "level": "info" }
         ]
-      },
-      { "id": "closing", "type": "notice", "label": "Closing", "level": "info" }
+      }
     ]
   },
   "scope": [

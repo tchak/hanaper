@@ -14,6 +14,10 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
+use support::{PAGE, on_page};
+
 struct Fixture {
     manager: User,
     repository: Repository,
@@ -23,7 +27,8 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
 }
@@ -58,6 +63,11 @@ fn nodes(repository: &Repository) -> String {
     format!("/repositories/{}/nodes", repository.id)
 }
 
+/// Where a node is added first on the page.
+fn on_the_page(repository: &Repository) -> String {
+    format!("{}?parent={PAGE}", nodes(repository))
+}
+
 /// Imports the text as a file of the name, as the page that asks for it does.
 async fn import_file(
     app: &Application,
@@ -86,7 +96,7 @@ async fn import_text(app: &Application, fixture: &Fixture, fields: &[(&str, &str
 async fn first_node(repository: &Repository) -> laravel::Result<Node> {
     let draft = repository.draft_revision().first_or_fail().await?;
 
-    Ok(draft.schema.nodes()[0].clone())
+    Ok(on_page(&draft.schema)[0].clone())
 }
 
 /// The options the first node lists itself, as `(label, value)`.
@@ -611,7 +621,7 @@ async fn a_choice_takes_the_options_imported_from_a_file(app: Application) -> la
         .assert_json_path("add", json!({ "added": 3, "skipped": 0 }));
     let import = imported.json()["id"].as_str().expect("the id of the import").to_owned();
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": import }))
         .await
@@ -639,7 +649,7 @@ async fn a_choice_takes_the_options_of_a_pasted_list(app: Application) -> larave
         .assert_json_path("first", json!(["Paris, France", "Lyon", "Nice"]));
     let import = imported.json()["id"].as_str().expect("the id of the import").to_owned();
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": import }))
         .await
@@ -684,7 +694,7 @@ async fn an_import_tells_what_a_choice_would_make_of_it(app: Application) -> lar
     // Against the options of a choice of the draft, which an option set keeps.
     let towns: Vec<ImportedOption> = (1..=101).map(|town| option(&format!("Town {town}"), None)).collect();
     let towns = OptionSet::import(&fixture.repository, &towns, Vec::new()).await?;
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": towns.id }))
         .await

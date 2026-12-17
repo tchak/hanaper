@@ -8,6 +8,10 @@ use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
+use support::{PAGE, on_page};
+
 struct Fixture {
     manager: User,
     repository: Repository,
@@ -17,7 +21,8 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
 }
@@ -33,6 +38,11 @@ fn nodes(repository: &Repository) -> String {
     format!("/repositories/{}/nodes", repository.id)
 }
 
+/// Where a node is added first on the page.
+fn on_the_page(repository: &Repository) -> String {
+    format!("{}?parent={PAGE}", nodes(repository))
+}
+
 /// The node, as a form that opened it after so many changes to it saves it.
 fn node_seen(repository: &Repository, id: &NodeId, edits: u32) -> String {
     format!("{}/{id}?edits={edits}", nodes(repository))
@@ -41,7 +51,7 @@ fn node_seen(repository: &Repository, id: &NodeId, edits: u32) -> String {
 async fn first_node(repository: &Repository) -> laravel::Result<Node> {
     let draft = repository.draft_revision().first_or_fail().await?;
 
-    Ok(draft.schema.nodes()[0].clone())
+    Ok(on_page(&draft.schema)[0].clone())
 }
 
 /// An import of the options, each a label and the value it has, if any.
@@ -73,7 +83,7 @@ async fn add_choice(app: &Application, fixture: &Fixture, choice: serde_json::Va
         .expect("a node")
         .extend(choice.as_object().expect("what the choice is given").clone());
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(node)
         .await
@@ -624,7 +634,7 @@ async fn an_import_is_taken_once_and_by_its_own_repository(app: Application) -> 
     let elsewhere = Repository::factory().create().await?;
     let theirs = import_of(&elsewhere, "Town", 3).await?;
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": theirs.id }))
         .await
@@ -635,7 +645,7 @@ async fn an_import_is_taken_once_and_by_its_own_repository(app: Application) -> 
     let towns = import_of(&fixture.repository, "Town", 101).await?;
     add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Other town", "import": towns.id }))
         .await
@@ -649,7 +659,7 @@ async fn an_import_stays_for_a_choice_whose_form_is_corrected(app: Application) 
     let fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": " ", "import": towns.id }))
         .await
@@ -669,7 +679,9 @@ fn options(repository: &Repository, id: &NodeId, query: &str) -> String {
 
 async fn node_labelled(repository: &Repository, label: &str) -> laravel::Result<Node> {
     let draft = repository.draft_revision().first_or_fail().await?;
-    let node = draft.schema.nodes().iter().find(|node| node.attributes.label == label);
+    let node = on_page(&draft.schema)
+        .iter()
+        .find(|node| node.attributes.label == label);
 
     Ok(node.expect("a node of that label").clone())
 }
@@ -776,7 +788,7 @@ async fn only_managers_look_up_options_and_only_those_of_a_choice(app: Applicati
         .await
         .assert_not_found();
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Name" }))
         .await
@@ -805,7 +817,7 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
     let source = format!("node:{town}");
 
     // An option the set never had is no part of the condition that is saved.
-    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+    app.post(format!("{}&after={town}", on_the_page(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Street", "condition": ["in", source, first, "nope", second] }))
         .await
@@ -1016,7 +1028,7 @@ async fn the_changes_to_a_form_tell_the_options_of_option_sets_their_conditions_
     let saved = options_of(&first_node(&fixture.repository).await?).await?;
     let first = saved[0].0.as_str();
 
-    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+    app.post(format!("{}&after={town}", on_the_page(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Street", "condition": ["=", format!("node:{town}"), first] }))
         .await
@@ -1508,7 +1520,7 @@ async fn a_condition_loses_the_options_that_are_removed_from_an_option_set(app: 
     let saved = options_of(&first_node(&fixture.repository).await?).await?;
     let source = format!("node:{town}");
 
-    app.post(format!("{}?after={town}", nodes(&fixture.repository)))
+    app.post(format!("{}&after={town}", on_the_page(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Street", "condition": ["in", source, saved[0].0, saved[1].0] }))
         .await

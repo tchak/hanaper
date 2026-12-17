@@ -4,6 +4,10 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
+use support::{PAGE, on_page};
+
 #[laravel::test]
 async fn a_text_is_stored_without_its_null_characters(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
@@ -32,9 +36,9 @@ async fn a_text_is_stored_without_its_null_characters(app: Application) -> larav
 async fn json_is_stored_without_its_null_characters(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_page() { organization: &organization }).await?;
 
-    app.post(format!("/repositories/{}/nodes", repository.id))
+    app.post(format!("/repositories/{}/nodes?parent={PAGE}", repository.id))
         .acting_as(&manager)
         .json(json!({
             "kind": "choice",
@@ -46,7 +50,7 @@ async fn json_is_stored_without_its_null_characters(app: Application) -> laravel
         .assert_redirect();
 
     let schema = repository.draft_revision().first_or_fail().await?.schema;
-    let status = &schema.nodes()[0].attributes;
+    let status = &on_page(&schema)[0].attributes;
     let options = status.kind.inline_options().expect("the choice lists its options");
 
     assert_eq!(status.label, "Status");

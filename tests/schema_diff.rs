@@ -8,6 +8,10 @@ use laravel::str::Uuid;
 use laravel::time::civil::{self, date};
 use serde_json::json;
 
+mod support;
+
+use support::{after, blank, first};
+
 /// The moment a schema is looked at for what keeps it from being published.
 fn now() -> civil::DateTime {
     date(2026, 5, 10).at(14, 30, 0, 0)
@@ -55,21 +59,10 @@ fn option(label: &str) -> ChoiceOption {
     }
 }
 
-fn first() -> Position {
-    Position::default()
-}
-
 fn first_in(parent: &NodeId) -> Position {
     Position {
         parent: Some(parent.clone()),
         after: None,
-    }
-}
-
-fn after(sibling: &NodeId) -> Position {
-    Position {
-        parent: None,
-        after: Some(sibling.clone()),
     }
 }
 
@@ -83,7 +76,7 @@ fn values<T>(before: T, after: T) -> Values<T> {
 
 /// The schema `Identity[Name Age] Notes`, and the ids of its nodes in that order.
 fn form() -> Result<(Schema, [NodeId; 4]), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -104,7 +97,8 @@ fn outline(diff: &SchemaDiff) -> Vec<String> {
     diff.changes()
         .iter()
         .map(|change| {
-            let mut place = change.path.clone();
+            // Past the page, which holds them all.
+            let mut place: Vec<String> = change.path.iter().skip(1).cloned().collect();
             place.push(change.attributes.label.clone());
 
             let what = match &change.change {
@@ -154,7 +148,7 @@ fn a_schema_that_asks_for_the_same_form_has_no_changes() -> Result<(), SchemaErr
 #[test]
 fn the_nodes_one_schema_has_and_the_other_doesnt_are_added_or_removed() -> Result<(), SchemaError> {
     let (schema, [identity, ..]) = form()?;
-    let empty = Schema::default();
+    let empty = blank();
 
     assert_eq!(
         outline(&empty.diff(&schema)),
@@ -269,7 +263,7 @@ fn the_bounds_of_a_number_change_whatever_its_type() -> Result<(), SchemaError> 
         )
     };
 
-    let mut published = Schema::default();
+    let mut published = blank();
     let children = published.add_node(integer(Some(0), None), first())?;
     let income = published.add_node(float(None, Some(99.5)), first())?;
 
@@ -311,7 +305,7 @@ fn a_number_that_has_to_be_positive_has_it_told_whatever_its_type() -> Result<()
         unit: None,
     };
 
-    let mut published = Schema::default();
+    let mut published = blank();
     let income = published.add_node(labelled("Income", integer.clone()), first())?;
 
     let mut draft = published.clone();
@@ -343,7 +337,7 @@ fn a_number_given_another_unit_has_it_told_ahead_of_its_bounds() -> Result<(), S
         )
     };
 
-    let mut published = Schema::default();
+    let mut published = blank();
     let converted = published.add_node(height(Some(100), Some(Unit::Centimetre)), first())?;
     let counted = published.add_node(height(Some(100), None), first())?;
 
@@ -370,7 +364,7 @@ fn a_number_given_another_unit_has_it_told_ahead_of_its_bounds() -> Result<(), S
 
 #[test]
 fn a_text_given_several_lines_keeps_its_length_compared() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let short = NodeKind::Text {
         required: false,
         max_length: Some(200),
@@ -397,7 +391,7 @@ fn a_text_given_several_lines_keeps_its_length_compared() -> Result<(), SchemaEr
 
 #[test]
 fn a_number_given_the_other_type_of_number_keeps_its_bounds_compared() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let integer = NodeKind::Integer {
         required: false,
         positive: false,
@@ -449,7 +443,7 @@ fn a_date_given_a_time_keeps_its_bounds_compared() -> Result<(), SchemaError> {
     let day = |written: &str| written.parse().expect("the date is written out");
     let moment = |written: &str| written.parse().expect("the moment is written out");
 
-    let mut published = Schema::default();
+    let mut published = blank();
     let born = published.add_node(
         labelled(
             "Born",
@@ -526,7 +520,7 @@ fn a_date_given_a_time_keeps_its_bounds_compared() -> Result<(), SchemaError> {
 
 #[test]
 fn a_choice_given_several_options_keeps_its_options_compared() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let languages = published.add_node(choice("Languages", vec![option("French"), option("Welsh")]), first())?;
 
     let Some([french, welsh]) = published
@@ -570,7 +564,7 @@ fn a_choice_given_several_options_keeps_its_options_compared() -> Result<(), Sch
 
 #[test]
 fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let colour = published.add_node(
         choice("Colour", vec![option("Red"), option("Gren"), option("Blue")]),
         first(),
@@ -644,7 +638,7 @@ fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError
 
 #[test]
 fn the_options_an_option_set_keeps_are_told_by_whoever_compares_them() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let country = published.add_node(choice("Country", vec![option("France")]), first())?;
     let name = published.add_node(choice("Title", vec![option("Dr")]), after(&country))?;
 
@@ -743,7 +737,7 @@ fn only_the_nodes_that_changed_places_are_moved() -> Result<(), SchemaError> {
 
 #[test]
 fn moving_a_node_past_many_moves_it_alone() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let mut last = published.add_node(text("Field 0"), first())?;
     for index in 1..6 {
         last = published.add_node(text(&format!("Field {index}")), after(&last))?;
@@ -827,9 +821,9 @@ fn a_condition_that_is_given_or_left_to_complete_is_a_change() -> Result<(), Sch
 
 #[test]
 fn a_schema_is_complete_once_it_has_a_field_and_holds_no_empty_node() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    assert_eq!(Schema::default().issues(now()), [SchemaIssue::NoFields]);
 
-    assert_eq!(schema.issues(now()), [SchemaIssue::NoFields]);
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let address = schema.add_node(labelled("Addresses", NodeKind::Repetition), after(&identity))?;

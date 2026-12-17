@@ -4,6 +4,10 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
+use support::PAGE;
+
 #[laravel::test]
 async fn a_request_takes_no_more_than_a_form_needs(app: Application) {
     let long = "a".repeat(65 * 1024);
@@ -26,8 +30,8 @@ async fn a_request_takes_no_more_than_a_form_needs(app: Application) {
 async fn a_node_takes_as_much_as_its_options_do(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
-    let nodes = format!("/repositories/{}/nodes", repository.id);
+    let repository = create!(Repository::factory().with_page() { organization: &organization }).await?;
+    let nodes = format!("/repositories/{}/nodes?parent={PAGE}", repository.id);
 
     let choice = |length: usize| {
         let options: Vec<_> = (0..100)

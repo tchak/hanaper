@@ -791,22 +791,49 @@ impl RepositoryFactory {
         .with_reviewers()
     }
 
-    /// Gives the form a field, which a repository needs to be published.
+    fn add_page(schema: &mut Schema) -> Result<NodeId, SchemaError> {
+        schema.add_node(Self::node("Page", NodeKind::Page), Position::default())
+    }
+
+    fn node(label: &str, kind: NodeKind) -> NodeAttributes {
+        NodeAttributes {
+            label: label.to_owned(),
+            description: None,
+            audience: Audience::Everyone,
+            condition: None,
+            kind,
+        }
+    }
+
+    /// Gives the form a page, for a test to put fields on.
+    pub fn with_page(self) -> Self {
+        self.after_creating(|repository| async move {
+            repository.edit_schema(Self::add_page).await?;
+
+            Ok(())
+        })
+    }
+
+    /// Gives the form a page with a field, which a repository needs to be published.
     pub fn with_form(self) -> Self {
         self.after_creating(|repository| async move {
-            let name = NodeAttributes {
-                label: "Name".to_owned(),
-                description: None,
-                audience: Audience::Everyone,
-                condition: None,
-                kind: NodeKind::Text {
+            let name = Self::node(
+                "Name",
+                NodeKind::Text {
                     required: true,
                     max_length: None,
                 },
-            };
+            );
 
             repository
-                .edit_schema(|schema| schema.add_node(name, Position::default()))
+                .edit_schema(|schema| {
+                    let on_page = Position {
+                        parent: Some(Self::add_page(schema)?),
+                        after: None,
+                    };
+
+                    schema.add_node(name, on_page)
+                })
                 .await?;
 
             Ok(())

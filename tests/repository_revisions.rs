@@ -3,6 +3,8 @@ use app::models::{Organization, Repository, RepositoryRevision, Schema, Team, Us
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
+mod support;
+
 /// An organization and one of its members, who gets to manage its repositories.
 async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
     let manager = User::factory().create().await?;
@@ -47,10 +49,9 @@ fn text(label: &str) -> NodeAttributes {
     )
 }
 
-/// The labels of the nodes at the top of the schema, in order.
+/// The labels of the nodes on the page of the schema, in order.
 fn labels(schema: &Schema) -> Vec<&str> {
-    schema
-        .nodes()
+    support::on_page(schema)
         .iter()
         .map(|node| node.attributes.label.as_str())
         .collect()
@@ -128,12 +129,13 @@ async fn publishing_a_repository_publishes_its_draft_revision(app: Application) 
 #[laravel::test]
 async fn the_next_draft_starts_from_the_schema_that_was_published(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
     let mut first = repository.draft_revision().first_or_fail().await?;
 
-    let mut schema = Schema::default();
+    let mut schema = support::blank();
     let identity = schema
-        .add_node(labelled("Identity", NodeKind::Section), Position::default())
+        .add_node(labelled("Identity", NodeKind::Section), support::first())
         .expect("a section is added");
     let name = NodeKind::Text {
         required: true,
@@ -172,10 +174,10 @@ async fn the_next_draft_starts_from_the_schema_that_was_published(app: Applicati
 
 #[laravel::test]
 async fn a_change_to_the_schema_is_made_to_the_draft_revision(_app: Application) -> laravel::Result<()> {
-    let repository = Repository::factory().create().await?;
+    let repository = Repository::factory().with_page().create().await?;
 
     let name = repository
-        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Name"), support::first()))
         .await?;
     repository
         .edit_schema_against_published(|schema, published| schema.update_node(&name, text("Full name"), published))
@@ -184,22 +186,22 @@ async fn a_change_to_the_schema_is_made_to_the_draft_revision(_app: Application)
     let draft = repository.draft_revision().first_or_fail().await?;
 
     assert_eq!(labels(&draft.schema), ["Full name"]);
-    assert_eq!(draft.schema.nodes()[0].id, name);
+    assert_eq!(draft.schema.nodes()[0].children[0].id, name);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::Result<()> {
-    let repository = Repository::factory().create().await?;
+    let repository = Repository::factory().with_page().create().await?;
 
     let name = repository
-        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Name"), support::first()))
         .await?;
     let before = repository.draft_revision().first_or_fail().await?.schema;
 
     let blank = repository
-        .edit_schema(|schema| schema.add_node(text(" "), Position::default()))
+        .edit_schema(|schema| schema.add_node(text(" "), support::first()))
         .await
         .expect_err("a node needs a label");
     let misplaced = repository
@@ -215,7 +217,7 @@ async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::
         .expect_err("a text holds no node");
     let half_done = repository
         .edit_schema(|schema| {
-            schema.add_node(text("Age"), Position::default())?;
+            schema.add_node(text("Age"), support::first())?;
             schema.remove_node(&name, Children::Restrict)?;
             schema.remove_node(&name, Children::Restrict)
         })
@@ -236,7 +238,7 @@ async fn a_change_the_schema_refuses_is_not_made(_app: Application) -> laravel::
 async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone(
     _app: Application,
 ) -> laravel::Result<()> {
-    let mut repository = Repository::factory().with_reviewers().create().await?;
+    let mut repository = Repository::factory().with_page().with_reviewers().create().await?;
     let integer = NodeKind::Integer {
         required: false,
         positive: false,
@@ -246,7 +248,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
     };
 
     let age = repository
-        .edit_schema(|schema| schema.add_node(text("Age"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Age"), support::first()))
         .await?;
     repository
         .edit_schema_against_published(|schema, published| {
@@ -273,7 +275,7 @@ async fn a_change_to_the_schema_answers_to_the_published_one_and_leaves_it_alone
         .await
         .expect_err("the node was published as an integer");
     repository
-        .edit_schema(|schema| schema.add_node(labelled("Height", integer), Position::default()))
+        .edit_schema(|schema| schema.add_node(labelled("Height", integer), support::first()))
         .await?;
 
     let draft = repository.draft_revision().first_or_fail().await?;
@@ -354,7 +356,7 @@ async fn reopening_a_repository_publishes_the_changes_to_its_form(app: Applicati
     assert_eq!(repository.draft_revision().first_or_fail().await?.id, second.id);
 
     repository
-        .edit_schema(|schema| schema.add_node(text("Email"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Email"), support::first()))
         .await?;
 
     app.travel(1.day());
@@ -425,9 +427,10 @@ fn history(repository: &Repository) -> String {
 #[laravel::test]
 async fn the_history_tells_what_each_publication_changed_of_the_form(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let mut repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
     let name = repository
-        .edit_schema(|schema| schema.add_node(text("Name"), Position::default()))
+        .edit_schema(|schema| schema.add_node(text("Name"), support::first()))
         .await?;
 
     // A form that was never published has no history, whatever its draft holds.
@@ -453,7 +456,7 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
     repository
         .edit_schema_against_published(|schema, published| {
             schema.update_node(&name, text("Full name"), published)?;
-            schema.add_node(text("Email"), Position::default())
+            schema.add_node(text("Email"), support::first())
         })
         .await?;
 
@@ -471,9 +474,11 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .assert_inertia()
         .has_count("revisions", 1)
         .equals("revisions.0.number", 1)
-        .has_count("revisions.0.changes", 1)
+        .has_count("revisions.0.changes", 2)
         .equals("revisions.0.changes.0.change", "added")
-        .equals("revisions.0.changes.0.label", "Name");
+        .equals("revisions.0.changes.0.label", "Page")
+        .equals("revisions.0.changes.1.change", "added")
+        .equals("revisions.0.changes.1.label", "Name");
 
     publish(&mut repository).await?;
     app.travel(1.day());
@@ -505,8 +510,8 @@ async fn the_history_tells_what_each_publication_changed_of_the_form(app: Applic
         .equals("revisions.1.number", 1)
         // Its first publication is the revision itself.
         .has_count("revisions.1.state_changes", 0)
-        .has_count("revisions.1.changes", 1)
-        .equals("revisions.1.changes.0.label", "Name");
+        .has_count("revisions.1.changes", 2)
+        .equals("revisions.1.changes.1.label", "Name");
 
     Ok(())
 }

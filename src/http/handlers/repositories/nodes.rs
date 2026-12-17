@@ -92,7 +92,7 @@ pub struct OptionInput {
 /// Where a new node goes: first in its parent, or right after one of the parent's nodes.
 #[laravel::query]
 pub struct Place {
-    /// None for the top of the schema.
+    /// None for a page.
     parent: Option<NodeId>,
     after: Option<NodeId>,
 }

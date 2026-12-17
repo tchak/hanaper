@@ -13,6 +13,10 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::json;
 
+mod support;
+
+use support::{PAGE, blank, on_page};
+
 const TOWNS: &str = "Town;Code;Inhabitants;Since\n\
                      Paris;75;2 133 111;01/03/1850\n\
                      Lyon;69;522 250;n/a\n\
@@ -27,13 +31,19 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
 }
 
 fn nodes(repository: &Repository) -> String {
     format!("/repositories/{}/nodes", repository.id)
+}
+
+/// Where a node is added first on the page.
+fn on_the_page(repository: &Repository) -> String {
+    format!("{}?parent={PAGE}", nodes(repository))
 }
 
 async fn draft(repository: &Repository) -> laravel::Result<Schema> {
@@ -48,16 +58,16 @@ async fn add_node(
     node: serde_json::Value,
 ) -> laravel::Result<NodeId> {
     let before = draft(&fixture.repository).await?;
-    let place = after.map(|after| format!("?after={after}")).unwrap_or_default();
+    let place = after.map(|after| format!("&after={after}")).unwrap_or_default();
 
-    app.post(format!("{}{place}", nodes(&fixture.repository)))
+    app.post(format!("{}{place}", on_the_page(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(node)
         .await
         .assert_redirect_to(route!(schema::show, &fixture.repository)?);
 
     let schema = draft(&fixture.repository).await?;
-    let added = schema.nodes().iter().find(|node| before.node(&node.id).is_none());
+    let added = on_page(&schema).iter().find(|node| before.node(&node.id).is_none());
 
     Ok(added.expect("the node that was added").id.clone())
 }
@@ -260,9 +270,10 @@ fn choice(audience: Audience, fields: &[&NodeId]) -> NodeAttributes {
     )
 }
 
+/// On the page, unless it is in another node.
 fn at(parent: Option<&NodeId>, after: Option<&NodeId>) -> Position {
     Position {
-        parent: parent.cloned(),
+        parent: Some(parent.cloned().unwrap_or_else(support::page)),
         after: after.cloned(),
     }
 }
@@ -276,7 +287,7 @@ fn fills_of(schema: &Schema, choice: &NodeId) -> Vec<NodeId> {
 #[test]
 fn a_choice_fills_in_the_fields_after_it_that_are_asked_as_often() -> Result<(), SchemaError> {
     let everyone = Audience::Everyone;
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let before = schema.add_node(text("Before"), at(None, None))?;
     let after = schema.add_node(text("After"), at(None, Some(&before)))?;
     let repetition = schema.add_node(field("Stays", everyone, NodeKind::Repetition), at(None, Some(&after)))?;
@@ -324,7 +335,7 @@ fn a_choice_fills_in_the_fields_after_it_that_are_asked_as_often() -> Result<(),
 
 #[test]
 fn a_choice_no_longer_fills_in_what_a_change_puts_out_of_its_reach() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let last = schema.add_node(text("Last"), at(None, None))?;
     let first = schema.add_node(text("First"), at(None, None))?;
     let town = schema.add_node(choice(Audience::Everyone, &[&first, &last]), at(None, None))?;
@@ -615,7 +626,7 @@ async fn what_an_import_cant_fill_in_is_refused(app: Application) -> laravel::Re
     // Where the choice is only tells once it is saved: here, after the field.
     let imported = import(&app, &fixture, TOWNS, &[(2, &name)]).await;
 
-    app.post(format!("{}?after={name}", nodes(&fixture.repository)))
+    app.post(format!("{}&after={name}", on_the_page(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) }))
         .await

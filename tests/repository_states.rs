@@ -1,7 +1,9 @@
-use app::models::schema::{Audience, NodeAttributes, NodeKind, Position};
+use app::models::schema::{Audience, NodeAttributes, NodeKind};
 use app::models::{Organization, Repository, RepositoryState, RepositoryTransition, Team, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+mod support;
 
 /// An organization and one of its members, who gets to manage its repositories.
 async fn organization_and_manager() -> laravel::Result<(Organization, User)> {
@@ -256,7 +258,7 @@ async fn publishing_the_changes_to_a_form_is_no_transition(app: Application) -> 
     };
 
     repository
-        .edit_schema(|schema| schema.add_node(email, Position::default()))
+        .edit_schema(|schema| schema.add_node(email, support::first()))
         .await?;
 
     app.post(confirmed(&repository).await?)

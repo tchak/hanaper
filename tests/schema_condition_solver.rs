@@ -10,6 +10,10 @@ use app::models::schema::{
 use laravel::time::civil::{self, date};
 use serde_json::{Value as Json, json};
 
+mod support;
+
+use support::{after, blank, first};
+
 /// The moment the conditions are looked at: a date in the past is one up to its day.
 fn now() -> civil::DateTime {
     date(2026, 5, 10).at(14, 30, 45, 0)
@@ -27,8 +31,8 @@ struct Form {
 
 impl Form {
     fn of(kinds: impl IntoIterator<Item = NodeKind>) -> Result<Self, SchemaError> {
-        let mut schema = Schema::default();
-        let target = schema.add_node(attributes("Target", text()), Position::default())?;
+        let mut schema = blank();
+        let target = schema.add_node(attributes("Target", text()), first())?;
         let mut form = Form {
             schema,
             fields: Vec::new(),
@@ -44,10 +48,7 @@ impl Form {
 
     /// Adds a field after the others, and tells its index.
     fn add(&mut self, kind: NodeKind) -> Result<usize, SchemaError> {
-        let at = Position {
-            parent: None,
-            after: self.fields.last().cloned(),
-        };
+        let at = self.fields.last().map_or_else(first, after);
         let label = format!("Field {}", self.fields.len());
 
         self.fields.push(self.schema.add_node(attributes(&label, kind), at)?);
@@ -107,11 +108,7 @@ impl Form {
             condition: Some(written(condition)),
             ..attributes("Section", NodeKind::Section)
         };
-        let after = Position {
-            parent: None,
-            after: Some(id.clone()),
-        };
-        let section = self.schema.add_node(section, after)?;
+        let section = self.schema.add_node(section, after(id))?;
         let inside = Position {
             parent: Some(section.clone()),
             after: None,
@@ -929,8 +926,9 @@ fn a_node_for_everyone_is_not_held_to_a_field_for_the_reviewers() -> Result<(), 
     // No change to a schema leaves it such a condition: it is one read as it was stored. The
     // rules are then to complete, whatever they would come to.
     let mut stored = json!(form.schema);
-    assert_eq!(stored["nodes"][0]["id"], json!(form.fields[0]));
-    stored["nodes"][0]["audience"] = json!("reviewers");
+    let fields = &mut stored["nodes"][0]["children"];
+    assert_eq!(fields[0]["id"], json!(form.fields[0]));
+    fields[0]["audience"] = json!("reviewers");
     let schema: Schema = serde_json::from_value(stored.clone()).expect("the schema is well written");
 
     assert_eq!(schema.never_holding(now()), []);
@@ -943,7 +941,7 @@ fn a_node_for_everyone_is_not_held_to_a_field_for_the_reviewers() -> Result<(), 
     );
 
     // A node for the reviewers is held to the field, as it sees it.
-    stored["nodes"][1]["audience"] = json!("reviewers");
+    stored["nodes"][0]["children"][1]["audience"] = json!("reviewers");
     let schema: Schema = serde_json::from_value(stored).expect("the schema is well written");
     let never_shown = schema.never_holding(now()).into_iter().map(|found| found.node);
 

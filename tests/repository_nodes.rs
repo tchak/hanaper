@@ -6,6 +6,10 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::json;
 
+mod support;
+
+use support::{PAGE, on_page};
+
 struct Fixture {
     manager: User,
     repository: Repository,
@@ -15,7 +19,8 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
-    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
 
     Ok(Fixture { manager, repository })
 }
@@ -32,6 +37,11 @@ fn nodes(repository: &Repository) -> String {
     format!("/repositories/{}/nodes", repository.id)
 }
 
+/// Where a node is added first on the page.
+fn on_the_page(repository: &Repository) -> String {
+    format!("{}?parent={PAGE}", nodes(repository))
+}
+
 fn node(repository: &Repository, id: &NodeId) -> String {
     format!("{}/{id}", nodes(repository))
 }
@@ -45,14 +55,9 @@ fn position(repository: &Repository, id: &NodeId) -> String {
     format!("{}/position", node(repository, id))
 }
 
+/// What the only page of the draft holds.
 async fn schema_of(repository: &Repository) -> laravel::Result<Vec<Node>> {
-    Ok(repository
-        .draft_revision()
-        .first_or_fail()
-        .await?
-        .schema
-        .nodes()
-        .to_vec())
+    Ok(on_page(&repository.draft_revision().first_or_fail().await?.schema).to_vec())
 }
 
 /// The labels of the nodes in order, each followed by what it holds: `Identity[Name Age] Notes`.
@@ -69,15 +74,16 @@ fn outline(nodes: &[Node]) -> String {
 }
 
 /// Adds a node through the application and gives its id: the node of that label. Its `parent`
-/// and `after` say where it goes, which the request says in its query.
+/// and `after` say where it goes, on the page unless told otherwise.
 async fn add(app: &Application, fixture: &Fixture, mut node: serde_json::Value) -> laravel::Result<NodeId> {
     let label = node["label"].as_str().expect("the node has a label").to_owned();
-    let place: Vec<String> = ["parent", "after"]
-        .into_iter()
-        .filter_map(|key| Some(format!("{key}={}", node.as_object_mut()?.remove(key)?.as_str()?)))
-        .collect();
+    let mut place = |key: &str| Some(node.as_object_mut()?.remove(key)?.as_str()?.to_owned());
+    let parent = place("parent").unwrap_or_else(|| PAGE.to_owned());
+    let after = place("after")
+        .map(|after| format!("&after={after}"))
+        .unwrap_or_default();
 
-    app.post(format!("{}?{}", nodes(&fixture.repository), place.join("&")))
+    app.post(format!("{}?parent={parent}{after}", nodes(&fixture.repository)))
         .acting_as(&fixture.manager)
         .json(node)
         .await
@@ -112,16 +118,16 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .component("Repositories/Schema")
         .equals("repository.id", fixture.repository.id)
         .equals("organization.id", fixture.repository.organization_id)
-        .has_count("nodes", 1)
-        .equals("nodes.0.type", "section")
-        .equals("nodes.0.label", "Identity")
-        .equals("nodes.0.children.0.type", "text")
-        .equals("nodes.0.children.0.required", true)
+        .has_count("nodes.0.children", 1)
+        .equals("nodes.0.children.0.type", "section")
+        .equals("nodes.0.children.0.label", "Identity")
+        .equals("nodes.0.children.0.children.0.type", "text")
+        .equals("nodes.0.children.0.children.0.required", true)
         .equals("limits.nodes", 500)
         .equals("limits.section_depth", 3)
         .equals("limits.decimals", 3);
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "boolean", "label": "Consent" }))
         .follow_redirects()
@@ -129,8 +135,8 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .assert_ok()
         .assert_inertia()
         .component("Repositories/Schema")
-        .has_count("nodes", 2)
-        .equals("nodes.0.label", "Consent")
+        .has_count("nodes.0.children", 2)
+        .equals("nodes.0.children.0.label", "Consent")
         .flash("notice", "node_added");
 
     Ok(())
@@ -146,7 +152,7 @@ async fn the_schema_is_for_the_managers_of_the_repository(app: Application) -> l
         .acting_as(&stranger)
         .await
         .assert_not_found();
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&stranger)
         .json(json!({ "kind": "text", "label": "Age" }))
         .await
@@ -265,7 +271,7 @@ async fn a_node_is_added_with_attributes_that_make_sense(app: Application) -> la
     ];
 
     for (node, field) in invalid {
-        app.post(nodes(&fixture.repository))
+        app.post(on_the_page(&fixture.repository))
             .acting_as(&fixture.manager)
             .json(node)
             .await
@@ -411,7 +417,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
     let mut fixture = fixture().await?;
     let page = |repository: &Repository| format!("/repositories/{}/schema", repository.id);
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "integer", "label": "Height", "unit": "furlong" }))
         .await
@@ -440,7 +446,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
         .equals("units.3.unit", "km")
         .equals("units.3.dimension", "length")
         .equals("units.3.ratio", 1_000_000)
-        .equals("nodes.0.unit", "cm")
+        .equals("nodes.0.children.0.unit", "cm")
         .missing(&format!("published_units.{height}"));
 
     publish(&mut fixture).await?;
@@ -561,7 +567,7 @@ async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) ->
         .equals(&format!("published_types.{languages}"), "choice");
 
     // A choice of several options needs its options as any choice does.
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice_list", "label": "Skills" }))
         .await
@@ -629,8 +635,8 @@ async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Applicatio
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("nodes.0.type", "date")
-        .equals("nodes.0.past", true);
+        .equals("nodes.0.children.0.type", "date")
+        .equals("nodes.0.children.0.past", true);
 
     app.put(node_seen(&fixture.repository, &birth, 0))
         .acting_as(&fixture.manager)
@@ -694,7 +700,7 @@ async fn a_date_in_the_past_is_bounded_in_the_past(app: Application) -> laravel:
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .equals("nodes.0.min", "1900-01-01");
+        .equals("nodes.0.children.0.min", "1900-01-01");
 
     Ok(())
 }
@@ -703,7 +709,7 @@ async fn a_date_in_the_past_is_bounded_in_the_past(app: Application) -> laravel:
 async fn the_past_goes_as_far_as_it_is_anywhere(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let add_up_to = |kind: &str, latest: &str| {
-        app.post(nodes(&fixture.repository))
+        app.post(on_the_page(&fixture.repository))
             .acting_as(&fixture.manager)
             .json(json!({ "kind": kind, "label": "Arrival", "past": true, "latest": latest }))
     };
@@ -735,8 +741,8 @@ async fn a_number_is_kept_positive_only_while_it_is_asked_to_be(app: Application
         .acting_as(&fixture.manager)
         .await
         .assert_inertia()
-        .equals("nodes.0.type", "integer")
-        .equals("nodes.0.positive", true);
+        .equals("nodes.0.children.0.type", "integer")
+        .equals("nodes.0.children.0.positive", true);
 
     app.put(node_seen(&fixture.repository, &children, 0))
         .acting_as(&fixture.manager)
@@ -762,7 +768,7 @@ async fn a_number_is_kept_positive_only_while_it_is_asked_to_be(app: Application
 async fn a_positive_number_has_no_negative_bound(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let add_within = |kind: &str, min: f64, max: f64| {
-        app.post(nodes(&fixture.repository))
+        app.post(on_the_page(&fixture.repository))
             .acting_as(&fixture.manager)
             .json(json!({ "kind": kind, "label": "Children", "positive": true, "min": min, "max": max }))
     };
@@ -926,7 +932,7 @@ async fn a_node_moves_to_where_it_is_sent(app: Application) -> laravel::Result<(
 
     app.put(position(&fixture.repository, &age))
         .acting_as(&fixture.manager)
-        .json(json!({}))
+        .json(json!({ "parent": PAGE }))
         .await
         .assert_redirect_to(route!(schema::show, &fixture.repository)?);
 
@@ -934,7 +940,7 @@ async fn a_node_moves_to_where_it_is_sent(app: Application) -> laravel::Result<(
 
     app.put(position(&fixture.repository, &age))
         .acting_as(&fixture.manager)
-        .json(json!({ "after": name }))
+        .json(json!({ "parent": PAGE, "after": name }))
         .await
         .assert_redirect();
 
@@ -1014,7 +1020,7 @@ async fn removing_a_node_takes_a_say_on_what_it_holds(app: Application) -> larav
 async fn what_is_wrong_with_a_node_is_said_in_the_words_of_its_form(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({
             "kind": "choice",
@@ -1199,7 +1205,7 @@ async fn what_a_condition_cannot_be_goes_back_to_the_form(app: Application) -> l
         ("condition.2", "not one its source can have"),
     ]);
 
-    app.post(nodes(&fixture.repository))
+    app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Welcome", "condition": ["present?", source] }))
         .await
@@ -1236,8 +1242,8 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .equals("issues.0.issue", "incomplete_condition")
         .equals("issues.0.id", notes.as_str())
         .equals("issues.0.label", "Notes")
-        .equals("nodes.1.condition.0", serde_json::Value::Null)
-        .equals("nodes.1.condition.1", format!("node:{age}"));
+        .equals("nodes.0.children.1.condition.0", serde_json::Value::Null)
+        .equals("nodes.0.children.1.condition.1", format!("node:{age}"));
 
     // The node changed with its source: a form that opened it before doesn't save it as it was.
     app.put(node_seen(&fixture.repository, &notes, 0))
@@ -1260,7 +1266,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
 
     app.put(position(&fixture.repository, &age))
         .acting_as(&fixture.manager)
-        .json(json!({ "after": notes }))
+        .json(json!({ "parent": PAGE, "after": notes }))
         .follow_redirects()
         .await
         .assert_ok()
@@ -1272,7 +1278,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
 
     app.put(position(&fixture.repository, &age))
         .acting_as(&fixture.manager)
-        .json(json!({}))
+        .json(json!({ "parent": PAGE }))
         .follow_redirects()
         .await
         .assert_ok()
@@ -1291,7 +1297,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .assert_ok()
         .assert_inertia()
         .flash("notice", "node_removed_conditions_incomplete")
-        .has_count("nodes", 1)
+        .has_count("nodes.0.children", 1)
         .has_count("issues", 1);
 
     assert_eq!(condition_of(&fixture.repository, 0).await?, json!(["present?", null]));

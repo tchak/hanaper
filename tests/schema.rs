@@ -7,6 +7,10 @@ use app::models::schema::{
 };
 use serde_json::json;
 
+mod support;
+
+use support::{after, blank, first, on_page, page};
+
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
         label: label.to_owned(),
@@ -147,21 +151,10 @@ fn new_option(label: &str) -> ChoiceOption {
     }
 }
 
-fn first() -> Position {
-    Position::default()
-}
-
 fn first_in(parent: &NodeId) -> Position {
     Position {
         parent: Some(parent.clone()),
         after: None,
-    }
-}
-
-fn after(sibling: &NodeId) -> Position {
-    Position {
-        parent: None,
-        after: Some(sibling.clone()),
     }
 }
 
@@ -196,12 +189,12 @@ fn options_of(schema: &Schema, id: &NodeId) -> Vec<ChoiceOption> {
 
 #[test]
 fn ids_look_alike_and_follow_a_fixed_order() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let ids = [
+        page(),
         schema.add_node(text("One"), first())?,
         schema.add_node(text("Two"), first())?,
-        schema.add_node(text("Three"), first())?,
     ];
 
     assert_eq!(ids.each_ref().map(NodeId::as_str), ["cbms", "r574", "dzvh"]);
@@ -227,9 +220,14 @@ fn ids_get_longer_as_they_run_out() -> Result<(), SchemaError> {
     let mut schema: Schema =
         serde_json::from_value(json!({ "version": 1, "next_id": 15_082_739_999u64, "nodes": [] })).expect("a schema");
 
-    assert_eq!(schema.add_node(text("Last"), first())?.as_str(), "zztbj0d");
     assert_eq!(
-        schema.add_node(text("One too many"), first()),
+        schema
+            .add_node(labelled("Last", NodeKind::Page), Position::default())?
+            .as_str(),
+        "zztbj0d"
+    );
+    assert_eq!(
+        schema.add_node(labelled("One too many", NodeKind::Page), Position::default()),
         Err(SchemaError::OutOfIds)
     );
 
@@ -238,7 +236,7 @@ fn ids_get_longer_as_they_run_out() -> Result<(), SchemaError> {
 
 #[test]
 fn the_id_of_a_removed_node_is_not_handed_out_again() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let removed = schema.add_node(text("Name"), first())?;
     schema.remove_node(&removed, Children::Restrict)?;
@@ -250,7 +248,7 @@ fn the_id_of_a_removed_node_is_not_handed_out_again() -> Result<(), SchemaError>
 
 #[test]
 fn a_node_is_added_first_or_after_a_sibling() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -259,14 +257,14 @@ fn a_node_is_added_first_or_after_a_sibling() -> Result<(), SchemaError> {
     schema.add_node(text("Notes"), after(&identity))?;
     schema.add_node(text("Welcome"), first())?;
 
-    assert_eq!(outline(schema.nodes()), "Welcome Identity[Title Name Age] Notes");
+    assert_eq!(outline(on_page(&schema)), "Welcome Identity[Title Name Age] Notes");
 
     Ok(())
 }
 
 #[test]
 fn a_node_is_only_added_where_there_is_a_place_for_it() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -295,7 +293,7 @@ fn a_node_is_only_added_where_there_is_a_place_for_it() -> Result<(), SchemaErro
 
 #[test]
 fn a_mutation_that_is_refused_changes_nothing() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     schema.add_node(text("Name"), first())?;
     let before = schema.clone();
@@ -308,7 +306,7 @@ fn a_mutation_that_is_refused_changes_nothing() -> Result<(), SchemaError> {
 
 #[test]
 fn updating_a_node_replaces_its_attributes() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let id = schema.add_node(text("Name"), first())?;
 
     let attributes = NodeAttributes {
@@ -330,7 +328,7 @@ fn updating_a_node_replaces_its_attributes() -> Result<(), SchemaError> {
 
 #[test]
 fn a_change_prepared_from_what_a_node_was_is_refused() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let name = schema.add_node(text("Name"), first())?;
 
     schema.check_edits(&name, 0)?;
@@ -349,7 +347,7 @@ fn a_change_prepared_from_what_a_node_was_is_refused() -> Result<(), SchemaError
 
 #[test]
 fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let spaced = |description: &str| NodeAttributes {
         description: Some(description.to_owned()),
         ..choice(
@@ -380,7 +378,7 @@ fn texts_lose_the_space_around_them() -> Result<(), SchemaError> {
 
 #[test]
 fn a_field_in_the_draft_only_takes_any_type_of_field_in_place() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let age = schema.add_node(text("Age"), first_in(&identity))?;
@@ -395,14 +393,14 @@ fn a_field_in_the_draft_only_takes_any_type_of_field_in_place() -> Result<(), Sc
         schema.node(&age).map(|node| &node.attributes),
         Some(&integer("Age", Some(0), None))
     );
-    assert_eq!(outline(schema.nodes()), "Identity[Age]");
+    assert_eq!(outline(on_page(&schema)), "Identity[Age]");
 
     Ok(())
 }
 
 #[test]
 fn sections_notices_and_repetitions_keep_their_type() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let notice = labelled(
@@ -432,7 +430,7 @@ fn sections_notices_and_repetitions_keep_their_type() -> Result<(), SchemaError>
 
 #[test]
 fn a_decimal_number_keeps_three_decimals() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     for bound in [0.0, -0.125, 0.1, 19.999, 1e15, 4_503_599_627_370_496.5] {
         schema.add_node(float("Ratio", Some(bound), None), first())?;
@@ -443,7 +441,7 @@ fn a_decimal_number_keeps_three_decimals() -> Result<(), SchemaError> {
 
 #[test]
 fn attributes_have_to_make_sense() {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let zero_length = labelled(
         "Name",
@@ -483,7 +481,7 @@ fn attributes_have_to_make_sense() {
 
 #[test]
 fn new_options_are_given_ids_and_the_others_keep_theirs() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let id = schema.add_node(
         choice("Status", vec![new_option("Single"), new_option("Married")]),
@@ -509,7 +507,7 @@ fn new_options_are_given_ids_and_the_others_keep_theirs() -> Result<(), SchemaEr
 
 #[test]
 fn an_option_only_comes_with_an_id_the_node_gave_it() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let status = schema.add_node(choice("Status", vec![new_option("Single")]), first())?;
     let [single] = options_of(&schema, &status).try_into().expect("one option");
@@ -528,7 +526,7 @@ fn an_option_only_comes_with_an_id_the_node_gave_it() -> Result<(), SchemaError>
 
 #[test]
 fn a_published_choice_takes_its_options_back() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let status = published.add_node(
         choice("Status", vec![new_option("Single"), new_option("Married")]),
         first(),
@@ -555,7 +553,7 @@ fn a_published_choice_takes_its_options_back() -> Result<(), SchemaError> {
 
 #[test]
 fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let valued = |label: &str, value: &str| ChoiceOption {
         value: Some(value.to_owned()),
         ..new_option(label)
@@ -596,10 +594,11 @@ fn the_options_of_a_choice_are_told_apart_by_label_and_by_value() -> Result<(), 
 
 #[test]
 fn a_schema_holds_a_limited_number_of_nodes() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let section = schema.add_node(section("Identity"), first())?;
 
-    for number in 1..Schema::MAX_NODES {
+    // Besides the page and the section.
+    for number in 2..Schema::MAX_NODES {
         schema.add_node(text(&format!("Field {number}")), first_in(&section))?;
     }
 
@@ -620,7 +619,7 @@ fn a_schema_holds_a_limited_amount_of_text() -> Result<(), SchemaError> {
         description: Some("a".repeat(length)),
         ..text("Notes")
     };
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let notes = schema.add_node(described(Schema::MAX_SIZE / 2), first())?;
     let before = schema.clone();
 
@@ -639,7 +638,7 @@ fn a_schema_holds_a_limited_amount_of_text() -> Result<(), SchemaError> {
 
 #[test]
 fn a_choice_lists_a_limited_number_of_options_itself() {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let options = |count| {
         (0..count)
             .map(|number| new_option(&format!("Option {number}")))
@@ -663,7 +662,7 @@ fn a_choice_lists_a_limited_number_of_options_itself() {
 
 #[test]
 fn a_node_moves_with_what_it_holds() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -671,23 +670,23 @@ fn a_node_moves_with_what_it_holds() -> Result<(), SchemaError> {
     let contact = schema.add_node(section("Contact"), after(&identity))?;
 
     schema.move_node(&name, after_in(&identity, &age))?;
-    assert_eq!(outline(schema.nodes()), "Identity[Age Name] Contact");
+    assert_eq!(outline(on_page(&schema)), "Identity[Age Name] Contact");
 
     schema.move_node(&age, first_in(&contact))?;
-    assert_eq!(outline(schema.nodes()), "Identity[Name] Contact[Age]");
+    assert_eq!(outline(on_page(&schema)), "Identity[Name] Contact[Age]");
 
     schema.move_node(&contact, first_in(&identity))?;
-    assert_eq!(outline(schema.nodes()), "Identity[Contact[Age] Name]");
+    assert_eq!(outline(on_page(&schema)), "Identity[Contact[Age] Name]");
 
     schema.move_node(&contact, first())?;
-    assert_eq!(outline(schema.nodes()), "Contact[Age] Identity[Name]");
+    assert_eq!(outline(on_page(&schema)), "Contact[Age] Identity[Name]");
 
     Ok(())
 }
 
 #[test]
 fn a_node_cannot_move_into_itself() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let outer = schema.add_node(section("Outer"), first())?;
     let inner = schema.add_node(section("Inner"), first_in(&outer))?;
@@ -700,7 +699,7 @@ fn a_node_cannot_move_into_itself() -> Result<(), SchemaError> {
 
 #[test]
 fn a_node_stays_on_its_side_of_a_repetition() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let name = schema.add_node(text("Name"), first())?;
     let children = schema.add_node(repetition("Children"), first())?;
@@ -719,14 +718,14 @@ fn a_node_stays_on_its_side_of_a_repetition() -> Result<(), SchemaError> {
     );
 
     schema.move_node(&child, first_in(&school))?;
-    assert_eq!(outline(schema.nodes()), "Pets Children[School[Child]] Name");
+    assert_eq!(outline(on_page(&schema)), "Pets Children[School[Child]] Name");
 
     Ok(())
 }
 
 #[test]
 fn sections_nest_three_deep_and_one_deep_in_a_repetition() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let one = schema.add_node(section("One"), first())?;
     let two = schema.add_node(section("Two"), first_in(&one))?;
@@ -749,7 +748,7 @@ fn sections_nest_three_deep_and_one_deep_in_a_repetition() -> Result<(), SchemaE
 
 #[test]
 fn moving_sections_keeps_them_within_the_depth() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let one = schema.add_node(section("One"), first())?;
     let two = schema.add_node(section("Two"), first_in(&one))?;
@@ -765,7 +764,7 @@ fn moving_sections_keeps_them_within_the_depth() -> Result<(), SchemaError> {
 
 #[test]
 fn a_repetition_holds_no_repetition() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let children = schema.add_node(repetition("Children"), first())?;
     let school = schema.add_node(section("School"), first_in(&children))?;
@@ -780,7 +779,7 @@ fn a_repetition_holds_no_repetition() -> Result<(), SchemaError> {
 
 #[test]
 fn what_a_node_for_the_reviewers_holds_is_for_them_too() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -809,7 +808,7 @@ fn what_a_node_for_the_reviewers_holds_is_for_them_too() -> Result<(), SchemaErr
 
 #[test]
 fn a_node_for_the_reviewers_stays_theirs_out_of_what_held_it() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let review = schema.add_node(for_reviewers(section("Review")), first())?;
     let verdict = schema.add_node(text("Verdict"), first_in(&review))?;
@@ -818,7 +817,7 @@ fn a_node_for_the_reviewers_stays_theirs_out_of_what_held_it() -> Result<(), Sch
     schema.move_node(&verdict, first())?;
     schema.remove_node(&review, Children::Lift)?;
 
-    assert_eq!(outline(schema.nodes()), "Verdict Notes");
+    assert_eq!(outline(on_page(&schema)), "Verdict Notes");
     assert_eq!(audience_of(&schema, &verdict), Audience::Reviewers);
     assert_eq!(audience_of(&schema, &notes), Audience::Reviewers);
 
@@ -830,7 +829,7 @@ fn a_node_for_the_reviewers_stays_theirs_out_of_what_held_it() -> Result<(), Sch
 
 #[test]
 fn a_form_opened_before_its_node_was_kept_to_the_reviewers_does_not_open_it_again() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
     let notes = schema.add_node(text("Notes"), first())?;
@@ -851,7 +850,7 @@ fn a_form_opened_before_its_node_was_kept_to_the_reviewers_does_not_open_it_agai
 
 #[test]
 fn a_node_published_for_the_reviewers_is_not_opened_to_everyone() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let rating = published.add_node(for_reviewers(text("Rating")), first())?;
     let name = published.add_node(text("Name"), first())?;
 
@@ -872,7 +871,7 @@ fn a_node_published_for_the_reviewers_is_not_opened_to_everyone() -> Result<(), 
 
 #[test]
 fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let children = schema.add_node(repetition("Children"), first())?;
     schema.add_node(text("Child"), first_in(&children))?;
@@ -882,17 +881,17 @@ fn what_a_repetition_holds_is_not_lifted_out_of_it() -> Result<(), SchemaError> 
         schema.remove_node(&children, Children::Lift),
         Err(SchemaError::CrossesRepetition)
     );
-    assert_eq!(outline(schema.nodes()), "Pets Children[Child]");
+    assert_eq!(outline(on_page(&schema)), "Pets Children[Child]");
 
     schema.remove_node(&pets, Children::Lift)?;
-    assert_eq!(outline(schema.nodes()), "Children[Child]");
+    assert_eq!(outline(on_page(&schema)), "Children[Child]");
 
     Ok(())
 }
 
 #[test]
 fn a_published_text_only_becomes_the_other_type_of_text() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let name = published.add_node(text("Name"), first())?;
     let story = published.add_node(text_long("Story", Some(2000)), first())?;
     let age = published.add_node(integer("Age", None, None), first())?;
@@ -920,7 +919,7 @@ fn a_published_text_only_becomes_the_other_type_of_text() -> Result<(), SchemaEr
         Err(SchemaError::MaxLengthOutOfRange)
     );
 
-    let written = serde_json::to_value(draft.nodes()).expect("the schema is written");
+    let written = serde_json::to_value(on_page(&draft)).expect("the schema is written");
 
     assert_eq!(written[2]["type"], "text_long");
 
@@ -929,7 +928,7 @@ fn a_published_text_only_becomes_the_other_type_of_text() -> Result<(), SchemaEr
 
 #[test]
 fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let age = published.add_node(integer("Age", Some(0), None), first())?;
     let born = published.add_node(
         labelled(
@@ -973,7 +972,7 @@ fn a_published_field_only_becomes_text_or_the_other_type_of_number() -> Result<(
 
 #[test]
 fn a_number_takes_any_unit_or_none_until_it_is_published_with_one() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let height = published.add_node(integer("Height", Some(50), Some(250)), first())?;
 
     let mut draft = published.clone();
@@ -1010,7 +1009,7 @@ fn a_number_takes_any_unit_or_none_until_it_is_published_with_one() -> Result<()
 
 #[test]
 fn a_number_published_with_a_unit_keeps_one_it_converts_to() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let height = published.add_node(counted_in(Unit::Centimetre, integer("Height", Some(50), None)), first())?;
     let share = published.add_node(counted_in(Unit::Percent, float("Share", None, None)), first())?;
     let stay = published.add_node(counted_in(Unit::Month, integer("Stay", None, None)), first())?;
@@ -1121,7 +1120,7 @@ fn a_number_is_written_with_its_unit_and_reads_without_one() -> Result<(), serde
 
 #[test]
 fn a_published_date_only_becomes_text_or_a_date_with_a_time() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let born = published.add_node(date("Born", Some("1900-01-01"), None), first())?;
     let arrival = published.add_node(datetime("Arrival", None, None), first())?;
 
@@ -1143,7 +1142,7 @@ fn a_published_date_only_becomes_text_or_a_date_with_a_time() -> Result<(), Sche
 
 #[test]
 fn a_choice_of_several_options_lists_them_as_a_choice_of_one_does() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     assert_eq!(
         schema.add_node(choice_list("Languages", Vec::new()), first()),
@@ -1167,7 +1166,7 @@ fn a_choice_of_several_options_lists_them_as_a_choice_of_one_does() -> Result<()
     assert_ne!(french.id, OptionId::default());
     assert_ne!(french.id, welsh.id);
 
-    let written = serde_json::to_value(schema.nodes()).expect("the schema is written");
+    let written = serde_json::to_value(on_page(&schema)).expect("the schema is written");
 
     assert_eq!(written[0]["type"], "choice_list");
     assert_eq!(written[0]["options"]["items"][1]["label"], "Welsh");
@@ -1177,7 +1176,7 @@ fn a_choice_of_several_options_lists_them_as_a_choice_of_one_does() -> Result<()
 
 #[test]
 fn a_published_choice_only_becomes_text_or_the_other_type_of_choice() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let languages = published.add_node(choice("Languages", vec![new_option("French")]), first())?;
     let status = published.add_node(choice_list("Status", vec![new_option("Single")]), first())?;
     let adult = published.add_node(labelled("Adult", NodeKind::Boolean { required: false }), first())?;
@@ -1213,7 +1212,7 @@ fn a_published_choice_only_becomes_text_or_the_other_type_of_choice() -> Result<
 
 #[test]
 fn the_bounds_of_a_date_keep_their_order() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let born = schema.add_node(date("Born", Some("1900-01-01"), Some("2000-12-31")), first())?;
     let arrival = schema.add_node(datetime("Arrival", None, Some("2024-05-10T14:30")), first())?;
 
@@ -1237,7 +1236,7 @@ fn the_bounds_of_a_date_keep_their_order() -> Result<(), SchemaError> {
 
 #[test]
 fn a_moment_is_kept_to_the_minute_in_no_time_zone() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
     let arrival = schema.add_node(datetime("Arrival", Some("2024-05-10T14:30:45.5"), None), first())?;
     let node = schema.node(&arrival).expect("the node exists");
 
@@ -1269,7 +1268,7 @@ fn a_date_written_before_dates_had_bounds_has_none() {
 
 #[test]
 fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let age = published.add_node(integer("Age", None, None), first())?;
     let name = published.add_node(text("Name"), first())?;
 
@@ -1307,7 +1306,7 @@ fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result
 
 #[test]
 fn a_node_that_holds_others_is_not_removed_without_a_say_on_them() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -1316,18 +1315,18 @@ fn a_node_that_holds_others_is_not_removed_without_a_say_on_them() -> Result<(),
         schema.remove_node(&identity, Children::default()),
         Err(SchemaError::NotEmpty)
     );
-    assert_eq!(outline(schema.nodes()), "Identity[Name]");
+    assert_eq!(outline(on_page(&schema)), "Identity[Name]");
 
     schema.remove_node(&name, Children::Restrict)?;
     schema.remove_node(&identity, Children::Restrict)?;
-    assert_eq!(outline(schema.nodes()), "");
+    assert_eq!(outline(on_page(&schema)), "");
 
     Ok(())
 }
 
 #[test]
 fn removing_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -1336,7 +1335,7 @@ fn removing_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
     let (removed, _) = schema.remove_node(&identity, Children::Remove)?;
 
     assert_eq!(outline(&[removed]), "Identity[Name]");
-    assert_eq!(outline(schema.nodes()), "Notes");
+    assert_eq!(outline(on_page(&schema)), "Notes");
     assert_eq!(
         schema.remove_node(&name, Children::Remove),
         Err(SchemaError::NodeNotFound(name))
@@ -1347,7 +1346,7 @@ fn removing_a_node_can_remove_what_it_holds() -> Result<(), SchemaError> {
 
 #[test]
 fn removing_a_section_can_lift_what_it_holds_into_its_place() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let form = schema.add_node(section("Form"), first())?;
     let welcome = schema.add_node(text("Welcome"), first_in(&form))?;
@@ -1359,14 +1358,14 @@ fn removing_a_section_can_lift_what_it_holds_into_its_place() -> Result<(), Sche
     let (removed, _) = schema.remove_node(&identity, Children::Lift)?;
 
     assert_eq!(outline(&[removed]), "Identity");
-    assert_eq!(outline(schema.nodes()), "Form[Welcome Name Address Notes]");
+    assert_eq!(outline(on_page(&schema)), "Form[Welcome Name Address Notes]");
 
     Ok(())
 }
 
 #[test]
 fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::error::Error>> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let status: NodeAttributes = serde_json::from_value(json!({
@@ -1395,42 +1394,52 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
         written,
         json!({
             "version": 1,
-            "next_id": 5,
+            "next_id": 6,
             "nodes": [
-                {
-                    "id": "gn27",
-                    "edits": 0,
-                    "type": "notice",
-                    "label": "Before you start",
-                    "description": "Answer for the whole household.",
-                    "audience": "everyone",
-                    "level": "warning",
-                    "children": [],
-                },
                 {
                     "id": "cbms",
                     "edits": 0,
-                    "type": "section",
-                    "label": "Identity",
+                    "type": "page",
+                    "label": "Page",
                     "description": null,
                     "audience": "everyone",
                     "children": [
                         {
+                            "id": "vfpm",
+                            "edits": 0,
+                            "type": "notice",
+                            "label": "Before you start",
+                            "description": "Answer for the whole household.",
+                            "audience": "everyone",
+                            "level": "warning",
+                            "children": [],
+                        },
+                        {
                             "id": "r574",
                             "edits": 0,
-                            "type": "choice",
-                            "label": "Status",
+                            "type": "section",
+                            "label": "Identity",
                             "description": null,
                             "audience": "everyone",
-                            "required": true,
-                            "options": {
-                                "source": "inline",
-                                "items": [
-                                    { "id": "dzvh", "label": "Single", "value": "single" },
-                                    { "id": "stfw", "label": "Married", "value": null },
-                                ],
-                            },
-                            "children": [],
+                            "children": [
+                                {
+                                    "id": "dzvh",
+                                    "edits": 0,
+                                    "type": "choice",
+                                    "label": "Status",
+                                    "description": null,
+                                    "audience": "everyone",
+                                    "required": true,
+                                    "options": {
+                                        "source": "inline",
+                                        "items": [
+                                            { "id": "stfw", "label": "Single", "value": "single" },
+                                            { "id": "gn27", "label": "Married", "value": null },
+                                        ],
+                                    },
+                                    "children": [],
+                                },
+                            ],
                         },
                     ],
                 },
@@ -1444,7 +1453,7 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
 
 #[test]
 fn a_schema_lists_what_there_is_to_fill_in() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -1465,7 +1474,8 @@ fn a_schema_lists_what_there_is_to_fill_in() -> Result<(), SchemaError> {
     let places: Vec<String> = fillable
         .iter()
         .map(|fillable| {
-            [fillable.path.as_slice(), &[fillable.attributes.label.as_str()]]
+            // Past the page, which holds them all.
+            [&fillable.path[1..], &[fillable.attributes.label.as_str()]]
                 .concat()
                 .join("/")
         })

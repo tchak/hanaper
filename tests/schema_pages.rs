@@ -141,6 +141,28 @@ fn a_page_is_only_at_the_top_of_a_schema() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn everything_else_is_on_a_page() -> Result<(), SchemaError> {
+    let Form {
+        mut schema,
+        household,
+        age,
+        ..
+    } = form()?;
+
+    assert_eq!(
+        schema.add_node(integer("Height"), first()),
+        Err(SchemaError::OutsidePage)
+    );
+    assert_eq!(
+        schema.add_node(section("Identity"), after(&household)),
+        Err(SchemaError::OutsidePage)
+    );
+    assert_eq!(schema.move_node(&age, first()), Err(SchemaError::OutsidePage));
+
+    Ok(())
+}
+
+#[test]
 fn sections_nest_as_deep_in_any_page() -> Result<(), SchemaError> {
     let Form {
         mut schema, household, ..

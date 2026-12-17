@@ -3,7 +3,6 @@ use std::fmt;
 use std::iter;
 use std::mem;
 use std::ops::RangeInclusive;
-use std::slice;
 
 use laravel::db;
 use laravel::errors::Status;
@@ -311,7 +310,7 @@ pub struct Fillable<'a> {
 /// Where a node goes: first in its parent, or right after one of the parent's children.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct Position {
-    /// None for the top of the schema.
+    /// None for the top of the schema, where the pages are.
     pub parent: Option<NodeId>,
     pub after: Option<NodeId>,
 }
@@ -359,6 +358,9 @@ pub enum SchemaError {
     #[error("A page can't be inside another node.")]
     #[status(409)]
     NestedPage,
+    #[error("An element has to be on a page.")]
+    #[status(409)]
+    OutsidePage,
     #[error("There is no other page for what the page holds to go to.")]
     #[status(409)]
     NoOtherPage,
@@ -503,6 +505,7 @@ impl Schema {
 
     const VERSION: u32 = 1;
 
+    /// Its pages, and what they hold.
     pub fn nodes(&self) -> &[Node] {
         &self.nodes
     }
@@ -868,7 +871,7 @@ impl Schema {
             return;
         };
 
-        if first.attributes.kind == NodeKind::Page && first.attributes.condition.take().is_some() {
+        if first.attributes.condition.take().is_some() {
             first.edits = first.edits.wrapping_add(1);
             incomplete.retain(|id| *id != first.id);
         }
@@ -1331,16 +1334,15 @@ impl<'a> Placed<'a> {
     }
 }
 
-/// Checks the nodes at the top of a schema, and what they hold.
-fn check(nodes: &[Node]) -> Result<(), SchemaError> {
-    for node in nodes {
-        match node.attributes.kind {
-            NodeKind::Page => {
-                node.attributes.check()?;
-                check_held(&node.children, 0, false)?;
-            }
-            _ => check_held(slice::from_ref(node), 0, false)?,
+/// Checks the nodes at the top of a schema, which are its pages, and what they hold.
+fn check(pages: &[Node]) -> Result<(), SchemaError> {
+    for node in pages {
+        if node.attributes.kind != NodeKind::Page {
+            return Err(SchemaError::OutsidePage);
         }
+
+        node.attributes.check()?;
+        check_held(&node.children, 0, false)?;
     }
 
     Ok(())
@@ -1574,13 +1576,12 @@ fn empty(siblings: &mut Vec<Node>, index: usize, children: Children) -> Result<(
         }
         Children::Lift if node.attributes.kind == NodeKind::Repetition => Err(SchemaError::CrossesRepetition),
         Children::Lift if node.attributes.kind == NodeKind::Page => {
-            let is_page = |sibling: &Node| sibling.attributes.kind == NodeKind::Page;
             let lifted = mem::take(&mut node.children);
 
             // Either way, it stays in the order it had in the schema.
-            if let Some(previous) = siblings[..index].iter_mut().rfind(|sibling| is_page(sibling)) {
+            if let Some(previous) = siblings[..index].last_mut() {
                 previous.children.extend(lifted);
-            } else if let Some(next) = siblings[index + 1..].iter_mut().find(|sibling| is_page(sibling)) {
+            } else if let Some(next) = siblings.get_mut(index + 1) {
                 next.children.splice(..0, lifted);
             } else {
                 return Err(SchemaError::NoOtherPage);

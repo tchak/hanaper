@@ -3,6 +3,10 @@ use app::models::schema::{
     AggregateSchema, Audience, Children, NodeAttributes, NodeId, NodeKind, Position, SchemaError,
 };
 
+mod support;
+
+use support::{after, blank, first};
+
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
         label: label.to_owned(),
@@ -31,21 +35,10 @@ fn text(label: &str) -> NodeAttributes {
     )
 }
 
-fn first() -> Position {
-    Position::default()
-}
-
 fn first_in(parent: &NodeId) -> Position {
     Position {
         parent: Some(parent.clone()),
         after: None,
-    }
-}
-
-fn after(sibling: &NodeId) -> Position {
-    Position {
-        parent: None,
-        after: Some(sibling.clone()),
     }
 }
 
@@ -58,7 +51,7 @@ fn after_in(parent: &NodeId, sibling: &NodeId) -> Position {
 
 /// The schema `Identity[Name Age] Notes`, and the ids of its nodes in that order.
 fn form() -> Result<(Schema, [NodeId; 4]), SchemaError> {
-    let mut schema = Schema::default();
+    let mut schema = blank();
 
     let identity = schema.add_node(section("Identity"), first())?;
     let name = schema.add_node(text("Name"), first_in(&identity))?;
@@ -76,7 +69,8 @@ fn outline<'a>(schemas: impl IntoIterator<Item = &'a Schema>) -> Vec<String> {
         .iter()
         .map(|node| {
             let place = [
-                node.fillable.path.as_slice(),
+                // Past the page, which holds them all.
+                &node.fillable.path[1..],
                 &[node.fillable.attributes.label.as_str()],
             ]
             .concat()
@@ -103,7 +97,7 @@ fn the_aggregate_of_a_schema_is_the_schema() -> Result<(), SchemaError> {
 
 #[test]
 fn a_removed_node_stays_after_the_node_it_followed() -> Result<(), SchemaError> {
-    let mut first_schema = Schema::default();
+    let mut first_schema = blank();
     let street = first_schema.add_node(text("Street"), first())?;
     let city = first_schema.add_node(text("City"), after(&street))?;
     let country = first_schema.add_node(text("Country"), after(&city))?;
@@ -177,7 +171,7 @@ fn a_removed_section_keeps_what_was_removed_with_it() -> Result<(), SchemaError>
 
 #[test]
 fn a_removed_repetition_keeps_what_it_repeated() -> Result<(), SchemaError> {
-    let mut published = Schema::default();
+    let mut published = blank();
     let jobs = published.add_node(repetition("Jobs"), first())?;
     published.add_node(text("Title"), first_in(&jobs))?;
 

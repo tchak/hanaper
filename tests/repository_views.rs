@@ -3,6 +3,8 @@ use app::models::{Repository, RepositoryView, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
+mod support;
+
 /// A repository with a form that asks for a name, and a member of the team that reviews it.
 async fn repository_and_reviewer() -> laravel::Result<(Repository, User)> {
     let reviewer = User::factory().create().await?;
@@ -47,7 +49,7 @@ fn shown(view: &RepositoryView) -> laravel::Result<String> {
 async fn name_column(repository: &Repository) -> laravel::Result<String> {
     let schema = repository.draft_revision().first_or_fail().await?.schema;
 
-    Ok(format!("node:{}", schema.nodes()[0].id))
+    Ok(format!("node:{}", schema.nodes()[0].children[0].id))
 }
 
 #[laravel::test]
@@ -227,7 +229,7 @@ async fn a_view_leaves_out_the_columns_the_table_lost(app: Application) -> larav
         .assert_redirect();
 
     // A draft that was never published forgets the nodes it removes.
-    let node = repository.draft_revision().first_or_fail().await?.schema.nodes()[0]
+    let node = repository.draft_revision().first_or_fail().await?.schema.nodes()[0].children[0]
         .id
         .clone();
     repository

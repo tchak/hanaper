@@ -13,6 +13,10 @@ use laravel::time::civil::{self, date};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
+mod support;
+
+use support::{after, blank, first};
+
 /// The moment a schema is looked at for what keeps it from being published.
 fn now() -> civil::DateTime {
     date(2026, 5, 10).at(14, 30, 0, 0)
@@ -183,13 +187,6 @@ fn of_type(node_type: NodeType) -> NodeKind {
         NodeType::Boolean => NodeKind::Boolean { required },
         NodeType::Choice => NodeKind::Choice { required, options },
         NodeType::ChoiceList => NodeKind::ChoiceList { required, options },
-    }
-}
-
-fn after(sibling: &NodeId) -> Position {
-    Position {
-        parent: None,
-        after: Some(sibling.clone()),
     }
 }
 
@@ -441,14 +438,14 @@ fn a_rule_only_lacks_something_or_holds_what_the_schema_refuses() {
 
 #[test]
 fn a_condition_follows_its_node_and_its_sources_around_the_schema() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let notes = schema.add_node(text("Notes"), after(&age))?;
     let adult = rule(Operator::GtEq, &age, vec![Constant::Number(18.0)]);
 
     assert_eq!(issues_of(&adult, &schema, &notes)?, []);
 
-    schema.move_node(&notes, Position::default())?;
+    schema.move_node(&notes, first())?;
     assert_eq!(issues_of(&adult, &schema, &notes)?, [RuleIssue::SourceOutOfScope]);
 
     schema.move_node(&notes, after(&age))?;
@@ -465,8 +462,8 @@ fn a_condition_follows_its_node_and_its_sources_around_the_schema() -> Result<()
 
 #[test]
 fn a_condition_on_a_node_the_schema_does_not_have_has_no_scope() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let gone = NodeId::from("b3k9m".to_owned());
 
     assert!(schema.condition_scope(&age).is_ok());
@@ -493,8 +490,8 @@ fn a_type_takes_the_operators_it_offers_and_no_other() -> Result<(), SchemaError
     ];
 
     for node_type in fields {
-        let mut schema = Schema::default();
-        let source = schema.add_node(field("Source", of_type(node_type)), Position::default())?;
+        let mut schema = blank();
+        let source = schema.add_node(field("Source", of_type(node_type)), first())?;
         let target = schema.add_node(text("Target"), after(&source))?;
 
         let kind = &schema.node(&source).expect("the source was added").attributes.kind;
@@ -533,8 +530,8 @@ fn only_a_field_has_answers_for_a_condition() {
 
 #[test]
 fn an_answer_of_another_type_is_there_and_nothing_more() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let notes = schema.add_node(text("Notes"), after(&age))?;
     let scope = schema.condition_scope(&notes)?;
 
@@ -556,8 +553,8 @@ fn an_answer_of_another_type_is_there_and_nothing_more() -> Result<(), SchemaErr
 
 #[test]
 fn a_date_is_compared_to_one_that_a_browser_reads() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let day = schema.add_node(field("Day", of_type(NodeType::Date)), Position::default())?;
+    let mut schema = blank();
+    let day = schema.add_node(field("Day", of_type(NodeType::Date)), first())?;
     let moment = schema.add_node(field("Moment", of_type(NodeType::DateTime)), after(&day))?;
     let notes = schema.add_node(text("Notes"), after(&moment))?;
 
@@ -579,23 +576,25 @@ fn a_date_is_compared_to_one_that_a_browser_reads() -> Result<(), SchemaError> {
 #[test]
 fn the_options_of_an_option_set_are_taken_as_they_are_written() -> Result<(), SchemaError> {
     let schema: Schema = serde_json::from_value(json!({
-        "version": 1,
-        "next_id": 2,
-        "nodes": [
-            {
-                "id": "jqbms",
-                "type": "choice",
-                "label": "Town",
-                "required": false,
-                "options": {
-                    "source": "option_set",
-                    "option_set_id": "0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35",
-                    "version": 1,
+            "version": 1,
+            "next_id": 2,
+            "nodes": [
+    { "id": "page", "type": "page", "label": "Page", "children": [
+                {
+                    "id": "jqbms",
+                    "type": "choice",
+                    "label": "Town",
+                    "required": false,
+                    "options": {
+                        "source": "option_set",
+                        "option_set_id": "0193a5b8-7c1e-7d3a-9f4b-2a6c8e0d1f35",
+                        "version": 1,
+                    },
                 },
-            },
-            { "id": "z2574", "type": "text", "label": "Notes", "required": false, "max_length": null },
-        ],
-    }))
+                { "id": "z2574", "type": "text", "label": "Notes", "required": false, "max_length": null },
+            ] },
+            ],
+        }))
     .expect("the schema is well written");
     let notes = NodeId::from("z2574".to_owned());
 
@@ -610,8 +609,8 @@ fn the_options_of_an_option_set_are_taken_as_they_are_written() -> Result<(), Sc
 
 #[test]
 fn a_node_is_given_a_condition_which_its_schema_keeps() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let adult = json!([">=", column(&age), 18]);
     let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&age))?;
 
@@ -620,8 +619,9 @@ fn a_node_is_given_a_condition_which_its_schema_keeps() -> Result<(), SchemaErro
 
     let stored = json!(schema);
 
-    assert_eq!(stored["nodes"][1]["condition"], adult);
-    assert!(stored["nodes"][0].get("condition").is_none());
+    let held = &stored["nodes"][0]["children"];
+    assert_eq!(held[1]["condition"], adult);
+    assert!(held[0].get("condition").is_none());
     assert_eq!(serde_json::from_value::<Schema>(stored).ok(), Some(schema.clone()));
 
     schema.update_node(&notes, text("Notes"), None)?;
@@ -633,8 +633,8 @@ fn a_node_is_given_a_condition_which_its_schema_keeps() -> Result<(), SchemaErro
 
 #[test]
 fn a_condition_in_the_making_is_given_to_a_node_as_it_is() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let lacking = json!([
         "or",
         [null, null],
@@ -652,8 +652,8 @@ fn a_condition_in_the_making_is_given_to_a_node_as_it_is() -> Result<(), SchemaE
 
 #[test]
 fn a_condition_the_schema_refuses_is_not_given_to_a_node() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let notes = schema.add_node(text("Notes"), after(&age))?;
     let before = schema.clone();
 
@@ -691,8 +691,8 @@ fn a_condition_the_schema_refuses_is_not_given_to_a_node() -> Result<(), SchemaE
 
 #[test]
 fn a_condition_that_would_not_be_read_back_is_not_given_to_a_node() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let with = |condition| NodeAttributes {
         condition: Some(condition),
         ..text("Notes")
@@ -725,8 +725,8 @@ fn a_condition_that_would_not_be_read_back_is_not_given_to_a_node() -> Result<()
 
 #[test]
 fn removing_a_source_leaves_the_conditions_on_it_to_complete() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let name = schema.add_node(text("Name"), after(&age))?;
     let on_both = json!(["and", [">=", column(&age), 18], ["present?", column(&name)]]);
     let notes = schema.add_node(shown_when(text("Notes"), on_both), after(&name))?;
@@ -752,8 +752,8 @@ fn removing_a_source_leaves_the_conditions_on_it_to_complete() -> Result<(), Sch
 
 #[test]
 fn removing_a_section_takes_the_sources_it_holds_unless_they_stay() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let mut schema = blank();
+    let identity = schema.add_node(section("Identity"), first())?;
     let age = schema.add_node(integer("Age"), first_in(&identity))?;
     let adult = json!([">=", column(&age), 18]);
     let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&identity))?;
@@ -774,8 +774,8 @@ fn removing_a_section_takes_the_sources_it_holds_unless_they_stay() -> Result<()
 
 #[test]
 fn moving_a_node_or_its_source_past_the_other_leaves_its_condition_to_complete() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let mut schema = blank();
+    let identity = schema.add_node(section("Identity"), first())?;
     let age = schema.add_node(integer("Age"), after(&identity))?;
     let adult = json!([">=", column(&age), 18]);
     let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&age))?;
@@ -787,17 +787,14 @@ fn moving_a_node_or_its_source_past_the_other_leaves_its_condition_to_complete()
 
     let mut moved = schema.clone();
 
-    assert_eq!(
-        moved.move_node(&notes, Position::default())?,
-        std::slice::from_ref(&notes)
-    );
+    assert_eq!(moved.move_node(&notes, first())?, std::slice::from_ref(&notes));
     assert_eq!(condition_of(&moved, &notes), without_source);
 
     assert_eq!(schema.move_node(&age, after(&notes))?, std::slice::from_ref(&notes));
     assert_eq!(condition_of(&schema, &notes), without_source);
 
     // Nothing brings the source back to the rule.
-    assert_eq!(schema.move_node(&age, Position::default())?, []);
+    assert_eq!(schema.move_node(&age, first())?, []);
     assert_eq!(condition_of(&schema, &notes), without_source);
 
     Ok(())
@@ -805,8 +802,8 @@ fn moving_a_node_or_its_source_past_the_other_leaves_its_condition_to_complete()
 
 #[test]
 fn a_source_that_changes_type_keeps_the_rules_its_new_type_takes() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let born = schema.add_node(field("Born", of_type(NodeType::Date)), after(&age))?;
     let on_age = json!(["or", [">=", column(&age), 18], ["present?", column(&age)]]);
     let notes = schema.add_node(shown_when(text("Notes"), on_age.clone()), after(&born))?;
@@ -918,8 +915,8 @@ fn a_rule_counts_its_number_in_the_unit_its_source_is_given() -> Result<(), Sche
             rule(operator, source, number.map(Constant::Number).into_iter().collect())
         };
 
-        let mut schema = Schema::default();
-        let source = schema.add_node(from, Position::default())?;
+        let mut schema = blank();
+        let source = schema.add_node(from, first())?;
         let shown = NodeAttributes {
             condition: Some(rule(&source, Some(number))),
             ..text("Notes")
@@ -943,8 +940,8 @@ fn a_rule_counts_its_number_in_the_unit_its_source_is_given() -> Result<(), Sche
 
 #[test]
 fn a_rule_keeps_a_number_its_source_has_no_other_unit_to_count_in() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let source = schema.add_node(height(NodeType::Integer, Unit::Centimetre), Position::default())?;
+    let mut schema = blank();
+    let source = schema.add_node(height(NodeType::Integer, Unit::Centimetre), first())?;
     let lacking = json!([
         "or",
         [">=", column(&source), 150],
@@ -975,8 +972,8 @@ fn a_rule_keeps_a_number_its_source_has_no_other_unit_to_count_in() -> Result<()
 
 #[test]
 fn a_rule_loses_a_number_that_gets_too_large_in_the_unit_its_source_is_given() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let source = schema.add_node(height(NodeType::Integer, Unit::Kilometre), Position::default())?;
+    let mut schema = blank();
+    let source = schema.add_node(height(NodeType::Integer, Unit::Kilometre), first())?;
     let far = json!([">=", column(&source), 9_000_000_000_000_i64]);
     let notes = schema.add_node(shown_when(text("Notes"), far), after(&source))?;
 
@@ -993,11 +990,8 @@ fn a_rule_loses_a_number_that_gets_too_large_in_the_unit_its_source_is_given() -
 
 #[test]
 fn a_rule_loses_the_options_its_source_no_longer_has() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let country = schema.add_node(
-        choice("Country", &["France", "Belgium", "Canada"], &[]),
-        Position::default(),
-    )?;
+    let mut schema = blank();
+    let country = schema.add_node(choice("Country", &["France", "Belgium", "Canada"], &[]), first())?;
     let options = options_of(&schema, &country);
     let [france, belgium, canada] = options.as_slice() else {
         panic!("the choice has three options");
@@ -1032,8 +1026,8 @@ fn a_rule_loses_the_options_its_source_no_longer_has() -> Result<(), SchemaError
 
 #[test]
 fn a_source_kept_to_the_reviewers_is_taken_from_the_conditions_of_the_nodes_for_everyone() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let mut schema = blank();
+    let identity = schema.add_node(section("Identity"), first())?;
     let age = schema.add_node(integer("Age"), first_in(&identity))?;
     let adult = json!([">=", column(&age), 18]);
     let notes = schema.add_node(shown_when(text("Notes"), adult.clone()), after(&identity))?;
@@ -1051,8 +1045,8 @@ fn a_source_kept_to_the_reviewers_is_taken_from_the_conditions_of_the_nodes_for_
 
 #[test]
 fn a_node_that_changes_keeps_its_condition_unless_it_is_given_another() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(for_reviewers(integer("Age")), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(for_reviewers(integer("Age")), first())?;
     let adult = json!([">=", column(&age), 18]);
     let review = schema.add_node(for_reviewers(shown_when(text("Review"), adult.clone())), after(&age))?;
 
@@ -1077,8 +1071,8 @@ fn a_node_that_changes_keeps_its_condition_unless_it_is_given_another() -> Resul
 
 #[test]
 fn the_nodes_that_depend_on_a_node_are_those_its_removal_would_leave_to_complete() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let identity = schema.add_node(section("Identity"), Position::default())?;
+    let mut schema = blank();
+    let identity = schema.add_node(section("Identity"), first())?;
     let age = schema.add_node(integer("Age"), first_in(&identity))?;
     let adult = json!([">=", column(&age), 18]);
     let partner = schema.add_node(
@@ -1110,8 +1104,8 @@ fn the_nodes_that_depend_on_a_node_are_those_its_removal_would_leave_to_complete
 
 #[test]
 fn a_schema_is_not_complete_while_a_condition_lacks_something() -> Result<(), SchemaError> {
-    let mut schema = Schema::default();
-    let age = schema.add_node(integer("Age"), Position::default())?;
+    let mut schema = blank();
+    let age = schema.add_node(integer("Age"), first())?;
     let notes = schema.add_node(shown_when(text("Notes"), json!([">=", column(&age)])), after(&age))?;
     let incomplete = SchemaIssue::IncompleteCondition {
         id: notes.clone(),

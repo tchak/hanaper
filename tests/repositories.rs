@@ -5,6 +5,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+mod support;
+
 /// Publishes the repository, as one who manages it would from their browser.
 async fn publish(repository: &mut Repository) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
@@ -291,7 +293,7 @@ async fn the_applications_table_has_a_column_for_what_the_form_asks(app: Applica
         .has_count("columns", 1)
         .equals("columns.0.label", "Name")
         .equals("columns.0.type", "text")
-        .has_count("columns.0.path", 0)
+        .equals("columns.0.path", json!(["Page"]))
         .equals("columns.0.repetition", Value::Null)
         .equals("columns.0.removed", false);
 
@@ -306,7 +308,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
     repository.teams().attach(&team).await?;
     publish(&mut repository).await?;
 
-    let name = repository.draft_revision().first_or_fail().await?.schema.nodes()[0]
+    let name = repository.draft_revision().first_or_fail().await?.schema.nodes()[0].children[0]
         .id
         .clone();
     let jobs = NodeAttributes {
@@ -326,7 +328,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
         .edit_schema(|schema| {
             schema.remove_node(&name, Children::Restrict)?;
 
-            let jobs = schema.add_node(jobs, Position::default())?;
+            let jobs = schema.add_node(jobs, support::first())?;
             let within = Position {
                 parent: Some(jobs.clone()),
                 after: None,
@@ -341,7 +343,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
 
     // What is being prepared isn't asked of any application yet.
     repository
-        .edit_schema(|schema| schema.add_node(title, Position::default()))
+        .edit_schema(|schema| schema.add_node(title, support::first()))
         .await?;
 
     app.get(review(&repository))
@@ -356,7 +358,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
         .equals("columns.1.type", "repetition")
         .equals("columns.1.removed", false)
         .equals("columns.2.label", "Title")
-        .equals("columns.2.path.0", "Jobs")
+        .equals("columns.2.path", json!(["Page", "Jobs"]))
         .equals("columns.2.repetition", jobs.as_str());
 
     Ok(())
