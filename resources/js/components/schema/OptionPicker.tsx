@@ -33,10 +33,10 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
   const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
   const url = `/repositories/${repositoryId}/nodes/${nodeId}/options`;
 
-  const found = useAnswer<Found>(`${url}?${new URLSearchParams({ search })}`)?.data.options ?? [];
+  const found = useAnswer<Found>(`${url}?${new URLSearchParams({ search })}`).answer?.data.options ?? [];
   const unnamed = value.filter((id) => !(id in saved) && !(id in pickedNames));
   const asked = new URLSearchParams(unnamed.map((id) => ['ids[]', id]));
-  const named = useAnswer<Found>(unnamed.length > 0 ? `${url}?${asked}` : null)?.data.options ?? [];
+  const named = useAnswer<Found>(unnamed.length > 0 ? `${url}?${asked}` : null).answer?.data.options ?? [];
 
   const names = { ...saved, ...Object.fromEntries(named.map(({ id, label }) => [id, label])), ...pickedNames };
 

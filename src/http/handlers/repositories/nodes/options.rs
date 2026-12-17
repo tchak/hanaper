@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::repositories::nodes::NodeParams;
 use crate::models::schema::OptionId;
-use crate::models::{OptionSet, Repository, User};
+use crate::models::{OptionSet, Repository, RepositoryRevision, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::query]
@@ -21,7 +21,8 @@ pub struct Asked {
 }
 
 /// Tells whoever picks among the options of a choice of the draft those they look for: a choice
-/// may have more of them than a page is sent.
+/// may have more of them than a page is sent. A node that is no longer a choice still has those it
+/// was published with, which its form goes back to when it is made a choice again.
 pub async fn index(
     user: Authenticated<User>,
     repository: Repository,
@@ -32,7 +33,19 @@ pub async fn index(
 
     let draft = repository.draft_revision().first_or_fail().await?;
     let node = draft.schema.node(&params.node).or_abort(404)?;
-    let options = node.attributes.kind.options().or_abort(404)?;
+    let published = match node.attributes.kind.options() {
+        Some(_) => None,
+        None => {
+            repository
+                .published_revision()
+                .value(RepositoryRevision::schema)
+                .await?
+        }
+    };
+    let options = draft
+        .schema
+        .options_of(&params.node, published.as_ref())
+        .or_abort(404)?;
 
     if let Some(ids) = asked.ids {
         return Ok(Json(json!({ "options": OptionSet::among(options, &ids).await? })));

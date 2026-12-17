@@ -47,7 +47,8 @@ export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const asked = new URLSearchParams({ page: String(page), search });
-  const found = useAnswer<OptionPage>(`/repositories/${repositoryId}/nodes/${nodeId}/options?${asked}`)?.data;
+  const { answer, hasFailed } = useAnswer<OptionPage>(`/repositories/${repositoryId}/nodes/${nodeId}/options?${asked}`);
+  const found = answer?.data;
   // The fields of an option that changes are named after its place among those that are sent.
   const sent = changedOptionsOf(edits).map(({ id }) => id);
   const changed = sent.length;
@@ -76,7 +77,13 @@ export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
           {error}
         </p>
       )}
-      {found === undefined ? (
+      {hasFailed ? (
+        <p role="alert" className="text-sm text-error">
+          <Trans comment="Shown in place of the options of a choice field when they couldn't be fetched, as when the connection is lost">
+            The options couldn't be loaded. Check your connection, then search again.
+          </Trans>
+        </p>
+      ) : found === undefined ? (
         <p className={muted}>
           <Trans comment="Shown in place of the options of a choice field while they are fetched">
             Loading the options…

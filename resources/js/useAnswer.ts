@@ -8,12 +8,17 @@ export interface Answer<T> {
   data: T;
 }
 
-/**
- * The server's last answer to a question asked with a URL, once the user has stopped typing.
- * It may still be the answer to an earlier URL while the answer to this one is on its way.
- */
-export function useAnswer<T>(url: string | null): Answer<T> | undefined {
+interface Asked<T> {
+  /** The last answer. It may still be the one to an earlier URL while the answer to this one is on its way. */
+  answer: Answer<T> | undefined;
+  /** Whether the question was refused or never reached the server: no answer to it is on its way. */
+  hasFailed: boolean;
+}
+
+/** What the server answers to a question asked with a URL, once the user has stopped typing. */
+export function useAnswer<T>(url: string | null): Asked<T> {
   const [answer, setAnswer] = useState<Answer<T>>();
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     if (url === null) return;
@@ -23,9 +28,13 @@ export function useAnswer<T>(url: string | null): Answer<T> | undefined {
       try {
         const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
 
-        if (response.ok) setAnswer({ url, data: (await response.json()) as T });
+        if (!response.ok) throw new Error(`Answered with ${response.status}.`);
+
+        setAnswer({ url, data: (await response.json()) as T });
+        setFailed(null);
       } catch {
-        // Left unanswered, as when the request is aborted: what asked goes on with what it has.
+        // A question that is aborted gave way to another, which has its own answer.
+        if (!controller.signal.aborted) setFailed(url);
       }
     }, pause);
 
@@ -35,5 +44,5 @@ export function useAnswer<T>(url: string | null): Answer<T> | undefined {
     };
   }, [url]);
 
-  return answer;
+  return { answer, hasFailed: url !== null && failed === url };
 }

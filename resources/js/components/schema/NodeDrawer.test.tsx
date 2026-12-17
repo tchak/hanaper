@@ -686,6 +686,27 @@ describe('importing the options of a choice', () => {
     expect(requests[0].data).not.toHaveProperty('options');
   });
 
+  test('says so when the options of an option set are not to be had, until they are', async () => {
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
+    const fetched = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Offline'));
+    onTestFinished(() => fetched.mockRestore());
+    fetched.mockResolvedValue(
+      Response.json({ options: [{ id: 'paris', label: 'Paris', value: null }], total: 1, per_page: 20 }),
+    );
+    const target = { ...editing(town), optionSet: { id: 'towns', count: 1, first: ['Paris'] } };
+    await open(target, [town]);
+
+    await tab('Options').click();
+
+    await expect.element(page.getByText(/^The options couldn't be loaded\./)).toBeVisible();
+    await expect.element(page.getByText('Loading the options…')).not.toBeInTheDocument();
+
+    await page.getByRole('searchbox', { name: 'Search the options' }).fill('par');
+
+    await expect.element(button('Remove Paris')).toBeVisible();
+    await expect.element(page.getByText(/^The options couldn't be loaded\./)).not.toBeInTheDocument();
+  });
+
   test('changes and removes the options of an option set one at a time, once it is saved', async () => {
     const requests = fakeServer(
       { 'changed_options.0.label': 'The label is too long.', options: 'Two options share the label `Paname`.' },

@@ -897,6 +897,14 @@ async fn the_page_of_a_form_tells_of_its_option_sets_what_it_doesnt_list(app: Ap
             json!(["Town 1", "Town 2", "Town 3"]),
         );
 
+    // Its form looks them up before it is saved as a choice again.
+    app.get(options(&fixture.repository, &town, "page=1&search=Town%20101"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_json_count_at("options", 1)
+        .assert_json_path("options.0.label", "Town 101");
+
     Ok(())
 }
 

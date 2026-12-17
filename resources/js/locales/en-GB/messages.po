@@ -2901,6 +2901,11 @@ msgstr "The options are imported once the element is saved."
 msgid "The options change once the element is saved."
 msgstr "The options change once the element is saved."
 
+#. Shown in place of the options of a choice field when they couldn't be fetched, as when the connection is lost
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "The options couldn't be loaded. Check your connection, then search again."
+msgstr "The options couldn't be loaded. Check your connection, then search again."
+
 #: resources/js/components/Notice.tsx
 msgid "The organisation has been updated."
 msgstr "The organisation has been updated."

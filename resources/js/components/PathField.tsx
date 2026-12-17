@@ -16,7 +16,7 @@ export function useSuggestedPath(organizationId: string, name: string): [string,
   const [own, setOwn] = useState<string>();
   const named = name.trim();
   const query = new URLSearchParams({ name: named });
-  const answer = useAnswer<{ slug: string }>(
+  const { answer } = useAnswer<{ slug: string }>(
     own === undefined && named !== '' ? `/organizations/${organizationId}/path-suggestion?${query}` : null,
   );
   const suggested = named === '' ? '' : (answer?.data.slug ?? '');
@@ -39,7 +39,7 @@ export function PathField({ organizationId, repositoryId, value, onChange }: Pro
   const isSlug = value.length <= maxLength && slug.test(value);
   const query = new URLSearchParams({ slug: value, ...(repositoryId && { repository: repositoryId }) });
   const url = isSlug ? `/organizations/${organizationId}/path-availability?${query}` : null;
-  const answer = useAnswer<{ available: boolean }>(url);
+  const { answer } = useAnswer<{ available: boolean }>(url);
   const isAvailable = answer?.url === url ? answer.data.available : undefined;
 
   let error: string | undefined;
