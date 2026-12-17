@@ -239,7 +239,9 @@ impl Options {
     fn without(self, named: &[OptionId]) -> Self {
         match self {
             Options::Only(mut left) => {
-                left.retain(|option| !named.contains(option));
+                for option in named {
+                    left.remove(option);
+                }
 
                 Options::Only(left)
             }

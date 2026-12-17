@@ -7,6 +7,7 @@ use laravel::model::{
 };
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::task;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -323,7 +324,7 @@ impl Repository {
         Ok(Publication {
             version: Publication::version_of(self.state, &draft)?,
             changes,
-            issues: draft.issues(),
+            issues: draft.issues().await?,
             has_reviewers: self.has_reviewers().await?,
             state: self.state,
         })
@@ -957,11 +958,14 @@ impl RepositoryRevision {
 
     /// What keeps its schema from being published. A date that has to be in the past is told
     /// in no time zone, so today is taken where the day is the furthest along: a condition is
-    /// not told never to hold while an applicant somewhere can get it to.
-    pub fn issues(&self) -> Vec<SchemaIssue> {
+    /// not told never to hold while an applicant somewhere can get it to. They are looked for away
+    /// from the threads that answer requests: a form whose nodes all depend on each other may
+    /// take a second.
+    pub async fn issues(&self) -> laravel::Result<Vec<SchemaIssue>> {
         let latest = laravel::now().plus(Self::HOURS_AHEAD.hours());
+        let schema = self.schema.clone();
 
-        self.schema.issues(latest.datetime())
+        Ok(task::spawn_blocking(move || schema.issues(latest.datetime())).await?)
     }
 }
 

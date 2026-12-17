@@ -81,6 +81,14 @@ impl Resolved {
 }
 
 impl Predicate {
+    /// How many values it holds an answer against.
+    pub(super) fn size(&self) -> usize {
+        match self {
+            Predicate::OneOf(options) | Predicate::NoneOf(options) => options.len(),
+            _ => 1,
+        }
+    }
+
     /// Whether the answer is what it has to be. No answer loses: only `Blank` holds of none,
     /// and nothing else holds of an answer of another type than it was resolved for.
     fn holds(&self, answer: Option<&Value>) -> bool {

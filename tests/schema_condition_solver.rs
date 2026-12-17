@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
+use std::time::{Duration, Instant};
 
 use app::models::Schema;
 use app::models::schema::condition::{Column, Condition, Contradiction, NeverHolds, OtherRule, Resolved, Value};
@@ -743,6 +744,27 @@ fn a_node_with_too_many_ways_to_be_shown_is_taken_to_be() -> Result<(), SchemaEr
     rules.push(json!(["present?", form.column(below)]));
 
     assert_eq!(form.contradictions(&all(rules))?, []);
+
+    Ok(())
+}
+
+#[test]
+fn what_a_long_chain_of_fields_needs_is_followed_to_its_end() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let mut last = form.shown_when(text(), json!(["or", [">=", age, 18]]))?;
+
+    for _ in 0..300 {
+        last = form.shown_when(text(), json!(["or", ["present?", form.column(last)]]))?;
+    }
+
+    let condition = written(json!(["and", ["present?", form.column(last)], ["<", age, 10]]));
+    let started = Instant::now();
+    let found = form.contradictions(&condition)?;
+
+    assert_eq!(found, [form.at_odds_with(0, &[&[1]], &[form.rule_of(1, &[0], &[0])])]);
+    // It takes far less, unless each field has the rules of all the others looked at again.
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
 
     Ok(())
 }

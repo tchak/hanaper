@@ -1,6 +1,5 @@
 use std::cell::Cell;
-use std::collections::HashMap;
-use std::iter;
+use std::collections::{HashMap, HashSet};
 
 use laravel::time::civil;
 use serde::Serialize;
@@ -65,7 +64,6 @@ struct Known<'a> {
 }
 
 /// A part of the condition of a node, and where it is.
-#[derive(Clone)]
 struct Part<'a> {
     of: &'a Known<'a>,
     /// Its place among the conditions of each `and` or `or` that leads to it.
@@ -76,7 +74,6 @@ struct Part<'a> {
 }
 
 /// A rule that has to hold, and where it is, as a `Part` is.
-#[derive(Clone)]
 struct Asked<'a> {
     node: &'a NodeId,
     place: Vec<usize>,
@@ -84,13 +81,28 @@ struct Asked<'a> {
     test: &'a Test,
 }
 
-/// What has to hold on one way through the `or`s.
-#[derive(Clone, Default)]
+/// What has to hold on the way through the `or`s that is being tried. What a branch brings is
+/// taken back once it comes to nothing, rather than each branch having a copy of its own: see
+/// `Mark`.
+#[derive(Default)]
 struct Held<'a> {
     asked: Vec<Asked<'a>>,
+    /// The places in `asked` of the rules on each field.
+    by_column: HashMap<&'a Column, Vec<usize>>,
     /// The nodes that have to be shown. Each brings its condition once, however many rules
     /// need it.
     shown: Vec<&'a NodeId>,
+    is_shown: HashSet<&'a NodeId>,
+    /// The `or`s left to open, the next one last.
+    choices: Vec<Part<'a>>,
+}
+
+/// How much was held before a branch was opened.
+#[derive(Clone, Copy)]
+struct Mark {
+    asked: usize,
+    shown: usize,
+    choices: usize,
 }
 
 /// Looks for a way a node can be shown: for its condition to hold along with that of all that
@@ -105,8 +117,8 @@ struct Search<'a> {
     /// The node that is looked at, which is not yet one of the nodes.
     target: &'a Known<'a>,
     now: civil::DateTime,
-    /// How many times the rules were looked at for the node, over all the searches it takes.
-    steps: &'a Cell<usize>,
+    /// How much was looked at for the node, over all the searches it takes: see `MAX_LOOKS`.
+    looks: &'a Cell<usize>,
 }
 
 impl Schema {
@@ -133,13 +145,13 @@ impl Schema {
         let mut found = Vec::new();
 
         for (&Placed { node, parent, .. }, condition) in placed.iter().zip(&conditions) {
-            let steps = Cell::new(0);
+            let looks = Cell::new(0);
             let contradictions = |target: &Known<'_>| {
                 let search = Search {
                     nodes: &nodes,
                     target,
                     now,
-                    steps: &steps,
+                    looks: &looks,
                 };
 
                 search.contradictions()
@@ -187,15 +199,6 @@ impl Schema {
 }
 
 impl Resolved {
-    fn looks_at(&self, column: &Column) -> bool {
-        match self {
-            Resolved::All(operands) | Resolved::Any(operands) => {
-                operands.iter().any(|operand| operand.looks_at(column))
-            }
-            Resolved::Test(test) => test.column == *column,
-        }
-    }
-
     /// The place of each of the conditions an `or` of it holds as long as one of does, with
     /// the places of those that could hold in its stead: the others of the `or`, and of each
     /// `or` that leads to it. Read without them, the condition only holds when that one does.
@@ -231,10 +234,67 @@ impl Resolved {
     }
 }
 
+impl<'a> Held<'a> {
+    fn ask(&mut self, asked: Asked<'a>) {
+        let rules = self.by_column.entry(&asked.test.column).or_default();
+
+        rules.push(self.asked.len());
+        self.asked.push(asked);
+    }
+
+    /// Has the node be shown, and tells whether it didn't have to be already.
+    fn show(&mut self, id: &'a NodeId) -> bool {
+        let is_new = self.is_shown.insert(id);
+
+        if is_new {
+            self.shown.push(id);
+        }
+
+        is_new
+    }
+
+    fn mark(&self) -> Mark {
+        Mark {
+            asked: self.asked.len(),
+            shown: self.shown.len(),
+            choices: self.choices.len(),
+        }
+    }
+
+    fn take_back(&mut self, to: Mark) {
+        for asked in self.asked.drain(to.asked..) {
+            if let Some(rules) = self.by_column.get_mut(&asked.test.column) {
+                rules.pop();
+            }
+        }
+
+        for id in self.shown.drain(to.shown..) {
+            self.is_shown.remove(id);
+        }
+
+        self.choices.truncate(to.choices);
+    }
+
+    /// The fields that something was asked of since the mark, in the order they were first asked
+    /// anything.
+    fn columns_since(&self, mark: Mark) -> Vec<&'a Column> {
+        let asked = self.asked[mark.asked..].iter();
+        let mut columns: Vec<&Column> = asked.map(|asked| &asked.test.column).collect();
+
+        columns.sort_by_cached_key(|column| self.by_column[*column][0]);
+        columns.dedup();
+
+        columns
+    }
+}
+
 impl<'a> Search<'a> {
-    /// How many times the rules are looked at for a node before its searches give up. What
-    /// they gave up on is taken to hold: nothing is refused for want of an answer.
-    const MAX_STEPS: usize = 10_000;
+    /// How much is looked at for a node before its searches give up: the conditions that are
+    /// opened and gone through, and the values and the options of the rules and the fields that
+    /// are held against each other. What they gave up on is taken to hold: nothing is refused for
+    /// want of an answer. It counts what takes time, so that no form takes long, however its
+    /// nodes depend on each other.
+    const MAX_LOOKS: usize = 10_000;
 
     /// What keeps the node from ever being shown: none when it can be. A node is as good as
     /// shown while one of the ways it has to be has no field asked for what it can't be, so
@@ -242,59 +302,65 @@ impl<'a> Search<'a> {
     fn contradictions(self) -> Vec<Contradiction> {
         // Without a condition, a node is shown whenever what holds it is, which is looked at
         // there.
-        if self.target.condition.is_none() {
+        if self.target.condition.is_none() || self.has_given_up() {
             return Vec::new();
         }
 
         let mut held = Held::default();
-        let mut choices = Vec::new();
+        let start = held.mark();
 
-        self.bring(self.target, None, &mut held, &mut choices);
+        self.bring(self.target, None, &mut held);
 
-        self.run(choices, held).err().unwrap_or_default()
+        self.run(&mut held, start).err().unwrap_or_default()
     }
 
-    /// Whether the parts can all hold along with what is held already, or else the fields that
-    /// keep them from it, whichever way they are read.
-    fn run(&self, parts: Vec<Part<'a>>, mut held: Held<'a>) -> Result<(), Vec<Contradiction>> {
-        self.steps.set(self.steps.get() + 1);
+    fn look(&self, times: usize) {
+        self.looks.set(self.looks.get().saturating_add(times));
+    }
 
-        if self.steps.get() > Self::MAX_STEPS {
-            return Ok(());
-        }
+    fn has_given_up(&self) -> bool {
+        self.looks.get() > Self::MAX_LOOKS
+    }
 
-        let mut choices = Vec::new();
+    /// Whether what is held can all hold, or else the fields that keep it from it, whichever way
+    /// its `or`s are read. What was held at the mark was found to hold, short of those.
+    fn run(&self, held: &mut Held<'a>, since: Mark) -> Result<(), Vec<Contradiction>> {
+        // They are opened from the last one, so that those a branch brings come in their order
+        // and ahead of the others.
+        held.choices[since.choices..].reverse();
 
-        for part in parts {
-            self.open(part, &mut held, &mut choices);
-        }
-
-        let found = self.at_odds(&held.asked);
+        let found = self.at_odds(held, since);
 
         if !found.is_empty() {
             return Err(found);
         }
 
-        if choices.is_empty() {
-            return Ok(());
-        }
-
         // The `or` opened first is one on a field the rules narrow already, where a branch
         // that can't hold shows before the others are tried with it.
-        let is_narrowed = |choice: &Part<'_>| {
-            let mut asked = held.asked.iter();
-
-            asked.any(|asked| choice.condition.looks_at(&asked.test.column))
+        let narrowed = held
+            .choices
+            .iter()
+            .rposition(|choice| self.is_narrowed(choice.condition, held));
+        let Some(next) = narrowed.or(held.choices.len().checked_sub(1)) else {
+            return Ok(());
         };
-        let choice = choices.remove(choices.iter().position(is_narrowed).unwrap_or(0));
+
+        let choice = held.choices.remove(next);
         let mut all = Vec::new();
 
         for branch in choice.operands() {
-            let parts = iter::once(branch).chain(choices.iter().cloned()).collect();
+            if self.has_given_up() {
+                return Ok(());
+            }
 
-            let Err(found) = self.run(parts, held.clone()) else {
+            let before = held.mark();
+            self.open(branch, held);
+
+            let Err(found) = self.run(held, before) else {
                 return Ok(());
             };
+
+            held.take_back(before);
 
             for contradiction in found {
                 if !all.contains(&contradiction) {
@@ -303,20 +369,43 @@ impl<'a> Search<'a> {
             }
         }
 
+        held.choices.insert(next, choice);
+
         Err(all)
+    }
+
+    /// Whether one of the rules of the condition is on a field that something is asked of already.
+    fn is_narrowed(&self, condition: &Resolved, held: &Held<'a>) -> bool {
+        match condition {
+            Resolved::All(operands) | Resolved::Any(operands) => {
+                operands.iter().any(|operand| self.is_narrowed(operand, held))
+            }
+            Resolved::Test(test) => {
+                self.look(1);
+
+                held.by_column.get(&test.column).is_some_and(|rules| !rules.is_empty())
+            }
+        }
     }
 
     /// Sorts what a part comes to once its `and`s are opened: the rules that all have to hold,
     /// with what their sources take to be shown, and the `or`s, each of which has a branch to
-    /// choose.
-    fn open(&self, part: Part<'a>, held: &mut Held<'a>, choices: &mut Vec<Part<'a>>) {
+    /// choose. Nothing more is opened once the search gives up: the rules that are at odds by
+    /// then would be whatever else is asked.
+    fn open(&self, part: Part<'a>, held: &mut Held<'a>) {
+        if self.has_given_up() {
+            return;
+        }
+
+        self.look(1);
+
         match part.condition {
             Resolved::All(_) => {
                 for operand in part.operands() {
-                    self.open(operand, held, choices);
+                    self.open(operand, held);
                 }
             }
-            Resolved::Any(_) => choices.push(part),
+            Resolved::Any(_) => held.choices.push(part),
             Resolved::Test(test) => {
                 let Column::Node(source) = &test.column;
                 let needs_answer = test.predicate != Predicate::Blank;
@@ -325,7 +414,7 @@ impl<'a> Search<'a> {
                     false => part.needed_by.clone(),
                 };
 
-                held.asked.push(Asked {
+                held.ask(Asked {
                     node: &part.of.node.id,
                     place: part.place,
                     needed_by: part.needed_by,
@@ -333,29 +422,25 @@ impl<'a> Search<'a> {
                 });
 
                 if needs_answer {
-                    self.show(source, needed_by, held, choices);
+                    self.show(source, needed_by, held);
                 }
             }
         }
     }
 
     /// Has the node be shown along with the rest, unless it has to be already.
-    fn show(&self, id: &'a NodeId, needed_by: Option<Vec<usize>>, held: &mut Held<'a>, choices: &mut Vec<Part<'a>>) {
-        if let Some(known) = self.nodes.get(id).filter(|_| !held.shown.contains(&id)) {
-            self.bring(known, needed_by, held, choices);
+    fn show(&self, id: &'a NodeId, needed_by: Option<Vec<usize>>, held: &mut Held<'a>) {
+        if let Some(known) = self.nodes.get(id) {
+            self.bring(known, needed_by, held);
         }
     }
 
-    /// Brings what it takes for the node to be shown: for its condition to hold, and for what
-    /// holds it to be shown.
-    fn bring(
-        &self,
-        known: &'a Known<'a>,
-        needed_by: Option<Vec<usize>>,
-        held: &mut Held<'a>,
-        choices: &mut Vec<Part<'a>>,
-    ) {
-        held.shown.push(&known.node.id);
+    /// Brings what it takes for the node to be shown, unless it was already: for its condition to
+    /// hold, and for what holds it to be shown.
+    fn bring(&self, known: &'a Known<'a>, needed_by: Option<Vec<usize>>, held: &mut Held<'a>) {
+        if !held.show(&known.node.id) {
+            return;
+        }
 
         if let Some(condition) = known.condition {
             let part = Part {
@@ -365,34 +450,30 @@ impl<'a> Search<'a> {
                 condition,
             };
 
-            self.open(part, held, choices);
+            self.open(part, held);
         }
 
         if let Some(parent) = known.parent {
-            self.show(parent, needed_by, held, choices);
+            self.show(parent, needed_by, held);
         }
     }
 
     /// The fields that the rules leave nothing to be, in the order they are first looked at.
-    /// A rule asks of one field, so each is told on its own what the rules on it leave.
-    fn at_odds(&self, asked: &[Asked<'a>]) -> Vec<Contradiction> {
-        let mut columns: Vec<&Column> = Vec::new();
-
-        for Asked { test, .. } in asked {
-            if !columns.contains(&&test.column) {
-                columns.push(&test.column);
-            }
-        }
-
-        columns
+    /// A rule asks of one field, so each is told on its own what the rules on it leave, and only
+    /// those that something was asked of since the mark can have nothing left to be.
+    fn at_odds(&self, held: &Held<'a>, since: Mark) -> Vec<Contradiction> {
+        held.columns_since(since)
             .into_iter()
             .filter_map(|column| {
                 let Column::Node(id) = column;
                 let kind = &self.nodes.get(id)?.node.attributes.kind;
-                let on_it = || asked.iter().filter(|asked| asked.test.column == *column);
+                let on_it = || held.by_column[column].iter().map(|place| &held.asked[*place]);
                 let left = |possible: Possible| {
                     on_it().fold(possible, |possible, asked| possible.narrow(&asked.test.predicate))
                 };
+
+                self.look(kind.inline_options().map_or(1, <[_]>::len));
+                self.look(on_it().map(|asked| asked.test.predicate.size()).sum());
 
                 if !left(Possible::of(kind, self.now)?).is_empty() {
                     return None;
