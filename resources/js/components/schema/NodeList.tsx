@@ -153,6 +153,17 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
                     message: `Fold ${label}`,
                   })
             }
+            tooltip={
+              isFolded
+                ? t({
+                    comment: 'Tooltip of the button on a folded section of a form that shows what it holds',
+                    message: 'Unfold',
+                  })
+                : t({
+                    comment: 'Tooltip of the button on a section of a form that hides what it holds',
+                    message: 'Fold',
+                  })
+            }
           >
             {isFolded ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
           </IconButton>
@@ -180,6 +191,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
                     'Accessible name of the button on an element of a form that adds a new element right after it; {label} is the element',
                   message: `Add an element after ${label}`,
                 })}
+                tooltip={t({
+                  comment: 'Tooltip of the button on an element of a form that adds a new element right after it',
+                  message: 'Add an element after',
+                })}
               >
                 <Plus className="size-4" />
               </IconButton>
@@ -194,6 +209,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
                 'Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element',
               message: `Move ${label} up`,
             })}
+            tooltip={t({
+              comment: 'Tooltip of the button on an element of a form that moves it before the previous one',
+              message: 'Move up',
+            })}
           >
             <ArrowUp className="size-4" />
           </IconButton>
@@ -206,6 +225,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
                 'Accessible name of the button on an element of a form that moves it after the next one; {label} is the element',
               message: `Move ${label} down`,
             })}
+            tooltip={t({
+              comment: 'Tooltip of the button on an element of a form that moves it after the next one',
+              message: 'Move down',
+            })}
           >
             <ArrowDown className="size-4" />
           </IconButton>
@@ -216,6 +239,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
               comment:
                 'Accessible name of the button on an element of a form that opens its properties; {label} is the element',
               message: `Properties of ${label}`,
+            })}
+            tooltip={t({
+              comment: 'Tooltip of the button on an element of a form that opens its properties',
+              message: 'Properties',
             })}
           >
             <SlidersHorizontal className="size-4" />

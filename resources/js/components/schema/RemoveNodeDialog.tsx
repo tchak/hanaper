@@ -31,6 +31,10 @@ export function RemoveNodeDialog({ node }: { node: SchemaNode }) {
             comment: 'Accessible name of the button on an element of a form that removes it; {label} is the element',
             message: `Remove ${label}`,
           })}
+          tooltip={t({
+            comment: 'Tooltip of the button on an element of a form that removes it',
+            message: 'Remove',
+          })}
         >
           <Trash2 className="size-4" />
         </IconButton>

@@ -437,6 +437,11 @@ msgstr "Add a view"
 msgid "Add address"
 msgstr "Add address"
 
+#. Tooltip of the button on an element of a form that adds a new element right after it
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add an element after"
+msgstr "Add an element after"
+
 #. Accessible name of the button on an element of a form that adds a new element right after it; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
 msgid "Add an element after {label}"
@@ -1112,6 +1117,11 @@ msgstr "Fill in other fields"
 msgid "First rows of the file"
 msgstr "First rows of the file"
 
+#. Tooltip of the button on a section of a form that hides what it holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "Fold"
+msgstr "Fold"
+
 #. Accessible name of the button on a section of a form that hides what it holds; {label} is the section
 #: resources/js/components/schema/NodeList.tsx
 msgid "Fold {label}"
@@ -1364,10 +1374,20 @@ msgstr "Its options will be removed."
 msgid "Its rules come on top of those above."
 msgstr "Its rules come on top of those above."
 
+#. Tooltip of the button that keeps an option of a choice field that was about to be removed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Keep"
+msgstr "Keep"
+
 #. Accessible name of the button that keeps an option of a choice field that was about to be removed; {label} is what the option is called
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Keep {label}"
 msgstr "Keep {label}"
+
+#. Tooltip of the button that has a choice field fill in another field after all
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Keep filling in"
+msgstr "Keep filling in"
 
 #. Accessible name of the button that has a choice field fill in another field after all; {label} is what the other field is called
 #: resources/js/components/schema/FilledFields.tsx
@@ -1601,6 +1621,13 @@ msgstr "Move {label} down"
 msgid "Move {label} up"
 msgstr "Move {label} up"
 
+#. Tooltip of the button on an element of a form that moves it after the next one
+#. Tooltip of the button that moves an option of a choice field after the next one
+#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move down"
+msgstr "Move down"
+
 #. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move option {position} down"
@@ -1610,6 +1637,13 @@ msgstr "Move option {position} down"
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move option {position} up"
 msgstr "Move option {position} up"
+
+#. Tooltip of the button on an element of a form that moves it before the previous one
+#. Tooltip of the button that moves an option of a choice field before the previous one
+#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move up"
+msgstr "Move up"
 
 #. Marks an element of a form that the changes being published put elsewhere in the form
 #: resources/js/components/schema/ChangeList.tsx
@@ -2020,7 +2054,9 @@ msgstr "Profile"
 
 #. Accessible name of the tabs that split the properties of an element of a form
 #. Title of the panel where the properties of an element of a form are changed
+#. Tooltip of the button on an element of a form that opens its properties
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/NodeList.tsx
 msgid "Properties"
 msgstr "Properties"
 
@@ -2121,9 +2157,17 @@ msgstr "Remembered it? <0>Sign in</0>"
 #. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
+#. Tooltip of the button on an element of a form that removes it
+#. Tooltip of the button that removes an option of a choice field
+#. Tooltip of the button that removes an option of a choice field
+#. Tooltip of the button that removes one of the rules that show an element of a form
 #: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/profile/Passkeys.tsx
 #: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove"
 msgstr "Remove"
@@ -2479,6 +2523,11 @@ msgstr "Started on {startedOn}"
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "State"
 msgstr "State"
+
+#. Tooltip of the button that stops a choice field from filling in another field
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Stop filling in"
+msgstr "Stop filling in"
 
 #. Accessible name of the button that stops a choice field from filling in another field; {label} is what the other field is called
 #: resources/js/components/schema/FilledFields.tsx
@@ -2982,6 +3031,11 @@ msgstr "Unconfirmed"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Under review"
 msgstr "Under review"
+
+#. Tooltip of the button on a folded section of a form that shows what it holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "Unfold"
+msgstr "Unfold"
 
 #. Accessible name of the button on a folded section of a form that shows what it holds; {label} is the section
 #: resources/js/components/schema/NodeList.tsx

@@ -51,6 +51,10 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle }: Prop
                       'Accessible name of the button that has a choice field fill in another field after all; {label} is what the other field is called',
                     message: `Keep filling in ${label}`,
                   })}
+                  tooltip={t({
+                    comment: 'Tooltip of the button that has a choice field fill in another field after all',
+                    message: 'Keep filling in',
+                  })}
                 >
                   <Undo2 className="size-4" />
                 </IconButton>
@@ -61,6 +65,10 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle }: Prop
                     comment:
                       'Accessible name of the button that stops a choice field from filling in another field; {label} is what the other field is called',
                     message: `Stop filling in ${label}`,
+                  })}
+                  tooltip={t({
+                    comment: 'Tooltip of the button that stops a choice field from filling in another field',
+                    message: 'Stop filling in',
                   })}
                 >
                   <Trash2 className="size-4" />

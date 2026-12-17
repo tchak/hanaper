@@ -132,6 +132,11 @@ export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
                       'Accessible name of the button that keeps an option of a choice field that was about to be removed; {label} is what the option is called',
                     message: `Keep ${label}`,
                   })}
+                  tooltip={t({
+                    comment:
+                      'Tooltip of the button that keeps an option of a choice field that was about to be removed',
+                    message: 'Keep',
+                  })}
                 >
                   <Undo2 className="size-4" />
                 </IconButton>
@@ -142,6 +147,10 @@ export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
                     comment:
                       'Accessible name of the button that removes an option of a choice field; {label} is what the option is called',
                     message: `Remove ${label}`,
+                  })}
+                  tooltip={t({
+                    comment: 'Tooltip of the button that removes an option of a choice field',
+                    message: 'Remove',
                   })}
                 >
                   <Trash2 className="size-4" />

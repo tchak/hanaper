@@ -77,6 +77,10 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
                     'Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list',
                   message: `Move option ${position} up`,
                 })}
+                tooltip={t({
+                  comment: 'Tooltip of the button that moves an option of a choice field before the previous one',
+                  message: 'Move up',
+                })}
               >
                 <ArrowUp className="size-4" />
               </IconButton>
@@ -88,6 +92,10 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
                     'Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list',
                   message: `Move option ${position} down`,
                 })}
+                tooltip={t({
+                  comment: 'Tooltip of the button that moves an option of a choice field after the next one',
+                  message: 'Move down',
+                })}
               >
                 <ArrowDown className="size-4" />
               </IconButton>
@@ -97,6 +105,10 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
                   comment:
                     'Accessible name of the button that removes an option of a choice field; {position} is its place in the list',
                   message: `Remove option ${position}`,
+                })}
+                tooltip={t({
+                  comment: 'Tooltip of the button that removes an option of a choice field',
+                  message: 'Remove',
                 })}
               >
                 <Trash2 className="size-4" />

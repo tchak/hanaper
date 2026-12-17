@@ -252,6 +252,10 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
               'Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list',
             message: `Remove rule ${position}`,
           })}
+          tooltip={t({
+            comment: 'Tooltip of the button that removes one of the rules that show an element of a form',
+            message: 'Remove',
+          })}
         >
           <Trash2 className="size-4" />
         </IconButton>
