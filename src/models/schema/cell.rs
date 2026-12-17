@@ -59,9 +59,12 @@ impl NodeType {
                 "false" | "no" | "non" | "faux" | "0" => Some(Value::Boolean(false)),
                 _ => None,
             },
-            NodeType::Section | NodeType::Repetition | NodeType::Notice | NodeType::Choice | NodeType::ChoiceList => {
-                None
-            }
+            NodeType::Page
+            | NodeType::Section
+            | NodeType::Repetition
+            | NodeType::Notice
+            | NodeType::Choice
+            | NodeType::ChoiceList => None,
         }
     }
 }

@@ -244,6 +244,7 @@ impl NodeInput {
         let options = || ChoiceOptions::Inline { items: Vec::new() };
 
         let kind = match self.kind {
+            NodeType::Page => NodeKind::Page,
             NodeType::Section => NodeKind::Section,
             NodeType::Repetition => NodeKind::Repetition,
             NodeType::Notice => NodeKind::Notice {
@@ -485,7 +486,7 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         }
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
-        SchemaError::AudienceWidened => "audience",
+        SchemaError::AudienceWidened | SchemaError::PageForReviewers => "audience",
         SchemaError::UnitRemoved | SchemaError::UnitNotConvertible => "unit",
         SchemaError::MaxLengthOutOfRange => "max_length",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange

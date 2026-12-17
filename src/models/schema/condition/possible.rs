@@ -90,7 +90,7 @@ impl Possible {
     /// odds with the limits rather than with each other.
     pub fn unlimited(kind: &NodeKind) -> Option<Self> {
         let answers = match kind {
-            NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => return None,
+            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => return None,
             NodeKind::Text { .. } | NodeKind::TextLong { .. } => Answers::Text,
             NodeKind::Integer { .. } => Answers::Numbers {
                 decimals: 0,

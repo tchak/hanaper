@@ -3,6 +3,7 @@ use std::fmt;
 use std::iter;
 use std::mem;
 use std::ops::RangeInclusive;
+use std::slice;
 
 use laravel::db;
 use laravel::errors::Status;
@@ -30,8 +31,8 @@ pub use diff::{
 pub use fill::Fill;
 pub use unit::{Dimension, Unit};
 
-/// The form a revision of a repository asks for: a tree of sections, repetitions, notices and
-/// fields. A schema is only changed through its mutations, each of which either leaves it valid
+/// The form a revision of a repository asks for: pages, which hold a tree of sections, repetitions,
+/// notices and fields. A schema is only changed through its mutations, each of which either leaves it valid
 /// or leaves it as it was.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
 pub struct Schema {
@@ -51,7 +52,7 @@ pub struct Node {
     pub edits: u32,
     #[serde(flatten)]
     pub attributes: NodeAttributes,
-    /// Only a section or a repetition has any.
+    /// Only a page, a section or a repetition has any.
     #[serde(default)]
     pub children: Vec<Node>,
 }
@@ -86,6 +87,8 @@ pub enum Audience {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NodeKind {
+    /// A step of the form, at its top. It is for everyone, and the first one is always shown.
+    Page,
     Section,
     /// A block the applicant fills in as many times as needed.
     Repetition,
@@ -161,6 +164,7 @@ pub enum NodeKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeType {
+    Page,
     Section,
     Repetition,
     Notice,
@@ -312,7 +316,7 @@ pub struct Position {
     pub after: Option<NodeId>,
 }
 
-/// What becomes of the nodes a section or a repetition holds when it is removed.
+/// What becomes of the nodes a page, a section or a repetition holds when it is removed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Children {
@@ -321,8 +325,9 @@ pub enum Children {
     Restrict,
     /// They go with it.
     Remove,
-    /// They leave it for its parent, where they take its place or follow it. Those of a
-    /// repetition can't: they would leave the repetition.
+    /// They leave it for its parent, where they take its place or follow it. Those of a page go to
+    /// the end of the page ahead of it or, for the first page, to the start of the next one. Those
+    /// of a repetition can't: they would leave the repetition.
     Lift,
 }
 
@@ -336,7 +341,7 @@ pub enum SchemaError {
     #[error("The node `{0}`, where the node is going, is no longer in the schema.")]
     #[status(409)]
     ParentNotFound(NodeId),
-    #[error("Only a section or a repetition can hold other nodes.")]
+    #[error("Only a page, a section or a repetition can hold other nodes.")]
     #[status(409)]
     NotAContainer,
     #[error("The node to come after is not where the node is going.")]
@@ -351,6 +356,12 @@ pub enum SchemaError {
     #[error("A repetition can't hold another repetition.")]
     #[status(409)]
     NestedRepetition,
+    #[error("A page can't be inside another node.")]
+    #[status(409)]
+    NestedPage,
+    #[error("There is no other page for what the page holds to go to.")]
+    #[status(409)]
+    NoOtherPage,
     #[error("Sections can be nested 3 levels deep, and 1 level deep in a repetition.")]
     #[status(409)]
     TooDeep,
@@ -375,6 +386,9 @@ pub enum SchemaError {
     #[error("A node that has been published for the reviewers only can't be opened to everyone.")]
     #[status(409)]
     AudienceWidened,
+    #[error("A page is always for everyone.")]
+    #[status(422)]
+    PageForReviewers,
     #[error("A number that has been published with a unit can't go without one.")]
     #[status(409)]
     UnitRemoved,
@@ -456,7 +470,7 @@ pub enum SchemaError {
 pub enum SchemaIssue {
     /// The schema has no field to fill in.
     NoFields,
-    /// A section or a repetition holds nothing.
+    /// A page, a section or a repetition holds nothing.
     EmptyContainer { id: NodeId, label: String },
     /// The condition of a node lacks something: a source, an operator or a value.
     IncompleteCondition { id: NodeId, label: String },
@@ -755,6 +769,16 @@ impl Schema {
         .map(|((), incomplete)| incomplete)
     }
 
+    /// Whether the first page was shown under a condition `before`, which it lost on becoming the
+    /// first: see `open_first_page`.
+    pub fn opened_first_page(&self, before: &Schema) -> bool {
+        self.nodes
+            .first()
+            .filter(|first| first.attributes.condition.is_none())
+            .and_then(|first| before.node(&first.id))
+            .is_some_and(|former| former.attributes.condition.is_some())
+    }
+
     /// Moves the node, with what it holds. It stays in the repetition it was created in, or out
     /// of any.
     pub fn move_node(&mut self, id: &NodeId, to: Position) -> Result<Vec<NodeId>, SchemaError> {
@@ -817,13 +841,14 @@ impl Schema {
         let outcome = change(&mut edited)?;
 
         narrow(&mut edited.nodes, Audience::Everyone);
-        check(&edited.nodes, 0, false)?;
+        check(&edited.nodes)?;
 
         if count(&edited.nodes) > Self::MAX_NODES {
             return Err(SchemaError::TooManyNodes);
         }
 
-        let incomplete = edited.settle_conditions(self)?;
+        let mut incomplete = edited.settle_conditions(self)?;
+        edited.open_first_page(&mut incomplete);
         let known: Vec<&Schema> = iter::once(&*self).chain(published).collect();
         edited.settle_fills(&known)?;
 
@@ -834,6 +859,19 @@ impl Schema {
         *self = edited;
 
         Ok((outcome, incomplete))
+    }
+
+    /// Takes its condition from the first page, which has no field ahead of it to depend on: one that
+    /// became the first has lost the sources of its rules already.
+    fn open_first_page(&mut self, incomplete: &mut Vec<NodeId>) {
+        let Some(first) = self.nodes.first_mut() else {
+            return;
+        };
+
+        if first.attributes.kind == NodeKind::Page && first.attributes.condition.take().is_some() {
+            first.edits = first.edits.wrapping_add(1);
+            incomplete.retain(|id| *id != first.id);
+        }
     }
 
     /// How many bytes the schema takes once written. One that can't be written is too large.
@@ -929,6 +967,10 @@ impl NodeAttributes {
     fn check(&self) -> Result<(), SchemaError> {
         if self.label.is_empty() {
             return Err(SchemaError::BlankLabel);
+        }
+
+        if self.kind == NodeKind::Page && self.audience != Audience::Everyone {
+            return Err(SchemaError::PageForReviewers);
         }
 
         self.kind.check()
@@ -1030,7 +1072,7 @@ impl NodeKind {
     }
 
     pub fn is_container(&self) -> bool {
-        matches!(self, NodeKind::Section | NodeKind::Repetition)
+        matches!(self, NodeKind::Page | NodeKind::Section | NodeKind::Repetition)
     }
 
     /// Whether it is something to fill in, rather than what holds or explains the fields.
@@ -1046,6 +1088,7 @@ impl NodeKind {
 
     pub fn node_type(&self) -> NodeType {
         match self {
+            NodeKind::Page => NodeType::Page,
             NodeKind::Section => NodeType::Section,
             NodeKind::Repetition => NodeType::Repetition,
             NodeKind::Notice { .. } => NodeType::Notice,
@@ -1101,7 +1144,8 @@ impl NodeKind {
 }
 
 impl NodeType {
-    pub const ALL: [NodeType; 12] = [
+    pub const ALL: [NodeType; 13] = [
+        NodeType::Page,
         NodeType::Section,
         NodeType::Repetition,
         NodeType::Notice,
@@ -1117,7 +1161,10 @@ impl NodeType {
     ];
 
     pub fn is_field(self) -> bool {
-        !matches!(self, NodeType::Section | NodeType::Repetition | NodeType::Notice)
+        !matches!(
+            self,
+            NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::Notice
+        )
     }
 
     /// Whether a node published with this type may be given the other one: the other type of its
@@ -1127,11 +1174,12 @@ impl NodeType {
     /// type it was given in to the latest at once.
     fn can_become(self, other: NodeType) -> bool {
         use NodeType::{
-            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Repetition, Section, Text, TextLong,
+            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Page, Repetition, Section, Text,
+            TextLong,
         };
 
         match self {
-            Section | Repetition | Notice => other == self,
+            Page | Section | Repetition | Notice => other == self,
             Text | TextLong => matches!(other, Text | TextLong),
             Integer | Float => matches!(other, Integer | Float | Text | TextLong),
             Date | DateTime => matches!(other, Date | DateTime | Text | TextLong),
@@ -1283,12 +1331,28 @@ impl<'a> Placed<'a> {
     }
 }
 
+/// Checks the nodes at the top of a schema, and what they hold.
+fn check(nodes: &[Node]) -> Result<(), SchemaError> {
+    for node in nodes {
+        match node.attributes.kind {
+            NodeKind::Page => {
+                node.attributes.check()?;
+                check_held(&node.children, 0, false)?;
+            }
+            _ => check_held(slice::from_ref(node), 0, false)?,
+        }
+    }
+
+    Ok(())
+}
+
 /// Checks the nodes and what they hold, `sections` deep in sections and inside a repetition or not.
-fn check(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), SchemaError> {
+fn check_held(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), SchemaError> {
     for node in nodes {
         node.attributes.check()?;
 
         match node.attributes.kind {
+            NodeKind::Page => return Err(SchemaError::NestedPage),
             NodeKind::Section => {
                 let max_depth = match repeated {
                     true => Schema::MAX_REPEATED_SECTION_DEPTH,
@@ -1299,14 +1363,14 @@ fn check(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), SchemaEr
                     return Err(SchemaError::TooDeep);
                 }
 
-                check(&node.children, sections + 1, repeated)?;
+                check_held(&node.children, sections + 1, repeated)?;
             }
             NodeKind::Repetition => {
                 if repeated {
                     return Err(SchemaError::NestedRepetition);
                 }
 
-                check(&node.children, 0, true)?;
+                check_held(&node.children, 0, true)?;
             }
             _ => {}
         }
@@ -1509,6 +1573,21 @@ fn empty(siblings: &mut Vec<Node>, index: usize, children: Children) -> Result<(
             Ok(())
         }
         Children::Lift if node.attributes.kind == NodeKind::Repetition => Err(SchemaError::CrossesRepetition),
+        Children::Lift if node.attributes.kind == NodeKind::Page => {
+            let is_page = |sibling: &Node| sibling.attributes.kind == NodeKind::Page;
+            let lifted = mem::take(&mut node.children);
+
+            // Either way, it stays in the order it had in the schema.
+            if let Some(previous) = siblings[..index].iter_mut().rfind(|sibling| is_page(sibling)) {
+                previous.children.extend(lifted);
+            } else if let Some(next) = siblings[index + 1..].iter_mut().find(|sibling| is_page(sibling)) {
+                next.children.splice(..0, lifted);
+            } else {
+                return Err(SchemaError::NoOtherPage);
+            }
+
+            Ok(())
+        }
         Children::Lift => {
             let lifted = mem::take(&mut node.children);
             siblings.splice(index + 1..index + 1, lifted);
