@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { describe, expect, onTestFinished, test } from 'vite-plus/test';
+import { describe, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
+import { nodeTypes } from './nodeTypes';
 import { catalogue, limits, node, ratios } from './testFixtures';
 import type { SchemaIssue, SchemaNode } from './types';
 import { renderInApp, slowServer } from '../../testing/app';
@@ -157,6 +158,24 @@ describe('adding a node', () => {
       .poll(() => requests)
       .toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?parent=page&after=name' }]);
   });
+});
+
+test('a change to an element leaves the others of its section as they were drawn', async () => {
+  const dates = ['birth', 'arrival', 'departure', 'return'].map((id) => node(id, 'date'));
+  const contact = node('contact', 'section', { children: dates });
+  const { change } = await open([contact]);
+  // Every card looks up the type of its node as it is drawn.
+  const { date } = nodeTypes;
+  const drawn = vi.fn(() => date);
+  Object.defineProperty(nodeTypes, 'date', { configurable: true, get: drawn });
+  onTestFinished(() => {
+    Object.defineProperty(nodeTypes, 'date', { configurable: true, enumerable: true, writable: true, value: date });
+  });
+
+  change(structuredClone([{ ...contact, children: [{ ...dates[0], label: 'Date of birth' }, ...dates.slice(1)] }]));
+  await expect.element(button('Properties of Date of birth')).toBeVisible();
+
+  expect(drawn).toHaveBeenCalledOnce();
 });
 
 test('a condition follows the field it looks at, though its own node did not change', async () => {

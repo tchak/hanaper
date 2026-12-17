@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -85,6 +85,8 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
   const isContainer = holdsNodes(node);
   const [isFolded, setFolded] = useState(false);
   const held = count(node.children);
+  // The same one from a drawing to the next: every card it holds is drawn again when it isn't.
+  const inside = useMemo(() => within({ type, audience }, place), [type, audience, place]);
   const isFirst = previous === null;
   const isLast = next === null;
 
@@ -163,7 +165,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
 
       {isContainer && (
         <DisclosurePanel className="ml-2 border-l border-line pl-4">
-          <NodeList nodes={node.children} parent={node.id} place={within({ type, audience }, place)} />
+          <NodeList nodes={node.children} parent={node.id} place={inside} />
         </DisclosurePanel>
       )}
 
