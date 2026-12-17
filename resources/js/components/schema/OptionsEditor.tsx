@@ -5,6 +5,8 @@ import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { TextField } from '../TextField';
 import { blankOption, nextKey, type OptionRow } from './nodeForm';
+import { useMoveFocus } from './useMoveFocus';
+import { useRemovalFocus } from './useRemovalFocus';
 
 interface Props {
   value: OptionRow[];
@@ -18,7 +20,7 @@ interface Props {
 
 /** The options applicants pick from in a choice. */
 export function OptionsEditor({ value, onChange, max, error }: Props) {
-  const { t } = useLingui();
+  const list = useRemovalFocus(value.map((option) => option.key));
 
   function setOption(index: number, changes: Partial<OptionRow>) {
     onChange(
@@ -41,92 +43,128 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
         </Trans>
       </legend>
       {error && <p className="text-sm text-error">{error}</p>}
-      {value.map((option, index) => {
-        const position = index + 1;
-
-        return (
-          <div key={option.key} className="flex flex-col gap-2 rounded-box border border-line p-3">
-            <div className="grid grid-cols-2 gap-3">
-              <TextField
-                name={`options.${index}.label`}
-                label={t({
-                  comment: 'Label of the field for what applicants read for an option of a choice field',
-                  message: 'Label',
-                })}
-                value={option.label}
-                onChange={(label) => setOption(index, { label })}
-                isRequired
-              />
-              <TextField
-                name={`options.${index}.value`}
-                label={t({
-                  comment:
-                    'Label of the field for what an option of a choice field is known by outside the form, such as a code',
-                  message: 'Value',
-                })}
-                value={option.value}
-                onChange={(next) => setOption(index, { value: next })}
-              />
-            </div>
-            <div className="flex justify-end gap-1">
-              <IconButton
-                isDisabled={index === 0}
-                onPress={() => swapOptions(index, index - 1)}
-                label={t({
-                  comment:
-                    'Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list',
-                  message: `Move option ${position} up`,
-                })}
-                tooltip={t({
-                  comment: 'Tooltip of the button that moves an option of a choice field before the previous one',
-                  message: 'Move up',
-                })}
-              >
-                <ArrowUp className="size-4" />
-              </IconButton>
-              <IconButton
-                isDisabled={index === value.length - 1}
-                onPress={() => swapOptions(index, index + 1)}
-                label={t({
-                  comment:
-                    'Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list',
-                  message: `Move option ${position} down`,
-                })}
-                tooltip={t({
-                  comment: 'Tooltip of the button that moves an option of a choice field after the next one',
-                  message: 'Move down',
-                })}
-              >
-                <ArrowDown className="size-4" />
-              </IconButton>
-              <IconButton
-                onPress={() => onChange(value.filter((_, at) => at !== index))}
-                label={t({
-                  comment:
-                    'Accessible name of the button that removes an option of a choice field; {position} is its place in the list',
-                  message: `Remove option ${position}`,
-                })}
-                tooltip={t({
-                  comment: 'Tooltip of the button that removes an option of a choice field',
-                  message: 'Remove',
-                })}
-              >
-                <Trash2 className="size-4" />
-              </IconButton>
-            </div>
-          </div>
-        );
-      })}
-      <Button
-        variant="secondary"
-        className="self-start"
-        isDisabled={value.length >= max}
-        onPress={() => onChange([...value, blankOption(nextKey(value))])}
-      >
-        <Trans comment="Button that adds an option to the list applicants pick from in a choice field">
-          Add option
-        </Trans>
-      </Button>
+      <div ref={list} className="flex flex-col gap-3">
+        {value.map((option, index) => (
+          <OptionFields
+            key={option.key}
+            option={option}
+            index={index}
+            previous={value[index - 1]?.key ?? null}
+            next={value[index + 1]?.key ?? null}
+            onChange={(changes) => setOption(index, changes)}
+            onMove={(by) => swapOptions(index, index + by)}
+            onRemove={() => onChange(value.filter((_, at) => at !== index))}
+          />
+        ))}
+        <Button
+          variant="secondary"
+          className="self-start"
+          isDisabled={value.length >= max}
+          onPress={() => onChange([...value, blankOption(nextKey(value))])}
+        >
+          <Trans comment="Button that adds an option to the list applicants pick from in a choice field">
+            Add option
+          </Trans>
+        </Button>
+      </div>
     </fieldset>
+  );
+}
+
+interface OptionProps {
+  option: OptionRow;
+  /** Its place in the list, from 0. */
+  index: number;
+  /** The keys of the options around it. */
+  previous: number | null;
+  next: number | null;
+  onChange: (changes: Partial<OptionRow>) => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}
+
+function OptionFields({ option, index, previous, next, onChange, onMove, onRemove }: OptionProps) {
+  const { t } = useLingui();
+  const { back, forth, moved } = useMoveFocus(previous, next);
+  const position = index + 1;
+
+  function move(by: -1 | 1) {
+    moved();
+    onMove(by);
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-box border border-line p-3">
+      <div className="grid grid-cols-2 gap-3">
+        <TextField
+          name={`options.${index}.label`}
+          label={t({
+            comment: 'Label of the field for what applicants read for an option of a choice field',
+            message: 'Label',
+          })}
+          value={option.label}
+          onChange={(label) => onChange({ label })}
+          isRequired
+        />
+        <TextField
+          name={`options.${index}.value`}
+          label={t({
+            comment:
+              'Label of the field for what an option of a choice field is known by outside the form, such as a code',
+            message: 'Value',
+          })}
+          value={option.value}
+          onChange={(value) => onChange({ value })}
+        />
+      </div>
+      <div className="flex justify-end gap-1">
+        <IconButton
+          ref={back}
+          isDisabled={previous === null}
+          onPress={() => move(-1)}
+          label={t({
+            comment:
+              'Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list',
+            message: `Move option ${position} up`,
+          })}
+          tooltip={t({
+            comment: 'Tooltip of the button that moves an option of a choice field before the previous one',
+            message: 'Move up',
+          })}
+        >
+          <ArrowUp className="size-4" />
+        </IconButton>
+        <IconButton
+          ref={forth}
+          isDisabled={next === null}
+          onPress={() => move(1)}
+          label={t({
+            comment:
+              'Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list',
+            message: `Move option ${position} down`,
+          })}
+          tooltip={t({
+            comment: 'Tooltip of the button that moves an option of a choice field after the next one',
+            message: 'Move down',
+          })}
+        >
+          <ArrowDown className="size-4" />
+        </IconButton>
+        <IconButton
+          onPress={onRemove}
+          label={t({
+            comment:
+              'Accessible name of the button that removes an option of a choice field; {position} is its place in the list',
+            message: `Remove option ${position}`,
+          })}
+          tooltip={t({
+            comment: 'Tooltip of the button that removes an option of a choice field',
+            message: 'Remove',
+          })}
+        >
+          <Trash2 className="size-4" />
+        </IconButton>
+      </div>
+    </div>
   );
 }

@@ -441,6 +441,38 @@ describe('the options of a choice', () => {
   });
 });
 
+describe('the focus, among the options of a choice', () => {
+  const items = ['France', 'Belgium', 'Spain'].map((label) => ({ id: label, label, value: null }));
+  const country = node('country', 'choice', { options: { source: 'inline', items } });
+
+  test('stays on the buttons of the option that is moved', async () => {
+    await open(editing(country), [country]);
+    await tab('Options').click();
+
+    button('Move option 1 down').element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(button('Move option 2 down')).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(button('Move option 3 up')).toHaveFocus();
+  });
+
+  test('goes to what takes the place of the option that is removed', async () => {
+    await open(editing(country), [country]);
+    await tab('Options').click();
+
+    await button('Remove option 2').click();
+    await expect.element(field('Label').nth(1)).toHaveFocus();
+    await expect.element(field('Label').nth(1)).toHaveValue('Spain');
+
+    await button('Remove option 2').click();
+    await expect.element(field('Label')).toHaveFocus();
+
+    await button('Remove option 1').click();
+    await expect.element(button('Add option')).toHaveFocus();
+  });
+});
+
 describe('the condition of a node', () => {
   test('is only offered once a field is ahead of it', async () => {
     await open(adding('text'), [node('age', 'integer')]);

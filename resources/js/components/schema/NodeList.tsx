@@ -16,6 +16,7 @@ import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { count, holdsNodes, type Place, type SchemaNode, within } from './types';
 import { symbolOf } from './units';
 import { useMoveFocus } from './useMoveFocus';
+import { useRemovalFocus } from './useRemovalFocus';
 
 interface Props {
   nodes: SchemaNode[];
@@ -27,10 +28,11 @@ interface Props {
 /** The cards of the nodes or, when there are none, a button that adds the first one. */
 export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) {
   const { isFull } = useSchemaEditor();
+  const list = useRemovalFocus(nodes.map((node) => node.id));
 
   if (nodes.length === 0) {
     return (
-      <div className="flex justify-center rounded-box border border-dashed border-line-strong p-8">
+      <div ref={list} className="flex justify-center rounded-box border border-dashed border-line-strong p-8">
         <AddNodeMenu
           place={place}
           parent={parent}
@@ -49,7 +51,7 @@ export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) 
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={list} className="flex flex-col gap-3">
       {nodes.map((node, index) => (
         <NodeCard
           key={node.id}

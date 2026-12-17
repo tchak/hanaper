@@ -140,6 +140,22 @@ describe('moving a node', () => {
   });
 });
 
+test('the focus goes to what takes the place of an element that is removed', async () => {
+  slowServer();
+  const [name, age] = [node('name', 'text'), node('age', 'integer')];
+  const { change } = await open([name, age]);
+
+  await button('Remove name').click();
+  await button('Remove element').click();
+  change([age]);
+  await expect.element(button('Add an element after age')).toHaveFocus();
+
+  await button('Remove age').click();
+  await button('Remove element').click();
+  change([]);
+  await expect.element(page.getByRole('button', { name: 'Add element', exact: true })).toHaveFocus();
+});
+
 test('a section is told its new number when another goes ahead of it', async () => {
   const [contact, project] = [node('contact', 'section'), node('project', 'section')];
   const { change } = await open([contact, project]);
