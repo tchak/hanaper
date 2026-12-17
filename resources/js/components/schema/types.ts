@@ -1,6 +1,7 @@
 import type { Unit } from './units';
 
 export type NodeType =
+  | 'page'
   | 'section'
   | 'repetition'
   | 'notice'
@@ -68,7 +69,7 @@ export interface SchemaNode {
   audience: 'everyone' | 'reviewers';
   /** Left out for a node that is always shown. */
   condition?: Condition;
-  /** Only a section or a repetition has any. */
+  /** Only a page, a section or a repetition has any. */
   children: SchemaNode[];
   required?: boolean;
   max_length?: number | null;
@@ -131,7 +132,8 @@ export interface Place {
   isForReviewers: boolean;
 }
 
-export const top: Place = { sections: 0, isRepeated: false, isForReviewers: false };
+/** Directly on a page. */
+export const onPage: Place = { sections: 0, isRepeated: false, isForReviewers: false };
 
 /**
  * Why a node is for the reviewers only and stays so, when it has to: the node that holds it is, or it was published
@@ -139,8 +141,10 @@ export const top: Place = { sections: 0, isRepeated: false, isForReviewers: fals
  */
 export type AudienceLock = 'parent' | 'published';
 
-/** Where the nodes a section or a repetition holds are, given where it is itself. */
+/** Where the nodes a page, a section or a repetition holds are, given where it is itself. */
 export function within(node: Pick<SchemaNode, 'type' | 'audience'>, place: Place): Place {
+  if (node.type === 'page') return onPage;
+
   const isForReviewers = node.audience === 'reviewers';
 
   return node.type === 'repetition'
@@ -148,8 +152,9 @@ export function within(node: Pick<SchemaNode, 'type' | 'audience'>, place: Place
     : { sections: place.sections + 1, isRepeated: place.isRepeated, isForReviewers };
 }
 
-/** Whether a node of the type fits there: the server would refuse one that doesn't. */
+/** Whether a node of the type fits there: the server would refuse one that doesn't. A page only goes among others. */
 export function fits(type: NodeType, place: Place, limits: SchemaLimits): boolean {
+  if (type === 'page') return false;
   if (type === 'repetition') return !place.isRepeated;
   if (type === 'section') {
     return place.sections < (place.isRepeated ? limits.repeated_section_depth : limits.section_depth);
@@ -169,7 +174,7 @@ export function hasOptions(type: NodeType): boolean {
 }
 
 export function holdsNodes(node: SchemaNode): boolean {
-  return node.type === 'section' || node.type === 'repetition';
+  return node.type === 'page' || node.type === 'section' || node.type === 'repetition';
 }
 
 /** How many nodes there are in the list and in what they hold. */

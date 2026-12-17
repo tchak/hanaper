@@ -1,0 +1,31 @@
+import { nodesById } from './conditions';
+import type { SchemaNode } from './types';
+
+/** The id of the page that the node is, or that holds it, however deep. None for a node the form doesn't have. */
+export function pageHolding(pages: SchemaNode[], id: string | null): string | null {
+  return (id !== null && pages.find((page) => nodesById([page]).has(id))?.id) || null;
+}
+
+/**
+ * The page to show once the pages changed while `shown` was: one that was added or, when the one that was shown is
+ * gone, the one ahead of it, or the first.
+ */
+export function pageToShow(before: SchemaNode[], after: SchemaNode[], shown: string | null): string | null {
+  const isIn = (pages: SchemaNode[], id: string | null) => pages.some((page) => page.id === id);
+  const added = after.find((page) => !isIn(before, page.id));
+
+  if (added) return added.id;
+  if (isIn(after, shown)) return shown;
+
+  const ahead = before
+    .slice(
+      0,
+      Math.max(
+        0,
+        before.findIndex((page) => page.id === shown),
+      ),
+    )
+    .reverse();
+
+  return (ahead.find((page) => isIn(after, page.id)) ?? after[0])?.id ?? null;
+}

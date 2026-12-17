@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarClock,
   DecimalsArrowRight,
+  File,
   Hash,
   Info,
   ListCheck,
@@ -20,6 +21,10 @@ import type { NodeType } from './types';
 
 /** How each type of node is shown: its icon and its name. */
 export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescriptor }> = {
+  page: {
+    icon: File,
+    name: msg({ comment: 'Type of form element: one of the pages a form is filled in over', message: 'Page' }),
+  },
   section: {
     icon: Rows3,
     name: msg({ comment: 'Type of form element: a titled group of other elements', message: 'Section' }),

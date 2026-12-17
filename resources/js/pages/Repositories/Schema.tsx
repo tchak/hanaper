@@ -1,8 +1,10 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
+import { IconButton } from '../../components/IconButton';
 import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
 import { NodeDrawer } from '../../components/schema/NodeDrawer';
@@ -10,8 +12,11 @@ import { type ConditionCatalogue, nodesById } from '../../components/schema/cond
 import { type SetOptions, SetOptionsContext } from '../../components/schema/conditionWording';
 import type { DrawerTarget } from '../../components/schema/nodeForm';
 import type { OptionSetSummary } from '../../components/schema/optionImport';
+import { FirstPageForm } from '../../components/schema/FirstPageForm';
 import { NodeList } from '../../components/schema/NodeList';
 import { sectionNumbers } from '../../components/schema/numbering';
+import { PageHeader } from '../../components/schema/PageHeader';
+import { pageHolding, pageToShow } from '../../components/schema/pages';
 import {
   type Schema as EditedSchema,
   SchemaContext,
@@ -22,15 +27,16 @@ import {
   type ChoiceOption,
   count,
   type NodeType,
+  onPage,
   type Place,
   type SchemaIssue,
   type SchemaLimits,
   type SchemaNode,
   setKey,
-  top,
 } from '../../components/schema/types';
 import type { Unit, UnitRatio } from '../../components/schema/units';
 import { muted } from '../../components/styles';
+import { Tab, TabList, TabPanel, Tabs } from '../../components/Tabs';
 import { useKept } from '../../kept';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -44,7 +50,7 @@ interface Props {
     id: string;
     name: string;
   };
-  /** The schema of the repository's draft revision. */
+  /** The pages of the schema of the repository's draft revision. */
   nodes: SchemaNode[];
   /** The ids of the nodes that were published for the reviewers only, which stay theirs. */
   kept_to_reviewers: string[];
@@ -74,7 +80,7 @@ interface Props {
 }
 
 /** What the drawer was opened on. */
-type Opened = Extract<DrawerTarget, { mode: 'add' }> | { mode: 'edit'; node: SchemaNode; place: Place };
+type Opened = Extract<DrawerTarget, { mode: 'add' }> | { mode: 'edit'; node: SchemaNode; place: Place | null };
 
 export default function Schema(props: Props) {
   // A change to a node is answered with the whole schema, of which only its card is then drawn again.
@@ -84,6 +90,23 @@ export default function Schema(props: Props) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
   const followed = useRef<string | null>(null);
+  const { url } = usePage();
+  // A link to the page can name a node, which it then opens on the page of.
+  const [shown, setShown] = useState<string | null>(() => pageHolding(nodes, nodeIn(url)) ?? nodes[0]?.id ?? null);
+  const [known, setKnown] = useState(nodes);
+
+  if (known !== nodes) {
+    setKnown(nodes);
+    setShown(pageToShow(known, nodes, shown));
+  }
+
+  // A node that was sent to another page is followed there, where its card then takes the focus.
+  useEffect(() => {
+    const page = pageHolding(nodes, followed.current);
+
+    if (page) setShown(page);
+  }, [nodes]);
+
   const isFull = count(nodes) >= limits.nodes;
   const toComplete = useMemo(
     () => new Set(issues.flatMap((issue) => (issue.issue === 'incomplete_condition' ? [issue.id] : []))),
@@ -100,6 +123,12 @@ export default function Schema(props: Props) {
     [issues],
   );
   const conditionsNeverMet = neverMet.size;
+
+  // The pages that have a condition to see to, their own or that of what they hold, which may not be the one shown.
+  const toCorrect = useMemo(
+    () => new Set([...toComplete, ...neverMet.keys()].map((id) => pageHolding(nodes, id))),
+    [nodes, toComplete, neverMet],
+  );
 
   const schema = useMemo(
     (): EditedSchema => ({
@@ -118,7 +147,7 @@ export default function Schema(props: Props) {
       limits,
       isFull,
       add: (type, place, parent, after) =>
-        setOpened({ mode: 'add', type, parent, after, lock: place.isForReviewers ? 'parent' : null }),
+        setOpened({ mode: 'add', type, parent, after, lock: place?.isForReviewers ? 'parent' : null }),
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
       followed,
       move: (node, parent, after, isFollowed = false) => {
@@ -159,7 +188,7 @@ export default function Schema(props: Props) {
       publishedUnit: rest.published_units[node.id] ?? null,
       publishedOptions: rest.published_options[node.id] ?? [],
       optionSet: set ? { id: set, ...(rest.option_sets[set] ?? { count: 0, first: [] }) } : null,
-      lock: place.isForReviewers ? 'parent' : isKept ? 'published' : null,
+      lock: place?.isForReviewers ? 'parent' : isKept ? 'published' : null,
     };
   }
 
@@ -212,11 +241,6 @@ export default function Schema(props: Props) {
         <SchemaEditorContext.Provider value={editor}>
           <SchemaContext.Provider value={schema}>
             <div className="flex max-w-3xl flex-col gap-2">
-              {nodes.length === 0 && (
-                <p className={muted}>
-                  <Trans>The form is empty. Add its first element.</Trans>
-                </p>
-              )}
               {isFull && (
                 <p className={muted}>
                   <Plural
@@ -247,7 +271,46 @@ export default function Schema(props: Props) {
                   />
                 </p>
               )}
-              <NodeList nodes={nodes} parent={null} place={top} />
+            </div>
+
+            <div className="max-w-3xl">
+              {nodes.length === 0 ? (
+                <FirstPageForm />
+              ) : (
+                <Tabs selectedKey={shown ?? undefined} onSelectionChange={(key) => setShown(String(key))}>
+                  <TabList
+                    label={t({
+                      comment: 'Accessible name of the tabs that each show a page of a form where the form is built',
+                      message: 'Pages',
+                    })}
+                    end={
+                      <IconButton
+                        isDisabled={isFull}
+                        onPress={() => editor.add('page', null, null, nodes.at(-1)?.id ?? null)}
+                        label={t({
+                          comment:
+                            'Accessible name of the button, after the tabs of the pages of a form, that adds a page',
+                          message: 'Add a page',
+                        })}
+                      >
+                        <Plus className="size-4" />
+                      </IconButton>
+                    }
+                  >
+                    {nodes.map((page) => (
+                      <Tab key={page.id} id={page.id} isInvalid={toCorrect.has(page.id)}>
+                        <span className="max-w-56 truncate">{page.label}</span>
+                      </Tab>
+                    ))}
+                  </TabList>
+                  {nodes.map((page, index) => (
+                    <TabPanel key={page.id} id={page.id}>
+                      <PageHeader pages={nodes} index={index} />
+                      <NodeList nodes={page.children} parent={page.id} place={onPage} />
+                    </TabPanel>
+                  ))}
+                </Tabs>
+              )}
             </div>
 
             <NodeDrawer conditions={conditions} units={units} target={target} onClose={() => setOpened(null)} />
@@ -256,4 +319,9 @@ export default function Schema(props: Props) {
       </SetOptionsContext.Provider>
     </AppLayout>
   );
+}
+
+/** The id of the node that the address of the page names, if any: `?node=jqbms`. */
+function nodeIn(url: string): string | null {
+  return new URLSearchParams(url.split('?')[1]).get('node');
 }

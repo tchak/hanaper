@@ -11,7 +11,7 @@ interface Props {
   trigger: ReactNode;
   /** Where the node would go, which says what it can be. */
   place: Place;
-  parent: string | null;
+  parent: string;
   after: string | null;
 }
 

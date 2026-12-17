@@ -11,7 +11,7 @@ import type { SchemaNode } from './types';
 interface Props {
   node: SchemaNode;
   /** The ids of the node that holds it and of the one ahead of it, if any. */
-  parent: string | null;
+  parent: string;
   previous: string | null;
 }
 
@@ -63,23 +63,20 @@ export function MoveNodeMenu({ node, parent, previous }: Props) {
 
 /** It takes going through the whole schema, which is left until the menu is open. */
 function Destinations({ node }: { node: SchemaNode }) {
-  const { t } = useLingui();
   const { nodes, numbers } = useSchema();
   const { limits, move } = useSchemaEditor();
 
   return destinationsOf(nodes, node, limits).map(({ parent, after, depth }) => {
     const anchor = after ?? parent;
-    const number = anchor && numbers.get(anchor.id);
-    const label = number ? `${number} ${anchor.label}` : anchor?.label;
+    const number = numbers.get(anchor.id);
+    const label = number ? `${number} ${anchor.label}` : anchor.label;
 
     return (
       <MenuItem
-        key={after ? `after ${after.id}` : `in ${parent?.id}`}
-        id={after ? `after ${after.id}` : `in ${parent?.id}`}
-        textValue={
-          anchor?.label ?? t({ comment: 'The form itself, as a place to move an element to', message: 'Form' })
-        }
-        onAction={() => move(node, parent?.id ?? null, after?.id ?? null, true)}
+        key={after ? `after ${after.id}` : `in ${parent.id}`}
+        id={after ? `after ${after.id}` : `in ${parent.id}`}
+        textValue={anchor.label}
+        onAction={() => move(node, parent.id, after?.id ?? null, true)}
       >
         <span className="flex w-80 items-baseline gap-3" style={{ paddingLeft: `${depth}rem` }}>
           <span className="min-w-0 flex-1 truncate">
@@ -87,17 +84,13 @@ function Destinations({ node }: { node: SchemaNode }) {
               <Trans comment="Place an element of a form can be moved to: right after another element, {label}">
                 After {label}
               </Trans>
-            ) : parent ? (
-              <Trans comment="Place an element of a form can be moved to: ahead of all that a section, {label}, holds">
-                At the start of {label}
-              </Trans>
             ) : (
-              <Trans comment="Place an element of a form can be moved to: ahead of all the others">
-                At the start of the form
+              <Trans comment="Place an element of a form can be moved to: ahead of all that a page or a section, {label}, holds">
+                At the start of {label}
               </Trans>
             )}
           </span>
-          {anchor && <code className="shrink-0 text-xs text-fg-subtle">{anchor.id}</code>}
+          <code className="shrink-0 text-xs text-fg-subtle">{anchor.id}</code>
         </span>
       </MenuItem>
     );

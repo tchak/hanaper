@@ -141,7 +141,10 @@ pub async fn store(
         .await
         .map_err(|error| for_the_form(error, node_type))?;
 
-    Notice::NodeAdded.flash()?;
+    match node_type {
+        NodeType::Page => Notice::PageAdded.flash()?,
+        _ => Notice::NodeAdded.flash()?,
+    }
 
     Ok(redirect!(schema::show, &repository))
 }
@@ -182,6 +185,7 @@ pub async fn update(
         .map_err(|error| for_the_form(error, node_type))?;
 
     match incomplete.is_empty() {
+        true if node_type == NodeType::Page => Notice::PageUpdated.flash()?,
         true => Notice::NodeUpdated.flash()?,
         false => Notice::NodeUpdatedConditionsIncomplete.flash()?,
     }
@@ -199,11 +203,19 @@ pub async fn destroy(
 
     let children = removal.children.unwrap_or_default();
 
-    let (_, incomplete) = repository
-        .edit_schema(|schema| schema.remove_node(&params.node, children))
+    let (removed, incomplete, opened_first_page) = repository
+        .edit_schema(|schema| {
+            let before = schema.clone();
+            let (removed, incomplete) = schema.remove_node(&params.node, children)?;
+
+            Ok((removed, incomplete, schema.opened_first_page(&before)))
+        })
         .await?;
 
     match incomplete.is_empty() {
+        // Nothing in the form shows that the condition is gone, unlike those left to complete.
+        _ if opened_first_page => Notice::PageRemovedFirstPageOpened.flash()?,
+        true if removed.attributes.kind == NodeKind::Page => Notice::PageRemoved.flash()?,
         true => Notice::NodeRemoved.flash()?,
         false => Notice::NodeRemovedConditionsIncomplete.flash()?,
     }

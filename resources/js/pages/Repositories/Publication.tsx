@@ -136,10 +136,18 @@ export default function Publication({
                 </li>
               ) : (
                 <li key={`${issue.issue}:${issue.id}`}>
-                  {issue.issue === 'empty_container' && <EmptyContainer label={issue.label} form={form} />}
-                  {issue.issue === 'incomplete_condition' && <IncompleteCondition label={issue.label} form={form} />}
-                  {issue.issue === 'never_shown' && <NeverShown label={issue.label} form={form} />}
-                  {issue.issue === 'rules_never_hold' && <RulesNeverMet label={issue.label} form={form} />}
+                  {issue.issue === 'empty_container' && (
+                    <EmptyContainer label={issue.label} form={`${form}?node=${issue.id}`} />
+                  )}
+                  {issue.issue === 'incomplete_condition' && (
+                    <IncompleteCondition label={issue.label} form={`${form}?node=${issue.id}`} />
+                  )}
+                  {issue.issue === 'never_shown' && (
+                    <NeverShown label={issue.label} form={`${form}?node=${issue.id}`} />
+                  )}
+                  {issue.issue === 'rules_never_hold' && (
+                    <RulesNeverMet label={issue.label} form={`${form}?node=${issue.id}`} />
+                  )}
                 </li>
               ),
             )}
@@ -243,7 +251,7 @@ function RulesNeverMet({ label, form }: { label: string; form: string }) {
 
 function EmptyContainer({ label, form }: { label: string; form: string }) {
   return (
-    <Trans comment="Why a form can't be published; {label} is one of its sections, or a block applicants fill in several times">
+    <Trans comment="Why a form can't be published; {label} is one of its pages or sections, or a block applicants fill in several times">
       {label} is empty: add an element to it, or remove it. <Link href={form}>Edit the form</Link>
     </Trans>
   );

@@ -7,10 +7,14 @@ import type { SchemaNode } from './types';
 const section = (id: string, ...children: SchemaNode[]) => node(id, 'section', { children });
 const repetition = (id: string, ...children: SchemaNode[]) => node(id, 'repetition', { children });
 
-/** Where the node can go, each written as `in <parent>` or `after <node>`. */
+/** Where the node can go on a page made of the nodes, each written as `in <parent>` or `after <node>`. */
 function places(nodes: SchemaNode[], moved: SchemaNode): string[] {
-  return destinationsOf(nodes, moved, limits).map(({ parent, after }) =>
-    after ? `after ${after.id}` : `in ${parent?.id ?? 'form'}`,
+  return placesOn([node('page', 'page', { children: nodes })], moved);
+}
+
+function placesOn(pages: SchemaNode[], moved: SchemaNode): string[] {
+  return destinationsOf(pages, moved, limits).map(({ parent, after }) =>
+    after ? `after ${after.id}` : `in ${parent.id}`,
   );
 }
 
@@ -19,9 +23,9 @@ describe('where a node can be moved', () => {
   const age = node('age', 'integer');
   const notes = node('notes', 'text');
 
-  test('is first in what holds nodes, or after any node, in the order of the form', () => {
+  test('is first in what holds nodes, or after any node, in the order of the page', () => {
     expect(places([name, section('contact', age), notes], notes)).toEqual([
-      'in form',
+      'in page',
       'after name',
       'in contact',
       'after age',
@@ -30,7 +34,7 @@ describe('where a node can be moved', () => {
 
   test('leaves out where it already is', () => {
     expect(places([name, age, notes], name)).toEqual(['after age', 'after notes']);
-    expect(places([name, age, notes], age)).toEqual(['in form', 'after notes']);
+    expect(places([name, age, notes], age)).toEqual(['in page', 'after notes']);
     expect(places([name], name)).toEqual([]);
   });
 
@@ -53,9 +57,9 @@ describe('where a node can be moved', () => {
     const nested = section('nested', section('inner'));
     const nodes = [section('one', section('two', section('three'))), nested];
 
-    expect(places(nodes, nested)).toEqual(['in form', 'in one', 'after two']);
+    expect(places(nodes, nested)).toEqual(['in page', 'in one', 'after two']);
     expect(places([...nodes, section('flat')], section('flat'))).toEqual([
-      'in form',
+      'in page',
       'in one',
       'in two',
       'after three',
@@ -64,6 +68,20 @@ describe('where a node can be moved', () => {
       'in nested',
       'in inner',
       'after inner',
+    ]);
+  });
+
+  test('is on any page, with the depth counted anew on each', () => {
+    const deep = section('one', section('two', section('three')));
+    const pages = [node('contact', 'page', { children: [name, age] }), node('work', 'page'), node('review', 'page')];
+
+    expect(placesOn(pages, age)).toEqual(['in contact', 'in work', 'in review']);
+    expect(placesOn([...pages, node('last', 'page', { children: [deep] })], deep)).toEqual([
+      'in contact',
+      'after name',
+      'after age',
+      'in work',
+      'in review',
     ]);
   });
 

@@ -11,12 +11,15 @@ export interface SchemaEditor {
   limits: SchemaLimits;
   /** Whether the schema holds as many nodes as it can: the server would refuse another. */
   isFull: boolean;
-  /** Opens the properties of a node to be added at `place`: first in `parent`, or right after `after`. */
-  add: (type: NodeType, place: Place, parent: string | null, after: string | null) => void;
-  /** Opens the properties of the node, which is at `place`. */
-  edit: (node: SchemaNode, place: Place) => void;
   /**
-   * Moves the node first in `parent`, or right after `after`. Does nothing while another move is on its way. The
+   * Opens the properties of a node to be added: first in `parent`, or right after `after`. It is at `place` there,
+   * which a page has none of, nor a parent.
+   */
+  add: (type: NodeType, place: Place | null, parent: string | null, after: string | null) => void;
+  /** Opens the properties of the node, which is at `place`, unless it is a page. */
+  edit: (node: SchemaNode, place: Place | null) => void;
+  /**
+   * Moves the node first in `parent`, or right after `after`. Only a page has no parent. Does nothing while another move is on its way. The
    * focus goes after the node when it is followed.
    */
   move: (node: SchemaNode, parent: string | null, after: string | null, isFollowed?: boolean) => void;
@@ -26,7 +29,7 @@ export interface SchemaEditor {
 
 /** The schema being edited, for what has to look further than a node. A card leaves it to the parts that do. */
 export interface Schema {
-  /** The whole schema, from its top. */
+  /** The whole schema: its pages, and what they hold. */
   nodes: SchemaNode[];
   /** Every node of the schema by its id. */
   byId: ReadonlyMap<string, SchemaNode>;

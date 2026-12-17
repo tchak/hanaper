@@ -64,7 +64,11 @@ export function NodeDrawer({ target, onClose, ...props }: Props) {
       isOpen={target !== null}
       onOpenChange={(isOpen) => !isOpen && !isSaving && onClose()}
       title={
-        target?.mode === 'add' ? (
+        target?.mode === 'add' && target.type === 'page' ? (
+          <Trans comment="Title of the panel where the properties of a new page of a form are filled in">
+            New page
+          </Trans>
+        ) : target?.mode === 'add' ? (
           <Trans comment="Title of the panel where the properties of a new element of a form are filled in">
             New element
           </Trans>

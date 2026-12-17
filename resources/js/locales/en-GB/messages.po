@@ -174,12 +174,12 @@ msgstr "{field} doesn't take such an answer."
 msgid "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
 msgstr "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
 
-#. {label} is the section of a form being removed
+#. {label} is the page or the section of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{held, plural, one {{label} holds # element.} other {{label} holds # elements.}}"
 msgstr "{held, plural, one {{label} holds # element.} other {{label} holds # elements.}}"
 
-#. {label} is the repetition of a form being removed
+#. {label} is the page or the repetition of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
 msgstr "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
@@ -193,7 +193,7 @@ msgstr "{held, plural, one {{label} will be removed from the form, with the elem
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
-#. Why a form can't be published; {label} is one of its sections, or a block applicants fill in several times
+#. Why a form can't be published; {label} is one of its pages or sections, or a block applicants fill in several times
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
 msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
@@ -427,6 +427,11 @@ msgstr "Add"
 msgid "Add {slug}"
 msgstr "Add {slug}"
 
+#. Accessible name of the button, after the tabs of the pages of a form, that adds a page
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "Add a page"
+msgstr "Add a page"
+
 #. Accessible name of the button, after the tabs of a reviewer's views of the applications table, that adds a view
 #: resources/js/components/views/ViewTabs.tsx
 msgid "Add a view"
@@ -447,7 +452,7 @@ msgstr "Add an element after"
 msgid "Add an element after {label}"
 msgstr "Add an element after {label}"
 
-#. Button in a form, or in one of its sections, that has no elements yet: adds the first one
+#. Button in a page of a form, or in one of its sections, that has no elements yet: adds the first one
 #: resources/js/components/schema/NodeList.tsx
 msgid "Add element"
 msgstr "Add element"
@@ -482,6 +487,11 @@ msgstr "Add organisation"
 msgctxt "page title"
 msgid "Add organisation"
 msgstr "Add organisation"
+
+#. Button that adds the first page of a form, once it is named
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "Add page"
+msgstr "Add page"
 
 #. Button that starts adding a passkey to the user's account
 #: resources/js/components/AddPasskeyForm.tsx
@@ -672,15 +682,10 @@ msgstr "At least 8 characters. Changing your password signs you out of your othe
 msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 msgstr "At least 8 characters. You'll be signed in here, and signed out everywhere else."
 
-#. Place an element of a form can be moved to: ahead of all that a section, {label}, holds
+#. Place an element of a form can be moved to: ahead of all that a page or a section, {label}, holds
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "At the start of {label}"
 msgstr "At the start of {label}"
-
-#. Place an element of a form can be moved to: ahead of all the others
-#: resources/js/components/schema/MoveNodeMenu.tsx
-msgid "At the start of the form"
-msgstr "At the start of the form"
 
 #. Accessible name of the trail of links, above the title of a page, from the main lists to that page
 #: resources/js/components/Breadcrumbs.tsx
@@ -846,7 +851,7 @@ msgid "Condition"
 msgstr "Condition"
 
 #. Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed
-#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/ConditionMarks.tsx
 msgid "Condition to complete"
 msgstr "Condition to complete"
 
@@ -1161,10 +1166,8 @@ msgstr "Forgot your password?"
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
-#. The form itself, as a place to move an element to
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
-#: resources/js/components/schema/MoveNodeMenu.tsx
 #: resources/js/components/views/ViewToolbar.tsx
 #: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
@@ -1650,10 +1653,26 @@ msgstr "Move {label} up"
 msgid "Move down"
 msgstr "Move down"
 
+#. Tooltip of the button on a page of a form that moves it before the previous page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move earlier"
+msgstr "Move earlier"
+
 #. Tooltip of the button on an element of a form that opens the list of the places it can be moved to
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "Move elsewhere"
 msgstr "Move elsewhere"
+
+#. Choice when removing a page of a form: its elements go to another page, {0}
+#. placeholder {0}: neighbour.label
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Move it to {0}"
+msgstr "Move it to {0}"
+
+#. Tooltip of the button on a page of a form that moves it after the next page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move later"
+msgstr "Move later"
 
 #. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
 #: resources/js/components/schema/OptionsEditor.tsx
@@ -1664,6 +1683,16 @@ msgstr "Move option {position} down"
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move option {position} up"
 msgstr "Move option {position} up"
+
+#. Accessible name of the button on a page of a form that moves it before the previous page; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move page {label} earlier"
+msgstr "Move page {label} earlier"
+
+#. Accessible name of the button on a page of a form that moves it after the next page; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move page {label} later"
+msgstr "Move page {label} later"
 
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
@@ -1690,7 +1719,7 @@ msgid "Name"
 msgstr "Name"
 
 #. Marks an element of a form that is only shown under a condition that no answers meet, such as an age both above 65 and below 18
-#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/ConditionMarks.tsx
 msgid "Never shown"
 msgstr "Never shown"
 
@@ -1703,6 +1732,11 @@ msgstr "New element"
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "New email address"
 msgstr "New email address"
+
+#. Title of the panel where the properties of a new page of a form are filled in
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "New page"
+msgstr "New page"
 
 #. Label of the field for the password that replaces the one the user forgot
 #. Label of the field for the password the user wants from now on
@@ -1996,13 +2030,30 @@ msgstr "Organisation"
 msgid "Organisations"
 msgstr "Organisations"
 
+#. Type of form element: one of the pages a form is filled in over
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Page"
+msgstr "Page"
+
 #. Under a long list shown a page at a time; {current} and {last} are page numbers
 #: resources/js/components/Pagination.tsx
 msgid "Page {current} of {last}"
 msgstr "Page {current} of {last}"
 
+#. Label of the field for the label of the first page of a form
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "Page label"
+msgstr "Page label"
+
+#. Tooltip of the button on a page of a form that opens its properties
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Page properties"
+msgstr "Page properties"
+
 #. Accessible name of the links under a long list that lead to its previous and next pages
+#. Accessible name of the tabs that each show a page of a form where the form is built
 #: resources/js/components/Pagination.tsx
+#: resources/js/pages/Repositories/Schema.tsx
 msgid "Pages"
 msgstr "Pages"
 
@@ -2091,6 +2142,11 @@ msgstr "Properties"
 #: resources/js/components/schema/NodeList.tsx
 msgid "Properties of {label}"
 msgstr "Properties of {label}"
+
+#. Accessible name of the button on a page of a form that opens its properties; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Properties of page {label}"
+msgstr "Properties of page {label}"
 
 #. Heading above the percent unit, in the list of units of a number field
 #: resources/js/components/schema/units.ts
@@ -2223,7 +2279,7 @@ msgstr "Remove {teamName}"
 msgid "Remove element"
 msgstr "Remove element"
 
-#. Choice when removing a section of a form: its elements are removed with it
+#. Choice when removing a page or a section of a form: its elements are removed with it
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Remove it too"
 msgstr "Remove it too"
@@ -2237,6 +2293,11 @@ msgstr "Remove member"
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Remove option {position}"
 msgstr "Remove option {position}"
+
+#. Button that confirms a page should be removed from a form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove page"
+msgstr "Remove page"
 
 #. Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -2260,6 +2321,10 @@ msgstr "Remove this element?"
 #: resources/js/components/RemoveMemberButton.tsx
 msgid "Remove this member?"
 msgstr "Remove this member?"
+
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove this page?"
+msgstr "Remove this page?"
 
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove this team?"
@@ -2372,7 +2437,7 @@ msgid "Revision {number}"
 msgstr "Revision {number}"
 
 #. Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero
-#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/ConditionMarks.tsx
 msgid "Rule never met"
 msgstr "Rule never met"
 
@@ -2793,9 +2858,10 @@ msgstr "The form hasn't changed since it was last published."
 msgid "The form is empty."
 msgstr "The form is empty."
 
-#: resources/js/pages/Repositories/Schema.tsx
-msgid "The form is empty. Add its first element."
-msgstr "The form is empty. Add its first element."
+#. Above the field that names the first page of a form that is still empty
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "The form is empty. Start with its first page: you can add others later."
+msgstr "The form is empty. Start with its first page: you can add others later."
 
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
@@ -2842,6 +2908,30 @@ msgstr "The organisation has been updated."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The other columns can fill in the fields that come after this one. Add those fields to the form first."
 msgstr "The other columns can fill in the fields that come after this one. Add those fields to the form first."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been added to the form."
+msgstr "The page has been added to the form."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been moved."
+msgstr "The page has been moved."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
+msgstr "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been removed from the form."
+msgstr "The page has been removed from the form."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
+msgstr "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been updated."
+msgstr "The page has been updated."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "The passkey couldn't be added. Try again."
@@ -3183,12 +3273,12 @@ msgstr "What applicants to {name} are asked to fill in, once it is published."
 msgid "What each publication changed of the form applicants to {name} fill in, and when the repository was closed and reopened. The changes that are still a draft are not listed."
 msgstr "What each publication changed of the form applicants to {name} fill in, and when the repository was closed and reopened. The changes that are still a draft are not listed."
 
-#. Label of the choice, when removing a section of a form, of what becomes of the elements in the section
+#. Label of the choice, when removing a page or a section of a form, of what becomes of the elements it holds
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "What it holds"
 msgstr "What it holds"
 
-#. In the dialog that removes a section of a form that is shown under a condition, when what it holds stays in the form
+#. In the dialog that removes a page or a section of a form that is shown under a condition, when what it holds stays in the form
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "What it holds will no longer depend on its condition."
 msgstr "What it holds will no longer depend on its condition."

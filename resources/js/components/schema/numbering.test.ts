@@ -25,6 +25,18 @@ describe('the numbers of the sections', () => {
     });
   });
 
+  test('follow from one page to the next', () => {
+    const contact = node('contact', 'page', { children: [section('person', section('address')), section('bank')] });
+    const work = node('work', 'page', { children: [section('job')] });
+
+    expect(Object.fromEntries(sectionNumbers([contact, node('empty', 'page'), work]))).toEqual({
+      person: '1.',
+      address: '1.1.',
+      bank: '2.',
+      job: '3.',
+    });
+  });
+
   test('leave out the sections for the reviewers only, with what they hold', () => {
     const audience = 'reviewers';
     const review = node('review', 'section', { audience, children: [node('opinion', 'section', { audience })] });

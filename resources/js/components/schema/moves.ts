@@ -1,29 +1,24 @@
-import { fits, holdsNodes, type Place, type SchemaLimits, type SchemaNode, top, within } from './types';
+import { fits, holdsNodes, onPage, type Place, type SchemaLimits, type SchemaNode, within } from './types';
 
 /** Where a node can be moved: first in `parent`, or right after `after`. */
 export interface Destination {
-  /** The node that would hold it, unless it would be at the top of the schema. */
-  parent: SchemaNode | null;
+  /** The node that would hold it. */
+  parent: SchemaNode;
   after: SchemaNode | null;
-  /** How many nodes it would be in. */
+  /** How many nodes of its page it would be in. */
   depth: number;
 }
 
 /**
- * Everywhere else the node can be moved, in the order of the schema: the server would refuse any other place. A node
+ * Everywhere else the node can be moved on the pages, in their order: the server would refuse any other place. A node
  * stays on its side of a repetition, and fits where it goes along with what it holds.
  */
-export function destinationsOf(nodes: SchemaNode[], moved: SchemaNode, limits: SchemaLimits): Destination[] {
+export function destinationsOf(pages: SchemaNode[], moved: SchemaNode, limits: SchemaLimits): Destination[] {
   const found: (Destination & { repetition: string | null })[] = [];
   let origin: string | null = null;
 
-  function visit(
-    list: SchemaNode[],
-    parent: SchemaNode | null,
-    place: Place,
-    repetition: string | null,
-    depth: number,
-  ) {
+  function visit(parent: SchemaNode, place: Place, repetition: string | null, depth: number) {
+    const list = parent.children;
     const canHold = fitsWhole(moved, place, limits);
     const current = list.findIndex((node) => node.id === moved.id);
 
@@ -35,7 +30,7 @@ export function destinationsOf(nodes: SchemaNode[], moved: SchemaNode, limits: S
       if (index === current) return;
 
       if (holdsNodes(node)) {
-        visit(node.children, node, within(node, place), node.type === 'repetition' ? node.id : repetition, depth + 1);
+        visit(node, within(node, place), node.type === 'repetition' ? node.id : repetition, depth + 1);
       }
 
       // Right after the node ahead of it is where it already is.
@@ -43,7 +38,7 @@ export function destinationsOf(nodes: SchemaNode[], moved: SchemaNode, limits: S
     });
   }
 
-  visit(nodes, null, top, null, 0);
+  for (const page of pages) visit(page, onPage, null, 0);
 
   return found
     .filter(({ repetition }) => repetition === origin)

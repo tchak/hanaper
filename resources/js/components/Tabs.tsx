@@ -16,14 +16,19 @@ interface TabListProps {
   label: string;
   /** Leaves the list out of sight while there is a single tab, whose panel then looks like any content. */
   isHidden?: boolean;
+  /** What follows the last tab without being one, such as a button that adds a tab. */
+  end?: ReactNode;
   children: ReactNode;
 }
 
-export function TabList({ label, isHidden = false, children }: TabListProps) {
+export function TabList({ label, isHidden = false, end, children }: TabListProps) {
   return (
-    <AriaTabList aria-label={label} className={isHidden ? 'hidden' : 'flex gap-4 border-b border-line'}>
-      {children}
-    </AriaTabList>
+    <div className={isHidden ? 'hidden' : 'flex items-end gap-2 border-b border-line'}>
+      <AriaTabList aria-label={label} className="flex min-w-0 flex-wrap gap-x-4">
+        {children}
+      </AriaTabList>
+      {end && <div className="pb-1">{end}</div>}
+    </div>
   );
 }
 

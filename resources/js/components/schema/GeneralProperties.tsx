@@ -19,7 +19,7 @@ interface Props {
   children: ReactNode;
 }
 
-/** What every node has: its label, its description and who it is for. */
+/** What every node has: its label, its description and who it is for, which is everyone for a page. */
 export function GeneralProperties({ data, set, lock, autoFocus, children }: Props) {
   const { t } = useLingui();
 
@@ -67,39 +67,41 @@ export function GeneralProperties({ data, set, lock, autoFocus, children }: Prop
         />
       )}
       {children}
-      <PropertyGroup
-        title={
-          <Trans comment="Heading in the properties of an element of a form, above the setting for who gets to see it">
-            Visibility
-          </Trans>
-        }
-      >
-        <Switch
-          name="audience"
-          isSelected={data.audience === 'reviewers'}
-          onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
-          isDisabled={lock !== null}
-          description={
-            lock === 'parent' ? (
-              <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
-                It is inside an element for reviewers only, so it is for them too.
-              </Trans>
-            ) : lock === 'published' ? (
-              <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
-                It was published for reviewers only, and can no longer be opened to applicants.
-              </Trans>
-            ) : (
-              <Trans comment="Under the switch that keeps an element of a form to reviewers: what turning it on does">
-                Applicants neither see it nor fill it in.
-              </Trans>
-            )
+      {data.kind !== 'page' && (
+        <PropertyGroup
+          title={
+            <Trans comment="Heading in the properties of an element of a form, above the setting for who gets to see it">
+              Visibility
+            </Trans>
           }
         >
-          <Trans comment="Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant">
-            For reviewers only
-          </Trans>
-        </Switch>
-      </PropertyGroup>
+          <Switch
+            name="audience"
+            isSelected={data.audience === 'reviewers'}
+            onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
+            isDisabled={lock !== null}
+            description={
+              lock === 'parent' ? (
+                <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+                  It is inside an element for reviewers only, so it is for them too.
+                </Trans>
+              ) : lock === 'published' ? (
+                <Trans comment="Under the switch that keeps an element of a form to reviewers, when it can't be turned off">
+                  It was published for reviewers only, and can no longer be opened to applicants.
+                </Trans>
+              ) : (
+                <Trans comment="Under the switch that keeps an element of a form to reviewers: what turning it on does">
+                  Applicants neither see it nor fill it in.
+                </Trans>
+              )
+            }
+          >
+            <Trans comment="Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant">
+              For reviewers only
+            </Trans>
+          </Switch>
+        </PropertyGroup>
+      )}
     </>
   );
 }

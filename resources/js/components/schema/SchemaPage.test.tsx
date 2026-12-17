@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, expect, test } from 'vite-plus/test';
+import { describe, expect, onTestFinished, test } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { catalogue, limits, node, ratios } from './testFixtures';
@@ -8,9 +8,20 @@ import { renderInApp, slowServer } from '../../testing/app';
 import Schema from '../../pages/Repositories/Schema';
 
 const button = (name: string) => page.getByRole('button', { name });
+const tab = (name: string) => page.getByRole('tab', { name });
 
-/** Opens the page on the nodes. Returns what gives it others, as the server does once they were changed. */
-async function open(initial: SchemaNode[], issues: SchemaIssue[] = []) {
+/** A form of a single page that holds the nodes. */
+const onPage = (nodes: SchemaNode[]) => [node('page', 'page', { children: nodes })];
+
+/** Opens the page on a form of a single page that holds the nodes: see `openPages`. */
+async function open(nodes: SchemaNode[], issues: SchemaIssue[] = []) {
+  const { change } = await openPages(onPage(nodes), issues);
+
+  return { change: (nodes: SchemaNode[]) => change(onPage(nodes)) };
+}
+
+/** Opens the page on the pages of a form. Returns what gives it others, as the server does once they were changed. */
+async function openPages(initial: SchemaNode[], issues: SchemaIssue[] = []) {
   let change: (nodes: SchemaNode[]) => void = () => {};
 
   function Page() {
@@ -55,7 +66,7 @@ describe('moving a node', () => {
     await button('Move name down').click();
 
     expect(requests).toMatchObject([
-      { method: 'put', url: '/repositories/repo/nodes/notes/position', data: { parent: null, after: 'name' } },
+      { method: 'put', url: '/repositories/repo/nodes/notes/position', data: { parent: 'page', after: 'name' } },
     ]);
   });
 
@@ -142,7 +153,9 @@ describe('adding a node', () => {
     await page.getByRole('textbox', { name: 'Label' }).fill('Email');
     await button('Save').click();
 
-    await expect.poll(() => requests).toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?after=name' }]);
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?parent=page&after=name' }]);
   });
 });
 
@@ -173,4 +186,136 @@ test('an element whose condition can never be met is marked, and opens on what k
   await page.getByRole('tab', { name: 'Condition' }).click();
 
   await expect.element(page.getByText("Rule 1 can never be met. age doesn't take such an answer.")).toBeVisible();
+});
+
+describe('the pages of a form', () => {
+  const [age, salary] = [node('age', 'integer'), node('salary', 'integer')];
+  const contact = node('contact', 'page', { children: [age] });
+  const work = node('work', 'page', { children: [salary] });
+
+  test('start with one to name', async () => {
+    const { requests } = slowServer();
+    const { change } = await openPages([]);
+
+    await page.getByRole('textbox', { name: 'Page label' }).fill('contact');
+    await button('Add page').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ method: 'post', url: '/repositories/repo/nodes', data: { kind: 'page', label: 'contact' } }]);
+
+    change([contact]);
+    await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('are shown one at a time', async () => {
+    await openPages([contact, work]);
+    await expect.element(button('Properties of age')).toBeVisible();
+
+    await tab('work').click();
+
+    await expect.element(button('Properties of salary')).toBeVisible();
+    expect(button('Properties of age').elements()).toHaveLength(0);
+  });
+
+  test('take another after the last, which is then shown', async () => {
+    const { requests } = slowServer();
+    const { change } = await openPages([contact, work]);
+
+    await button('Add a page').click();
+    await page.getByRole('textbox', { name: 'Label' }).fill('review');
+    expect(page.getByRole('switch', { name: 'For reviewers only' }).elements()).toHaveLength(0);
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?after=work', data: { kind: 'page' } }]);
+
+    change([contact, work, node('review', 'page')]);
+    await expect.element(tab('review')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('are moved among themselves', async () => {
+    const { requests } = slowServer();
+    const { change } = await openPages([contact, work]);
+
+    button('Move page contact later').element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        { method: 'put', url: '/repositories/repo/nodes/contact/position', data: { parent: null, after: 'work' } },
+      ]);
+
+    change([work, contact]);
+    await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
+    await expect.element(button('Move page contact earlier')).toHaveFocus();
+  });
+
+  test('leave what they hold to the one ahead when they are removed', async () => {
+    const { requests } = slowServer();
+    const { change } = await openPages([contact, work]);
+
+    await tab('work').click();
+    await button('Remove work').click();
+    await expect.element(page.getByText('Move it to contact')).toBeVisible();
+    await button('Remove page').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ method: 'delete', url: '/repositories/repo/nodes/work?children=lift' }]);
+
+    change([{ ...contact, children: [age, salary] }]);
+    await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('are followed by a node that is sent to another', async () => {
+    slowServer();
+    const { change } = await openPages([contact, work]);
+
+    await button('Move age elsewhere').click();
+    await page.getByRole('menuitem', { name: 'After salary salary' }).click();
+    change([
+      { ...contact, children: [] },
+      { ...work, children: [salary, age] },
+    ]);
+
+    await expect.element(tab('work')).toHaveAttribute('aria-selected', 'true');
+    await expect.element(button('Move age elsewhere')).toHaveFocus();
+  });
+
+  test('depend on the pages ahead of them, and not on their own nodes', async () => {
+    await openPages([contact, work]);
+
+    await button('Properties of page contact').click();
+    await expect.element(page.getByRole('textbox', { name: 'Label' })).toHaveValue('contact');
+    expect(tab('Condition').elements()).toHaveLength(0);
+    await button('Cancel').click();
+
+    await tab('work').click();
+    await button('Properties of page work').click();
+    await tab('Condition').click();
+    await page.getByText('Show it only under a condition').click();
+    await page.getByRole('button', { name: /Field$/ }).click();
+
+    await expect
+      .poll(() =>
+        page
+          .getByRole('option')
+          .elements()
+          .map((option) => option.textContent),
+      )
+      .toEqual(['contact › age']);
+  });
+});
+
+test('a link to a node opens its page', async () => {
+  const address = location.href;
+  history.replaceState(null, '', '?node=salary');
+  onTestFinished(() => history.replaceState(null, '', address));
+
+  await openPages([node('contact', 'page'), node('work', 'page', { children: [node('salary', 'integer')] })]);
+
+  await expect.element(tab('work')).toHaveAttribute('aria-selected', 'true');
 });

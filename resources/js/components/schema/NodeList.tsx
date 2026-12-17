@@ -1,25 +1,25 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useState } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
-import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { AddNodeMenu } from './AddNodeMenu';
-import { ConditionSummary } from './ConditionSummary';
+import { ConditionMarks, NodeCondition } from './ConditionMarks';
 import { MoveNodeMenu } from './MoveNodeMenu';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
-import { type Condition, count, holdsNodes, type Place, type SchemaNode, within } from './types';
+import { count, holdsNodes, type Place, type SchemaNode, within } from './types';
 import { symbolOf } from './units';
+import { useMoveFocus } from './useMoveFocus';
 
 interface Props {
   nodes: SchemaNode[];
-  /** The node that holds them, unless they are at the top of the schema. */
-  parent: string | null;
+  /** The node that holds them. */
+  parent: string;
   place: Place;
 }
 
@@ -37,7 +37,7 @@ export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) 
           trigger={
             <Button variant="secondary" className="gap-2" isDisabled={isFull}>
               <Plus className="size-4" />
-              <Trans comment="Button in a form, or in one of its sections, that has no elements yet: adds the first one">
+              <Trans comment="Button in a page of a form, or in one of its sections, that has no elements yet: adds the first one">
                 Add element
               </Trans>
             </Button>
@@ -88,22 +88,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
   const isFirst = previous === null;
   const isLast = next === null;
 
-  const up = useRef<HTMLButtonElement>(null);
-  const down = useRef<HTMLButtonElement>(null);
-  const wasMoved = useRef(false);
-
-  // Once the node can go no further, the button that took it there is disabled and loses the focus: it goes to the
-  // other one.
-  useEffect(() => {
-    if (!wasMoved.current) return;
-
-    wasMoved.current = false;
-    if (isFirst) down.current?.focus();
-    else if (isLast) up.current?.focus();
-  }, [previous, isFirst, isLast]);
+  const { back, forth, moved } = useMoveFocus(previous, next);
 
   function moveAfter(sibling: string | null) {
-    wasMoved.current = true;
+    moved();
     move(node, parent, sibling);
   }
 
@@ -122,8 +110,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
               {label}
             </span>
             <NodeBadges node={node} />
-            <ConditionToComplete node={node} />
-            <ConditionNeverMet node={node} />
+            <ConditionMarks node={node} />
           </span>
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>
@@ -205,7 +192,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
             }
           />
           <IconButton
-            ref={up}
+            ref={back}
             isDisabled={isFirst}
             onPress={() => moveAfter(beforePrevious)}
             label={t({
@@ -221,7 +208,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
             <ArrowUp className="size-4" />
           </IconButton>
           <IconButton
-            ref={down}
+            ref={forth}
             isDisabled={isLast}
             onPress={() => moveAfter(next)}
             label={t({
@@ -276,46 +263,6 @@ function SectionNumber({ node }: { node: SchemaNode }) {
   const number = useSchema().numbers.get(node.id);
 
   return number && <span className="text-fg-muted tabular-nums">{number} </span>;
-}
-
-function ConditionToComplete({ node }: { node: SchemaNode }) {
-  const { hasConditionToComplete } = useSchema();
-
-  return (
-    hasConditionToComplete(node) && (
-      <Badge tone="warning">
-        <Trans comment="Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed">
-          Condition to complete
-        </Trans>
-      </Badge>
-    )
-  );
-}
-
-function ConditionNeverMet({ node }: { node: SchemaNode }) {
-  const issue = useSchema().neverMet(node);
-
-  return (
-    issue && (
-      <Badge tone="danger">
-        {issue.issue === 'never_shown' ? (
-          <Trans comment="Marks an element of a form that is only shown under a condition that no answers meet, such as an age both above 65 and below 18">
-            Never shown
-          </Trans>
-        ) : (
-          <Trans comment="Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero">
-            Rule never met
-          </Trans>
-        )}
-      </Badge>
-    )
-  );
-}
-
-function NodeCondition({ condition }: { condition: Condition }) {
-  const { byId } = useSchema();
-
-  return <ConditionSummary condition={condition} lookup={(id) => byId.get(id)} />;
 }
 
 const cardClassName = 'flex flex-col gap-3 rounded-box border border-line bg-surface p-4';

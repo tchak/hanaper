@@ -29,6 +29,13 @@ pub enum Notice {
     NodeUpdated,
     NodeMoved,
     NodeRemoved,
+    PageAdded,
+    PageUpdated,
+    PageMoved,
+    PageRemoved,
+    /// The change made another page the first, which lost its condition, like the one that follows.
+    PageMovedFirstPageOpened,
+    PageRemovedFirstPageOpened,
     /// The change left conditions that depended on the node to complete, like the two that follow.
     NodeUpdatedConditionsIncomplete,
     NodeMovedConditionsIncomplete,
