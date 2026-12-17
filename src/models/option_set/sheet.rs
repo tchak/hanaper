@@ -6,15 +6,12 @@ use quick_xml::escape::{resolve_xml_entity, unescape};
 use quick_xml::events::{BytesStart, Event};
 use zip::ZipArchive;
 
-use super::ReadError;
+use super::{ReadError, Table};
 use crate::models::schema;
 
 /// What a spreadsheet is at most once it is unpacked, and what is kept of its cells: a file
 /// packs far more than it weighs.
 const MAX_UNPACKED: usize = 64 * 1024 * 1024;
-
-/// How many of the columns of a sheet are read. Those further on are left out.
-const MAX_COLUMNS: usize = 100;
 
 /// How much of a cell is kept: more than a label, a value or what a field is filled in from has,
 /// so that one that is too long is still told to be.
@@ -103,7 +100,7 @@ impl Rows {
     fn put(&mut self, row: u64, column: usize, text: &str) -> Result<(), ReadError> {
         let text = text.trim();
 
-        if text.is_empty() || column >= MAX_COLUMNS || self.is_full_before(row) {
+        if text.is_empty() || column >= Table::MAX_COLUMNS || self.is_full_before(row) {
             return Ok(());
         }
 
@@ -356,7 +353,7 @@ fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadE
                         let text = Some(text).filter(|text| !text.trim().is_empty()).or(value);
 
                         if let Some(text) = text {
-                            let last = column.saturating_add(repeated).min(MAX_COLUMNS);
+                            let last = column.saturating_add(repeated).min(Table::MAX_COLUMNS);
 
                             row_cells.extend((column..last).map(|column| (column, text.clone())));
                         }

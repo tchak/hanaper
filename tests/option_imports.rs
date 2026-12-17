@@ -480,6 +480,19 @@ fn a_sheet_that_says_it_goes_on_and_on_is_only_read_so_far() {
 }
 
 #[test]
+fn only_the_first_columns_of_a_file_are_read() {
+    let towns: Vec<String> = (0..500).map(|town| format!("Town {town}")).collect();
+
+    for delimiter in [",", ";", "\t", "|"] {
+        let row = towns.join(delimiter);
+        let table = Table::first(format!("{row}\n{row}\n").as_bytes(), 6).expect("a table");
+
+        assert_eq!(table.rows().collect::<Vec<_>>(), [&towns[..100], &towns[..100]]);
+        assert_eq!(table.column_types().first.len(), 100);
+    }
+}
+
+#[test]
 fn what_is_packed_and_is_no_spreadsheet_is_refused() {
     let text = packed(&[
         ("mimetype", "application/vnd.oasis.opendocument.text"),

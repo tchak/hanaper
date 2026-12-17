@@ -133,6 +133,9 @@ impl Table {
     /// that say nothing.
     const MAX_ROWS: usize = 2 * OptionSet::MAX_OPTIONS;
 
+    /// How many of the columns of a file are read. Those further on are left out.
+    pub(super) const MAX_COLUMNS: usize = 100;
+
     pub fn read(bytes: &[u8]) -> Result<Table, ReadError> {
         let table = Self::first(bytes, Self::MAX_ROWS + 1)?;
 
@@ -388,6 +391,9 @@ fn records(text: &str, delimiter: u8) -> impl Iterator<Item = (u64, Vec<String>)
         .map(|record| {
             let line = record.position().map_or(0, csv::Position::line);
 
-            (line, record.iter().map(str::to_owned).collect())
+            (
+                line,
+                record.iter().take(Table::MAX_COLUMNS).map(str::to_owned).collect(),
+            )
         })
 }
