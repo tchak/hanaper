@@ -46,7 +46,10 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
       selectionMode={selectionMode}
       value={value}
       onChange={(ids, picked) => {
-        setPickedNames((known) => ({ ...known, ...Object.fromEntries(picked.map(({ id, name }) => [id, name])) }));
+        // Those that were picked already may be yet to be named: only the others are sure to be told by their names.
+        const added = picked.filter(({ id }) => !value.includes(id));
+
+        setPickedNames((known) => ({ ...known, ...Object.fromEntries(added.map(({ id, name }) => [id, name])) }));
         onChange(ids);
       }}
       options={found.map(({ id, label }) => ({ id, name: label }))}

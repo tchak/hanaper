@@ -567,6 +567,33 @@ describe('the condition of a node', () => {
   });
 });
 
+test('an option that is yet to be named still is once another is picked', async () => {
+  const { promise: isNamed, resolve: nameIt } = Promise.withResolvers<void>();
+  const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : input;
+    const isNaming = new URL(url, location.href).searchParams.has('ids[]');
+    if (isNaming) await isNamed;
+
+    return Response.json({
+      options: [isNaming ? { id: 'paris', label: 'Paris', value: null } : { id: 'lyon', label: 'Lyon', value: null }],
+    });
+  });
+  onTestFinished(() => fetched.mockRestore());
+  const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
+  const street = node('street', 'text', { condition: ['in', 'node:town', 'paris'] });
+  await open(editing(street), [town, street]);
+  await tab('Condition').click();
+
+  await button(/… Options$/).click();
+  await page.getByRole('option', { name: 'Lyon' }).click();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(button(/…, Lyon Options$/)).toBeVisible();
+
+  nameIt();
+
+  await expect.element(button(/Paris, Lyon Options$/)).toBeVisible();
+});
+
 describe('importing the options of a choice', () => {
   const imports = '/repositories/repo/option-imports';
   const staged: StagedImport = {
