@@ -1,7 +1,6 @@
 pub mod invitations;
 pub mod members;
 pub mod memberships;
-pub mod path_availability;
 pub mod path_suggestion;
 pub mod repositories;
 pub mod teams;

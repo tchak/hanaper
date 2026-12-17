@@ -27,7 +27,8 @@ export function Form({ children, onBefore, ...props }: FormProps) {
   const sendOnce: FormProps['onBefore'] = (visit) => (form.current?.processing ? false : onBefore?.(visit));
 
   return (
-    <InertiaForm {...props} ref={form} onInput={clearError} onBefore={sendOnce}>
+    // `useLiveCheck` does the waiting: Inertia forgets a check that waits whenever the form renders.
+    <InertiaForm validationTimeout={0} {...props} ref={form} onInput={clearError} onBefore={sendOnce}>
       {({ errors, processing }) => (
         <FormValidationContext.Provider value={errors}>
           {typeof children === 'function' ? children({ processing, errors }) : children}

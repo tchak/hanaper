@@ -1,7 +1,7 @@
 import { App, http, router } from '@inertiajs/react';
 import { I18nProvider } from '@lingui/react';
 import type { ComponentProps, ReactNode } from 'react';
-import { onTestFinished } from 'vite-plus/test';
+import { onTestFinished, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-react';
 
 import { i18n } from '../i18n';
@@ -127,6 +127,37 @@ export function fakeEndpoint(
   onTestFinished(() => http.setClient(client));
 
   return requests;
+}
+
+/**
+ * Stands for the checks a precognitive route makes of a form that is being filled in, until the test ends: says what
+ * is wrong with the data, by field. Only what the form asks about is told. Returns the data that was checked, as it
+ * comes. Inertia sends checks with `fetch`, apart from its other requests.
+ */
+export function fakeChecks(
+  refuse: (data: Record<string, unknown>) => Partial<Errors> | Promise<Partial<Errors>>,
+): Record<string, unknown>[] {
+  const checked: Record<string, unknown>[] = [];
+
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+    const data = JSON.parse(init?.body as string) as Record<string, unknown>;
+    const only = new Headers(init?.headers).get('Precognition-Validate-Only')?.split(',') ?? [];
+    checked.push(data);
+
+    const refused = await refuse(data);
+    init?.signal?.throwIfAborted();
+    const errors = Object.fromEntries(
+      Object.entries(refused).filter(([field, error]) => error && only.includes(field)),
+    );
+    const headers = { Precognition: 'true' };
+
+    return Object.keys(errors).length > 0
+      ? Response.json({ errors }, { status: 422, headers })
+      : new Response(null, { status: 204, headers: { ...headers, 'Precognition-Success': 'true' } });
+  });
+  onTestFinished(() => spy.mockRestore());
+
+  return checked;
 }
 
 function serve(ready: Promise<void>, refusals: Errors[]): Request[] {

@@ -14,12 +14,12 @@ use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, invalid};
+use laravel::validation::{Rule, Rules};
 use serde_json::json;
 
 use crate::http::handlers::organizations;
 use crate::http::{Notice, SingleLine};
-use crate::models::{Application, Organization, Repository, RepositoryPath, RepositoryState, Slug, User};
+use crate::models::{Application, Organization, Repository, RepositoryState, Slug, Untaken, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
@@ -40,7 +40,16 @@ impl RepositoryChanges {
         let repository: Repository = request.bound().await?;
 
         Ok(match repository.state {
-            RepositoryState::Draft => rules.field("path", [Rule::required()]),
+            RepositoryState::Draft => rules.field(
+                "path",
+                [
+                    Rule::required(),
+                    Rule::custom(Untaken {
+                        organization_id: repository.organization_id,
+                        holder: Some(repository),
+                    }),
+                ],
+            ),
             _ => rules,
         })
     }
@@ -126,12 +135,6 @@ pub async fn update(mut repository: Repository, Valid(input): Valid<RepositoryCh
     } = input;
 
     let path = path.filter(|_| repository.state == RepositoryState::Draft);
-
-    if let Some(path) = &path
-        && !RepositoryPath::is_available(path, repository.organization_id, Some(&repository)).await?
-    {
-        invalid!(path => "This path is already taken.");
-    }
 
     db::transaction(async |_| {
         update!(repository { name, description }).await?;

@@ -8,6 +8,7 @@ use crate::http::handlers::{
     applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
     repositories, sessions, teams, welcome,
 };
+use crate::http::middleware::ThrottleForm;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -107,6 +108,17 @@ pub fn routes(route: &mut Router) {
         resource!(applications::submission::{store}).single();
 
         route.middleware(RequireVerifiedEmail).group(|route| {
+            // Their forms are checked as they are typed in.
+            route.precognitive().group(|route| {
+                resource!(organizations::repositories::{create, store})
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                resource!(repositories::{index, show, edit, update, destroy});
+                resource!(repositories::paths::{index, store, destroy})
+                    .parameters([("paths", "repository_path")])
+                    .scope_bindings()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+            });
+
             resource!(organizations::{index, create, store, show, edit, update})
                 .middleware_for([Action::Store], throttle_creations());
             resource!(organizations::members::{index});
@@ -119,10 +131,7 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(organizations::teams::{index, create, store})
                 .middleware_for([Action::Store], throttle_creations());
-            resource!(organizations::path_availability::{show}).single();
             resource!(organizations::path_suggestion::{show}).single();
-            resource!(organizations::repositories::{create, store})
-                .middleware_for([Action::Store], throttle_creations());
 
             resource!(teams::{index, show, edit, update, destroy});
             resource!(teams::memberships::{store, destroy})
@@ -133,7 +142,6 @@ pub fn routes(route: &mut Router) {
                 .parameters([("invitations", "team_invitation")])
                 .scope_bindings();
 
-            resource!(repositories::{index, show, edit, update, destroy});
             resource!(repositories::publication::{create, store})
                 .single()
                 .middleware_for([Action::Store], throttle_publications());
@@ -145,10 +153,6 @@ pub fn routes(route: &mut Router) {
                 .parameters([("views", "repository_view")])
                 .scope_bindings();
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
-            resource!(repositories::paths::{index, store, destroy})
-                .parameters([("paths", "repository_path")])
-                .scope_bindings()
-                .middleware_for([Action::Store], throttle_creations());
             resource!(repositories::paths::promotion::{store})
                 .parameters([("paths", "repository_path")])
                 .single()

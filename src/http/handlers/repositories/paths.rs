@@ -3,18 +3,32 @@ pub mod promotion;
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::validation::invalid;
+use laravel::validation::{Rule, Rules, invalid};
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Organization, Repository, RepositoryPath, RepositoryPathState, Slug, User};
+use crate::models::{Organization, Repository, RepositoryPath, RepositoryPathState, Slug, Untaken, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route))]
+#[validate(authorize(RepositoryPolicy::update, route), rules = Self::rules)]
 pub struct NewPath {
     #[validate(required, Slug)]
     path: String,
+}
+
+impl NewPath {
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let repository: Repository = request.bound().await?;
+
+        Ok(rules.field(
+            "path",
+            [Rule::custom(Untaken {
+                organization_id: repository.organization_id,
+                holder: None,
+            })],
+        ))
+    }
 }
 
 /// The paths that lead to the repository, the form that adds one, and the paths its organization
@@ -54,10 +68,6 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
 }
 
 pub async fn store(repository: Repository, Valid(input): Valid<NewPath>) -> laravel::Result<Redirect> {
-    if !RepositoryPath::is_available(&input.path, repository.organization_id, None).await? {
-        invalid!(path => "This path is already taken.");
-    }
-
     db::transaction(async |_| {
         repository.locked().await?;
 

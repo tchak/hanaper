@@ -28,7 +28,7 @@ pub use repository::{
     Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
     RepositoryState, RepositoryTransition,
 };
-pub use repository_path::{RepositoryPath, RepositoryPathState, Slug};
+pub use repository_path::{RepositoryPath, RepositoryPathState, Slug, Untaken};
 pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
 pub use schema::Schema;
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};

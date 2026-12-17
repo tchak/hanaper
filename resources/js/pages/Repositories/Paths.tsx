@@ -185,7 +185,7 @@ export default function Paths({ repository, organization, path, alternatives, re
               >
                 {({ processing }) => (
                   <>
-                    <PathField organizationId={organization.id} value={newPath} onChange={setNewPath} />
+                    <PathField value={newPath} onChange={setNewPath} />
                     <Button type="submit" isPending={processing} className="self-start">
                       <Trans
                         context="button"

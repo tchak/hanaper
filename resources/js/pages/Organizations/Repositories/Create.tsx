@@ -53,7 +53,7 @@ export default function Create({ organization }: Props) {
         cancelHref={`/organizations/${id}`}
         onNameChange={setRepositoryName}
       >
-        <PathField organizationId={id} value={path} onChange={setPath} />
+        <PathField value={path} onChange={setPath} />
       </DetailsForm>
     </AppLayout>
   );

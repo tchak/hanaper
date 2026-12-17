@@ -200,3 +200,26 @@ impl ValidationRule for Slug {
         }
     }
 }
+
+/// Checks that a repository of the organization can take the path. Says nothing of one that isn't
+/// written the way a slug has to be, which `Slug` is there to tell.
+pub struct Untaken {
+    pub organization_id: Uuid,
+    /// The draft whose path is being changed, which may keep the one it has.
+    pub holder: Option<Repository>,
+}
+
+impl ValidationRule for Untaken {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let slug = field.value.and_then(|value| value.as_str());
+
+        let Some(slug) = slug.filter(|slug| RepositoryPath::is_slug(slug)) else {
+            return Ok(());
+        };
+
+        match RepositoryPath::is_available(slug, self.organization_id, self.holder.as_ref()).await? {
+            true => Ok(()),
+            false => Err(field.reject("This :attribute is already taken.")),
+        }
+    }
+}

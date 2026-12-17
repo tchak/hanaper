@@ -1,6 +1,7 @@
 use app::http::handlers::{applications, organizations, repositories};
 use app::models::{Invites, Organization, Repository, RepositoryPath, RepositoryPathState, User};
 use laravel::model::create;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -23,10 +24,6 @@ fn manage(repository: &Repository) -> String {
 
 fn paths(repository: &Repository) -> String {
     format!("/repositories/{}/paths", repository.id)
-}
-
-fn availability(organization: &Organization, slug: &str) -> String {
-    format!("/organizations/{}/path-availability?slug={slug}", organization.id)
 }
 
 async fn path(slug: &str) -> laravel::Result<RepositoryPath> {
@@ -121,44 +118,86 @@ async fn a_path_is_a_slug_nobody_else_has(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
-async fn the_form_is_told_whether_a_path_is_available(app: Application) -> laravel::Result<()> {
+async fn a_path_is_checked_as_it_is_typed(app: Application) -> laravel::Result<()> {
     let Fixture { manager, organization } = fixture().await?;
+    let repositories = format!("/organizations/{}/repositories", organization.id);
 
     let draft = create!(Repository::factory() { organization: &organization }).await?;
     draft.change_draft_path("research-grant").await?;
+    let published = create!(Repository::factory().published() { organization: &organization }).await?;
 
-    let available = |available: bool| json!({ "available": available });
+    let check = |request: TestRequest, user: &User, path: &str| {
+        request
+            .precognitive()
+            .header("Precognition-Validate-Only", "path")
+            .acting_as(user)
+            .json(json!({ "name": "", "path": path }))
+    };
 
-    app.get(availability(&organization, "travel-grant"))
-        .acting_as(&manager)
-        .await
-        .assert_ok()
-        .assert_json(available(true));
-    app.get(availability(&organization, "research-grant"))
-        .acting_as(&manager)
-        .await
-        .assert_json(available(false));
-    app.get(availability(&organization, "Not%20a%20slug"))
-        .acting_as(&manager)
-        .await
-        .assert_json(available(false));
+    for url in [&repositories, &paths(&published)] {
+        check(app.post(url), &manager, "travel-grant")
+            .await
+            .assert_successful_precognition();
+
+        for refused in ["research-grant", "Not a slug", ""] {
+            check(app.post(url), &manager, refused)
+                .await
+                .assert_status(422)
+                .assert_invalid(&["path"])
+                .assert_valid(&["name"]);
+        }
+    }
 
     // A draft may keep the path it has.
-    app.get(format!(
-        "{}&repository={}",
-        availability(&organization, "research-grant"),
-        draft.id
-    ))
-    .acting_as(&manager)
-    .await
-    .assert_json(available(true));
+    check(app.patch(manage(&draft)), &manager, "research-grant")
+        .await
+        .assert_successful_precognition();
+    check(app.patch(manage(&draft)), &manager, &published.path().await?.slug)
+        .await
+        .assert_invalid(&["path"]);
 
     let stranger = User::factory().create().await?;
 
-    app.get(availability(&organization, "travel-grant"))
-        .acting_as(&stranger)
+    check(app.post(&repositories), &stranger, "travel-grant")
         .await
         .assert_not_found();
+
+    // Nothing that was only checked is kept.
+    app.assert_database_count("repositories", 2).await;
+    app.assert_database_count("repository_paths", 2).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn checking_a_path_does_not_count_as_adding_one(app: Application) -> laravel::Result<()> {
+    let Fixture { manager, organization } = fixture().await?;
+    let repositories = format!("/organizations/{}/repositories", organization.id);
+
+    // Adding one is limited to 20 a minute, and checking to 60.
+    for _ in 0..60 {
+        app.post(&repositories)
+            .precognitive()
+            .header("Precognition-Validate-Only", "path")
+            .acting_as(&manager)
+            .json(json!({ "path": "research-grant" }))
+            .await
+            .assert_successful_precognition();
+    }
+
+    app.post(&repositories)
+        .precognitive()
+        .acting_as(&manager)
+        .json(json!({ "path": "research-grant" }))
+        .await
+        .assert_too_many_requests();
+
+    app.post(&repositories)
+        .acting_as(&manager)
+        .form([("name", "Research grant"), ("path", "research-grant")])
+        .await
+        .assert_redirect()
+        .assert_valid(&["path"]);
 
     Ok(())
 }
@@ -479,10 +518,12 @@ async fn a_released_path_stays_with_its_organization(app: Application) -> larave
         .assert_inertia()
         .has_count("released", 1)
         .equals("released.0", "research-grant");
-    app.get(availability(&organization, "research-grant"))
+    app.post(paths(&sibling))
+        .precognitive()
         .acting_as(&manager)
+        .json(json!({ "path": "research-grant" }))
         .await
-        .assert_json(json!({ "available": true }));
+        .assert_successful_precognition();
 
     // Another of its repositories takes the same path back, not a copy of it.
     app.post(paths(&sibling))

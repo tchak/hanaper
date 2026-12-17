@@ -2,11 +2,8 @@ import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { useAnswer } from '../useAnswer';
+import { useLiveCheck } from '../useLiveCheck';
 import { TextField } from './TextField';
-
-/** How a path is written: lowercase letters and digits, in words separated by single hyphens. */
-const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const maxLength = 100;
 
 /**
  * The path of a repository that is being named: the one the server suggests for the name, until
@@ -25,30 +22,14 @@ export function useSuggestedPath(organizationId: string, name: string): [string,
 }
 
 interface Props {
-  /** The organisation of the repository that gets the path. It can take back the paths it released. */
-  organizationId: string;
-  /** The draft repository whose path is being changed, which may keep the one it has. */
-  repositoryId?: string;
   value: string;
   onChange: (value: string) => void;
 }
 
-/** The field a path is typed in, which says as it is typed whether the path is available. */
-export function PathField({ organizationId, repositoryId, value, onChange }: Props) {
+/** The field a path is typed in, which says as it is typed whether the repository of the form can take the path. */
+export function PathField({ value, onChange }: Props) {
   const { t } = useLingui();
-  const isSlug = value.length <= maxLength && slug.test(value);
-  const query = new URLSearchParams({ slug: value, ...(repositoryId && { repository: repositoryId }) });
-  const url = isSlug ? `/organizations/${organizationId}/path-availability?${query}` : null;
-  const { answer } = useAnswer<{ available: boolean }>(url);
-  const isAvailable = answer?.url === url ? answer.data.available : undefined;
-
-  let error: string | undefined;
-
-  if (value !== '' && !isSlug) {
-    error = t`Use lowercase letters and digits, in words separated by single hyphens.`;
-  } else if (isAvailable === false) {
-    error = t`This path is already taken.`;
-  }
+  const { hasPassed, error } = useLiveCheck('path', value);
 
   return (
     <TextField
@@ -60,15 +41,14 @@ export function PathField({ organizationId, repositoryId, value, onChange }: Pro
       value={value}
       onChange={onChange}
       description={
-        isAvailable
+        hasPassed
           ? t({
               comment: '{value} is the path being typed, which ends the link',
               message: `This path is available. Applicants will start from /start/${value}`,
             })
           : t`The end of the link applicants start from, as in /start/research-grant`
       }
-      // Left undefined rather than false, which would hide the errors the server sends back.
-      isInvalid={error === undefined ? undefined : true}
+      isInvalid={error !== undefined}
       errorMessage={error}
       isRequired
     />

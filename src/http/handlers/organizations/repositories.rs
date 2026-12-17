@@ -2,15 +2,15 @@ use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::validation::invalid;
+use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::SingleLine;
 use crate::http::handlers::repositories;
-use crate::models::{Organization, Repository, RepositoryPath, Slug, User};
+use crate::models::{Organization, Repository, Slug, Untaken, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
-#[validate(authorize(OrganizationPolicy::update, route))]
+#[validate(authorize(OrganizationPolicy::update, route), rules = Self::rules)]
 pub struct NewRepository {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,
@@ -18,6 +18,20 @@ pub struct NewRepository {
     pub description: Option<String>,
     #[validate(required, Slug)]
     pub path: String,
+}
+
+impl NewRepository {
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let organization: Organization = request.bound().await?;
+
+        Ok(rules.field(
+            "path",
+            [Rule::custom(Untaken {
+                organization_id: organization.id,
+                holder: None,
+            })],
+        ))
+    }
 }
 
 pub async fn create(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
@@ -35,10 +49,6 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewRepository
         description,
         path,
     } = input;
-
-    if !RepositoryPath::is_available(&path, organization.id, None).await? {
-        invalid!(path => "This path is already taken.");
-    }
 
     // The repository, its draft revision and its path are created together or not at all.
     let repository = db::transaction(async |_| {

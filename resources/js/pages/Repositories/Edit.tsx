@@ -58,12 +58,7 @@ export default function Edit({ repository, organization, path: currentPath, has_
 
       <DetailsForm action={path} method="patch" defaults={repository} submitLabel={<SaveLabel />} cancelHref={path}>
         {repository.state === 'draft' ? (
-          <PathField
-            organizationId={repository.organization_id}
-            repositoryId={repository.id}
-            value={draftPath}
-            onChange={setDraftPath}
-          />
+          <PathField value={draftPath} onChange={setDraftPath} />
         ) : (
           <div className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-fg">

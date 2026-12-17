@@ -3082,10 +3082,6 @@ msgstr "This organisation has no repositories yet."
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
 
-#: resources/js/components/PathField.tsx
-msgid "This path is already taken."
-msgstr "This path is already taken."
-
 #. {value} is the path being typed, which ends the link
 #: resources/js/components/PathField.tsx
 msgid "This path is available. Applicants will start from /start/{value}"
@@ -3197,10 +3193,6 @@ msgstr "Unknown browser"
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Upload a file"
 msgstr "Upload a file"
-
-#: resources/js/components/PathField.tsx
-msgid "Use lowercase letters and digits, in words separated by single hyphens."
-msgstr "Use lowercase letters and digits, in words separated by single hyphens."
 
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
