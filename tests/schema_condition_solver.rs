@@ -71,10 +71,39 @@ impl Form {
         Ok(())
     }
 
+    /// Keeps the node to the audience.
+    fn keep_to(&mut self, id: &NodeId, audience: Audience) -> Result<(), SchemaError> {
+        let mut attributes = self.schema.node(id).expect("the node exists").attributes.clone();
+        attributes.audience = audience;
+        self.schema.update_node(id, attributes, None)?;
+
+        Ok(())
+    }
+
+    fn audience(&self, id: &NodeId) -> Audience {
+        self.schema.node(id).expect("the node exists").attributes.audience
+    }
+
+    /// Those of the first fields that a node for the audience can depend on: the ones its
+    /// audience sees.
+    fn seen_by(&self, audience: Audience, fields: usize) -> Vec<usize> {
+        let is_seen = |index: &usize| {
+            audience == Audience::Reviewers || self.audience(&self.fields[*index]) == Audience::Everyone
+        };
+
+        (0..fields).filter(is_seen).collect()
+    }
+
     /// Puts the node, which nothing holds, in a section of its own that is only shown when the
     /// condition holds.
     fn section_around(&mut self, id: &NodeId, condition: Json) -> Result<NodeId, SchemaError> {
+        self.section_for(Audience::Everyone, id, condition)
+    }
+
+    /// The same, in a section for the audience.
+    fn section_for(&mut self, audience: Audience, id: &NodeId, condition: Json) -> Result<NodeId, SchemaError> {
         let section = NodeAttributes {
+            audience,
             condition: Some(written(condition)),
             ..attributes("Section", NodeKind::Section)
         };
@@ -867,6 +896,62 @@ fn what_never_holds_is_written_for_the_editor_of_the_form() -> Result<(), Schema
     Ok(())
 }
 
+#[test]
+fn a_node_for_the_reviewers_is_held_to_the_fields_of_both_audiences() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let grade = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let target = form.target.clone();
+    form.keep_to(&form.fields[grade].clone(), Audience::Reviewers)?;
+    form.keep_to(&target, Audience::Reviewers)?;
+
+    assert_eq!(
+        form.contradictions(&written(json!(["and", [">", form.column(grade), 0], ["<", age, 65]])))?,
+        []
+    );
+    assert_eq!(
+        form.contradictions(&written(json!(["and", [">", form.column(grade), 0], ["<", age, 10]])))?,
+        [form.at_odds_with(0, &[&[1]], &[form.rule_of(grade, &[], &[0])])]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_node_for_everyone_is_not_held_to_a_field_for_the_reviewers() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let grade = form.column(0);
+    let target = form.target.clone();
+    form.show_when(&target, &written(json!(["and", [">", grade, 5], ["<", grade, 3]])))?;
+
+    assert_eq!(form.never_shown(), std::slice::from_ref(&target));
+
+    // No change to a schema leaves it such a condition: it is one read as it was stored. The
+    // rules are then to complete, whatever they would come to.
+    let mut stored = json!(form.schema);
+    assert_eq!(stored["nodes"][0]["id"], json!(form.fields[0]));
+    stored["nodes"][0]["audience"] = json!("reviewers");
+    let schema: Schema = serde_json::from_value(stored.clone()).expect("the schema is well written");
+
+    assert_eq!(schema.never_holding(now()), []);
+    assert_eq!(
+        schema.issues(now()),
+        [SchemaIssue::IncompleteCondition {
+            id: target.clone(),
+            label: "Target".to_owned(),
+        }]
+    );
+
+    // A node for the reviewers is held to the field, as it sees it.
+    stored["nodes"][1]["audience"] = json!("reviewers");
+    let schema: Schema = serde_json::from_value(stored).expect("the schema is well written");
+    let never_shown = schema.never_holding(now()).into_iter().map(|found| found.node);
+
+    assert_eq!(never_shown.collect::<Vec<_>>(), [target]);
+
+    Ok(())
+}
+
 /// A die that rolls the same from one run to the next.
 struct Dice(u64);
 
@@ -897,9 +982,9 @@ fn drawn_integer(dice: &mut Dice) -> NodeKind {
     )
 }
 
-/// A rule on one of the first fields of the form.
-fn drawn_rule(dice: &mut Dice, form: &Form, fields: usize) -> Json {
-    let index = dice.roll(fields);
+/// A rule on one of the fields of the form.
+fn drawn_rule(dice: &mut Dice, form: &Form, among: &[usize]) -> Json {
+    let index = dice.pick(among);
     let column = form.column(index);
     let kind = &form
         .schema
@@ -927,9 +1012,9 @@ fn drawn_rule(dice: &mut Dice, form: &Form, fields: usize) -> Json {
     }
 }
 
-/// A condition on the first fields of the form.
-fn drawn_condition(dice: &mut Dice, form: &Form, fields: usize) -> Json {
-    let mut rules: Vec<Json> = (0..=dice.roll(3)).map(|_| drawn_rule(dice, form, fields)).collect();
+/// A condition on some of the fields of the form.
+fn drawn_condition(dice: &mut Dice, form: &Form, among: &[usize]) -> Json {
+    let mut rules: Vec<Json> = (0..=dice.roll(3)).map(|_| drawn_rule(dice, form, among)).collect();
 
     match rules.len() {
         1 => rules.remove(0),
@@ -937,33 +1022,60 @@ fn drawn_condition(dice: &mut Dice, form: &Form, fields: usize) -> Json {
     }
 }
 
+/// Who a node of a drawn form is for: everyone, unless the form is one for both audiences.
+fn drawn_audience(dice: &mut Dice, for_both: bool) -> Audience {
+    match for_both && dice.roll(2) == 0 {
+        true => Audience::Reviewers,
+        false => Audience::Everyone,
+    }
+}
+
 /// A form of a few fields, each shown under a condition on those ahead of it, as is the node
-/// after them. Now and then one of them is in a section that has a condition as well.
-fn drawn_form(dice: &mut Dice) -> Result<Form, SchemaError> {
+/// after them. Now and then one of them is in a section that has a condition as well. In a
+/// form for both audiences, each node is for either and depends on the fields its audience
+/// sees, but for the first field, which there is then always one to depend on.
+fn drawn_form(dice: &mut Dice, for_both: bool) -> Result<Form, SchemaError> {
     let mut form = Form::of([
         drawn_integer(dice),
         drawn_integer(dice),
         choice(&["Red", "Green", "Blue"]),
     ])?;
 
+    for index in 1..form.fields.len() {
+        let field = form.fields[index].clone();
+        form.keep_to(&field, drawn_audience(dice, for_both))?;
+    }
+
     for _ in 0..3 {
         let integer = drawn_integer(dice);
         let kind = dice.pick(&[text(), integer]);
-        let condition = drawn_condition(dice, &form, form.fields.len());
+        let audience = drawn_audience(dice, for_both);
+        let condition = drawn_condition(dice, &form, &form.seen_by(audience, form.fields.len()));
 
-        form.shown_when(kind, condition)?;
+        let field = form.add(kind)?;
+        let field = form.fields[field].clone();
+        form.keep_to(&field, audience)?;
+        form.show_when(&field, &written(condition))?;
     }
 
     let target = form.target.clone();
-    let condition = drawn_condition(dice, &form, form.fields.len());
+    let audience = drawn_audience(dice, for_both);
+    let condition = drawn_condition(dice, &form, &form.seen_by(audience, form.fields.len()));
+    form.keep_to(&target, audience)?;
     form.show_when(&target, &written(condition))?;
 
     if dice.roll(2) == 0 {
         let index = 3 + dice.roll(4);
         let held = form.fields.get(index).unwrap_or(&target).clone();
-        let condition = drawn_condition(dice, &form, index);
+        // A section for the reviewers would keep to them a field that nodes for everyone
+        // depend on.
+        let audience = match form.audience(&held) {
+            Audience::Reviewers => drawn_audience(dice, for_both),
+            Audience::Everyone => Audience::Everyone,
+        };
+        let condition = drawn_condition(dice, &form, &form.seen_by(audience, index));
 
-        form.section_around(&held, condition)?;
+        form.section_for(audience, &held, condition)?;
     }
 
     Ok(form)
@@ -973,6 +1085,7 @@ fn drawn_form(dice: &mut Dice) -> Result<Form, SchemaError> {
 struct Step<'a> {
     id: &'a NodeId,
     parent: Option<&'a NodeId>,
+    audience: Audience,
     condition: Option<Resolved>,
     /// What can be answered to it, as far as the rules of a drawn form can tell.
     answers: Vec<Value>,
@@ -989,6 +1102,7 @@ impl<'a> Step<'a> {
                 steps.push(Step {
                     id: &node.id,
                     parent,
+                    audience: node.attributes.audience,
                     condition: node.attributes.condition.as_ref().map(resolved),
                     answers: answers(&node.attributes.kind),
                 });
@@ -1000,6 +1114,15 @@ impl<'a> Step<'a> {
         collect(schema, schema.nodes(), None, &mut steps);
 
         steps
+    }
+
+    /// What can be answered to it by the time a node for the audience is shown or not: nothing
+    /// yet to a field for the reviewers when the applicant is the one answering.
+    fn answers_seen_by(&self, audience: Audience) -> &[Value] {
+        match (audience, self.audience) {
+            (Audience::Everyone, Audience::Reviewers) => &[],
+            _ => &self.answers,
+        }
     }
 }
 
@@ -1029,6 +1152,7 @@ fn answers(kind: &NodeKind) -> Vec<Value> {
 /// first of its answers being none, were it shown when the condition holds. A node that is not
 /// shown has no answer, and the condition of one that is never shown counts as one that holds.
 fn is_shown(steps: &[Step<'_>], picked: &[usize], never_shown: &HashSet<&NodeId>, condition: &Resolved) -> bool {
+    let audience = steps[steps.len() - 1].audience;
     let mut shown = HashSet::new();
     let mut values = HashMap::new();
     let mut is_shown = false;
@@ -1045,7 +1169,9 @@ fn is_shown(steps: &[Step<'_>], picked: &[usize], never_shown: &HashSet<&NodeId>
         if is_shown {
             shown.insert(step.id);
 
-            if let Some(answer) = picked.checked_sub(1).and_then(|picked| step.answers.get(picked)) {
+            let answers = step.answers_seen_by(audience);
+
+            if let Some(answer) = picked.checked_sub(1).and_then(|picked| answers.get(picked)) {
                 values.insert(step.id.clone(), answer.clone());
             }
         }
@@ -1055,8 +1181,9 @@ fn is_shown(steps: &[Step<'_>], picked: &[usize], never_shown: &HashSet<&NodeId>
 }
 
 /// Whether any answers get the last of the nodes shown, were it shown when the condition
-/// holds, all of them being tried.
+/// holds, all of those its audience can count on being tried.
 fn can_be_shown(steps: &[Step<'_>], never_shown: &HashSet<&NodeId>, condition: &Resolved) -> bool {
+    let audience = steps[steps.len() - 1].audience;
     let mut picked = vec![0; steps.len()];
 
     loop {
@@ -1064,7 +1191,8 @@ fn can_be_shown(steps: &[Step<'_>], never_shown: &HashSet<&NodeId>, condition: &
             return true;
         }
 
-        let Some(next) = (0..steps.len()).find(|index| picked[*index] < steps[*index].answers.len()) else {
+        let left = |index: &usize| picked[*index] < steps[*index].answers_seen_by(audience).len();
+        let Some(next) = (0..steps.len()).find(left) else {
             return false;
         };
 
@@ -1073,35 +1201,46 @@ fn can_be_shown(steps: &[Step<'_>], never_shown: &HashSet<&NodeId>, condition: &
     }
 }
 
+/// The place of a condition that never holds, in that of its node.
+type Told<'a> = (&'a NodeId, Vec<usize>);
+
+/// The nodes that no answers get shown, and all that never holds: their conditions, and the
+/// rules that an `or` of the others never holds by.
+fn told_by_trying<'a>(steps: &[Step<'a>]) -> (HashSet<&'a NodeId>, HashSet<Told<'a>>) {
+    let mut never_shown = HashSet::new();
+    let mut told = HashSet::new();
+
+    for (index, step) in steps.iter().enumerate() {
+        let Some(condition) = &step.condition else {
+            continue;
+        };
+        let ahead = &steps[..=index];
+
+        if !can_be_shown(ahead, &never_shown, condition) {
+            never_shown.insert(step.id);
+            told.insert((step.id, Vec::new()));
+        } else if let Resolved::Any(rules) = condition {
+            // The node is shown for a rule of its `or` when it is with that rule alone.
+            let dead_ends = (0..)
+                .zip(rules)
+                .filter(|(_, rule)| !can_be_shown(ahead, &never_shown, rule));
+
+            told.extend(dead_ends.map(|(place, _)| (step.id, vec![place])));
+        }
+    }
+
+    (never_shown, told)
+}
+
 #[test]
 fn a_condition_is_told_just_when_no_answers_get_it_to_hold() -> Result<(), SchemaError> {
     let mut dice = Dice(0x9E37_79B9_7F4A_7C15);
     let (mut looked_at, mut never_shown_in_all, mut dead_ends_in_all) = (0, 0, 0);
 
     for round in 0..300 {
-        let form = drawn_form(&mut dice)?;
+        let form = drawn_form(&mut dice, false)?;
         let steps = Step::all(&form.schema);
-        let mut never_shown = HashSet::new();
-        let mut told = HashSet::new();
-
-        for (index, step) in steps.iter().enumerate() {
-            let Some(condition) = &step.condition else {
-                continue;
-            };
-            let ahead = &steps[..=index];
-
-            if !can_be_shown(ahead, &never_shown, condition) {
-                never_shown.insert(step.id);
-                told.insert((step.id, Vec::new()));
-            } else if let Resolved::Any(rules) = condition {
-                // The node is shown for a rule of its `or` when it is with that rule alone.
-                let dead_ends = (0..)
-                    .zip(rules)
-                    .filter(|(_, rule)| !can_be_shown(ahead, &never_shown, rule));
-
-                told.extend(dead_ends.map(|(place, _)| (step.id, vec![place])));
-            }
-        }
+        let (never_shown, told) = told_by_trying(&steps);
 
         let found = form.schema.never_holding(now());
         let found: HashSet<(&NodeId, Vec<usize>)> =
@@ -1121,6 +1260,65 @@ fn a_condition_is_told_just_when_no_answers_get_it_to_hold() -> Result<(), Schem
         never_shown_in_all > 100 && dead_ends_in_all > 100 && shown_in_all > 100,
         "{never_shown_in_all} never shown and {dead_ends_in_all} dead ends of {looked_at}"
     );
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_told_by_the_answers_its_audience_can_count_on() -> Result<(), SchemaError> {
+    let mut dice = Dice(0xC2B2_AE3D_27D4_EB4F);
+    // Who each node with a condition is for, and whether it can be shown.
+    let mut outcomes = Vec::new();
+    let mut held_to_everyone = 0;
+
+    for round in 0..300 {
+        let form = drawn_form(&mut dice, true)?;
+        let steps = Step::all(&form.schema);
+        let (never_shown, told) = told_by_trying(&steps);
+
+        let found = form.schema.never_holding(now());
+        let places: HashSet<Told<'_>> = found.iter().map(|found| (&found.node, found.place.clone())).collect();
+
+        assert_eq!(places, told, "round {round}: {}", json!(form.schema));
+
+        // What keeps a node for everyone from holding is never down to a node for the reviewers.
+        for NeverHolds {
+            node, contradictions, ..
+        } in &found
+        {
+            for contradiction in contradictions {
+                let Column::Node(source) = &contradiction.column;
+                let others = contradiction.others.iter().map(|other| &other.node);
+                let is_for_everyone = |id: &NodeId| form.audience(id) == Audience::Everyone;
+
+                match form.audience(node) {
+                    Audience::Everyone => assert!(
+                        iter::once(source).chain(others).all(is_for_everyone),
+                        "round {round}: {}",
+                        json!(form.schema)
+                    ),
+                    Audience::Reviewers => held_to_everyone += usize::from(is_for_everyone(source)),
+                }
+            }
+        }
+
+        let conditioned = steps.iter().filter(|step| step.condition.is_some());
+        outcomes.extend(conditioned.map(|step| (step.audience, !never_shown.contains(step.id))));
+    }
+
+    // Each happens often enough to either audience for the forms to tell one from the other.
+    let count = |outcome| outcomes.iter().filter(|drawn| **drawn == outcome).count();
+
+    for audience in [Audience::Everyone, Audience::Reviewers] {
+        let (shown, never_shown) = (count((audience, true)), count((audience, false)));
+
+        assert!(
+            shown > 100 && never_shown > 30,
+            "{shown} shown and {never_shown} never shown for {audience:?}"
+        );
+    }
+
+    assert!(held_to_everyone > 30, "{held_to_everyone} held to a field for everyone");
 
     Ok(())
 }
