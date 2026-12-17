@@ -87,7 +87,7 @@ export function tabOf(field: string): PropertyTab {
 
   if (name === 'import' || isSetEditsField(field)) return 'options';
 
-  return name === 'options' || name === 'condition' ? name : 'general';
+  return name === 'condition' ? name : 'general';
 }
 
 /**

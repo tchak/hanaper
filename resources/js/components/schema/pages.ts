@@ -1,9 +1,12 @@
-import { nodesById } from './conditions';
 import type { SchemaNode } from './types';
 
 /** The id of the page that the node is, or that holds it, however deep. None for a node the form doesn't have. */
 export function pageHolding(pages: SchemaNode[], id: string | null): string | null {
-  return (id !== null && pages.find((page) => nodesById([page]).has(id))?.id) || null;
+  return (id !== null && pages.find((page) => isWithin(page, id))?.id) || null;
+}
+
+function isWithin(node: SchemaNode, id: string): boolean {
+  return node.id === id || node.children.some((child) => isWithin(child, id));
 }
 
 /**

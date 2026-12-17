@@ -159,34 +159,28 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
 
   function setOptions(options: OptionRow[], edited?: number) {
     form.setData('options', options);
-    clearErrorsOf('options', edited);
+    clearStale(staleFields(fields, 'options', edited));
   }
 
   function setImport(staged: StagedImport | null) {
     form.setData('import', staged);
     // The options are no longer those the server refused: some were left out, or are back among the others.
-    form.clearErrors('import', ...(staleFields(fields, 'options') as 'options'[]));
+    clearStale(['import', ...staleFields(fields, 'options')]);
   }
 
   function setSetEdits(edits: SetEdits) {
     form.setData('set_edits', edits);
-
-    const stale = fields.filter(isSetEditsField);
-
-    // Without a field to clear, every error would be.
-    if (stale.length > 0) form.clearErrors(...(stale as 'set_edits'[]));
+    clearStale(fields.filter(isSetEditsField));
   }
 
   function setCondition(condition: ConditionForm, edited?: number) {
     form.setData('condition', condition);
-    clearErrorsOf('condition', edited);
+    clearStale(staleFields(fields, 'condition', edited));
   }
 
-  function clearErrorsOf(list: 'options' | 'condition', edited?: number) {
-    const stale = staleFields(fields, list, edited);
-
+  function clearStale(stale: string[]) {
     // Without a field to clear, every error would be.
-    if (stale.length > 0) form.clearErrors(...(stale as (typeof list)[]));
+    if (stale.length > 0) form.clearErrors(...(stale as (keyof NodeFormData)[]));
   }
 
   function submit(event: FormEvent) {

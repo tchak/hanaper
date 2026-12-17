@@ -16,7 +16,16 @@ interface Props {
 }
 
 /** A button that adds a node at a place, of a type picked from its menu. */
-export function AddNodeMenu({ trigger, place, parent, after }: Props) {
+export function AddNodeMenu({ trigger, ...where }: Props) {
+  return (
+    <Menu trigger={trigger}>
+      <TypesToAdd {...where} />
+    </Menu>
+  );
+}
+
+/** Every card has such a menu, whose items are left until it is open. */
+function TypesToAdd({ place, parent, after }: Omit<Props, 'trigger'>) {
   const { t } = useLingui();
   const { limits, add } = useSchemaEditor();
 
@@ -24,24 +33,20 @@ export function AddNodeMenu({ trigger, place, parent, after }: Props) {
     .map((group) => ({ ...group, types: group.types.filter((type) => fits(type, place, limits)) }))
     .filter((group) => group.types.length > 0);
 
-  return (
-    <Menu trigger={trigger}>
-      {groups.map((group) => (
-        <MenuSection key={group.types[0]} title={t(group.title)}>
-          {group.types.map((type) => {
-            const { icon: Icon, name } = offered(type);
+  return groups.map((group) => (
+    <MenuSection key={group.types[0]} title={t(group.title)}>
+      {group.types.map((type) => {
+        const { icon: Icon, name } = offered(type);
 
-            return (
-              <MenuItem key={type} textValue={t(name)} onAction={() => add(type, place, parent, after)}>
-                <span className="flex items-center gap-2">
-                  <Icon className="size-4 text-fg-muted" />
-                  {t(name)}
-                </span>
-              </MenuItem>
-            );
-          })}
-        </MenuSection>
-      ))}
-    </Menu>
-  );
+        return (
+          <MenuItem key={type} textValue={t(name)} onAction={() => add(type, place, parent, after)}>
+            <span className="flex items-center gap-2">
+              <Icon className="size-4 text-fg-muted" />
+              {t(name)}
+            </span>
+          </MenuItem>
+        );
+      })}
+    </MenuSection>
+  ));
 }

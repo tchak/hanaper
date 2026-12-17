@@ -68,7 +68,7 @@ interface Props {
   /** The option set each choice was published with, as its `setKey`, by id, for those that left their options to one. */
   published_option_sets: Record<string, string>;
   /** How many options each option set of the form has, and the first of them, by the `setKey` of the set. */
-  option_sets: Record<string, Omit<OptionSetSummary, 'id'>>;
+  option_sets: Record<string, OptionSetSummary>;
   /** What the options the conditions name are called, for those an option set keeps. */
   set_options: SetOptions;
   /** The units a number can be counted in, each dimension's together. */
@@ -207,7 +207,7 @@ export default function Schema(props: Props) {
       published: rest.published_types[node.id] ?? null,
       publishedUnit: rest.published_units[node.id] ?? null,
       publishedOptions: rest.published_options[node.id] ?? [],
-      optionSet: set ? { id: set, ...(rest.option_sets[set] ?? { count: 0, first: [] }) } : null,
+      optionSet: set ? (rest.option_sets[set] ?? { count: 0, first: [] }) : null,
       lock: place?.isForReviewers ? 'parent' : isKept ? 'published' : null,
     };
   }

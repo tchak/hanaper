@@ -52,7 +52,6 @@ export interface ListedOption {
 
 /** What an option set tells of itself to a page that doesn't list its options. */
 export interface OptionSetSummary {
-  id: string;
   count: number;
   first: string[];
 }

@@ -302,7 +302,7 @@ describe('what the server refuses where no field shows it', () => {
       1,
     );
     const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
-    const target = { ...editing(town), optionSet: { id: 'towns', count: 2, first: ['Paris', 'Lyon'] } };
+    const target = { ...editing(town), optionSet: { count: 2, first: ['Paris', 'Lyon'] } };
     await open(target, [town]);
 
     await tab('Options').click();
@@ -798,7 +798,7 @@ describe('importing the options of a choice', () => {
     const town = node('town', 'choice', {
       options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
     });
-    const target = { ...editing(town), optionSet: { id: 'towns', count: 1, first: ['Paris'] } };
+    const target = { ...editing(town), optionSet: { count: 1, first: ['Paris'] } };
     await open(target, [town, node('inhabitants', 'integer'), node('notes', 'text')]);
 
     await tab('Options').click();
@@ -873,7 +873,7 @@ describe('importing the options of a choice', () => {
     const requests = fakeServer();
     const imported = fakeEndpoint(imports, () => ({ data: staged }));
     const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
-    const target = { ...editing(town), optionSet: { id: 'towns', count: 34_970, first: ['Paris', 'Lyon', 'Nice'] } };
+    const target = { ...editing(town), optionSet: { count: 34_970, first: ['Paris', 'Lyon', 'Nice'] } };
     await open(target, [town]);
 
     await tab('Options').click();
@@ -901,7 +901,7 @@ describe('importing the options of a choice', () => {
     fetched.mockResolvedValue(
       Response.json({ options: [{ id: 'paris', label: 'Paris', value: null }], total: 1, per_page: 20 }),
     );
-    const target = { ...editing(town), optionSet: { id: 'towns', count: 1, first: ['Paris'] } };
+    const target = { ...editing(town), optionSet: { count: 1, first: ['Paris'] } };
     await open(target, [town]);
 
     await tab('Options').click();
@@ -929,7 +929,7 @@ describe('importing the options of a choice', () => {
       2,
     );
     const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
-    const target = { ...editing(town), optionSet: { id: 'towns', count: 3, first: ['Paris', 'Lyon', 'Orleans'] } };
+    const target = { ...editing(town), optionSet: { count: 3, first: ['Paris', 'Lyon', 'Orleans'] } };
     await open(target, [town]);
     await tab('Options').click();
 
