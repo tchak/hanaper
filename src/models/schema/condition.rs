@@ -8,11 +8,13 @@ use super::{NodeId, NodeType, Schema};
 
 mod check;
 mod eval;
+mod possible;
 mod repair;
 mod wire;
 
 pub use check::{ConditionIssue, RuleIssue, Scope};
 pub use eval::{Comparison, Predicate, Resolved, Test, Value, Values};
+pub use possible::Possible;
 pub use repair::SetOption;
 pub use wire::{Malformed, ParseError};
 
