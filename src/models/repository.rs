@@ -8,7 +8,7 @@ use laravel::model::{
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::task;
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -956,23 +956,19 @@ pub struct RepositoryRevision {
 }
 
 impl RepositoryRevision {
-    /// How far ahead of UTC the day gets anywhere.
-    const HOURS_AHEAD: i64 = 14;
-
     pub fn is_draft(&self) -> bool {
         self.published_at.is_none()
     }
 
-    /// What keeps its schema from being published. A date that has to be in the past is told
-    /// in no time zone, so today is taken where the day is the furthest along: a condition is
-    /// not told never to hold while an applicant somewhere can get it to. They are looked for away
+    /// What keeps its schema from being published, as of `Schema::latest_now`: a condition is not
+    /// told never to hold while an applicant somewhere can get it to. They are looked for away
     /// from the threads that answer requests: a form whose nodes all depend on each other may
     /// take a second.
     pub async fn issues(&self) -> laravel::Result<Vec<SchemaIssue>> {
-        let latest = laravel::now().plus(Self::HOURS_AHEAD.hours());
+        let now = Schema::latest_now();
         let schema = self.schema.clone();
 
-        Ok(task::spawn_blocking(move || schema.issues(latest.datetime())).await?)
+        Ok(task::spawn_blocking(move || schema.issues(now)).await?)
     }
 }
 

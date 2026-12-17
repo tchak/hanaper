@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 use laravel::db;
 use laravel::errors::Status;
 use laravel::str::Uuid;
-use laravel::time::civil;
+use laravel::time::{civil, tz};
 use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
@@ -537,6 +537,12 @@ impl Schema {
     /// and each repetition ahead of the fields it repeats.
     pub fn fillable_nodes(&self) -> Vec<Fillable<'_>> {
         Placed::fillable(&self.nodes)
+    }
+
+    /// The time it is where the day is the furthest along. The dates of a form are in no time zone,
+    /// and who sets or gives one may be in any: one is in the future once it is everywhere.
+    pub fn latest_now() -> civil::DateTime {
+        laravel::now().with_time_zone(tz::offset(14).to_time_zone()).datetime()
     }
 
     /// What keeps the schema from being published, in its order, at the moment `now`: what a

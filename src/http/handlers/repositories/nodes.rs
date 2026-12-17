@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::time::{civil, tz};
+use laravel::time::civil;
 use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
@@ -13,7 +13,7 @@ use crate::http::handlers::repositories::schema;
 use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
-    NoticeLevel, OptionId, Position, SchemaError, Unit,
+    NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
 };
 use crate::models::{FormOptions, Import, ImportError, ImportMode, Repository, SetEdits, User};
 use crate::policies::RepositoryPolicy;
@@ -385,10 +385,9 @@ fn written<T: FromStr>(
 
 /// Refuses a bound in the future to a date that has to be in the past, which no answer could
 /// reach. Both bounds are told of. A bound in the past stays there, so the schema is checked
-/// against the time only when a node is changed. A bound is in no time zone, and who sets it may be
-/// in any: it is in the future once it is everywhere, the time zone furthest ahead included.
+/// against the time only when a node is changed: see `Schema::latest_now`.
 fn check_past(kind: &NodeKind) -> laravel::Result<()> {
-    let now = laravel::now().with_time_zone(tz::offset(14).to_time_zone()).datetime();
+    let now = Schema::latest_now();
     let future = match kind {
         NodeKind::Date {
             past: true, min, max, ..
