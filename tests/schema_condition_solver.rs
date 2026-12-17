@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::iter;
 
 use app::models::Schema;
-use app::models::schema::condition::{Column, Condition, Contradiction, NeverShown, OtherRule, Resolved, Value};
+use app::models::schema::condition::{Column, Condition, Contradiction, NeverHolds, OtherRule, Resolved, Value};
 use app::models::schema::{
     Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, OptionId, Position, SchemaError,
 };
@@ -13,6 +13,9 @@ use serde_json::{Value as Json, json};
 fn now() -> civil::DateTime {
     date(2026, 5, 10).at(14, 30, 45, 0)
 }
+
+/// The place of a condition an `or` never holds by, and what keeps it from holding.
+type DeadEnd = (Vec<usize>, Vec<Contradiction>);
 
 /// A form of fields, in their order, and of a node after them that a condition is for.
 struct Form {
@@ -106,9 +109,9 @@ impl Form {
         options.iter().map(|option| option.id.clone()).collect()
     }
 
-    /// What would keep the node after the fields from ever being shown, were it only shown when
-    /// the condition holds.
-    fn contradictions(&self, condition: &Condition) -> Result<Vec<Contradiction>, SchemaError> {
+    /// What would never hold of the node after the fields, were it only shown when the condition
+    /// holds.
+    fn never_holding(&self, condition: &Condition) -> Result<Vec<NeverHolds>, SchemaError> {
         let mut form = Form {
             schema: self.schema.clone(),
             fields: self.fields.clone(),
@@ -116,15 +119,35 @@ impl Form {
         };
         form.show_when(&self.target, condition)?;
 
-        let found = form.schema.never_shown(now());
-        let on_target = found.into_iter().find(|found| found.node == self.target);
+        let mut found = form.schema.never_holding(now());
+        found.retain(|found| found.node == self.target);
 
-        Ok(on_target.map(|found| found.contradictions).unwrap_or_default())
+        Ok(found)
+    }
+
+    /// What would keep the node after the fields from ever being shown, were it only shown when
+    /// the condition holds.
+    fn contradictions(&self, condition: &Condition) -> Result<Vec<Contradiction>, SchemaError> {
+        let found = self.never_holding(condition)?;
+        let as_a_whole = found.into_iter().find(|found| found.place.is_empty());
+
+        Ok(as_a_whole.map(|found| found.contradictions).unwrap_or_default())
+    }
+
+    /// The places of the conditions that an `or` of the condition would never hold by, were the
+    /// node after the fields only shown when the condition holds, each with what keeps it from
+    /// holding.
+    fn dead_ends(&self, condition: &Condition) -> Result<Vec<DeadEnd>, SchemaError> {
+        let found = self.never_holding(condition)?;
+        let parts = found.into_iter().filter(|found| !found.place.is_empty());
+
+        Ok(parts.map(|found| (found.place, found.contradictions)).collect())
     }
 
     /// The nodes that are never shown.
     fn never_shown(&self) -> Vec<NodeId> {
-        let found = self.schema.never_shown(now());
+        let mut found = self.schema.never_holding(now());
+        found.retain(|found| found.place.is_empty());
 
         found.into_iter().map(|found| found.node).collect()
     }
@@ -355,6 +378,94 @@ fn an_or_holds_as_long_as_one_of_its_rules_can() -> Result<(), SchemaError> {
     assert_eq!(
         form.contradictions(&written(json!(["or", [">", age, 200], ["<", age, 0]])))?,
         [form.at_odds(0, &[&[0]], true), form.at_odds(0, &[&[1]], true)]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_rule_that_an_or_never_holds_by_is_told() -> Result<(), SchemaError> {
+    let form = Form::of([bounded(true, None, Some(150)), integer()])?;
+    let (age, height) = (form.column(0), form.column(1));
+
+    let condition = written(json!(["or", [">", age, 200], [">", height, 200], ["<", age, 0]]));
+
+    assert_eq!(form.contradictions(&condition)?, []);
+    assert_eq!(
+        form.dead_ends(&condition)?,
+        [
+            (vec![0], vec![form.at_odds(0, &[&[0]], true)]),
+            (vec![2], vec![form.at_odds(0, &[&[2]], true)])
+        ]
+    );
+
+    // Nothing is told of an `or` that holds by any of its rules.
+    let condition = written(json!(["or", [">", age, 100], [">", height, 200]]));
+    assert_eq!(form.never_holding(&condition)?, []);
+
+    // A node that is never shown is told as a whole, not rule by rule.
+    let condition = written(json!(["or", [">", age, 200], ["<", age, 0]]));
+    assert_eq!(form.dead_ends(&condition)?, []);
+
+    Ok(())
+}
+
+#[test]
+fn a_rule_of_an_or_is_held_to_all_that_the_node_takes_to_be_shown() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let pension = form.shown_when(integer(), json!([">=", age, 65]))?;
+    let section = form.section_around(&form.target.clone(), json!(["<", age, 60]))?;
+    let of_section = OtherRule {
+        node: section,
+        place: Vec::new(),
+        needed_by: None,
+    };
+
+    let condition = written(json!([
+        "or",
+        [">", form.column(pension), 0],
+        ["<", age, 30],
+        [">=", age, 60]
+    ]));
+    let of_pension = form.rule_of(pension, &[], &[0]);
+
+    assert_eq!(form.contradictions(&condition)?, []);
+    assert_eq!(
+        form.dead_ends(&condition)?,
+        [
+            (
+                vec![0],
+                vec![form.at_odds_with(0, &[], &[of_section.clone(), of_pension])]
+            ),
+            (vec![2], vec![form.at_odds_with(0, &[&[2]], &[of_section])])
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_rule_that_an_or_never_holds_by_is_told_once_where_it_is() -> Result<(), SchemaError> {
+    let mut form = Form::of([bounded(true, None, Some(150))])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["or", [">", age, 200], [">=", age, 18]]))?;
+
+    assert_eq!(
+        form.schema.never_holding(now()),
+        [NeverHolds {
+            node: form.fields[salary].clone(),
+            place: vec![0],
+            contradictions: vec![form.at_odds(0, &[&[0]], true)],
+        }]
+    );
+
+    // What needs the node shown reads its `or` without the rule.
+    let condition = written(json!(["and", [">", form.column(salary), 0], ["<", age, 10]]));
+
+    assert_eq!(
+        form.contradictions(&condition)?,
+        [form.at_odds_with(0, &[&[1]], &[form.rule_of(salary, &[1], &[0])])]
     );
 
     Ok(())
@@ -848,15 +959,18 @@ fn answers(kind: &NodeKind) -> Vec<Value> {
 }
 
 /// Whether the last of the nodes is shown once each is answered what was picked for it, the
-/// first of its answers being none. A node that is not shown has no answer, and the condition
-/// of one that is told counts as one that holds.
-fn is_shown(steps: &[Step<'_>], picked: &[usize], told: &HashSet<&NodeId>) -> bool {
+/// first of its answers being none, were it shown when the condition holds. A node that is not
+/// shown has no answer, and the condition of one that is never shown counts as one that holds.
+fn is_shown(steps: &[Step<'_>], picked: &[usize], never_shown: &HashSet<&NodeId>, condition: &Resolved) -> bool {
     let mut shown = HashSet::new();
     let mut values = HashMap::new();
     let mut is_shown = false;
 
-    for (step, picked) in steps.iter().zip(picked) {
-        let condition = step.condition.as_ref().filter(|_| !told.contains(step.id));
+    for (index, (step, picked)) in steps.iter().zip(picked).enumerate() {
+        let condition = match index == steps.len() - 1 {
+            true => Some(condition),
+            false => step.condition.as_ref().filter(|_| !never_shown.contains(step.id)),
+        };
         let is_held_shown = step.parent.is_none_or(|parent| shown.contains(parent));
 
         is_shown = is_held_shown && condition.is_none_or(|condition| condition.holds(&values));
@@ -873,12 +987,13 @@ fn is_shown(steps: &[Step<'_>], picked: &[usize], told: &HashSet<&NodeId>) -> bo
     is_shown
 }
 
-/// Whether any answers get the last of the nodes shown, all of them being tried.
-fn can_be_shown(steps: &[Step<'_>], told: &HashSet<&NodeId>) -> bool {
+/// Whether any answers get the last of the nodes shown, were it shown when the condition
+/// holds, all of them being tried.
+fn can_be_shown(steps: &[Step<'_>], never_shown: &HashSet<&NodeId>, condition: &Resolved) -> bool {
     let mut picked = vec![0; steps.len()];
 
     loop {
-        if is_shown(steps, &picked, told) {
+        if is_shown(steps, &picked, never_shown, condition) {
             return true;
         }
 
@@ -892,35 +1007,52 @@ fn can_be_shown(steps: &[Step<'_>], told: &HashSet<&NodeId>) -> bool {
 }
 
 #[test]
-fn a_node_is_told_just_when_no_answers_get_it_shown() -> Result<(), SchemaError> {
+fn a_condition_is_told_just_when_no_answers_get_it_to_hold() -> Result<(), SchemaError> {
     let mut dice = Dice(0x9E37_79B9_7F4A_7C15);
-    let mut told_in_all = 0;
-    let mut looked_at = 0;
+    let (mut looked_at, mut never_shown_in_all, mut dead_ends_in_all) = (0, 0, 0);
 
     for round in 0..300 {
         let form = drawn_form(&mut dice)?;
         let steps = Step::all(&form.schema);
+        let mut never_shown = HashSet::new();
         let mut told = HashSet::new();
 
         for (index, step) in steps.iter().enumerate() {
-            if step.condition.is_some() && !can_be_shown(&steps[..=index], &told) {
-                told.insert(step.id);
+            let Some(condition) = &step.condition else {
+                continue;
+            };
+            let ahead = &steps[..=index];
+
+            if !can_be_shown(ahead, &never_shown, condition) {
+                never_shown.insert(step.id);
+                told.insert((step.id, Vec::new()));
+            } else if let Resolved::Any(rules) = condition {
+                // The node is shown for a rule of its `or` when it is with that rule alone.
+                let dead_ends = (0..)
+                    .zip(rules)
+                    .filter(|(_, rule)| !can_be_shown(ahead, &never_shown, rule));
+
+                told.extend(dead_ends.map(|(place, _)| (step.id, vec![place])));
             }
         }
 
-        let found = form.schema.never_shown(now());
-        let found: HashSet<&NodeId> = found.iter().map(|NeverShown { node, .. }| node).collect();
+        let found = form.schema.never_holding(now());
+        let found: HashSet<(&NodeId, Vec<usize>)> =
+            found.iter().map(|found| (&found.node, found.place.clone())).collect();
 
         assert_eq!(found, told, "round {round}: {}", json!(form.schema));
 
-        told_in_all += told.len();
         looked_at += steps.iter().filter(|step| step.condition.is_some()).count();
+        never_shown_in_all += never_shown.len();
+        dead_ends_in_all += told.len() - never_shown.len();
     }
 
-    // Both happen often enough for the forms to tell one from the other.
+    // Each happens often enough for the forms to tell one from the other.
+    let shown_in_all = looked_at - never_shown_in_all;
+
     assert!(
-        told_in_all > 100 && looked_at - told_in_all > 100,
-        "{told_in_all} of {looked_at}"
+        never_shown_in_all > 100 && dead_ends_in_all > 100 && shown_in_all > 100,
+        "{never_shown_in_all} never shown and {dead_ends_in_all} dead ends of {looked_at}"
     );
 
     Ok(())

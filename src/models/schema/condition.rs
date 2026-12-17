@@ -17,7 +17,7 @@ pub use check::{ConditionIssue, RuleIssue, Scope};
 pub use eval::{Comparison, Predicate, Resolved, Test, Value, Values};
 pub use possible::Possible;
 pub use repair::SetOption;
-pub use solver::{Contradiction, NeverShown, OtherRule};
+pub use solver::{Contradiction, NeverHolds, OtherRule};
 pub use wire::{Malformed, ParseError};
 
 /// When a node is shown: as long as its condition holds. It is written as lists, the operator
