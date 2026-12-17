@@ -352,6 +352,22 @@ describe('the pages of a form', () => {
     await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('leave the focus to the one shown in their place when they are removed, or to what names the first', async () => {
+    slowServer();
+    const { change } = await openPages([contact, work]);
+
+    await tab('work').click();
+    await button('Remove work').click();
+    await button('Remove page').click();
+    change([contact]);
+    await expect.element(tab('contact')).toHaveFocus();
+
+    await button('Remove contact').click();
+    await button('Remove page').click();
+    change([]);
+    await expect.element(page.getByRole('textbox', { name: 'Page label' })).toHaveFocus();
+  });
+
   test('are followed by a node that is sent to another', async () => {
     slowServer();
     const { change } = await openPages([contact, work]);

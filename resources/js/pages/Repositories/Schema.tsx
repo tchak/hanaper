@@ -36,6 +36,7 @@ import {
   type SchemaNode,
   setKey,
 } from '../../components/schema/types';
+import { useRemovalFocus } from '../../components/schema/useRemovalFocus';
 import type { Unit, UnitRatio } from '../../components/schema/units';
 import { muted } from '../../components/styles';
 import { Tab, TabList, TabPanel, Tabs } from '../../components/Tabs';
@@ -109,6 +110,12 @@ export default function Schema(props: Props) {
 
     if (page) setShown(page);
   }, [nodes]);
+
+  // Once a page is removed, the focus goes to the tab of the one that is then shown, or to what names the first one.
+  const pages = useRemovalFocus(
+    nodes.map((page) => page.id),
+    '[role=tab][aria-selected=true], input:not([type=hidden])',
+  );
 
   const isFull = count(nodes) >= limits.nodes;
   const toComplete = useMemo(
@@ -286,7 +293,7 @@ export default function Schema(props: Props) {
               )}
             </div>
 
-            <div className="max-w-3xl">
+            <div ref={pages} className="max-w-3xl">
               {nodes.length === 0 ? (
                 <FirstPageForm />
               ) : (
