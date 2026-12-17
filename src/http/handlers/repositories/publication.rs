@@ -43,14 +43,15 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
 }
 
 /// Publishes a draft, the changes to the form of a published repository, or reopens a closed one,
-/// as it was confirmed.
+/// as it was confirmed. What stands in the way is looked for once, as it is published, rather than
+/// by the policy as well.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     mut repository: Repository,
     user_agent: UserAgent,
     Query(seen): Query<Seen>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(RepositoryPolicy::publish, &repository).await?;
+    user.authorize(RepositoryPolicy::update, &repository).await?;
 
     let notice = match repository.state {
         RepositoryState::Draft => Notice::RepositoryPublished,

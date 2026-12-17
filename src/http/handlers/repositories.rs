@@ -94,7 +94,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
     }
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
-    let publication = repository.publication().await?;
+    let has_reviewers = repository.has_reviewers().await?;
+    let has_changes = repository.has_changes().await?;
     let can = json!({ "close": user.can(RepositoryPolicy::close, &repository).await? });
 
     Ok(inertia::render(
@@ -103,9 +104,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
             // Without a team that has a member, a draft can't be published.
-            has_reviewers => publication.has_reviewers,
+            has_reviewers,
             // Whether publishing would change the form applicants fill in.
-            has_changes => !publication.changes.is_empty(),
+            has_changes,
             can,
         },
     )

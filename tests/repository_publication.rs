@@ -116,7 +116,7 @@ async fn publishing_a_draft_is_confirmed_in_view_of_its_whole_form(app: Applicat
 #[laravel::test]
 async fn a_form_that_is_not_complete_is_not_published(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
 
     app.get(confirmation(&repository))
         .acting_as(&manager)
@@ -128,10 +128,10 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
         .equals("issues.0.issue", "no_fields")
         .equals("can.publish", false);
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
-        .assert_forbidden();
+        .assert_conflict();
 
     let identity = repository
         .edit_schema(|schema| {
@@ -153,18 +153,11 @@ async fn a_form_that_is_not_complete_is_not_published(app: Application) -> larav
         .equals("issues.0.label", "Identity")
         .equals("can.publish", false);
 
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
-        .assert_forbidden();
+        .assert_conflict();
 
-    // Past the policy, as a publication racing a change to the form would be.
-    let refused = repository
-        .publish(&manager, &UserAgent::new("Firefox"))
-        .await
-        .expect_err("the form has an empty section");
-
-    assert_eq!(refused.status().as_u16(), 409);
     assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
 
     repository
@@ -345,10 +338,10 @@ async fn a_published_repository_publishes_the_changes_to_its_form(app: Applicati
         .has_count("changes", 0)
         .has_count("issues", 0)
         .equals("can.publish", false);
-    app.post(publication(&repository))
+    app.post(confirmed(&repository).await?)
         .acting_as(&manager)
         .await
-        .assert_forbidden();
+        .assert_conflict();
 
     assert_eq!(repository.revisions().count().await?, 2);
 

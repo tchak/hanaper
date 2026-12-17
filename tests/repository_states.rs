@@ -142,10 +142,10 @@ async fn a_repository_only_moves_to_the_next_state(app: Application) -> laravel:
     let closed = create!(Repository::factory().closed() { organization: &organization }).await?;
 
     app.post(closure(&draft)).acting_as(&manager).await.assert_forbidden();
-    app.post(publication(&published))
+    app.post(confirmed(&published).await?)
         .acting_as(&manager)
         .await
-        .assert_forbidden();
+        .assert_conflict();
     app.post(closure(&closed)).acting_as(&manager).await.assert_forbidden();
 
     assert_eq!(fresh(&draft).await?.state, RepositoryState::Draft);

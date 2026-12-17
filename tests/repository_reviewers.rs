@@ -1,5 +1,5 @@
 use app::http::handlers::{repositories, teams};
-use app::models::{Organization, Repository, RepositoryState, Team, TeamMembership, User, UserAgent};
+use app::models::{Organization, Repository, RepositoryState, Team, TeamMembership, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -41,11 +41,14 @@ async fn only_membership(team: &Team) -> laravel::Result<TeamMembership> {
 #[laravel::test]
 async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let mut repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
+    let repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
     let publication = format!("{}/publication", manage(&repository));
     let confirmation = format!("{publication}/create");
 
-    app.post(&publication).acting_as(&manager).await.assert_forbidden();
+    let version = repository.publication().await?.version;
+    let confirmed = format!("{publication}?version={version}");
+
+    app.post(&confirmed).acting_as(&manager).await.assert_conflict();
 
     // A team nobody belongs to reviews nothing.
     let team = team_of(&organization, 0).await?;
@@ -65,10 +68,8 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
         .equals("has_reviewers", false)
         .equals("can.publish", false);
 
-    app.post(&publication).acting_as(&manager).await.assert_forbidden();
+    app.post(&confirmed).acting_as(&manager).await.assert_conflict();
 
-    // Past the policy, as a publication racing the removal of the last reviewer would be.
-    assert!(repository.publish(&manager, &UserAgent::new("Firefox")).await.is_err());
     assert_eq!(repository.fresh().await?.unwrap().state, RepositoryState::Draft);
 
     create!(TeamMembership::factory() { team: &team }).await?;
@@ -81,12 +82,7 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
         .equals("has_reviewers", true)
         .equals("can.publish", true);
 
-    let version = repository.publication().await?.version;
-
-    app.post(format!("{publication}?version={version}"))
-        .acting_as(&manager)
-        .await
-        .assert_redirect();
+    app.post(&confirmed).acting_as(&manager).await.assert_redirect();
 
     assert_eq!(repository.fresh().await?.unwrap().state, RepositoryState::Published);
 
