@@ -111,9 +111,9 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
     })))
 }
 
-/// The fields of the draft to fill in, each with its column and its type. Whether the choice can
-/// fill them in from where it is depends on where that is once it is saved: see
-/// `Schema::settle_fills`.
+/// The fields of the draft to fill in, each with its type and a column of its own, so that no more
+/// is kept of a file than it has. Whether the choice can fill them in from where it is depends on
+/// where that is once it is saved: see `Schema::settle_fills`.
 async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Result<Vec<(usize, NodeId, NodeType)>> {
     if fills.is_empty() {
         return Ok(Vec::new());
@@ -130,6 +130,10 @@ async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Resu
 
         if filled.iter().any(|(_, other, _)| *other == node) {
             invalid!("fills" => "A field can only be filled in from one column.");
+        }
+
+        if filled.iter().any(|(other, ..)| *other == column) {
+            invalid!("fills" => "A column can only fill in one field.");
         }
 
         filled.push((column, node, node_type));

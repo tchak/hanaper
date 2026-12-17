@@ -612,9 +612,15 @@ async fn what_an_import_cant_fill_in_is_refused(app: Application) -> laravel::Re
     let fixture = fixture().await?;
     let section = add_node(&app, &fixture, None, json!({ "kind": "section", "label": "Place" })).await?;
     let name = add_node(&app, &fixture, None, json!({ "kind": "text", "label": "Name" })).await?;
+    let notes = add_node(&app, &fixture, None, json!({ "kind": "text", "label": "Notes" })).await?;
     let gone = NodeId::from("zzzz".to_owned());
 
-    for fills in [vec![(2, &section)], vec![(2, &gone)], vec![(2, &name), (3, &name)]] {
+    for fills in [
+        vec![(2, &section)],
+        vec![(2, &gone)],
+        vec![(2, &name), (3, &name)],
+        vec![(2, &name), (2, &notes)],
+    ] {
         import(&app, &fixture, TOWNS, &fills).await.assert_invalid(&["fills"]);
     }
     import(&app, &fixture, TOWNS, &[(9, &name)])
