@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAnswer } from '../../useAnswer';
 import { SearchSelect } from '../SearchSelect';
 import { useSetOptions } from './conditionWording';
+import { OptionsUnavailable } from './OptionsUnavailable';
 import { useSchemaEditor } from './SchemaEditorContext';
 import type { ChoiceOption } from './types';
 
@@ -33,7 +34,9 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
   const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
   const url = `/repositories/${repositoryId}/nodes/${nodeId}/options`;
 
-  const found = useAnswer<Found>(`${url}?${new URLSearchParams({ search })}`).answer?.data.options ?? [];
+  const { answer, hasFailed } = useAnswer<Found>(`${url}?${new URLSearchParams({ search })}`);
+  // What an earlier search found says nothing of one that failed.
+  const found = (!hasFailed && answer?.data.options) || [];
   const unnamed = value.filter((id) => !(id in saved) && !(id in pickedNames));
   const asked = new URLSearchParams(unnamed.map((id) => ['ids[]', id]));
   const named = useAnswer<Found>(unnamed.length > 0 ? `${url}?${asked}` : null).answer?.data.options ?? [];
@@ -57,6 +60,7 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
       picked={value.map((id) => ({ id, name: names[id] ?? '…' }))}
       search={search}
       onSearchChange={setSearch}
+      failure={hasFailed && <OptionsUnavailable />}
     />
   );
 }

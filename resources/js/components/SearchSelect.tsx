@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Check } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   Select as AriaSelect,
   Autocomplete,
@@ -29,6 +30,8 @@ interface Props {
   picked: SelectOption[];
   search: string;
   onSearchChange: (search: string) => void;
+  /** Why the search found nothing to tell of, when it failed. */
+  failure?: ReactNode;
 }
 
 /**
@@ -44,6 +47,7 @@ export function SearchSelect({
   picked,
   search,
   onSearchChange,
+  failure,
 }: Props) {
   const { t } = useLingui();
   // What is picked comes first until something is looked for, for several options to be seen, and unpicked.
@@ -69,6 +73,8 @@ export function SearchSelect({
       value={selectionMode === 'multiple' ? value.filter((id) => shown.has(id)) : (value[0] ?? null)}
       onChange={pick}
       onOpenChange={(isOpen) => isOpen || onSearchChange('')}
+      // It doesn't open on an empty list otherwise, and what failed would never be told.
+      allowsEmptyCollection={Boolean(failure)}
       className="group flex flex-col gap-1.5"
     >
       <Label className="text-sm font-medium text-fg">{label}</Label>
@@ -101,16 +107,19 @@ export function SearchSelect({
               className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
             />
           </SearchField>
+          {failure && <div className="px-3 py-1.5">{failure}</div>}
           <ListBox
             items={items}
             className="max-h-60 overflow-auto outline-none"
-            renderEmptyState={() => (
-              <p className="px-3 py-1.5 text-sm text-fg-subtle">
-                <Trans comment="Shown in a long list of options to pick from, when none has what was searched for">
-                  No option found.
-                </Trans>
-              </p>
-            )}
+            renderEmptyState={() =>
+              !failure && (
+                <p className="px-3 py-1.5 text-sm text-fg-subtle">
+                  <Trans comment="Shown in a long list of options to pick from, when none has what was searched for">
+                    No option found.
+                  </Trans>
+                </p>
+              )
+            }
           >
             {({ id, name }) => (
               <ListBoxItem

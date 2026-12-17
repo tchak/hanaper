@@ -567,6 +567,31 @@ describe('the condition of a node', () => {
   });
 });
 
+test('the options a rule picks from are told not to be had, until they are', async () => {
+  let isOffline = true;
+  const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    if (isOffline) throw new TypeError('Offline');
+
+    return Response.json({ options: [{ id: 'lyon', label: 'Lyon', value: null }] });
+  });
+  onTestFinished(() => fetched.mockRestore());
+  const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
+  const street = node('street', 'text', { condition: ['in', 'node:town'] });
+  await open(editing(street), [town, street]);
+  await tab('Condition').click();
+
+  await expect.poll(() => fetched.mock.settledResults.some(({ type }) => type === 'rejected')).toBe(true);
+  await button(/Options$/).click();
+  await expect.element(page.getByText(/^The options couldn't be loaded\./)).toBeVisible();
+  await expect.element(page.getByText('No option found.')).not.toBeInTheDocument();
+
+  isOffline = false;
+  await page.getByRole('searchbox', { name: 'Search' }).fill('ly');
+
+  await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
+  await expect.element(page.getByText(/^The options couldn't be loaded\./)).not.toBeInTheDocument();
+});
+
 test('an option that is yet to be named still is once another is picked', async () => {
   const { promise: isNamed, resolve: nameIt } = Promise.withResolvers<void>();
   const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {

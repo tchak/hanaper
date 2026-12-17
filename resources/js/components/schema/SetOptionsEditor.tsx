@@ -10,6 +10,7 @@ import { SearchField } from '../SearchField';
 import { muted } from '../styles';
 import { TextField } from '../TextField';
 import { OptionRefusals } from './OptionRefusals';
+import { OptionsUnavailable } from './OptionsUnavailable';
 import { useSchemaEditor } from './SchemaEditorContext';
 import {
   changedOptionsOf,
@@ -81,11 +82,7 @@ export function SetOptionsEditor({ nodeId, edits, onChange, errors }: Props) {
       )}
       <OptionRefusals refusals={refusalsOutOfSight(edits, errors, (!hasFailed && found?.options) || [])} />
       {hasFailed ? (
-        <p role="alert" className="text-sm text-error">
-          <Trans comment="Shown in place of the options of a choice field when they couldn't be fetched, as when the connection is lost">
-            The options couldn't be loaded. Check your connection, then search again.
-          </Trans>
-        </p>
+        <OptionsUnavailable />
       ) : found === undefined ? (
         <p className={muted}>
           <Trans comment="Shown in place of the options of a choice field while they are fetched">
