@@ -1,6 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -76,9 +76,12 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
   const [picked, setPicked] = useState<PickedFills>({});
   // What went wrong that the server didn't say, as when the file is too large for it to take.
   const [hasFailed, setFailed] = useState(false);
+  // What the server refuses of the file that was picked last, whose answer may come ahead of that to another.
+  const [unread, setUnread] = useState<Refusals>({});
+  const lastPicked = useRef<File | null>(null);
   const reading = useHttp<Record<string, never>, FilePreview>();
   const importing = useHttp<Record<string, never>, StagedImport>();
-  const refusals: Refusals = { ...reading.errors, ...importing.errors };
+  const refusals: Refusals = { ...unread, ...importing.errors };
   const columns = preview ? columnsOf(preview, hasHeader) : [];
   const columnName = (index: number, header: string | null) => {
     const number = index + 1;
@@ -97,8 +100,10 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
   const isReady = source === 'text' ? text.trim() !== '' : preview !== null;
 
   async function read(picked: File) {
+    lastPicked.current = picked;
     setFile(picked);
     setPreview(null);
+    setUnread({});
     setLabelColumn(0);
     setValueColumn(null);
     setPicked({});
@@ -106,12 +111,27 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
     importing.clearErrors();
     reading.transform(() => ({ file: picked }));
 
+    let answer: FilePreview | undefined;
+    let refused: Refusals = {};
+    let failed = false;
+
     try {
       // Refused, it has no answer, and says why under the file.
-      setPreview((await reading.post(`/repositories/${repositoryId}/option-import-preview`)) ?? null);
+      answer = await reading.post(`/repositories/${repositoryId}/option-import-preview`, {
+        onError: (errors) => {
+          refused = errors;
+        },
+      });
     } catch {
-      setFailed(true);
+      failed = true;
     }
+
+    // Another file was picked meanwhile, which this says nothing of.
+    if (lastPicked.current !== picked) return;
+
+    setPreview(answer ?? null);
+    setUnread(refused);
+    setFailed(failed);
   }
 
   async function submit() {
@@ -132,7 +152,8 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
     try {
       const staged = await importing.withAllErrors().post(`/repositories/${repositoryId}/option-imports`);
 
-      if (staged) {
+      // A file that was picked meanwhile is the one to import.
+      if (staged && lastPicked.current === file) {
         onImport(staged);
         onClose();
       }

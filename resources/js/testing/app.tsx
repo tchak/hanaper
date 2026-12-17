@@ -11,6 +11,12 @@ type Page = ComponentProps<typeof App>['initialPage'];
 /** What the server refuses, by the field it is about. */
 type Errors = Record<string, string>;
 
+/** What an endpoint answers, with a status of its own when it refuses. */
+interface EndpointAnswer {
+  status?: number;
+  data: unknown;
+}
+
 interface Request {
   method: string;
   /** The path, and the query when there is one. */
@@ -71,11 +77,11 @@ export function slowServer(...refusals: Errors[]): { requests: Request[]; answer
 /**
  * Stands for an endpoint that answers with JSON rather than with a page, until the test ends. The requests to its
  * path go to it, with what they send read as an object, and the others to what stood for the server until then: set
- * it up after `fakeServer`. It answers with a status of its own when it refuses. Returns the requests, as they come.
+ * it up after `fakeServer`. Its answer may take its time. Returns the requests, as they come.
  */
 export function fakeEndpoint(
   path: string,
-  answer: (request: Request) => { status?: number; data: unknown },
+  answer: (request: Request) => EndpointAnswer | Promise<EndpointAnswer>,
 ): Request[] {
   const requests: Request[] = [];
   const client = http.getClient();
@@ -90,8 +96,8 @@ export function fakeEndpoint(
       const data =
         typeof sent === 'string' ? JSON.parse(sent) : sent instanceof FormData ? Object.fromEntries(sent) : sent;
       const request = { method: config.method, url: pathname + search, data };
-      const { status = 200, data: answered } = answer(request);
       requests.push(request);
+      const { status = 200, data: answered } = await answer(request);
 
       return { status, data: JSON.stringify(answered), headers: {} };
     },

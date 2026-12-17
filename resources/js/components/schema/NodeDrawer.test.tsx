@@ -645,6 +645,54 @@ describe('importing the options of a choice', () => {
     });
   });
 
+  test('shows the last file that was picked, whichever is read first', async () => {
+    const { promise: isLate, resolve: answerFirst } = Promise.withResolvers<void>();
+    const previewOf = (town: string) => ({
+      data: { columns: 1, rows: [['Town'], [town]], types: { first: [['text']], others: [['text']] } },
+    });
+    let answered = 0;
+    const previewed = fakeEndpoint('/repositories/repo/option-import-preview', async () => {
+      answered += 1;
+      if (answered > 1) return previewOf('Lyon');
+
+      await isLate;
+
+      return { status: 422, data: { errors: { file: 'The file is empty.' } } };
+    });
+    await open(adding('choice'));
+    await tab('Options').click();
+    await button('Import a list').click();
+    await tab('Upload a file').click();
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File([''], 'empty.csv', { type: 'text/csv' }));
+    await userEvent.upload(input, new File(['Town\nLyon\n'], 'towns.csv', { type: 'text/csv' }));
+    await expect.element(page.getByRole('cell', { name: 'Lyon' })).toBeVisible();
+
+    answerFirst();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(previewed).toHaveLength(2);
+    await expect.element(page.getByRole('cell', { name: 'Lyon' })).toBeVisible();
+    await expect.element(page.getByText('The file is empty.')).not.toBeInTheDocument();
+  });
+
+  test('says what the server refuses of a file', async () => {
+    fakeEndpoint('/repositories/repo/option-import-preview', () => ({
+      status: 422,
+      data: { errors: { file: ['The file is empty.'] } },
+    }));
+    await open(adding('choice'));
+    await tab('Options').click();
+    await button('Import a list').click();
+    await tab('Upload a file').click();
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File([''], 'empty.csv', { type: 'text/csv' }));
+
+    await expect.element(page.getByText('The file is empty.')).toBeVisible();
+  });
+
   test('fills in the fields after the choice from the other columns of a file', async () => {
     const requests = fakeServer();
     const fills = [{ node: 'inhabitants', column: 1, header: 'Population', unread: 2 }];
