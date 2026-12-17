@@ -77,6 +77,30 @@ describe('moving a node', () => {
   });
 });
 
+describe('adding a node', () => {
+  const add = page.getByRole('button', { name: 'Add element', exact: true });
+
+  test('is offered in what holds nothing, and only there', async () => {
+    await open([node('name', 'text'), node('contact', 'section')]);
+
+    await expect.element(add).toBeVisible();
+    expect(add.elements()).toHaveLength(1);
+  });
+
+  test('is offered after each node', async () => {
+    const { requests } = slowServer();
+    await open([node('name', 'text'), node('age', 'integer')]);
+    expect(add.elements()).toHaveLength(0);
+
+    await button('Add an element after name').click();
+    await page.getByRole('menuitem').first().click();
+    await page.getByRole('textbox', { name: 'Label' }).fill('Email');
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?after=name' }]);
+  });
+});
+
 test('a condition follows the field it looks at, though its own node did not change', async () => {
   const age = node('age', 'integer');
   const notes = node('notes', 'text', { condition: ['>=', 'node:age', 18] });

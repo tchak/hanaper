@@ -437,12 +437,12 @@ msgstr "Add a view"
 msgid "Add address"
 msgstr "Add address"
 
-#. Accessible name of the button on an element of a form that adds a new element right before it; {label} is the element
+#. Accessible name of the button on an element of a form that adds a new element right after it; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
-msgid "Add an element before {label}"
-msgstr "Add an element before {label}"
+msgid "Add an element after {label}"
+msgstr "Add an element after {label}"
 
-#. Button under the elements of a form, or of one of its sections, that adds an element after them
+#. Button in a form, or in one of its sections, that has no elements yet: adds the first one
 #: resources/js/components/schema/NodeList.tsx
 msgid "Add element"
 msgstr "Add element"

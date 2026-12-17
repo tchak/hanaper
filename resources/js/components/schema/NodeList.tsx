@@ -1,13 +1,5 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import {
-  ArrowDown,
-  ArrowUp,
-  BetweenHorizontalStart,
-  ChevronDown,
-  ChevronRight,
-  Plus,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
@@ -30,9 +22,29 @@ interface Props {
   place: Place;
 }
 
-/** The cards of the nodes, followed by a button that adds one after them. */
+/** The cards of the nodes or, when there are none, a button that adds the first one. */
 export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) {
   const { isFull } = useSchemaEditor();
+
+  if (nodes.length === 0) {
+    return (
+      <div className="flex justify-center rounded-box border border-dashed border-line-strong p-8">
+        <AddNodeMenu
+          place={place}
+          parent={parent}
+          after={null}
+          trigger={
+            <Button variant="secondary" className="gap-2" isDisabled={isFull}>
+              <Plus className="size-4" />
+              <Trans comment="Button in a form, or in one of its sections, that has no elements yet: adds the first one">
+                Add element
+              </Trans>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -47,19 +59,6 @@ export const NodeList = memo(function NodeList({ nodes, parent, place }: Props) 
           place={place}
         />
       ))}
-      <AddNodeMenu
-        place={place}
-        parent={parent}
-        after={nodes.at(-1)?.id ?? null}
-        trigger={
-          <Button variant="secondary" className="gap-2 self-start" isDisabled={isFull}>
-            <Plus className="size-4" />
-            <Trans comment="Button under the elements of a form, or of one of its sections, that adds an element after them">
-              Add element
-            </Trans>
-          </Button>
-        }
-      />
     </div>
   );
 });
@@ -172,17 +171,17 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
           <AddNodeMenu
             place={place}
             parent={parent}
-            after={previous}
+            after={node.id}
             trigger={
               <IconButton
                 isDisabled={isFull}
                 label={t({
                   comment:
-                    'Accessible name of the button on an element of a form that adds a new element right before it; {label} is the element',
-                  message: `Add an element before ${label}`,
+                    'Accessible name of the button on an element of a form that adds a new element right after it; {label} is the element',
+                  message: `Add an element after ${label}`,
                 })}
               >
-                <BetweenHorizontalStart className="size-4" />
+                <Plus className="size-4" />
               </IconButton>
             }
           />
