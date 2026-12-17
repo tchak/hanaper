@@ -1,7 +1,10 @@
+use std::collections::{HashMap, HashSet};
+use std::iter;
+
 use app::models::Schema;
-use app::models::schema::condition::{Column, Condition, Contradiction};
+use app::models::schema::condition::{Column, Condition, Contradiction, NeverShown, OtherRule, Resolved, Value};
 use app::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, SchemaError,
+    Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, OptionId, Position, SchemaError,
 };
 use laravel::time::civil::{self, date};
 use serde_json::{Value as Json, json};
@@ -21,31 +24,69 @@ struct Form {
 impl Form {
     fn of(kinds: impl IntoIterator<Item = NodeKind>) -> Result<Self, SchemaError> {
         let mut schema = Schema::default();
-        let mut fields: Vec<NodeId> = Vec::new();
-        let text = NodeKind::Text {
-            required: false,
-            max_length: None,
+        let target = schema.add_node(attributes("Target", text()), Position::default())?;
+        let mut form = Form {
+            schema,
+            fields: Vec::new(),
+            target,
         };
 
-        for kind in kinds.into_iter().chain([text]) {
-            let attributes = NodeAttributes {
-                label: format!("Field {}", fields.len()),
-                description: None,
-                audience: Audience::Everyone,
-                condition: None,
-                kind,
-            };
-            let at = Position {
-                parent: None,
-                after: fields.last().cloned(),
-            };
-
-            fields.push(schema.add_node(attributes, at)?);
+        for kind in kinds {
+            form.add(kind)?;
         }
 
-        let target = fields.pop().expect("the node the condition is for was added last");
+        Ok(form)
+    }
 
-        Ok(Form { schema, fields, target })
+    /// Adds a field after the others, and tells its index.
+    fn add(&mut self, kind: NodeKind) -> Result<usize, SchemaError> {
+        let at = Position {
+            parent: None,
+            after: self.fields.last().cloned(),
+        };
+        let label = format!("Field {}", self.fields.len());
+
+        self.fields.push(self.schema.add_node(attributes(&label, kind), at)?);
+
+        Ok(self.fields.len() - 1)
+    }
+
+    /// Adds a field that is only shown when the condition holds.
+    fn shown_when(&mut self, kind: NodeKind, condition: Json) -> Result<usize, SchemaError> {
+        let index = self.add(kind)?;
+        self.show_when(&self.fields[index].clone(), &written(condition))?;
+
+        Ok(index)
+    }
+
+    fn show_when(&mut self, id: &NodeId, condition: &Condition) -> Result<(), SchemaError> {
+        let mut attributes = self.schema.node(id).expect("the node exists").attributes.clone();
+        attributes.condition = Some(condition.clone());
+        self.schema.update_node(id, attributes, None)?;
+
+        Ok(())
+    }
+
+    /// Puts the node, which nothing holds, in a section of its own that is only shown when the
+    /// condition holds.
+    fn section_around(&mut self, id: &NodeId, condition: Json) -> Result<NodeId, SchemaError> {
+        let section = NodeAttributes {
+            condition: Some(written(condition)),
+            ..attributes("Section", NodeKind::Section)
+        };
+        let after = Position {
+            parent: None,
+            after: Some(id.clone()),
+        };
+        let section = self.schema.add_node(section, after)?;
+        let inside = Position {
+            parent: Some(section.clone()),
+            after: None,
+        };
+
+        self.schema.move_node(id, inside)?;
+
+        Ok(section)
     }
 
     /// How a rule writes the field at the index as its source.
@@ -65,26 +106,83 @@ impl Form {
         options.iter().map(|option| option.id.clone()).collect()
     }
 
-    /// What keeps the condition from ever holding on the node after the fields.
+    /// What would keep the node after the fields from ever being shown, were it only shown when
+    /// the condition holds.
     fn contradictions(&self, condition: &Condition) -> Result<Vec<Contradiction>, SchemaError> {
-        let scope = self.schema.condition_scope(&self.target)?;
-        let resolved = condition.check(&scope).expect("the condition lacks nothing");
+        let mut form = Form {
+            schema: self.schema.clone(),
+            fields: self.fields.clone(),
+            target: self.target.clone(),
+        };
+        form.show_when(&self.target, condition)?;
 
-        Ok(resolved.contradictions(&scope, now()))
+        let found = form.schema.never_shown(now());
+        let on_target = found.into_iter().find(|found| found.node == self.target);
+
+        Ok(on_target.map(|found| found.contradictions).unwrap_or_default())
     }
 
-    /// The rules at the places leaving the field at the index nothing to be.
+    /// The nodes that are never shown.
+    fn never_shown(&self) -> Vec<NodeId> {
+        let found = self.schema.never_shown(now());
+
+        found.into_iter().map(|found| found.node).collect()
+    }
+
+    /// The rules of the node after the fields, at the places, leaving the field at the index
+    /// nothing to be.
     fn at_odds(&self, index: usize, rules: &[&[usize]], limited: bool) -> Contradiction {
         Contradiction {
             column: Column::Node(self.fields[index].clone()),
             rules: rules.iter().map(|place| place.to_vec()).collect(),
+            others: Vec::new(),
             limited,
         }
+    }
+
+    /// The same, with the rules of other nodes.
+    fn at_odds_with(&self, index: usize, rules: &[&[usize]], others: &[OtherRule]) -> Contradiction {
+        Contradiction {
+            others: others.to_vec(),
+            ..self.at_odds(index, rules, false)
+        }
+    }
+
+    /// The rule of the field at the index, at the place, that the rule at the other place needs
+    /// to hold.
+    fn rule_of(&self, index: usize, place: &[usize], needed_by: &[usize]) -> OtherRule {
+        OtherRule {
+            node: self.fields[index].clone(),
+            place: place.to_vec(),
+            needed_by: Some(needed_by.to_vec()),
+        }
+    }
+}
+
+fn attributes(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
     }
 }
 
 fn written(condition: Json) -> Condition {
     Condition::parse(&condition).expect("the condition is well written")
+}
+
+/// A condition that holds when the rules all do.
+fn all(rules: Vec<Json>) -> Condition {
+    written(Json::Array(iter::once(json!("and")).chain(rules).collect()))
+}
+
+fn text() -> NodeKind {
+    NodeKind::Text {
+        required: false,
+        max_length: None,
+    }
 }
 
 fn integer() -> NodeKind {
@@ -263,88 +361,566 @@ fn an_or_holds_as_long_as_one_of_its_rules_can() -> Result<(), SchemaError> {
 }
 
 #[test]
-fn an_or_is_read_with_the_rules_around_it() -> Result<(), SchemaError> {
-    let form = Form::of([integer()])?;
+fn a_rule_needs_its_source_to_be_shown() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
     let age = form.column(0);
-    let around = |rule: Json, either: Json| Condition::All(vec![written(rule), written(either)]);
+    let salary = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let salary = (salary, form.column(salary));
 
-    // Neither rule of the `or` is at odds with itself: one of them holds where the `or` is.
     assert_eq!(
-        form.contradictions(&around(
-            json!([">", age, 1]),
-            json!(["or", ["=", age, 0], ["=", age, 5]])
-        ))?,
+        form.contradictions(&written(json!(["and", [">", salary.1, 0], ["<", age, 65]])))?,
         []
     );
+
+    // The condition of the source is brought once, however many rules need it.
     assert_eq!(
-        form.contradictions(&around(
-            json!([">", age, 5]),
-            json!(["or", ["=", age, 0], ["=", age, 1]])
-        ))?,
+        form.contradictions(&written(json!([
+            "and",
+            [">", salary.1, 0],
+            ["<", salary.1, 1000],
+            ["<", age, 10]
+        ])))?,
+        [form.at_odds_with(0, &[&[2]], &[form.rule_of(salary.0, &[], &[0])])]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn only_blank_holds_of_a_source_that_is_not_shown() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let salary = form.column(salary);
+
+    assert_eq!(
+        form.contradictions(&written(json!(["and", ["blank?", salary], ["<", age, 10]])))?,
+        []
+    );
+
+    Ok(())
+}
+
+#[test]
+fn sources_that_are_never_shown_together_are_told() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let school = form.shown_when(text(), json!(["<", age, 10]))?;
+
+    let condition = written(json!([
+        "and",
+        [">", form.column(salary), 0],
+        ["present?", form.column(school)]
+    ]));
+
+    assert_eq!(
+        form.contradictions(&condition)?,
+        [form.at_odds_with(
+            0,
+            &[],
+            &[form.rule_of(salary, &[], &[0]), form.rule_of(school, &[], &[1])]
+        )]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn what_a_source_needs_to_be_shown_is_needed_in_turn() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["and", [">=", age, 18], ["<", age, 65]]))?;
+    let employer = form.shown_when(text(), json!([">", form.column(salary), 0]))?;
+
+    let condition = written(json!(["and", ["<", age, 10], ["present?", form.column(employer)]]));
+
+    assert_eq!(
+        form.contradictions(&condition)?,
+        [form.at_odds_with(
+            0,
+            &[&[0]],
+            &[form.rule_of(salary, &[0], &[1]), form.rule_of(salary, &[1], &[1])]
+        )]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_node_is_only_shown_along_with_what_holds_it() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let target = form.target.clone();
+    let inner = form.section_around(&target, json!([">=", age, 18]))?;
+    let outer = form.section_around(&inner, json!(["present?", age]))?;
+    let held = |node: &NodeId| OtherRule {
+        node: node.clone(),
+        place: Vec::new(),
+        needed_by: None,
+    };
+
+    // A node without a condition is shown whenever what holds it is.
+    assert_eq!(form.never_shown(), []);
+    assert_eq!(form.contradictions(&written(json!(["<", age, 65])))?, []);
+    assert_eq!(
+        form.contradictions(&written(json!(["<", age, 10])))?,
+        [form.at_odds_with(0, &[&[]], &[held(&inner), held(&outer)])]
+    );
+    assert_eq!(
+        form.contradictions(&written(json!(["blank?", age])))?,
+        [form.at_odds_with(0, &[&[]], &[held(&inner), held(&outer)])]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_source_is_only_shown_along_with_what_holds_it() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.add(integer())?;
+    let section = form.section_around(&form.fields[salary].clone(), json!([">=", age, 18]))?;
+
+    let condition = written(json!(["and", ["<", age, 10], [">", form.column(salary), 0]]));
+    let of_section = OtherRule {
+        node: section,
+        place: Vec::new(),
+        needed_by: Some(vec![1]),
+    };
+
+    assert_eq!(
+        form.contradictions(&condition)?,
+        [form.at_odds_with(0, &[&[0]], &[of_section])]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn each_rule_of_an_or_is_read_with_what_its_source_needs() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let pension = form.shown_when(integer(), json!([">=", age, 65]))?;
+    let either = written(json!([
+        "or",
+        [">", form.column(salary), 0],
+        [">", form.column(pension), 0]
+    ]));
+
+    assert_eq!(form.contradictions(&either)?, []);
+
+    let section = form.section_around(&form.target.clone(), json!(["<", age, 10]))?;
+    let of_section = OtherRule {
+        node: section,
+        place: Vec::new(),
+        needed_by: None,
+    };
+
+    assert_eq!(
+        form.contradictions(&either)?,
         [
-            form.at_odds(0, &[&[0], &[1, 0]], false),
-            form.at_odds(0, &[&[0], &[1, 1]], false)
+            form.at_odds_with(0, &[], &[of_section.clone(), form.rule_of(salary, &[], &[0])]),
+            form.at_odds_with(0, &[], &[of_section, form.rule_of(pension, &[], &[1])])
         ]
     );
 
     Ok(())
 }
 
-/// An `or` on each of the fields, either rule of which can hold.
-fn open_choices(form: &Form) -> Vec<Condition> {
-    let either = |index: usize| json!(["or", [">", form.column(index), 0], ["<", form.column(index), 0]]);
-
-    (0..form.fields.len() - 1).map(either).map(written).collect()
-}
-
-/// The condition that can't hold, on the last of the fields, set where it only shows once
-/// every `or` ahead of it is opened.
-fn dead_end(form: &Form) -> Condition {
-    let last = form.column(form.fields.len() - 1);
-
-    Condition::Any(vec![written(json!(["and", [">", last, 5], ["<", last, 3]]))])
-}
-
 #[test]
-fn what_ends_several_ways_to_hold_is_told_once() -> Result<(), SchemaError> {
-    let form = Form::of(vec![integer(); 6])?;
-    let mut parts = open_choices(&form);
-    parts.push(dead_end(&form));
+fn an_or_is_read_with_the_rules_around_it() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let shown = form.shown_when(text(), json!(["or", ["=", age, 0], ["=", age, 5]]))?;
+    let needed = json!(["present?", form.column(shown)]);
 
+    // Neither rule of the `or` is at odds with itself: one of them holds where the `or` is.
     assert_eq!(
-        form.contradictions(&Condition::All(parts))?,
-        [form.at_odds(5, &[&[5, 0, 0], &[5, 0, 1]], false)]
+        form.contradictions(&all(vec![json!([">", age, 1]), needed.clone()]))?,
+        []
+    );
+    assert_eq!(
+        form.contradictions(&all(vec![json!([">", age, 5]), needed]))?,
+        [
+            form.at_odds_with(0, &[&[0]], &[form.rule_of(shown, &[0], &[1])]),
+            form.at_odds_with(0, &[&[0]], &[form.rule_of(shown, &[1], &[1])])
+        ]
     );
 
     Ok(())
 }
 
-#[test]
-fn a_condition_with_too_many_ways_to_hold_is_taken_to_hold() -> Result<(), SchemaError> {
-    let form = Form::of(vec![integer(); 15])?;
-    let mut parts = open_choices(&form);
-    parts.push(dead_end(&form));
+/// Adds a text for each of the fields but the last, shown under an `or` on the field, either
+/// rule of which can hold, and tells the rules that need each of the texts shown.
+fn open_choices(form: &mut Form) -> Result<Vec<Json>, SchemaError> {
+    let fields = 0..form.fields.len() - 1;
 
-    assert_eq!(form.contradictions(&Condition::All(parts))?, []);
+    let needed = fields.map(|index| {
+        let either = json!(["or", [">", form.column(index), 0], ["<", form.column(index), 0]]);
+        let shown = form.shown_when(text(), either)?;
+
+        Ok(json!(["present?", form.column(shown)]))
+    });
+
+    needed.collect()
+}
+
+/// Adds two texts that are never shown together, which only shows once the `or` on the field
+/// that each is shown under is opened, and tells the texts.
+fn dead_end(form: &mut Form, field: usize) -> Result<(usize, usize), SchemaError> {
+    let last = form.column(field);
+    let above = form.shown_when(text(), json!(["or", [">", last, 5], [">", last, 6]]))?;
+    let below = form.shown_when(text(), json!(["or", ["<", last, 3], ["<", last, 2]]))?;
+
+    Ok((above, below))
+}
+
+#[test]
+fn what_ends_several_ways_to_hold_is_told_once() -> Result<(), SchemaError> {
+    let mut form = Form::of(vec![integer(); 6])?;
+    let mut rules = open_choices(&mut form)?;
+    let (above, below) = dead_end(&mut form, 5)?;
+    rules.push(json!(["present?", form.column(above)]));
+    rules.push(json!(["present?", form.column(below)]));
+
+    let ends = [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(over, under)| {
+        let others = [form.rule_of(above, &[over], &[5]), form.rule_of(below, &[under], &[6])];
+
+        form.at_odds_with(5, &[], &others)
+    });
+
+    assert_eq!(form.contradictions(&all(rules))?, ends);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_with_too_many_ways_to_be_shown_is_taken_to_be() -> Result<(), SchemaError> {
+    let mut form = Form::of(vec![integer(); 15])?;
+    let mut rules = open_choices(&mut form)?;
+    let (above, below) = dead_end(&mut form, 14)?;
+    rules.push(json!(["present?", form.column(above)]));
+    rules.push(json!(["present?", form.column(below)]));
+
+    assert_eq!(form.contradictions(&all(rules))?, []);
 
     Ok(())
 }
 
 #[test]
 fn the_or_on_a_field_the_rules_narrow_is_opened_first() -> Result<(), SchemaError> {
-    let form = Form::of(vec![integer(); 15])?;
+    let mut form = Form::of(vec![integer(); 15])?;
     let last = form.column(14);
-    let mut parts = open_choices(&form);
-    parts.push(written(json!([">", last, 5])));
-    parts.push(written(json!(["or", ["<", last, 3], ["<", last, 2]])));
+    let mut rules = open_choices(&mut form)?;
+    let below = form.shown_when(text(), json!(["or", ["<", last, 3], ["<", last, 2]]))?;
+    rules.push(json!([">", last, 5]));
+    rules.push(json!(["present?", form.column(below)]));
 
     // Opened last, it would be tried with every way the others have to hold, to no end.
     assert_eq!(
-        form.contradictions(&Condition::All(parts))?,
+        form.contradictions(&all(rules))?,
         [
-            form.at_odds(14, &[&[14], &[15, 0]], false),
-            form.at_odds(14, &[&[14], &[15, 1]], false)
+            form.at_odds_with(14, &[&[14]], &[form.rule_of(below, &[0], &[15])]),
+            form.at_odds_with(14, &[&[14]], &[form.rule_of(below, &[1], &[15])])
         ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn what_is_wrong_is_told_once_where_it_is() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["and", [">", age, 65], ["<", age, 18]]))?;
+    let target = form.target.clone();
+
+    // Nothing more is wrong with what needs a node that is never shown.
+    form.show_when(&target, &written(json!([">", form.column(salary), 0])))?;
+    assert_eq!(form.never_shown(), [form.fields[salary].clone()]);
+
+    // Nor with what a node that is never shown holds.
+    let section = form.section_around(&target, json!(["and", ["blank?", age], ["present?", age]]))?;
+    assert_eq!(form.never_shown(), [form.fields[salary].clone(), section]);
+
+    Ok(())
+}
+
+#[test]
+fn a_node_that_is_told_still_takes_what_holds_it_to_be_shown() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["<", age, 10]))?;
+    let section = form.section_around(&form.fields[salary].clone(), json!([">=", age, 18]))?;
+    let target = form.target.clone();
+
+    form.show_when(&target, &written(json!([">", form.column(salary), 0])))?;
+    assert_eq!(form.never_shown(), [form.fields[salary].clone()]);
+
+    // Its own condition counts as one that holds, not that of the section.
+    let condition = written(json!(["and", [">", form.column(salary), 0], ["<", age, 5]]));
+    let of_section = OtherRule {
+        node: section,
+        place: Vec::new(),
+        needed_by: Some(vec![0]),
+    };
+
+    assert_eq!(
+        form.contradictions(&condition)?,
+        [form.at_odds_with(0, &[&[1]], &[of_section])]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn a_condition_to_complete_counts_as_one_that_holds() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["and", [">", age, 65], ["<", age]]))?;
+
+    let condition = written(json!(["and", [">", form.column(salary), 0], ["<", age, 18]]));
+
+    assert_eq!(form.never_shown(), []);
+    assert_eq!(form.contradictions(&condition)?, []);
+
+    Ok(())
+}
+
+/// A die that rolls the same from one run to the next.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+
+        (self.0 % sides as u64) as usize
+    }
+
+    fn pick<T: Clone>(&mut self, among: &[T]) -> T {
+        among[self.roll(among.len())].clone()
+    }
+}
+
+/// The numbers the rules and the limits of a drawn form are taken from. An integer is told
+/// from another by them as long as it is one of `ANSWERS`.
+const NUMBERS: [f64; 5] = [0.0, 0.5, 1.0, 1.5, 2.0];
+const ANSWERS: [i64; 5] = [-1, 0, 1, 2, 3];
+
+fn drawn_integer(dice: &mut Dice) -> NodeKind {
+    bounded(
+        dice.roll(2) == 0,
+        dice.pick(&[None, None, Some(0), Some(1)]),
+        dice.pick(&[None, None, Some(1), Some(2)]),
+    )
+}
+
+/// A rule on one of the first fields of the form.
+fn drawn_rule(dice: &mut Dice, form: &Form, fields: usize) -> Json {
+    let index = dice.roll(fields);
+    let column = form.column(index);
+    let kind = &form
+        .schema
+        .node(&form.fields[index])
+        .expect("the field exists")
+        .attributes
+        .kind;
+
+    let operators: &[&str] = match kind {
+        NodeKind::Integer { .. } => &["=", "!=", "<", "<=", ">", ">=", "blank?", "present?"],
+        NodeKind::Choice { .. } => &["=", "!=", "in", "not-in", "blank?", "present?"],
+        _ => &["blank?", "present?"],
+    };
+
+    match (dice.pick(operators), kind) {
+        (operator @ ("blank?" | "present?"), _) => json!([operator, column]),
+        (operator, NodeKind::Integer { .. }) => json!([operator, column, dice.pick(&NUMBERS)]),
+        (operator @ ("in" | "not-in"), _) => {
+            let options = form.options(index);
+            let first = dice.roll(options.len());
+
+            json!([operator, column, options[first], options[(first + 1) % options.len()]])
+        }
+        (operator, _) => json!([operator, column, dice.pick(&form.options(index))]),
+    }
+}
+
+/// A condition on the first fields of the form.
+fn drawn_condition(dice: &mut Dice, form: &Form, fields: usize) -> Json {
+    let mut rules: Vec<Json> = (0..=dice.roll(3)).map(|_| drawn_rule(dice, form, fields)).collect();
+
+    match rules.len() {
+        1 => rules.remove(0),
+        _ => Json::Array(iter::once(json!(dice.pick(&["and", "or"]))).chain(rules).collect()),
+    }
+}
+
+/// A form of a few fields, each shown under a condition on those ahead of it, as is the node
+/// after them. Now and then one of them is in a section that has a condition as well.
+fn drawn_form(dice: &mut Dice) -> Result<Form, SchemaError> {
+    let mut form = Form::of([
+        drawn_integer(dice),
+        drawn_integer(dice),
+        choice(&["Red", "Green", "Blue"]),
+    ])?;
+
+    for _ in 0..3 {
+        let integer = drawn_integer(dice);
+        let kind = dice.pick(&[text(), integer]);
+        let condition = drawn_condition(dice, &form, form.fields.len());
+
+        form.shown_when(kind, condition)?;
+    }
+
+    let target = form.target.clone();
+    let condition = drawn_condition(dice, &form, form.fields.len());
+    form.show_when(&target, &written(condition))?;
+
+    if dice.roll(2) == 0 {
+        let index = 3 + dice.roll(4);
+        let held = form.fields.get(index).unwrap_or(&target).clone();
+        let condition = drawn_condition(dice, &form, index);
+
+        form.section_around(&held, condition)?;
+    }
+
+    Ok(form)
+}
+
+/// A node as answers are held against it.
+struct Step<'a> {
+    id: &'a NodeId,
+    parent: Option<&'a NodeId>,
+    condition: Option<Resolved>,
+    /// What can be answered to it, as far as the rules of a drawn form can tell.
+    answers: Vec<Value>,
+}
+
+impl<'a> Step<'a> {
+    /// The nodes and what they hold, in the order of the schema.
+    fn all(schema: &'a Schema) -> Vec<Step<'a>> {
+        fn collect<'a>(schema: &'a Schema, nodes: &'a [Node], parent: Option<&'a NodeId>, steps: &mut Vec<Step<'a>>) {
+            for node in nodes {
+                let scope = schema.condition_scope(&node.id).expect("the node exists");
+                let resolved = |condition: &Condition| condition.check(&scope).expect("the condition lacks nothing");
+
+                steps.push(Step {
+                    id: &node.id,
+                    parent,
+                    condition: node.attributes.condition.as_ref().map(resolved),
+                    answers: answers(&node.attributes.kind),
+                });
+                collect(schema, &node.children, Some(&node.id), steps);
+            }
+        }
+
+        let mut steps = Vec::new();
+        collect(schema, schema.nodes(), None, &mut steps);
+
+        steps
+    }
+}
+
+fn answers(kind: &NodeKind) -> Vec<Value> {
+    match kind {
+        NodeKind::Integer { positive, min, max, .. } => {
+            let allowed = ANSWERS.into_iter().filter(|answer| {
+                let is_positive = !positive || *answer >= 0;
+                let is_within = min.is_none_or(|min| *answer >= min) && max.is_none_or(|max| *answer <= max);
+
+                is_positive && is_within
+            });
+
+            allowed.map(|answer| Value::Number(answer as f64)).collect()
+        }
+        NodeKind::Choice { .. } => {
+            let options = kind.inline_options().expect("the choice lists its options");
+
+            options.iter().map(|option| Value::Choice(option.id.clone())).collect()
+        }
+        NodeKind::Text { .. } => vec![Value::Text("Answer".to_owned())],
+        _ => Vec::new(),
+    }
+}
+
+/// Whether the last of the nodes is shown once each is answered what was picked for it, the
+/// first of its answers being none. A node that is not shown has no answer, and the condition
+/// of one that is told counts as one that holds.
+fn is_shown(steps: &[Step<'_>], picked: &[usize], told: &HashSet<&NodeId>) -> bool {
+    let mut shown = HashSet::new();
+    let mut values = HashMap::new();
+    let mut is_shown = false;
+
+    for (step, picked) in steps.iter().zip(picked) {
+        let condition = step.condition.as_ref().filter(|_| !told.contains(step.id));
+        let is_held_shown = step.parent.is_none_or(|parent| shown.contains(parent));
+
+        is_shown = is_held_shown && condition.is_none_or(|condition| condition.holds(&values));
+
+        if is_shown {
+            shown.insert(step.id);
+
+            if let Some(answer) = picked.checked_sub(1).and_then(|picked| step.answers.get(picked)) {
+                values.insert(step.id.clone(), answer.clone());
+            }
+        }
+    }
+
+    is_shown
+}
+
+/// Whether any answers get the last of the nodes shown, all of them being tried.
+fn can_be_shown(steps: &[Step<'_>], told: &HashSet<&NodeId>) -> bool {
+    let mut picked = vec![0; steps.len()];
+
+    loop {
+        if is_shown(steps, &picked, told) {
+            return true;
+        }
+
+        let Some(next) = (0..steps.len()).find(|index| picked[*index] < steps[*index].answers.len()) else {
+            return false;
+        };
+
+        picked[next] += 1;
+        picked[..next].fill(0);
+    }
+}
+
+#[test]
+fn a_node_is_told_just_when_no_answers_get_it_shown() -> Result<(), SchemaError> {
+    let mut dice = Dice(0x9E37_79B9_7F4A_7C15);
+    let mut told_in_all = 0;
+    let mut looked_at = 0;
+
+    for round in 0..300 {
+        let form = drawn_form(&mut dice)?;
+        let steps = Step::all(&form.schema);
+        let mut told = HashSet::new();
+
+        for (index, step) in steps.iter().enumerate() {
+            if step.condition.is_some() && !can_be_shown(&steps[..=index], &told) {
+                told.insert(step.id);
+            }
+        }
+
+        let found = form.schema.never_shown(now());
+        let found: HashSet<&NodeId> = found.iter().map(|NeverShown { node, .. }| node).collect();
+
+        assert_eq!(found, told, "round {round}: {}", json!(form.schema));
+
+        told_in_all += told.len();
+        looked_at += steps.iter().filter(|step| step.condition.is_some()).count();
+    }
+
+    // Both happen often enough for the forms to tell one from the other.
+    assert!(
+        told_in_all > 100 && looked_at - told_in_all > 100,
+        "{told_in_all} of {looked_at}"
     );
 
     Ok(())
