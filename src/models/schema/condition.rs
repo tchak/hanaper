@@ -10,12 +10,14 @@ mod check;
 mod eval;
 mod possible;
 mod repair;
+mod solver;
 mod wire;
 
 pub use check::{ConditionIssue, RuleIssue, Scope};
 pub use eval::{Comparison, Predicate, Resolved, Test, Value, Values};
 pub use possible::Possible;
 pub use repair::SetOption;
+pub use solver::Contradiction;
 pub use wire::{Malformed, ParseError};
 
 /// When a node is shown: as long as its condition holds. It is written as lists, the operator
