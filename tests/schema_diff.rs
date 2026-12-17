@@ -5,7 +5,13 @@ use app::models::schema::{
     SchemaIssue, Unit, Values,
 };
 use laravel::str::Uuid;
+use laravel::time::civil::{self, date};
 use serde_json::json;
+
+/// The moment a schema is looked at for what keeps it from being published.
+fn now() -> civil::DateTime {
+    date(2026, 5, 10).at(14, 30, 0, 0)
+}
 
 fn labelled(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
@@ -823,7 +829,7 @@ fn a_condition_that_is_given_or_left_to_complete_is_a_change() -> Result<(), Sch
 fn a_schema_is_complete_once_it_has_a_field_and_holds_no_empty_node() -> Result<(), SchemaError> {
     let mut schema = Schema::default();
 
-    assert_eq!(schema.issues(), [SchemaIssue::NoFields]);
+    assert_eq!(schema.issues(now()), [SchemaIssue::NoFields]);
 
     let identity = schema.add_node(section("Identity"), first())?;
     let address = schema.add_node(labelled("Addresses", NodeKind::Repetition), after(&identity))?;
@@ -833,7 +839,7 @@ fn a_schema_is_complete_once_it_has_a_field_and_holds_no_empty_node() -> Result<
     };
 
     assert_eq!(
-        schema.issues(),
+        schema.issues(now()),
         [
             SchemaIssue::NoFields,
             empty(&identity, "Identity"),
@@ -843,11 +849,11 @@ fn a_schema_is_complete_once_it_has_a_field_and_holds_no_empty_node() -> Result<
 
     schema.add_node(text("Name"), first_in(&identity))?;
 
-    assert_eq!(schema.issues(), [empty(&address, "Addresses")]);
+    assert_eq!(schema.issues(now()), [empty(&address, "Addresses")]);
 
     schema.add_node(text("Street"), first_in(&address))?;
 
-    assert_eq!(schema.issues(), []);
+    assert_eq!(schema.issues(now()), []);
 
     Ok(())
 }

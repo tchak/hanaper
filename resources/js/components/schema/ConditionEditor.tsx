@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '../Button';
@@ -10,6 +10,8 @@ import { Switch } from '../Switch';
 import {
   arityOf,
   blankRow,
+  type Clash,
+  clashesOf,
   type ConditionCatalogue,
   type ConditionForm,
   fieldOf,
@@ -25,7 +27,7 @@ import { type SourceLookup, useConditionWording } from './conditionWording';
 import { nextKey } from './nodeForm';
 import { nodeTypes } from './nodeTypes';
 import { OptionPicker } from './OptionPicker';
-import { type ConditionValue, type Operator, type SchemaNode, setKey } from './types';
+import { type ConditionValue, type NeverMet, type Operator, type SchemaNode, setKey } from './types';
 import { symbolOf } from './units';
 
 interface Props {
@@ -41,16 +43,19 @@ interface Props {
   decimals: number;
   /** What the server refused: of the condition under `condition`, and of a rule under its place, as `condition.0`. */
   errors: Record<string, string>;
+  /** What keeps the condition from ever being met, as long as it is the one the server told this of. */
+  neverMet: NeverMet | null;
 }
 
 /**
  * When a node is shown: the conditions of the nodes that hold it, which it can't change, then its own, as rules that
  * all have to hold or any of which is enough.
  */
-export function ConditionEditor({ value, onChange, placement, nodes, catalogue, decimals, errors }: Props) {
+export function ConditionEditor({ value, onChange, placement, nodes, catalogue, decimals, errors, neverMet }: Props) {
   const { t } = useLingui();
   const { combinatorName } = useConditionWording();
   const { rows, combinator } = value;
+  const clashes = neverMet ? clashesOf(neverMet) : [];
   const lookup: SourceLookup = (id) => nodes.get(id);
 
   function setRow(index: number, row: RuleRow) {
@@ -110,6 +115,20 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
         </p>
       )}
 
+      {value.enabled && neverMet && (
+        <p className="text-sm text-error">
+          {neverMet.issue === 'never_shown' ? (
+            <Trans comment="Above the rules that show an element of a form, when no answers meet them, such as an age both above 65 and below 18: a form can't be published with such rules">
+              These rules can never be met: the element is never shown.
+            </Trans>
+          ) : (
+            <Trans comment="Above the rules that show an element of a form, any of which is enough, when no answers meet some of them, such as an age below zero: a form can't be published with such rules">
+              Some of these rules can never be met.
+            </Trans>
+          )}
+        </p>
+      )}
+
       {value.enabled && (
         <fieldset className="flex flex-col gap-3">
           <legend className="sr-only">
@@ -155,6 +174,7 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
                 catalogue={catalogue}
                 decimals={decimals}
                 error={errors[`condition.${index}`]}
+                clashes={clashes.filter((clash) => clash.rows.includes(index))}
               />
             </div>
           ))}
@@ -180,10 +200,12 @@ interface RuleProps extends Pick<Props, 'placement' | 'nodes' | 'catalogue' | 'd
   /** None for the only rule of a condition, which is removed by turning the condition off. */
   onRemove: (() => void) | null;
   error: string | undefined;
+  /** What keeps the rule from ever being met, alone or along with others. */
+  clashes: Clash[];
 }
 
 /** A rule: the field it looks at, what it checks of its answer, and what it compares it to when it does. */
-function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, decimals, error }: RuleProps) {
+function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, decimals, error, clashes }: RuleProps) {
   const { t, i18n } = useLingui();
   const { operatorName } = useConditionWording();
   const source = row.source === null ? undefined : nodes.get(row.source);
@@ -207,7 +229,7 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
 
   return (
     <div
-      className={`flex min-w-0 flex-col gap-3 rounded-box border p-3 ${error || !isInScope ? 'border-error' : incomplete ? 'border-warning-line' : 'border-line'}`}
+      className={`flex min-w-0 flex-col gap-3 rounded-box border p-3 ${error || !isInScope || clashes.length > 0 ? 'border-error' : incomplete ? 'border-warning-line' : 'border-line'}`}
     >
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -349,6 +371,11 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
         </div>
       )}
       {error && isInScope && <p className="text-sm text-error">{error}</p>}
+      {clashes.map((clash) => (
+        <p key={JSON.stringify(clash)} className="text-sm text-error">
+          <ClashSentence clash={clash} nodes={nodes} />
+        </p>
+      ))}
       {incomplete && (
         <p className="text-sm text-warning-soft-fg">
           <Trans comment="On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule">
@@ -357,6 +384,50 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Why rules are never met together: which of them, by their places, along with the rules of which other nodes, and
+ * the field they leave nothing to be. It is told under each of them.
+ */
+function ClashSentence({ clash, nodes }: { clash: Clash; nodes: ReadonlyMap<string, SchemaNode> }) {
+  const { i18n } = useLingui();
+  const listed = (items: string[]) =>
+    new Intl.ListFormat(i18n.locale, { style: 'long', type: 'conjunction' }).format(items);
+  const labelOf = (id: string | null) => (id === null ? undefined : nodes.get(id)?.label) ?? '…';
+  const positions = listed(clash.rows.map((row) => String(row + 1)));
+  const rules = clash.rows.length;
+  const others = listed(clash.nodes.map(labelOf));
+  const field = labelOf(clash.field);
+
+  return (
+    <>
+      {clash.nodes.length === 0 ? (
+        <Plural
+          value={rules}
+          one={`Rule ${positions} can never be met.`}
+          other={`Rules ${positions} can never be met together.`}
+          comment="Under a rule that shows an element of a form, when no answers meet it, or meet it along with others; {positions} lists the places of these rules among the rules, as in “1 and 3”"
+        />
+      ) : (
+        <Plural
+          value={rules}
+          one={`Rule ${positions} can never be met along with the rules of ${others}.`}
+          other={`Rules ${positions} can never be met along with the rules of ${others}.`}
+          comment="Under a rule that shows an element of a form, when no answers meet it along with the rules that show other elements, which have to be shown too; {positions} lists the places of the rules, as in “1 and 3”, and {others} the labels of the other elements, as in “Salary and Address”"
+        />
+      )}{' '}
+      {clash.limited ? (
+        <Trans comment="Follows the rules of a form that can never be met; {field} is the label of the field they look at, whose settings, such as a maximum, rule out what they ask of it">
+          {field} doesn't take such an answer.
+        </Trans>
+      ) : (
+        <Trans comment="Follows the rules of a form that can never be met together; {field} is the label of the field they look at, of which they ask things no answer is at once, such as being above 65 and below 18">
+          {field} can't be all of that at once.
+        </Trans>
+      )}
+    </>
   );
 }
 

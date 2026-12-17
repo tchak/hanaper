@@ -88,14 +88,25 @@ export default function Schema(props: Props) {
     [issues],
   );
   const conditionsToComplete = toComplete.size;
+  const neverMet = useMemo(
+    () =>
+      new Map(
+        issues.flatMap((issue) =>
+          issue.issue === 'never_shown' || issue.issue === 'rules_never_hold' ? [[issue.id, issue] as const] : [],
+        ),
+      ),
+    [issues],
+  );
+  const conditionsNeverMet = neverMet.size;
 
   const schema = useMemo(
     (): EditedSchema => ({
       nodes,
       byId: nodesById(nodes),
       hasConditionToComplete: (node) => toComplete.has(node.id),
+      neverMet: (node) => neverMet.get(node.id),
     }),
-    [nodes, toComplete],
+    [nodes, toComplete, neverMet],
   );
 
   const editor = useMemo(
@@ -215,6 +226,16 @@ export default function Schema(props: Props) {
                     one="# element has a condition to complete: the form can't be published until it is."
                     other="# elements have a condition to complete: the form can't be published until they are."
                     comment="Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed"
+                  />
+                </p>
+              )}
+              {conditionsNeverMet > 0 && (
+                <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+                  <Plural
+                    value={conditionsNeverMet}
+                    one="# element has a condition that can never be met: the form can't be published until it is corrected."
+                    other="# elements have a condition that can never be met: the form can't be published until they are corrected."
+                    comment="Shown above a form some elements of which are shown under a condition that no answers meet, or some rules of which none meet, such as an age both above 65 and below 18"
                   />
                 </p>
               )}

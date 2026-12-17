@@ -5,6 +5,7 @@ use app::models::Schema;
 use app::models::schema::condition::{Column, Condition, Contradiction, NeverHolds, OtherRule, Resolved, Value};
 use app::models::schema::{
     Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, OptionId, Position, SchemaError,
+    SchemaIssue,
 };
 use laravel::time::civil::{self, date};
 use serde_json::{Value as Json, json};
@@ -796,6 +797,72 @@ fn a_condition_to_complete_counts_as_one_that_holds() -> Result<(), SchemaError>
 
     assert_eq!(form.never_shown(), []);
     assert_eq!(form.contradictions(&condition)?, []);
+
+    Ok(())
+}
+
+#[test]
+fn a_schema_is_not_complete_while_a_condition_never_holds() -> Result<(), SchemaError> {
+    let mut form = Form::of([bounded(true, None, Some(150))])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!(["or", [">", age, 200], [">=", age, 18]]))?;
+    let pension = form.shown_when(integer(), json!(["and", [">=", age, 65], ["<", age, 60]]))?;
+    let target = form.target.clone();
+    form.show_when(&target, &written(json!(["<", age, 0])))?;
+
+    assert_eq!(
+        form.schema.issues(now()),
+        [
+            SchemaIssue::RulesNeverHold {
+                id: form.fields[salary].clone(),
+                label: "Field 1".to_owned(),
+                rules: vec![NeverHolds {
+                    node: form.fields[salary].clone(),
+                    place: vec![0],
+                    contradictions: vec![form.at_odds(0, &[&[0]], true)],
+                }],
+            },
+            SchemaIssue::NeverShown {
+                id: form.fields[pension].clone(),
+                label: "Field 2".to_owned(),
+                contradictions: vec![form.at_odds(0, &[&[0], &[1]], false)],
+            },
+            SchemaIssue::NeverShown {
+                id: target,
+                label: "Target".to_owned(),
+                contradictions: vec![form.at_odds(0, &[&[]], true)],
+            }
+        ]
+    );
+
+    Ok(())
+}
+
+#[test]
+fn what_never_holds_is_written_for_the_editor_of_the_form() -> Result<(), SchemaError> {
+    let mut form = Form::of([integer()])?;
+    let age = form.column(0);
+    let salary = form.shown_when(integer(), json!([">=", age, 18]))?;
+    let target = form.target.clone();
+    form.show_when(
+        &target,
+        &written(json!(["and", [">", form.column(salary), 0], ["<", age, 10]])),
+    )?;
+
+    assert_eq!(
+        json!(form.schema.issues(now())),
+        json!([{
+            "issue": "never_shown",
+            "id": target,
+            "label": "Target",
+            "contradictions": [{
+                "column": age,
+                "rules": [[1]],
+                "others": [{ "node": form.fields[salary], "place": [], "needed_by": [0] }],
+                "limited": false,
+            }],
+        }])
+    );
 
     Ok(())
 }

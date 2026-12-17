@@ -1,4 +1,13 @@
-import type { Condition, ConditionRule, ConditionValue, NodeType, Operator, SchemaNode } from './types';
+import type {
+  Condition,
+  ConditionRule,
+  ConditionValue,
+  Contradiction,
+  NeverMet,
+  NodeType,
+  Operator,
+  SchemaNode,
+} from './types';
 
 /** What the conditions of a schema can be, as the server tells it: it is the one that holds them to it. */
 export interface ConditionCatalogue {
@@ -215,6 +224,50 @@ export function isIncomplete(row: RuleRow, catalogue: ConditionCatalogue): boole
 /** Whether the row looks at a field it can't from where the node is, or not for those who see the node. */
 export function isOutOfScope(row: RuleRow, placement: Placement): boolean {
   return row.source !== null && !placement.sources.some(({ node }) => node.id === row.source);
+}
+
+/** What keeps rules from ever being met together, as the editor of a condition tells it. */
+export interface Clash {
+  /** The id of the field the rules leave nothing to be. */
+  field: string | null;
+  /**
+   * The rows of the rules of the condition that have a part in it, in their order: those on the field, and those
+   * that need another node shown whose own rules are on it.
+   */
+  rows: number[];
+  /** The ids of the other nodes whose rules have a part in it. */
+  nodes: string[];
+  /** Whether the rules could be met together were it not for the limits of the field. */
+  limited: boolean;
+}
+
+/** The row a rule at the place is edited in: a rule on its own is at no place, and in the first row. */
+function rowAt(place: number[]): number {
+  return place[0] ?? 0;
+}
+
+function distinct<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
+function clashOf({ column, rules, others, limited }: Contradiction): Clash {
+  const needing = others.flatMap((other) => (other.needed_by ? [other.needed_by] : []));
+
+  return {
+    field: sourceOf([null, column]),
+    rows: distinct([...rules, ...needing].map(rowAt)).sort((one, other) => one - other),
+    nodes: distinct(others.map((other) => other.node)),
+    limited,
+  };
+}
+
+/** What keeps the condition of a node, or some of its rules, from ever being met: each clash once. */
+export function clashesOf(issue: NeverMet): Clash[] {
+  const contradictions =
+    issue.issue === 'never_shown' ? issue.contradictions : issue.rules.flatMap((rule) => rule.contradictions);
+  const clashes = new Map(contradictions.map(clashOf).map((clash) => [JSON.stringify(clash), clash]));
+
+  return [...clashes.values()];
 }
 
 /** Every node of the schema by its id. */

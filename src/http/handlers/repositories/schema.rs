@@ -29,7 +29,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             organization => json!({ "id": organization.id, "name": organization.name }),
             nodes => draft.schema.nodes(),
             // What the form lacks to be published, which the editor marks the nodes with.
-            issues => draft.schema.issues(),
+            issues => draft.issues(),
             conditions => conditions(),
             // The nodes that were published for the reviewers only, which can't be opened to everyone.
             kept_to_reviewers => published.nodes_for_reviewers(),

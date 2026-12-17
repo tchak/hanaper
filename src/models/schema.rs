@@ -18,7 +18,7 @@ mod diff;
 mod fill;
 mod unit;
 
-use condition::{ConditionIssue, ParseError, Scope};
+use condition::{ConditionIssue, Contradiction, NeverHolds, ParseError, Scope};
 
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use cell::MAX_CELL;
@@ -460,6 +460,19 @@ pub enum SchemaIssue {
     EmptyContainer { id: NodeId, label: String },
     /// The condition of a node lacks something: a source, an operator or a value.
     IncompleteCondition { id: NodeId, label: String },
+    /// A node is never shown: no answers get its condition to hold along with those of all
+    /// that has to be shown for it to be.
+    NeverShown {
+        id: NodeId,
+        label: String,
+        contradictions: Vec<Contradiction>,
+    },
+    /// A node can be shown, but never for some of the rules the `or` of its condition holds by.
+    RulesNeverHold {
+        id: NodeId,
+        label: String,
+        rules: Vec<NeverHolds>,
+    },
 }
 
 impl Schema {
@@ -509,10 +522,19 @@ impl Schema {
         Placed::fillable(&self.nodes)
     }
 
-    /// What keeps the schema from being published, in its order.
-    pub fn issues(&self) -> Vec<SchemaIssue> {
+    /// What keeps the schema from being published, in its order, at the moment `now`: what a
+    /// date that has to be in the past can be depends on it. See `never_holding`.
+    pub fn issues(&self, now: civil::DateTime) -> Vec<SchemaIssue> {
         let placed = Placed::all(&self.nodes);
+        let mut never_holding: HashMap<NodeId, Vec<NeverHolds>> = HashMap::new();
         let mut issues = Vec::new();
+
+        for never_holds in self.never_holding(now) {
+            never_holding
+                .entry(never_holds.node.clone())
+                .or_default()
+                .push(never_holds);
+        }
 
         if !placed.iter().any(|placed| placed.node.attributes.kind.is_field()) {
             issues.push(SchemaIssue::NoFields);
@@ -530,6 +552,20 @@ impl Schema {
             if condition.is_some_and(|condition| condition.check(&Scope::at(&placed, index)).is_err()) {
                 let (id, label) = named();
                 issues.push(SchemaIssue::IncompleteCondition { id, label });
+            }
+
+            if let Some(mut rules) = never_holding.remove(&node.id) {
+                let (id, label) = named();
+
+                // A node that is never shown is told as a whole, and of nothing else.
+                issues.push(match rules.first().is_some_and(|whole| whole.place.is_empty()) {
+                    true => SchemaIssue::NeverShown {
+                        id,
+                        label,
+                        contradictions: rules.swap_remove(0).contradictions,
+                    },
+                    false => SchemaIssue::RulesNeverHold { id, label, rules },
+                });
             }
         }
 

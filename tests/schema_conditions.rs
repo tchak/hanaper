@@ -9,8 +9,14 @@ use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, OptionId, Position,
     SchemaError, SchemaIssue, Unit,
 };
+use laravel::time::civil::{self, date};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+
+/// The moment a schema is looked at for what keeps it from being published.
+fn now() -> civil::DateTime {
+    date(2026, 5, 10).at(14, 30, 0, 0)
+}
 
 /// What conditions are held to, here and wherever else they are read, checked or evaluated.
 #[derive(Deserialize)]
@@ -1111,15 +1117,15 @@ fn a_schema_is_not_complete_while_a_condition_lacks_something() -> Result<(), Sc
         label: "Notes".to_owned(),
     };
 
-    assert_eq!(schema.issues(), std::slice::from_ref(&incomplete));
+    assert_eq!(schema.issues(now()), std::slice::from_ref(&incomplete));
 
     schema.update_node(&notes, shown_when(text("Notes"), json!([">=", column(&age), 18])), None)?;
 
-    assert_eq!(schema.issues(), []);
+    assert_eq!(schema.issues(now()), []);
 
     schema.remove_node(&age, Children::Restrict)?;
 
-    assert_eq!(schema.issues(), [incomplete]);
+    assert_eq!(schema.issues(now()), [incomplete]);
 
     Ok(())
 }

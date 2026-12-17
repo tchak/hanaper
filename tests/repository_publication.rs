@@ -235,6 +235,94 @@ async fn a_form_with_a_condition_to_complete_is_not_published(app: Application) 
 }
 
 #[laravel::test]
+async fn a_form_with_a_condition_that_never_holds_is_not_published(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let mut repository = create!(Repository::factory().with_reviewers() { organization: &organization }).await?;
+    let shown_when = |condition: serde_json::Value| NodeAttributes {
+        condition: Condition::parse(&condition).ok(),
+        ..text("Notes")
+    };
+
+    let (age, notes) = repository
+        .edit_schema(|schema| {
+            let positive = NodeKind::Integer {
+                required: false,
+                positive: true,
+                min: None,
+                max: None,
+                unit: None,
+            };
+            let age = schema.add_node(labelled("Age", positive), Position::default())?;
+            let column = format!("node:{age}");
+            let after_age = Position {
+                parent: None,
+                after: Some(age.clone()),
+            };
+            let never = shown_when(json!(["and", [">=", column, 65], ["<", column, 18]]));
+            let notes = schema.add_node(never, after_age)?;
+
+            Ok((age, notes))
+        })
+        .await?;
+    let column = format!("node:{age}");
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "never_shown")
+        .equals("issues.0.id", notes.as_str())
+        .equals("issues.0.label", "Notes")
+        .equals("issues.0.contradictions.0.column", column.as_str())
+        .equals("can.publish", false);
+
+    let refused = repository
+        .publish(&manager, &UserAgent::new("Firefox"))
+        .await
+        .expect_err("no answers get an element of the form shown");
+
+    assert_eq!(refused.status().as_u16(), 409);
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Draft);
+
+    // The element can be shown, yet never for the first of its rules: an age is not negative.
+    repository
+        .edit_schema(|schema| {
+            let either = shown_when(json!(["or", ["<", column, 0], [">=", column, 18]]));
+
+            schema.update_node(&notes, either, None)
+        })
+        .await?;
+
+    app.get(confirmation(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("issues", 1)
+        .equals("issues.0.issue", "rules_never_hold")
+        .equals("issues.0.id", notes.as_str())
+        .has_count("issues.0.rules", 1)
+        .equals("issues.0.rules.0.place.0", 0)
+        .equals("issues.0.rules.0.contradictions.0.limited", true)
+        .equals("can.publish", false);
+
+    repository
+        .edit_schema(|schema| schema.update_node(&notes, shown_when(json!([">=", column, 18])), None))
+        .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    assert_eq!(fresh(&repository).await?.state, RepositoryState::Published);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_published_repository_publishes_the_changes_to_its_form(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;

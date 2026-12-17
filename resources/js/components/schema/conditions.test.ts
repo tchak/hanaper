@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test';
 
 import {
   blankRow,
+  clashesOf,
   conditionOf,
   dependentsOf,
   formOf,
@@ -15,7 +16,7 @@ import {
   withSource,
 } from './conditions';
 import { catalogue, node } from './testFixtures';
-import type { Condition } from './types';
+import type { Condition, Contradiction } from './types';
 
 function row(changes: Partial<RuleRow>): RuleRow {
   return { ...blankRow(0), ...changes };
@@ -134,6 +135,56 @@ describe('a rule as it is edited', () => {
     expect(isIncomplete(row({ source: 'age', operator: '>=' }), catalogue)).toBe(true);
     expect(isIncomplete(row({ source: 'age', operator: '>=', values: [18] }), catalogue)).toBe(false);
     expect(isIncomplete(row({ source: 'age', operator: 'present?' }), catalogue)).toBe(false);
+  });
+});
+
+describe('clashesOf', () => {
+  const onAge: Contradiction = { column: 'node:age', rules: [[2], [0]], others: [], limited: false };
+  const never = (contradictions: Contradiction[]) =>
+    clashesOf({ issue: 'never_shown', id: 'notes', label: 'Notes', contradictions });
+
+  test('tells the rows of the rules that leave a field nothing to be, in their order', () => {
+    expect(never([onAge])).toEqual([{ field: 'age', rows: [0, 2], nodes: [], limited: false }]);
+  });
+
+  test('puts a rule on its own, which is at no place, in the first row', () => {
+    expect(never([{ ...onAge, rules: [[]], limited: true }])).toEqual([
+      { field: 'age', rows: [0], nodes: [], limited: true },
+    ]);
+  });
+
+  test('tells the other nodes whose rules have a part, and the rows of the rules that need them shown', () => {
+    const others = [
+      { node: 'household', place: [], needed_by: null },
+      { node: 'salary', place: [0], needed_by: [3] },
+      { node: 'salary', place: [1], needed_by: [3] },
+    ];
+
+    expect(never([{ ...onAge, rules: [[1]], others }])).toEqual([
+      { field: 'age', rows: [1, 3], nodes: ['household', 'salary'], limited: false },
+    ]);
+  });
+
+  test('tells once what reads the same, whichever rules of another node it comes from', () => {
+    const through = (place: number[]): Contradiction => ({
+      ...onAge,
+      rules: [[0]],
+      others: [{ node: 'salary', place, needed_by: [1] }],
+    });
+
+    expect(never([through([0]), through([1])])).toHaveLength(1);
+  });
+
+  test('tells what keeps each of the rules a condition is never met by', () => {
+    const rules = [
+      { place: [0], contradictions: [{ ...onAge, rules: [[0]], limited: true }] },
+      { place: [2], contradictions: [{ ...onAge, column: 'node:size', rules: [[2]] }] },
+    ];
+
+    expect(clashesOf({ issue: 'rules_never_hold', id: 'notes', label: 'Notes', rules })).toEqual([
+      { field: 'age', rows: [0], nodes: [], limited: true },
+      { field: 'size', rows: [2], nodes: [], limited: false },
+    ]);
   });
 });
 

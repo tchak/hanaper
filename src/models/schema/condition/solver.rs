@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::iter;
 
 use laravel::time::civil;
+use serde::Serialize;
 
 use super::check::Scope;
 use super::eval::{Predicate, Resolved, Test};
@@ -12,7 +13,7 @@ use crate::models::schema::{Node, NodeId, Placed, Schema};
 /// A condition that no answers get to hold where it has to, and what keeps it from holding:
 /// that of a node, which is then never shown, or one of those an `or` of it holds as long as
 /// one of does, which the node is then never shown for.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct NeverHolds {
     pub node: NodeId,
     /// The place of the condition in that of the node, for one of those an `or` holds. Empty
@@ -24,7 +25,7 @@ pub struct NeverHolds {
 /// A field that rules leave nothing to be, which keeps them from holding together:
 /// `[">=", "node:jqbms", 18]` and `["<", "node:jqbms", 10]`. The rules are those of the
 /// condition of a node, and those of the conditions of all that has to be shown for it to be.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Contradiction {
     pub column: Column,
     /// The place of each of the rules on it in the condition of the node, as a `ConditionIssue`
@@ -40,7 +41,7 @@ pub struct Contradiction {
 
 /// A rule of another node than the one that is looked at, which has to hold for that one to be
 /// shown.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OtherRule {
     /// The node whose condition it is a rule of: a section or a repetition that holds the node
     /// that is looked at, a field that one of its rules needs an answer to, or what one of

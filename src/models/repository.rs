@@ -323,7 +323,7 @@ impl Repository {
         Ok(Publication {
             version: Publication::version_of(self.state, &draft)?,
             changes,
-            issues: draft.schema.issues(),
+            issues: draft.issues(),
             has_reviewers: self.has_reviewers().await?,
             state: self.state,
         })
@@ -921,8 +921,20 @@ pub struct RepositoryRevision {
 }
 
 impl RepositoryRevision {
+    /// How far ahead of UTC the day gets anywhere.
+    const HOURS_AHEAD: i64 = 14;
+
     pub fn is_draft(&self) -> bool {
         self.published_at.is_none()
+    }
+
+    /// What keeps its schema from being published. A date that has to be in the past is told
+    /// in no time zone, so today is taken where the day is the furthest along: a condition is
+    /// not told never to hold while an applicant somewhere can get it to.
+    pub fn issues(&self) -> Vec<SchemaIssue> {
+        let latest = laravel::now().plus(Self::HOURS_AHEAD.hours());
+
+        self.schema.issues(latest.datetime())
     }
 }
 

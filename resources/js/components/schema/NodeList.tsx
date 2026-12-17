@@ -120,6 +120,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
             <span className="font-medium wrap-anywhere">{label}</span>
             <NodeBadges node={node} />
             <ConditionToComplete node={node} />
+            <ConditionNeverMet node={node} />
           </span>
           {node.description && (
             <p className="line-clamp-3 text-sm whitespace-pre-line text-fg-muted">{node.description}</p>
@@ -248,6 +249,26 @@ function ConditionToComplete({ node }: { node: SchemaNode }) {
         <Trans comment="Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed">
           Condition to complete
         </Trans>
+      </Badge>
+    )
+  );
+}
+
+function ConditionNeverMet({ node }: { node: SchemaNode }) {
+  const issue = useSchema().neverMet(node);
+
+  return (
+    issue && (
+      <Badge tone="danger">
+        {issue.issue === 'never_shown' ? (
+          <Trans comment="Marks an element of a form that is only shown under a condition that no answers meet, such as an age both above 65 and below 18">
+            Never shown
+          </Trans>
+        ) : (
+          <Trans comment="Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero">
+            Rule never met
+          </Trans>
+        )}
       </Badge>
     )
   );

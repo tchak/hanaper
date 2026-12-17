@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { NodeType, Place, SchemaLimits, SchemaNode } from './types';
+import type { NeverMet, NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
 /**
  * What the cards of a schema share to change it. It stays the same from a change to the next: every card is drawn
@@ -27,6 +27,8 @@ export interface Schema {
   byId: ReadonlyMap<string, SchemaNode>;
   /** Whether the condition of the node lacks something, which keeps the form from being published. */
   hasConditionToComplete: (node: SchemaNode) => boolean;
+  /** What keeps the condition of the node from ever being met, which keeps the form from being published too. */
+  neverMet: (node: SchemaNode) => NeverMet | undefined;
 }
 
 export const SchemaEditorContext = createContext<SchemaEditor | null>(null);

@@ -12,7 +12,15 @@ import { AnswerSettings } from './AnswerSettings';
 import { ChoiceOptions } from './ChoiceOptions';
 import { isSetEditsField, type SetEdits } from './setEdits';
 import { ConditionEditor } from './ConditionEditor';
-import { type ConditionCatalogue, type ConditionForm, isIncomplete, isOutOfScope, placementOf } from './conditions';
+import {
+  type ConditionCatalogue,
+  type ConditionForm,
+  formOf,
+  isIncomplete,
+  isOutOfScope,
+  isSameCondition,
+  placementOf,
+} from './conditions';
 import { GeneralProperties } from './GeneralProperties';
 import {
   countedIn,
@@ -83,7 +91,7 @@ interface FormProps extends Props {
 function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange }: FormProps) {
   const { t } = useLingui();
   const { repositoryId, limits } = useSchemaEditor();
-  const { nodes, byId } = useSchema();
+  const { nodes, byId, neverMet } = useSchema();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
   const [isOpening, setOpening] = useState(true);
@@ -103,6 +111,10 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   const hasRuleToCorrect =
     data.condition.enabled &&
     data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement));
+
+  // What the server told of the condition holds of the one it has, not of one that is being changed.
+  const isConditionSaved = target.mode === 'edit' && isSameCondition(data.condition, formOf(target.node.condition));
+  const conditionNeverMet = (target.mode === 'edit' && isConditionSaved && neverMet(target.node)) || null;
 
   useEffect(() => setOpening(false), []);
 
@@ -238,7 +250,12 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
               </Tab>
             )}
             {isConditional && (
-              <Tab id="condition" isInvalid={hasRuleToCorrect || fields.some((field) => tabOf(field) === 'condition')}>
+              <Tab
+                id="condition"
+                isInvalid={
+                  hasRuleToCorrect || conditionNeverMet !== null || fields.some((field) => tabOf(field) === 'condition')
+                }
+              >
                 <Trans comment="Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it">
                   Condition
                 </Trans>
@@ -287,6 +304,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 catalogue={conditions}
                 decimals={limits.decimals}
                 errors={errors}
+                neverMet={conditionNeverMet}
               />
             </TabPanel>
           )}

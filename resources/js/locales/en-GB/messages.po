@@ -59,6 +59,11 @@ msgstr "{browser} on {system}"
 msgid "{changed, plural, one {# option changed} other {# options changed}}"
 msgstr "{changed, plural, one {# option changed} other {# options changed}}"
 
+#. Shown above a form some elements of which are shown under a condition that no answers meet, or some rules of which none meet, such as an age both above 65 and below 18
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{conditionsNeverMet, plural, one {# element has a condition that can never be met: the form can't be published until it is corrected.} other {# elements have a condition that can never be met: the form can't be published until they are corrected.}}"
+msgstr "{conditionsNeverMet, plural, one {# element has a condition that can never be met: the form can't be published until it is corrected.} other {# elements have a condition that can never be met: the form can't be published until they are corrected.}}"
+
 #. Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
@@ -154,6 +159,16 @@ msgstr "{email} will lose access to {name}."
 msgid "{email} will no longer be a member of the {name} team."
 msgstr "{email} will no longer be a member of the {name} team."
 
+#. Follows the rules of a form that can never be met together; {field} is the label of the field they look at, of which they ask things no answer is at once, such as being above 65 and below 18
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{field} can't be all of that at once."
+msgstr "{field} can't be all of that at once."
+
+#. Follows the rules of a form that can never be met; {field} is the label of the field they look at, whose settings, such as a maximum, rule out what they ask of it
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{field} doesn't take such an answer."
+msgstr "{field} doesn't take such an answer."
+
 #. On a folded section of a form: how many elements the section holds
 #: resources/js/components/schema/NodeList.tsx
 msgid "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
@@ -182,6 +197,11 @@ msgstr "{label} <0>(optional)</0>"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
 msgstr "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
+
+#. Why a form can't be published; {label} is one of its elements, which is only shown under a condition that no answers meet, such as an age both above 65 and below 18
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{label} is never shown, as its condition can never be met: correct it, or remove it. <0>Edit the form</0>"
+msgstr "{label} is never shown, as its condition can never be met: correct it, or remove it. <0>Edit the form</0>"
 
 #. {label} is the element of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -231,6 +251,16 @@ msgstr "{outgrows, plural, one {With more than # option, the list is no longer s
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "{removed, plural, one {# removed} other {# removed}}"
 msgstr "{removed, plural, one {# removed} other {# removed}}"
+
+#. Under a rule that shows an element of a form, when no answers meet it along with the rules that show other elements, which have to be shown too; {positions} lists the places of the rules, as in “1 and 3”, and {others} the labels of the other elements, as in “Salary and Address”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{rules, plural, one {Rule {positions} can never be met along with the rules of {others}.} other {Rules {positions} can never be met along with the rules of {others}.}}"
+msgstr "{rules, plural, one {Rule {positions} can never be met along with the rules of {others}.} other {Rules {positions} can never be met along with the rules of {others}.}}"
+
+#. Under a rule that shows an element of a form, when no answers meet it, or meet it along with others; {positions} lists the places of these rules among the rules, as in “1 and 3”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
+msgstr "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 
 #. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
 #: resources/js/components/schema/ChangeList.tsx
@@ -1598,6 +1628,11 @@ msgstr "Multiple choice"
 msgid "Name"
 msgstr "Name"
 
+#. Marks an element of a form that is only shown under a condition that no answers meet, such as an age both above 65 and below 18
+#: resources/js/components/schema/NodeList.tsx
+msgid "Never shown"
+msgstr "Never shown"
+
 #. Title of the panel where the properties of a new element of a form are filled in
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "New element"
@@ -2265,6 +2300,11 @@ msgstr "Reviewers only"
 msgid "Revision {number}"
 msgstr "Revision {number}"
 
+#. Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero
+#: resources/js/components/schema/NodeList.tsx
+msgid "Rule never met"
+msgstr "Rule never met"
+
 #. Heading above the rules that show an element of a form
 #. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
 #: resources/js/components/schema/AnswerRules.tsx
@@ -2386,6 +2426,16 @@ msgstr "since {closedOn}"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
+
+#. Above the rules that show an element of a form, any of which is enough, when no answers meet some of them, such as an age below zero: a form can't be published with such rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Some of these rules can never be met."
+msgstr "Some of these rules can never be met."
+
+#. Why a form can't be published; {label} is one of its elements, which is shown when any of several rules is met, some of which no answers meet, such as an age below zero
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
+msgstr "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
@@ -2816,6 +2866,11 @@ msgstr "There is no other team in {organizationName} to assign."
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
 msgstr "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
+
+#. Above the rules that show an element of a form, when no answers meet them, such as an age both above 65 and below 18: a form can't be published with such rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "These rules can never be met: the element is never shown."
+msgstr "These rules can never be met: the element is never shown."
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."

@@ -3,14 +3,14 @@ import { describe, expect, test } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { catalogue, limits, node, ratios } from './testFixtures';
-import type { SchemaNode } from './types';
+import type { SchemaIssue, SchemaNode } from './types';
 import { renderInApp, slowServer } from '../../testing/app';
 import Schema from '../../pages/Repositories/Schema';
 
 const button = (name: string) => page.getByRole('button', { name });
 
 /** Opens the page on the nodes. Returns what gives it others, as the server does once they were changed. */
-async function open(initial: SchemaNode[]) {
+async function open(initial: SchemaNode[], issues: SchemaIssue[] = []) {
   let change: (nodes: SchemaNode[]) => void = () => {};
 
   function Page() {
@@ -33,7 +33,7 @@ async function open(initial: SchemaNode[]) {
         units={ratios}
         has_history={false}
         limits={limits}
-        issues={[]}
+        issues={issues}
         conditions={catalogue}
       />
     );
@@ -86,4 +86,22 @@ test('a condition follows the field it looks at, though its own node did not cha
   change(structuredClone([{ ...age, label: 'Years', edits: 1 }, notes]));
 
   await expect.element(page.getByText(/^Years is at least 18$/)).toBeVisible();
+});
+
+test('an element whose condition can never be met is marked, and opens on what keeps it from being', async () => {
+  const age = node('age', 'integer');
+  const notes = node('notes', 'text', { condition: ['or', ['<', 'node:age', 0], ['>=', 'node:age', 18]] });
+  const contradictions = [{ column: 'node:age', rules: [[0]], others: [], limited: true }];
+  await open(
+    [age, notes],
+    [{ issue: 'rules_never_hold', id: 'notes', label: 'notes', rules: [{ place: [0], contradictions }] }],
+  );
+
+  await expect.element(page.getByText('Rule never met')).toBeVisible();
+  await expect.element(page.getByText(/^1 element has a condition that can never be met/)).toBeVisible();
+
+  await button('Properties of notes').click();
+  await page.getByRole('tab', { name: 'Condition' }).click();
+
+  await expect.element(page.getByText("Rule 1 can never be met. age doesn't take such an answer.")).toBeVisible();
 });

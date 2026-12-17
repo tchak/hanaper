@@ -239,7 +239,34 @@ export type AggregateFillable = Omit<SchemaNode, 'edits' | 'children'> & {
   removed: boolean;
 };
 
+/** A field that rules leave nothing to be, which keeps them from ever holding together, as the server tells it. */
+export interface Contradiction {
+  /** The field, as a rule names it: `node:<id>`. */
+  column: string;
+  /** The place of each of the rules on it in the condition of the node. Empty for a rule on its own. */
+  rules: number[][];
+  /**
+   * The rules on it in the conditions of other nodes, which have to be shown for the node to be: each with the place
+   * of the rule of the node that needs its node shown, or none when what holds the node does.
+   */
+  others: { node: string; place: number[]; needed_by: number[] | null }[];
+  /** Whether the rules would hold together were it not for the limits of the field, such as its bounds. */
+  limited: boolean;
+}
+
 /** What a schema lacks to be published. */
 export type SchemaIssue =
   | { issue: 'no_fields' }
-  | { issue: 'empty_container' | 'incomplete_condition'; id: string; label: string };
+  | { issue: 'empty_container' | 'incomplete_condition'; id: string; label: string }
+  /** No answers get the node shown. */
+  | { issue: 'never_shown'; id: string; label: string; contradictions: Contradiction[] }
+  /** The node can be shown, but never for the rules at these places, any of which its condition holds by. */
+  | {
+      issue: 'rules_never_hold';
+      id: string;
+      label: string;
+      rules: { place: number[]; contradictions: Contradiction[] }[];
+    };
+
+/** A condition that no answers meet, or that none meet by some of its rules. */
+export type NeverMet = Extract<SchemaIssue, { issue: 'never_shown' | 'rules_never_hold' }>;

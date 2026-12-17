@@ -9,7 +9,7 @@ import type { DrawerTarget } from './nodeForm';
 import type { StagedImport } from './optionImport';
 import { SchemaContext, type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
 import { catalogue, limits, node, ratios } from './testFixtures';
-import type { NodeType, SchemaNode } from './types';
+import type { NeverMet, NodeType, SchemaNode } from './types';
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 const field = (name: string) => page.getByRole('textbox', { name });
@@ -26,10 +26,11 @@ interface DrawerProps {
   target: DrawerTarget | null;
   onClose: () => void;
   setOptions: SetOptions;
+  neverMet: NeverMet | undefined;
 }
 
 /** The drawer, in the editor of a schema made of the nodes. */
-function Drawer({ nodes, setOptions, ...props }: DrawerProps) {
+function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
   const editor: SchemaEditor = {
     repositoryId: 'repo',
     limits,
@@ -42,7 +43,14 @@ function Drawer({ nodes, setOptions, ...props }: DrawerProps) {
   return (
     <SetOptionsContext.Provider value={setOptions}>
       <SchemaEditorContext.Provider value={editor}>
-        <SchemaContext.Provider value={{ nodes, byId: nodesById(nodes), hasConditionToComplete: () => false }}>
+        <SchemaContext.Provider
+          value={{
+            nodes,
+            byId: nodesById(nodes),
+            hasConditionToComplete: () => false,
+            neverMet: (node) => (node.id === neverMet?.id ? neverMet : undefined),
+          }}
+        >
           <NodeDrawer conditions={catalogue} units={ratios} {...props} />
         </SchemaContext.Provider>
       </SchemaEditorContext.Provider>
@@ -50,11 +58,16 @@ function Drawer({ nodes, setOptions, ...props }: DrawerProps) {
   );
 }
 
-/** Opens the drawer on the target, in a schema made of the nodes, with what the page is told of their option sets. */
-async function open(target: DrawerTarget, nodes: SchemaNode[] = [], setOptions: SetOptions = {}) {
+/**
+ * Opens the drawer on the target, in a schema made of the nodes, with what the page is told of their option sets and
+ * of a condition that is never met.
+ */
+async function open(target: DrawerTarget, nodes: SchemaNode[] = [], setOptions: SetOptions = {}, neverMet?: NeverMet) {
   const onClose = vi.fn();
 
-  await renderInApp(<Drawer nodes={nodes} target={target} onClose={onClose} setOptions={setOptions} />);
+  await renderInApp(
+    <Drawer nodes={nodes} target={target} onClose={onClose} setOptions={setOptions} neverMet={neverMet} />,
+  );
 
   return { onClose };
 }
@@ -382,6 +395,27 @@ describe('the condition of a node', () => {
     await button('Save').click();
 
     await expect.poll(() => requests).toMatchObject([{ data: { condition: ['>=', 'node:age', 18] } }]);
+  });
+
+  test('tells under its rules what keeps them from ever being met, until it is changed', async () => {
+    const age = node('age', 'integer');
+    const notes = node('notes', 'text', { condition: ['and', ['>=', 'node:age', 65], ['<', 'node:age', 18]] });
+    const contradictions = [{ column: 'node:age', rules: [[0], [1]], others: [], limited: false }];
+    await open(editing(notes), [age, notes], {}, { issue: 'never_shown', id: 'notes', label: 'notes', contradictions });
+
+    await tab('Condition').click();
+
+    const never = page.getByText('These rules can never be met: the element is never shown.');
+    const told = page.getByText("Rules 1 and 2 can never be met together. age can't be all of that at once.");
+
+    await expect.element(never).toBeVisible();
+    await expect.element(told.first()).toBeVisible();
+    expect(told.elements()).toHaveLength(2);
+
+    await button('Remove rule 2').click();
+
+    await expect.element(never).not.toBeInTheDocument();
+    await expect.element(told).not.toBeInTheDocument();
   });
 
   test('picks among the options an option set keeps by searching them', async () => {

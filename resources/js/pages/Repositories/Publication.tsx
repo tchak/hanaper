@@ -136,11 +136,10 @@ export default function Publication({
                 </li>
               ) : (
                 <li key={`${issue.issue}:${issue.id}`}>
-                  {issue.issue === 'empty_container' ? (
-                    <EmptyContainer label={issue.label} form={form} />
-                  ) : (
-                    <IncompleteCondition label={issue.label} form={form} />
-                  )}
+                  {issue.issue === 'empty_container' && <EmptyContainer label={issue.label} form={form} />}
+                  {issue.issue === 'incomplete_condition' && <IncompleteCondition label={issue.label} form={form} />}
+                  {issue.issue === 'never_shown' && <NeverShown label={issue.label} form={form} />}
+                  {issue.issue === 'rules_never_hold' && <RulesNeverMet label={issue.label} form={form} />}
                 </li>
               ),
             )}
@@ -220,6 +219,24 @@ function IncompleteCondition({ label, form }: { label: string; form: string }) {
   return (
     <Trans comment="Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds">
       The condition of {label} is not complete: complete it, or remove it. <Link href={form}>Edit the form</Link>
+    </Trans>
+  );
+}
+
+function NeverShown({ label, form }: { label: string; form: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {label} is one of its elements, which is only shown under a condition that no answers meet, such as an age both above 65 and below 18">
+      {label} is never shown, as its condition can never be met: correct it, or remove it.{' '}
+      <Link href={form}>Edit the form</Link>
+    </Trans>
+  );
+}
+
+function RulesNeverMet({ label, form }: { label: string; form: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {label} is one of its elements, which is shown when any of several rules is met, some of which no answers meet, such as an age below zero">
+      Some rules of the condition of {label} can never be met: correct them, or remove them.{' '}
+      <Link href={form}>Edit the form</Link>
     </Trans>
   );
 }
