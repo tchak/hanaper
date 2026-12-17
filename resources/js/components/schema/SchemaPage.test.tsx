@@ -188,6 +188,18 @@ test('an element whose condition can never be met is marked, and opens on what k
   await expect.element(page.getByText("Rule 1 can never be met. age doesn't take such an answer.")).toBeVisible();
 });
 
+test('an element with more than one thing wrong is shown', async () => {
+  await open(
+    [node('contact', 'section', { condition: [null, null] })],
+    [
+      { issue: 'empty_container', id: 'contact', label: 'contact' },
+      { issue: 'incomplete_condition', id: 'contact', label: 'contact' },
+    ],
+  );
+
+  await expect.element(page.getByText('Condition to complete')).toBeVisible();
+});
+
 describe('the pages of a form', () => {
   const [age, salary] = [node('age', 'integer'), node('salary', 'integer')];
   const contact = node('contact', 'page', { children: [age] });

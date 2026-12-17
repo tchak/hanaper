@@ -5,23 +5,30 @@ import { useState } from 'react';
  * from a part that did not change is then left as it is, though every answer of the server comes as new objects.
  */
 export function useKept<T>(value: T): T {
-  const [kept, setKept] = useState(value);
-  const next = keep(kept, value);
+  const [last, setLast] = useState({ sent: value, kept: value });
 
-  if (next !== kept) setKept(next);
+  if (last.sent === value) return last.kept;
 
-  return next;
+  const kept = keep(last.kept, value);
+  setLast({ sent: value, kept });
+
+  return kept;
 }
 
-/** `after`, with the parts of `before` that are equal to its own. The items of a list that have an `id` go by it. */
+/** `after`, with the parts of `before` that are equal to its own. Items of a list go by their `id` when it tells them apart. */
 export function keep<T>(before: T, after: T): T {
   return reuse(before, after) as T;
 }
 
 function reuse(before: unknown, after: unknown): unknown {
   if (Array.isArray(before) && Array.isArray(after)) {
-    const byId = new Map(before.filter(hasId).map((item) => [item.id, item]));
-    const items = after.map((item: unknown, index) => reuse(hasId(item) ? byId.get(item.id) : before[index], item));
+    const identified = before.filter(hasId);
+    const byId = new Map(identified.map((item) => [item.id, item]));
+    // What is wrong with a form can be told twice of the same node, whose id then says nothing of which is which.
+    const isById = byId.size === identified.length;
+    const items = after.map((item: unknown, index) =>
+      reuse(isById && hasId(item) ? byId.get(item.id) : before[index], item),
+    );
 
     return items.length === before.length && items.every((item, index) => Object.is(item, before[index]))
       ? before
