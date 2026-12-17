@@ -511,6 +511,57 @@ async fn an_import_keeps_or_replaces_what_the_options_fill_in(app: Application) 
 }
 
 #[laravel::test]
+async fn a_field_that_is_filled_in_again_takes_nothing_from_when_it_last_was(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = towns(&app, &fixture).await?;
+    let manager = fixture.manager.clone();
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+    let published = draft(&fixture.repository).await?;
+
+    let removed = json!({ "kind": "choice", "label": "Town", "removed_fills": [inhabitants] });
+    save(&app, &fixture, &town, removed).await?.assert_redirect();
+
+    let more = import(
+        &app,
+        &fixture,
+        "Town;Code;People\nBrest;29;139 619\n",
+        &[(2, &inhabitants)],
+    )
+    .await;
+    let added = json!({ "kind": "choice", "label": "Town", "import": id_of(&more), "import_mode": "add" });
+    save(&app, &fixture, &town, added).await?.assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    let choice = schema.node(&town).expect("the choice");
+
+    assert_eq!(fills_of(&schema, &town), [since.clone(), inhabitants.clone()]);
+    assert_eq!(
+        cells(&filled_by(choice, &inhabitants).await?),
+        [
+            ("Paris", None),
+            ("Lyon", None),
+            ("Nice", None),
+            ("Brest", Some("139 619"))
+        ]
+    );
+    // What they still filled in stays, as does what the published revision fills in.
+    assert_eq!(
+        cells(&filled_by(choice, &since).await?)[0],
+        ("Paris", Some("01/03/1850"))
+    );
+    assert_eq!(
+        cells(&filled_by(published.node(&town).expect("the choice"), &inhabitants).await?)[0],
+        ("Paris", Some("2 133 111"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_option_that_is_changed_still_fills_in_what_it_did(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let Towns {

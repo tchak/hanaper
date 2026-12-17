@@ -785,17 +785,27 @@ impl OptionSet {
     }
 
     /// Adds to the set those of the imported options that it doesn't have, which get their ids
-    /// from the schema and come after the others. Nothing changes of a set that has them all.
+    /// from the schema and come after the others. `gained` are the fields the choice fills in from
+    /// now on and didn't: the options it had, each at its place, lose what they were left with from
+    /// when they last filled them in. Nothing changes of a set that has all the options, and
+    /// nothing left behind.
     async fn extend(
         mut self,
         schema: &mut Schema,
         had: &[Kept],
-        last: i64,
+        places: &[i64],
+        gained: &[&NodeId],
         imported: Vec<Kept>,
     ) -> laravel::Result<SetVersion> {
         let mut added = added(had, imported);
+        let cleared: Vec<(i64, Kept)> = places
+            .iter()
+            .zip(had)
+            .filter(|(_, kept)| gained.iter().any(|field| kept.cells.get(field).is_some()))
+            .map(|(place, kept)| (*place, kept.without_cells_for(gained)))
+            .collect();
 
-        if added.is_empty() {
+        if added.is_empty() && cleared.is_empty() {
             return Ok(self.named());
         }
 
@@ -805,8 +815,13 @@ impl OptionSet {
 
         schema.identify(added.iter_mut().map(|added| &mut added.option))?;
 
+        let retired: Vec<&str> = cleared.iter().map(|(_, kept)| kept.option.id.as_str()).collect();
+        let last = places.last().copied().unwrap_or(0);
+        let added = (1..).map(|place| last + place * Self::ROOM).zip(&added);
+
         self.advance().await?;
-        self.add((1..).map(|place| last + place * Self::ROOM).zip(&added))
+        self.retire(&retired).await?;
+        self.add(cleared.iter().map(|(place, kept)| (*place, kept)).chain(added))
             .await?;
 
         Ok(self.named())
@@ -1009,6 +1024,7 @@ impl Import {
         let (imported, _): (Vec<Kept>, Vec<i64>) = import.placed().await?.into_iter().map(Placed::apart).unzip();
         let filled = current.as_ref().map(ChoiceOptions::fills).unwrap_or_default();
         let fills = import.fills.settled(self.mode, filled);
+        let gained: Vec<&NodeId> = import.fills.beyond(filled).map(|fill| &fill.node).collect();
         let is_filling = !import.fills.0.is_empty();
 
         let (had, kept) = match current {
@@ -1031,11 +1047,11 @@ impl Import {
                 ([had.clone(), added].concat(), None)
             }
             (ImportMode::Add, Some((set, places))) => {
+                let set = set.extend(schema, &had, &places, &gained, imported).await?;
+
                 import.delete().await?;
 
-                let last = places.last().copied().unwrap_or(0);
-
-                return Ok(set.extend(schema, &had, last, imported).await?.filling(fills));
+                return Ok(set.filling(fills));
             }
         };
 
@@ -1279,12 +1295,15 @@ impl Fills {
 
         match mode {
             ImportMode::Replace => self.0.clone(),
-            ImportMode::Add => {
-                let is_new = |fill: &&Fill| !filled.iter().any(|had| had.node == fill.node);
-
-                filled.iter().chain(self.0.iter().filter(is_new)).cloned().collect()
-            }
+            ImportMode::Add => filled.iter().chain(self.beyond(filled)).cloned().collect(),
         }
+    }
+
+    /// Those that are in none of the fields that are filled in already.
+    fn beyond<'a>(&'a self, filled: &[Fill]) -> impl Iterator<Item = &'a Fill> {
+        self.0
+            .iter()
+            .filter(|fill| !filled.iter().any(|had| had.node == fill.node))
     }
 }
 
@@ -1302,6 +1321,15 @@ impl Cells {
 impl FromIterator<(NodeId, String)> for Cells {
     fn from_iter<Cell: IntoIterator<Item = (NodeId, String)>>(cells: Cell) -> Self {
         Cells(cells.into_iter().collect())
+    }
+}
+
+impl Kept {
+    fn without_cells_for(&self, fields: &[&NodeId]) -> Self {
+        let mut kept = self.clone();
+        kept.cells.0.retain(|field, _| !fields.contains(&field));
+
+        kept
     }
 }
 
