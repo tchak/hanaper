@@ -143,6 +143,46 @@ async fn members_cannot_be_added_twice(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
+async fn the_address_of_a_new_member_is_checked_as_it_is_typed(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let member = User::factory().create().await?;
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    create!(TeamMembership::factory() { team: &team, user: &member }).await?;
+    create!(TeamInvitation::factory() { team: &team, email: "invited@example.com" }).await?;
+
+    let check = |user: &User, email: &str| {
+        app.post(memberships(&team))
+            .precognitive()
+            .header("Precognition-Validate-Only", "email")
+            .acting_as(user)
+            .json(json!({ "email": email }))
+    };
+
+    for refused in [member.email.as_str(), "invited@example.com"] {
+        check(&manager, refused)
+            .await
+            .assert_status(422)
+            .assert_invalid(&["email"]);
+    }
+
+    // Whether or not the address is an account's.
+    let other = User::factory().create().await?;
+
+    for accepted in [other.email.as_str(), "taylor@example.com"] {
+        check(&manager, accepted).await.assert_successful_precognition();
+    }
+
+    check(&other, "taylor@example.com").await.assert_not_found();
+
+    app.assert_database_count("team_memberships", 1).await;
+    app.assert_database_count("team_invitations", 1).await;
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_pending_invitation_cannot_be_sent_twice_but_an_expired_one_is_renewed(
     app: Application,
 ) -> laravel::Result<()> {

@@ -115,6 +115,14 @@ pub fn routes(route: &mut Router) {
         route.middleware(RequireVerifiedEmail).group(|route| {
             // Their forms are checked as they are typed in.
             route.precognitive().group(|route| {
+                resource!(organizations::memberships::{store, destroy})
+                    .parameters([("memberships", "organization_membership")])
+                    .scope_bindings()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
+                resource!(teams::memberships::{store, destroy})
+                    .parameters([("memberships", "team_membership")])
+                    .scope_bindings()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
                 resource!(organizations::repositories::{create, store})
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
                 resource!(repositories::{index, show, edit, update, destroy});
@@ -127,10 +135,6 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::{index, create, store, show, edit, update})
                 .middleware_for([Action::Store], throttle_creations());
             resource!(organizations::members::{index});
-            resource!(organizations::memberships::{store, destroy})
-                .parameters([("memberships", "organization_membership")])
-                .scope_bindings()
-                .middleware_for([Action::Store], throttle_invitations());
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
@@ -139,10 +143,6 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::path_suggestion::{show}).single();
 
             resource!(teams::{index, show, edit, update, destroy});
-            resource!(teams::memberships::{store, destroy})
-                .parameters([("memberships", "team_membership")])
-                .scope_bindings()
-                .middleware_for([Action::Store], throttle_invitations());
             resource!(teams::invitations::{destroy})
                 .parameters([("invitations", "team_invitation")])
                 .scope_bindings();

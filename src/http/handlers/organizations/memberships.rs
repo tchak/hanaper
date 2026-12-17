@@ -1,31 +1,34 @@
 use laravel::db;
 use laravel::prelude::*;
-use laravel::validation::invalid;
+use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::models::{Invites, Organization, OrganizationMembership, User, Welcome};
+use crate::models::{Addable, Invites, Organization, OrganizationMembership, User, Welcome};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
-#[validate(authorize(OrganizationPolicy::update, route))]
+#[validate(authorize(OrganizationPolicy::update, route), rules = Self::rules)]
 pub struct NewMember {
     #[transform(lowercase)]
     #[validate(required, email, max_length(255))]
     email: String,
 }
 
+impl NewMember {
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let organization: Organization = request.bound().await?;
+
+        Ok(rules.field("email", [Rule::custom(Addable(organization))]))
+    }
+}
+
 /// Adds the person straight away when their address is confirmed, and invites them otherwise.
 pub async fn store(organization: Organization, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
     match organization.welcome(&input.email).await? {
-        Welcome::AlreadyMember => {
-            invalid!(email => "This person is already a member of the organisation.");
-        }
-        Welcome::AlreadyInvited => {
-            invalid!(email => "This person has already been invited.");
-        }
-        Welcome::TooManyInvited => {
-            invalid!(email => "Too many invitations to the organisation are waiting for an answer. Cancel some, or wait for them to expire.");
+        // The rule already looked, but somebody else may have added them meanwhile.
+        Welcome::Refused(refusal) => {
+            invalid!(email => refusal.message::<Organization>());
         }
         Welcome::Added => Notice::MemberAdded.flash()?,
         Welcome::Invited => Notice::MemberInvited.flash()?,

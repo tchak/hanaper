@@ -79,6 +79,8 @@ impl Team {
 impl Invites for Team {
     type Invitation = TeamInvitation;
 
+    const NOUN: &str = "team";
+
     async fn lock(&self) -> laravel::Result<()> {
         Team::query()
             .filter(Team::id.eq(self.id))

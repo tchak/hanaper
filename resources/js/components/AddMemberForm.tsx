@@ -2,9 +2,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Button } from './Button';
 import { Card } from './Card';
+import { EmailField } from './EmailField';
 import { Form } from './Form';
 import { Section } from './Section';
-import { TextField } from './TextField';
 
 interface Props {
   /** The memberships URL of the organization or team the person joins. */
@@ -32,15 +32,12 @@ export function AddMemberForm({ action }: Props) {
         >
           {({ processing }) => (
             <>
-              <TextField
+              <EmailField
                 label={t({
                   comment: 'Label of the field for the email address of the person to add',
                   message: 'Email',
                 })}
                 description={t`People with a confirmed account join straight away. Anyone else gets an invitation by email.`}
-                name="email"
-                type="email"
-                isRequired
               />
               <Button type="submit" isPending={processing} className="self-start">
                 <Trans

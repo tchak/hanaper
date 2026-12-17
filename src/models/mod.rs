@@ -14,7 +14,7 @@ mod user_email;
 mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
-pub use invitation::{Invitation, Invites, Welcome};
+pub use invitation::{Addable, Invitation, Invites, Refusal, Welcome};
 pub use option_set::{
     Cells, ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,
     LineProblem, OptionPage, OptionSet, READERS, ReadError, SetEdits, Table, listed, read_apart,
