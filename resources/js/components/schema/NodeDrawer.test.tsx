@@ -4,6 +4,7 @@ import { page, userEvent } from 'vite-plus/test/browser/context';
 import { fakeEndpoint, fakeServer, renderInApp, slowServer } from '../../testing/app';
 import { nodesById } from './conditions';
 import { type SetOptions, SetOptionsContext } from './conditionWording';
+import { createFolding } from './folding';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
 import { sectionNumbers } from './numbering';
@@ -40,6 +41,7 @@ function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
     edit: vi.fn(),
     move: vi.fn(),
     followed: { current: null },
+    folding: createFolding(),
   };
 
   return (

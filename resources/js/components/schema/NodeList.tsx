@@ -1,12 +1,13 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Disclosure, DisclosurePanel } from 'react-aria-components';
 
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { AddNodeMenu } from './AddNodeMenu';
 import { ConditionMarks, NodeCondition } from './ConditionMarks';
+import { useFolded } from './folding';
 import { MoveNodeMenu } from './MoveNodeMenu';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
@@ -78,12 +79,12 @@ interface CardProps extends Omit<Props, 'nodes'> {
  */
 const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
-  const { isFull, edit, move } = useSchemaEditor();
+  const { isFull, edit, move, folding } = useSchemaEditor();
 
   const { label, type, audience } = node;
   const { icon: Icon, name } = nodeTypes[type];
   const isContainer = holdsNodes(node);
-  const [isFolded, setFolded] = useState(false);
+  const isFolded = useFolded(folding, node.id);
   const held = count(node.children);
   // The same one from a drawing to the next: every card it holds is drawn again when it isn't.
   const inside = useMemo(() => within({ type, audience }, place), [type, audience, place]);
@@ -250,7 +251,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
   return isContainer ? (
     <Disclosure
       isExpanded={!isFolded}
-      onExpandedChange={(isExpanded) => setFolded(!isExpanded)}
+      onExpandedChange={(isExpanded) => (isExpanded ? folding.unfold(node.id) : folding.fold(node.id))}
       className={cardClassName}
     >
       {card}

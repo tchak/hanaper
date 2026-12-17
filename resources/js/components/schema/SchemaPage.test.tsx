@@ -114,6 +114,23 @@ describe('moving a node', () => {
     await expect.element(button('Move name elsewhere')).toHaveFocus();
   });
 
+  test('unfolds where it goes, for the focus to follow it there', async () => {
+    slowServer();
+    const address = node('address', 'section', { children: [age] });
+    const contact = node('contact', 'section', { children: [address] });
+    const { change } = await open([name, contact]);
+    await button('Fold address').click();
+    await button('Fold contact').click();
+
+    await button('Move name elsewhere').click();
+    await page.getByRole('menuitem', { name: 'After age age' }).click();
+    change([{ ...contact, children: [{ ...address, children: [age, name] }] }]);
+
+    await expect.element(button('Move name elsewhere')).toHaveFocus();
+    await expect.element(button('Fold contact')).toBeVisible();
+    await expect.element(button('Fold address')).toBeVisible();
+  });
+
   test('says so when there is nowhere else for it to go', async () => {
     await open([name]);
 
@@ -314,6 +331,20 @@ describe('the pages of a form', () => {
 
     await expect.element(tab('work')).toHaveAttribute('aria-selected', 'true');
     await expect.element(button('Move age elsewhere')).toHaveFocus();
+  });
+
+  test('come back with their sections folded as they were', async () => {
+    const [address, phone] = [node('address', 'section', { children: [age] }), node('phone', 'section')];
+    await openPages([node('contact', 'page', { children: [address, phone] }), work]);
+
+    await button('Fold address').click();
+    await tab('work').click();
+    await tab('contact').click();
+
+    await expect.element(button('Unfold address')).toBeVisible();
+    await expect.element(button('Fold phone')).toBeVisible();
+    await button('Unfold address').click();
+    await expect.element(button('Properties of age')).toBeVisible();
   });
 
   test('depend on the pages ahead of them, and not on their own nodes', async () => {

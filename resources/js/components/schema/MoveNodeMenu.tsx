@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { IconButton } from '../IconButton';
 import { Menu, MenuItem } from '../Menu';
+import { placeOf } from './conditions';
 import { destinationsOf } from './moves';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import type { SchemaNode } from './types';
@@ -64,7 +65,15 @@ export function MoveNodeMenu({ node, parent, previous }: Props) {
 /** It takes going through the whole schema, which is left until the menu is open. */
 function Destinations({ node }: { node: SchemaNode }) {
   const { nodes, numbers } = useSchema();
-  const { limits, move } = useSchemaEditor();
+  const { limits, move, folding } = useSchemaEditor();
+
+  function moveTo(parent: SchemaNode, after: SchemaNode | null) {
+    const holders = placeOf(nodes, { id: parent.id })?.ancestors ?? [];
+
+    // It is to be seen where it lands, and to take the focus there, which it can't in what is folded.
+    folding.unfold(parent.id, ...holders.map((holder) => holder.id));
+    move(node, parent.id, after?.id ?? null, true);
+  }
 
   return destinationsOf(nodes, node, limits).map(({ parent, after, depth }) => {
     const anchor = after ?? parent;
@@ -76,7 +85,7 @@ function Destinations({ node }: { node: SchemaNode }) {
         key={after ? `after ${after.id}` : `in ${parent.id}`}
         id={after ? `after ${after.id}` : `in ${parent.id}`}
         textValue={anchor.label}
-        onAction={() => move(node, parent.id, after?.id ?? null, true)}
+        onAction={() => moveTo(parent, after)}
       >
         <span className="flex w-80 items-baseline gap-3" style={{ paddingLeft: `${depth}rem` }}>
           <span className="min-w-0 flex-1 truncate">

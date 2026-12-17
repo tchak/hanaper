@@ -1,5 +1,6 @@
 import { createContext, type RefObject, useContext } from 'react';
 
+import type { Folding } from './folding';
 import type { NeverMet, NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
 /**
@@ -25,6 +26,8 @@ export interface SchemaEditor {
   move: (node: SchemaNode, parent: string | null, after: string | null, isFollowed?: boolean) => void;
   /** The id of the node being moved that the focus goes after, until it does. */
   followed: RefObject<string | null>;
+  /** What is folded of the schema. */
+  folding: Folding;
 }
 
 /** The schema being edited, for what has to look further than a node. A card leaves it to the parts that do. */

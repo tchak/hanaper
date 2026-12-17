@@ -12,6 +12,7 @@ import { type ConditionCatalogue, nodesById } from '../../components/schema/cond
 import { type SetOptions, SetOptionsContext } from '../../components/schema/conditionWording';
 import type { DrawerTarget } from '../../components/schema/nodeForm';
 import type { OptionSetSummary } from '../../components/schema/optionImport';
+import { createFolding } from '../../components/schema/folding';
 import { FirstPageForm } from '../../components/schema/FirstPageForm';
 import { NodeList } from '../../components/schema/NodeList';
 import { sectionNumbers } from '../../components/schema/numbering';
@@ -90,6 +91,7 @@ export default function Schema(props: Props) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
   const followed = useRef<string | null>(null);
+  const [folding] = useState(createFolding);
   const { url } = usePage();
   // A link to the page can name a node, which it then opens on the page of.
   const [shown, setShown] = useState<string | null>(() => pageHolding(nodes, nodeIn(url)) ?? nodes[0]?.id ?? null);
@@ -150,6 +152,7 @@ export default function Schema(props: Props) {
         setOpened({ mode: 'add', type, parent, after, lock: place?.isForReviewers ? 'parent' : null }),
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
       followed,
+      folding,
       move: (node, parent, after, isFollowed = false) => {
         if (isMoving.current) return;
 
@@ -170,7 +173,7 @@ export default function Schema(props: Props) {
         );
       },
     }),
-    [id, limits, isFull],
+    [id, limits, isFull, folding],
   );
 
   function targetOf({ node, place }: Extract<Opened, { mode: 'edit' }>): DrawerTarget {
