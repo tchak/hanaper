@@ -7,9 +7,10 @@ import { FilledFields, StagedFields } from './FilledFields';
 import type { FillTarget } from './fills';
 import { type DrawerTarget, keepsOptionsInSet, type NodeFormData, type OptionRow } from './nodeForm';
 import { OptionImportDialog } from './OptionImportDialog';
-import { countAfter, countBefore, type ImportMode, listedOf, type StagedImport } from './optionImport';
+import { countAfter, countBefore, type ImportMode, isFilledIn, listedOf, type StagedImport } from './optionImport';
+import { OptionRefusals } from './OptionRefusals';
 import { OptionsEditor } from './OptionsEditor';
-import type { SetEdits } from './setEdits';
+import { type OptionRefusal, refusalsAt, type SetEdits } from './setEdits';
 import { SetOptionsEditor } from './SetOptionsEditor';
 
 interface Props {
@@ -60,7 +61,13 @@ export function ChoiceOptions({
         // A list that a choice doesn't show any more than it does is no news.
         outgrows={set === null && countAfter(staged, data.import_mode) > max ? max : null}
         isLeavingForm={set === null && staged.fills.length > 0}
-        error={errors.import}
+        errors={[errors.import, errors.options].filter((error) => error !== undefined)}
+        // The options the form lists are sent along, those left blank aside: see `payloadOf`.
+        refusals={data.options
+          .filter(isFilledIn)
+          .flatMap(({ label, value }, place) =>
+            refusalsAt(`options.${place}`, errors).map((message) => ({ label: label.trim() || value, message })),
+          )}
       />
     );
   }
@@ -94,7 +101,7 @@ export function ChoiceOptions({
             nodeId={target.node.id}
             edits={data.set_edits}
             onChange={onSetEditsChange}
-            error={errors.options}
+            errors={errors}
           />
         </div>
       ) : (
@@ -119,12 +126,23 @@ interface StagedProps {
   outgrows: number | null;
   /** Whether the choice, which lists its options itself, no longer does once they fill in other fields. */
   isLeavingForm: boolean;
-  /** What the server refused of the import when the choice was saved. */
-  error: string | undefined;
+  /** What the server refused when the choice was saved: of the import, and of the options as a whole. */
+  errors: string[];
+  /** What it refused of the options the form lists, which are out of sight until the import is given up. */
+  refusals: OptionRefusal[];
 }
 
 /** A list that was imported, and what the choice makes of it once it is saved. */
-function StagedOptions({ staged, mode, onModeChange, onDiscard, outgrows, isLeavingForm, error }: StagedProps) {
+function StagedOptions({
+  staged,
+  mode,
+  onModeChange,
+  onDiscard,
+  outgrows,
+  isLeavingForm,
+  errors,
+  refusals,
+}: StagedProps) {
   const { t } = useLingui();
   const { replace, add } = staged;
 
@@ -220,9 +238,17 @@ function StagedOptions({ staged, mode, onModeChange, onDiscard, outgrows, isLeav
           />
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-error">
+      {errors.map((error) => (
+        <p key={error} role="alert" className="text-sm text-error">
           {error}
+        </p>
+      ))}
+      <OptionRefusals refusals={refusals} />
+      {refusals.length > 0 && (
+        <p className={muted}>
+          <Trans comment="Under what is wrong with the options a choice field already has, while a list that was imported for it is shown in their place">
+            The element already has these options. Discard the list to correct them, then import it again.
+          </Trans>
         </p>
       )}
       <p className={muted}>

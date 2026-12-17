@@ -30,6 +30,7 @@ import {
   type OptionRow,
   type PropertyTab,
   payloadOf,
+  pickableFamilies,
   retyped,
   staleFields,
   tabOf,
@@ -37,6 +38,7 @@ import {
   withBounds,
 } from './nodeForm';
 import { fillTargets } from './fills';
+import type { StagedImport } from './optionImport';
 import { familyOf, nodeTypes } from './nodeTypes';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { hasOptions, type NodeType } from './types';
@@ -104,6 +106,9 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   const { icon: Icon, name } = nodeTypes[type];
   // The server also says, under `node`, what it refuses that no field can correct.
   const errors: Record<string, string> = form.errors;
+  // Nor is there a field for the type of a node that can't be given just any.
+  const isTypePicked = pickableFamilies(target, type).length > 1;
+  const refusals = [errors.node, isTypePicked ? undefined : errors.kind].filter((error) => error !== undefined);
   const fields = Object.keys(errors).filter((field) => field !== 'node');
   const place = target.mode === 'edit' ? { id: target.node.id } : { parent: target.parent, after: target.after };
   const placement = placementOf(nodes, place, data.audience, conditions);
@@ -155,6 +160,12 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   function setOptions(options: OptionRow[], edited?: number) {
     form.setData('options', options);
     clearErrorsOf('options', edited);
+  }
+
+  function setImport(staged: StagedImport | null) {
+    form.setData('import', staged);
+    // The options are no longer those the server refused: some were left out, or are back among the others.
+    form.clearErrors('import', ...(staleFields(fields, 'options') as 'options'[]));
   }
 
   function setSetEdits(edits: SetEdits) {
@@ -225,11 +236,11 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
           {t(name)}
           {target.mode === 'edit' && <code className="text-xs text-fg-subtle">{target.node.id}</code>}
         </p>
-        {errors.node && (
-          <p role="alert" className="text-sm text-error">
-            {errors.node}
+        {refusals.map((refusal) => (
+          <p key={refusal} role="alert" className="text-sm text-error">
+            {refusal}
           </p>
-        )}
+        ))}
 
         {/* A single tab doesn't show, but stays one: its fields would lose the focus if they were put in tabs later. */}
         <Tabs
@@ -288,7 +299,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 data={data}
                 target={target}
                 onOptionsChange={setOptions}
-                onImport={(staged) => set('import', staged)}
+                onImport={setImport}
                 onImportModeChange={(mode) => set('import_mode', mode)}
                 onSetEditsChange={setSetEdits}
                 onRemovedFillsChange={(removed) => set('removed_fills', removed)}

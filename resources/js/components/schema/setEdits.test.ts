@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test';
 
-import { changedOptionsOf, hasSetEdits, noSetEdits, withOption, withRemoved, writtenOf } from './setEdits';
+import {
+  changedOptionsOf,
+  hasSetEdits,
+  noSetEdits,
+  refusalsOutOfSight,
+  withOption,
+  withRemoved,
+  writtenOf,
+} from './setEdits';
 
 const paris = { id: 'paris', label: 'Paris', value: '75' };
 const lyon = { id: 'lyon', label: 'Lyon', value: null };
@@ -29,6 +37,21 @@ describe('the edits to the options of an option set', () => {
       { id: 'paris', label: 'Paname', value: '' },
       { id: 'lyon', label: 'Lyons', value: '' },
     ]);
+  });
+
+  test('tell what is refused of those that are not shown, by what the set calls them', () => {
+    const edits = withOption(withOption(noSetEdits, paris, { label: '' }), lyon, { value: 'a'.repeat(201) });
+    const errors = {
+      label: 'The label is too long.',
+      'changed_options.0.label': 'The label is required.',
+      'changed_options.1.value': 'The value is too long.',
+    };
+
+    expect(refusalsOutOfSight(edits, errors, [])).toEqual([
+      { label: 'Paris', message: 'The label is required.' },
+      { label: 'Lyon', message: 'The value is too long.' },
+    ]);
+    expect(refusalsOutOfSight(edits, errors, [paris])).toEqual([{ label: 'Lyon', message: 'The value is too long.' }]);
   });
 
   test('leave out what was typed of an option that is removed, until it is kept again', () => {

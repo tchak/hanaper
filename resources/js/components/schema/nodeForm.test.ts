@@ -116,7 +116,12 @@ describe('payloadOf', () => {
       ...editing('choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } }),
       optionSet: { id: 'towns', count: 101, first: ['Paris'] },
     };
-    const set_edits = { changed: { paris: { label: 'Paname', value: '' } }, removed: ['lyon'] };
+    const set_edits = {
+      changed: {
+        paris: { option: { id: 'paris', label: 'Paris', value: null }, written: { label: 'Paname', value: '' } },
+      },
+      removed: ['lyon'],
+    };
     const form = { ...initialData(target), set_edits };
     const staged = {
       id: 'villages',

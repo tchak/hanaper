@@ -243,6 +243,80 @@ describe('what the server refuses', () => {
   });
 });
 
+describe('what the server refuses where no field shows it', () => {
+  test('is told of the type of a published field', async () => {
+    fakeServer({ kind: 'The type can no longer change that way.' });
+    const age = node('age', 'integer');
+    await open({ ...editing(age, ['float', 'text']), published: 'integer' } as DrawerTarget, [age]);
+
+    await toggle('Allow decimals');
+    await button('Save').click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('The type can no longer change that way.');
+
+    await toggle('Allow decimals');
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('is told of the options a list was imported over, until it is discarded', async () => {
+    const requests = fakeServer({ 'options.0.label': 'The label is required.', options: 'Two options share a value.' });
+    fakeEndpoint('/repositories/repo/option-imports', () => ({
+      data: {
+        id: 'staged',
+        count: 1,
+        first: ['Paris'],
+        replace: { kept: 0, added: 1, removed: 1 },
+        add: { added: 1, skipped: 0 },
+        fills: [],
+      },
+    }));
+    await open(adding('choice'));
+
+    // The first option is left blank, and isn't sent: the one that is refused is the second.
+    await tab('Options').click();
+    await button('Add option').click();
+    await field('Value (optional)').nth(1).fill('FR');
+    await button('Import a list').click();
+    await field('Options').fill('Paris');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await button('Save').click();
+
+    await expect.element(page.getByText('FR: The label is required.')).toBeVisible();
+    await expect.element(page.getByText('Two options share a value.')).toBeVisible();
+    expect(requests).toMatchObject([{ data: { options: [{ label: '', value: 'FR' }] } }]);
+
+    await button('Discard the list').click();
+
+    await expect.element(field('Label').nth(1)).toBeVisible();
+    await expect.element(page.getByText('The label is required.')).not.toBeInTheDocument();
+  });
+
+  test('is told of an option that is on another page of its list', async () => {
+    fakeServer({ 'changed_options.0.label': 'The label is required.' });
+    serveOptions(
+      [
+        { id: 'paris', label: 'Paris' },
+        { id: 'lyon', label: 'Lyon' },
+      ],
+      1,
+    );
+    const town = node('town', 'choice', { options: { source: 'option_set', option_set_id: 'towns', version: 1 } });
+    const target = { ...editing(town), optionSet: { id: 'towns', count: 2, first: ['Paris', 'Lyon'] } };
+    await open(target, [town]);
+
+    await tab('Options').click();
+    await field('Label').fill('');
+    await button('Next').click();
+    await expect.element(button('Remove Lyon')).toBeVisible();
+    await button('Save').click();
+    await expect.element(page.getByText('Paris: The label is required.')).toBeVisible();
+
+    // Once the option is shown, its field tells it.
+    await button('Previous').click();
+    await expect.element(field('Label')).toHaveAccessibleDescription('The label is required.');
+    await expect.element(page.getByText('Paris: The label is required.')).not.toBeInTheDocument();
+  });
+});
+
 describe('the settings of a field', () => {
   test('count its bounds in the unit that is picked', async () => {
     const requests = fakeServer();

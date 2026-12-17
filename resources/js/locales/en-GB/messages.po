@@ -218,6 +218,11 @@ msgstr "{label}, from column {number}"
 msgid "{label}, from the column “{header}”"
 msgstr "{label}, from the column “{header}”"
 
+#. What is wrong with an option of a choice field that isn't shown: {label} is what the option is called, and {message} a sentence, as in “Paris: The label is required.”
+#: resources/js/components/schema/OptionRefusals.tsx
+msgid "{label}: {message}"
+msgstr "{label}: {message}"
+
 #: resources/js/pages/Welcome.tsx
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 msgstr "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
@@ -2804,6 +2809,11 @@ msgstr "The condition of {label} is not complete: complete it, or remove it. <0>
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "The date has to be in the past"
 msgstr "The date has to be in the past"
+
+#. Under what is wrong with the options a choice field already has, while a list that was imported for it is shown in their place
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "The element already has these options. Discard the list to correct them, then import it again."
+msgstr "The element already has these options. Discard the list to correct them, then import it again."
 
 #: resources/js/components/Notice.tsx
 msgid "The element has been added to the form."

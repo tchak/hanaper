@@ -9,11 +9,13 @@ import { PageButtons } from '../Pagination';
 import { SearchField } from '../SearchField';
 import { muted } from '../styles';
 import { TextField } from '../TextField';
+import { OptionRefusals } from './OptionRefusals';
 import { useSchemaEditor } from './SchemaEditorContext';
 import {
   changedOptionsOf,
   hasSetEdits,
   noSetEdits,
+  refusalsOutOfSight,
   type SetEdits,
   withOption,
   withRemoved,
@@ -26,8 +28,8 @@ interface Props {
   nodeId: string;
   edits: SetEdits;
   onChange: (edits: SetEdits) => void;
-  /** What the server refused of the edits as a whole. */
-  error: string | undefined;
+  /** What the server refused: of the edits as a whole under `options`, and of an option that changes under its place. */
+  errors: Record<string, string>;
 }
 
 /** Some of the options of a choice, as the server tells them a page at a time, and how many there are in all. */
@@ -41,7 +43,7 @@ interface OptionPage {
  * The options an option set keeps for a choice, a page at a time, to give one another label or another value, or to
  * remove it. There may be thousands: the one to change is searched for. Nothing changes until the choice is saved.
  */
-export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
+export function SetOptionsEditor({ nodeId, edits, onChange, errors }: Props) {
   const { t } = useLingui();
   const { repositoryId } = useSchemaEditor();
   const [search, setSearch] = useState('');
@@ -72,11 +74,12 @@ export function SetOptionsEditor({ nodeId, edits, onChange, error }: Props) {
           setPage(1);
         }}
       />
-      {error && (
+      {errors.options && (
         <p role="alert" className="text-sm text-error">
-          {error}
+          {errors.options}
         </p>
       )}
+      <OptionRefusals refusals={refusalsOutOfSight(edits, errors, (!hasFailed && found?.options) || [])} />
       {hasFailed ? (
         <p role="alert" className="text-sm text-error">
           <Trans comment="Shown in place of the options of a choice field when they couldn't be fetched, as when the connection is lost">
