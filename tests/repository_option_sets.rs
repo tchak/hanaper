@@ -1456,6 +1456,16 @@ async fn an_option_set_refuses_the_changes_that_leave_its_options_alike_or_none(
         .await
         .assert_invalid(&["changed_options.0.label"]);
 
+    // The same option twice, whatever each says of it.
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Town", "changed_options": [
+            { "id": id(0), "label": "Paris" },
+            { "id": id(0), "label": "Lyon" },
+        ] }))
+        .await
+        .assert_invalid(&["node"]);
+
     assert_eq!(options_of(&first_node(&fixture.repository).await?).await?, before);
 
     // An option takes the label and the value of one that is removed with it.

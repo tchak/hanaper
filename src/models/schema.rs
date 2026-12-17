@@ -1203,6 +1203,19 @@ impl ChoiceOption {
         self.value.take_if(|value| value.is_empty());
     }
 
+    /// Checks that no two of the options come with the same id.
+    pub(in crate::models) fn check_named_once(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+        let mut named = HashSet::new();
+
+        for option in options.iter().filter(|option| !option.id.is_unassigned()) {
+            if !named.insert(&option.id) {
+                return Err(SchemaError::DuplicateOption(option.id.clone()));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Checks that each of the options has a label, and that they are told apart.
     pub(in crate::models) fn check_distinct(options: &[ChoiceOption]) -> Result<(), SchemaError> {
         let mut distinct = Distinct::default();
@@ -1481,19 +1494,13 @@ fn identify_options(next_id: &mut u64, kind: &mut NodeKind, known: &[OptionId]) 
 
 /// Checks that each option that comes with an id comes with one of `known`, and with its own.
 fn check_known(items: &[ChoiceOption], known: &[OptionId]) -> Result<(), SchemaError> {
-    let mut kept = HashSet::new();
-
     for item in items.iter().filter(|item| !item.id.is_unassigned()) {
         if !known.contains(&item.id) {
             return Err(SchemaError::UnknownOption(item.id.clone()));
         }
-
-        if !kept.insert(&item.id) {
-            return Err(SchemaError::DuplicateOption(item.id.clone()));
-        }
     }
 
-    Ok(())
+    ChoiceOption::check_named_once(items)
 }
 
 fn trace<'a>(nodes: &'a [Node], id: &NodeId, lineage: &mut Vec<&'a Node>) -> bool {

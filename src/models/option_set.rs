@@ -833,6 +833,8 @@ impl OptionSet {
             mut removed,
         } = edits;
 
+        ChoiceOption::check_named_once(&changed)?;
+
         changed.retain(|option| !removed.contains(&option.id));
         changed.iter_mut().for_each(ChoiceOption::trim);
 
