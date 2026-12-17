@@ -12,7 +12,7 @@ use crate::models::{Invitation, Organization, Team, TeamInvitation, TeamMembersh
 use crate::policies::TeamPolicy;
 
 #[laravel::input(fills = Team)]
-#[validate(authorize(TeamPolicy::update, route("team")))]
+#[validate(authorize(TeamPolicy::update, route))]
 pub struct TeamChanges {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,

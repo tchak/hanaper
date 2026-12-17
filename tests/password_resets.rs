@@ -215,7 +215,7 @@ async fn users_choose_a_new_password(app: Application) -> laravel::Result<()> {
         .assert_invalid(&["email"]);
     app.get(&link.url)
         .await
-        .assert_redirect_to(route!(password_reset_links::create)?);
+        .assert_redirect_to_route(password_reset_links::create, ());
 
     Ok(())
 }
@@ -238,7 +238,7 @@ async fn resetting_a_password_confirms_the_address_the_link_was_sent_to(app: App
             ("password", "correct horse battery"),
         ])
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
 

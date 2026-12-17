@@ -87,7 +87,7 @@ async fn add_choice(app: &Application, fixture: &Fixture, choice: serde_json::Va
         .acting_as(&fixture.manager)
         .json(node)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     Ok(first_node(&fixture.repository).await?.id)
 }
@@ -212,7 +212,7 @@ async fn an_import_that_replaces_options_keeps_those_it_matches(app: Application
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Country", "import": countries.id }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let after = options_of(&first_node(&fixture.repository).await?).await?;
 
@@ -246,7 +246,7 @@ async fn an_import_without_values_leaves_the_options_those_they_have(app: Applic
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Country", "import": countries.id, "import_mode": "replace" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let options = options_of(&first_node(&fixture.repository).await?).await?;
 
@@ -280,7 +280,7 @@ async fn an_import_that_adds_options_skips_those_the_choice_has(app: Application
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Country", "import": countries.id, "import_mode": "add" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let after = options_of(&first_node(&fixture.repository).await?).await?;
 
@@ -311,7 +311,7 @@ async fn an_import_goes_by_the_options_its_form_lists(app: Application) -> larav
             "import_mode": "add",
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let after = options_of(&first_node(&fixture.repository).await?).await?;
 
@@ -368,7 +368,7 @@ async fn an_import_takes_the_options_a_form_lists_once_they_are_checked(app: App
             "import": towns.id,
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let after = options_of(&first_node(&fixture.repository).await?).await?;
 
@@ -394,7 +394,7 @@ async fn options_that_outgrow_their_schema_go_to_an_option_set_for_good(app: App
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": towns.id, "import_mode": "add" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
     let options = options_of(&node).await?;
@@ -410,7 +410,7 @@ async fn options_that_outgrow_their_schema_go_to_an_option_set_for_good(app: App
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": fewer.id }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
     let options = options_of(&node).await?;
@@ -442,7 +442,7 @@ async fn a_choice_keeps_its_option_set_when_it_is_told_of_no_options(app: Applic
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice_list", "label": "Towns" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
 
@@ -456,7 +456,7 @@ async fn a_choice_keeps_its_option_set_when_it_is_told_of_no_options(app: Applic
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Towns" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     app.assert_model_exists(&towns).await;
 
@@ -464,7 +464,7 @@ async fn a_choice_keeps_its_option_set_when_it_is_told_of_no_options(app: Applic
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice_list", "label": "Towns" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(set_of(&first_node(&fixture.repository).await?), towns.id);
 
@@ -488,7 +488,7 @@ async fn the_options_a_revision_was_published_with_are_left_as_they_were(app: Ap
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": villages.id, "import_mode": "add" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
 
@@ -508,7 +508,7 @@ async fn the_options_a_revision_was_published_with_are_left_as_they_were(app: Ap
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": hamlets.id, "import_mode": "add" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
 
@@ -529,7 +529,7 @@ async fn the_options_a_revision_was_published_with_are_left_as_they_were(app: Ap
             "removed_options": [ids[103].0],
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let draft = first_node(&fixture.repository).await?;
 
@@ -565,7 +565,7 @@ async fn a_draft_that_leaves_an_option_set_takes_back_what_it_changed_of_it(app:
             "removed_options": [before[1].0],
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(version_of(&fixture.repository).await?, 2);
     app.assert_database_count("option_set_options", 102).await;
@@ -575,7 +575,7 @@ async fn a_draft_that_leaves_an_option_set_takes_back_what_it_changed_of_it(app:
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Town" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let set = OptionSet::find_or_fail(towns.id).await?;
 
@@ -588,7 +588,7 @@ async fn a_draft_that_leaves_an_option_set_takes_back_what_it_changed_of_it(app:
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "removed_options": [before[2].0] }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
 
@@ -615,12 +615,12 @@ async fn an_option_set_goes_with_the_draft_that_named_it_unless_it_was_published
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": villages.id }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     app.delete(format!("{}/{town}?children=remove", nodes(&fixture.repository)))
         .acting_as(&fixture.manager)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     app.assert_model_exists(&towns).await;
     app.assert_model_missing(&villages).await;
@@ -821,7 +821,7 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Street", "condition": ["in", source, first, "nope", second] }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let street = node_labelled(&fixture.repository, "Street").await?;
     assert_eq!(json!(street.attributes.condition), json!(["in", source, first, second]));
@@ -1263,7 +1263,7 @@ async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Applicat
             "removed_options": [id(1)],
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let node = first_node(&fixture.repository).await?;
     let after = options_of(&node).await?;

@@ -8,7 +8,7 @@ use crate::models::{Application, Team, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
 #[laravel::input]
-#[validate(authorize(ApplicationPolicy::submit, route("application")))]
+#[validate(authorize(ApplicationPolicy::submit, route))]
 pub struct Submission {
     /// The team of the repository the application is submitted to.
     #[validate(required, label = "team")]

@@ -14,7 +14,7 @@ const CELL_LENGTH: usize = 80;
 const SAMPLE: usize = 101;
 
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+#[validate(authorize(RepositoryPolicy::update, route))]
 pub struct PreviewInput {
     #[validate(required, extensions("csv", "tsv", "txt", "xlsx", "ods"), max_kilobytes(5120))]
     file: UploadedFile,

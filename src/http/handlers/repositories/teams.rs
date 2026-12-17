@@ -9,7 +9,7 @@ use crate::models::{Application, Organization, Repository, Team, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+#[validate(authorize(RepositoryPolicy::update, route))]
 pub struct Assignment {
     #[validate(required, label = "team")]
     team_id: Uuid,

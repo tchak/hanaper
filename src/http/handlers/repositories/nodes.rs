@@ -20,7 +20,7 @@ use crate::policies::RepositoryPolicy;
 
 /// A node as its form sends it: what every node has, and what its type takes of the rest.
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+#[validate(authorize(RepositoryPolicy::update, route))]
 pub struct NodeInput {
     #[validate(required, max_length(200), SingleLine)]
     label: String,

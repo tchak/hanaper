@@ -173,7 +173,7 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
     app.delete(format!("{}/{}", teams(&repository), team.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(repositories::teams::index, &repository)?);
+        .assert_redirect_to_route(repositories::teams::index, &repository);
 
     assert_eq!(assigned(&repository).await?, 0);
     app.assert_model_exists(&team).await;

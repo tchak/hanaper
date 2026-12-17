@@ -64,7 +64,7 @@ async fn users_become_the_first_member_of_the_organizations_they_create(app: App
         .acting_as(&user)
         .form([("name", "Acme"), ("description", "Anvils and rockets.")])
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     let organization = Organization::first_where(Organization::name.eq("Acme"))
         .await?
@@ -90,7 +90,7 @@ async fn an_organization_does_not_need_a_description(app: Application) -> larave
         .acting_as(&user)
         .form([("name", "Acme"), ("description", "")])
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     app.assert_database_has("organizations", json!({ "name": "Acme", "description": null }))
         .await;
@@ -210,7 +210,7 @@ async fn members_can_rename_and_describe_an_organization(app: Application) -> la
             ("description", "Anvils, rockets and giant magnets."),
         ])
         .await
-        .assert_redirect_to(route!(organizations::show, &organization)?);
+        .assert_redirect_to_route(organizations::show, &organization);
 
     app.assert_database_has(
         "organizations",

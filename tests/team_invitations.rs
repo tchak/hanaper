@@ -17,7 +17,7 @@ async fn organization_members_can_cancel_an_invitation(app: Application) -> lara
     app.delete(path(&team, &invitation))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(teams::show, &team)?);
+        .assert_redirect_to_route(teams::show, &team);
 
     app.assert_model_missing(&invitation).await;
 

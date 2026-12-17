@@ -8,7 +8,7 @@ use crate::models::{Invites, Organization, OrganizationMembership, User, Welcome
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
-#[validate(authorize(OrganizationPolicy::update, route("organization")))]
+#[validate(authorize(OrganizationPolicy::update, route))]
 pub struct NewMember {
     #[transform(lowercase)]
     #[validate(required, email, max_length(255))]

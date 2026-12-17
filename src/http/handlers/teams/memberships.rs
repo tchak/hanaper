@@ -7,7 +7,7 @@ use crate::models::{Invites, Team, TeamMembership, User, Welcome};
 use crate::policies::TeamPolicy;
 
 #[laravel::input]
-#[validate(authorize(TeamPolicy::update, route("team")))]
+#[validate(authorize(TeamPolicy::update, route))]
 pub struct NewMember {
     #[transform(lowercase)]
     #[validate(required, email, max_length(255))]

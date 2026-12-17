@@ -11,7 +11,7 @@ use crate::policies::UserEmailPolicy;
 /// The primary address is where password reset links go, so changing it takes the password:
 /// someone who got hold of a session mustn't be able to send those links to themselves.
 #[laravel::input]
-#[validate(authorize(UserEmailPolicy::update, route("user_email")))]
+#[validate(authorize(UserEmailPolicy::update, route))]
 pub struct Promotion {
     #[validate(required, current_password)]
     current_password: Password,

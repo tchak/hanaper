@@ -351,7 +351,7 @@ async fn a_published_repository_takes_alternative_paths(app: Application) -> lar
         .acting_as(&manager)
         .form([("path", "research-grant")])
         .await
-        .assert_redirect_to(route!(repositories::paths::index, &repository)?);
+        .assert_redirect_to_route(repositories::paths::index, &repository);
 
     app.get(paths(&repository))
         .acting_as(&manager)
@@ -369,7 +369,7 @@ async fn a_published_repository_takes_alternative_paths(app: Application) -> lar
     app.get("/start/research-grant")
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(applications::create, &canonical)?);
+        .assert_redirect_to_route(applications::create, &canonical);
 
     // Applications started from it go to the repository all the same.
     app.post("/start/research-grant")
@@ -415,7 +415,7 @@ async fn an_alternative_path_can_become_the_canonical_one(app: Application) -> l
     app.post(format!("{}/{}/promotion", paths(&repository), alternative.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(repositories::paths::index, &repository)?);
+        .assert_redirect_to_route(repositories::paths::index, &repository);
 
     assert_eq!(repository.path().await?.slug, "research-grant");
     assert_eq!(
@@ -455,7 +455,7 @@ async fn a_released_path_stays_with_its_organization(app: Application) -> larave
     app.delete(format!("{}/{}", paths(&repository), alternative.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(repositories::paths::index, &repository)?);
+        .assert_redirect_to_route(repositories::paths::index, &repository);
 
     let released = RepositoryPath::find_or_fail(alternative.id).await?;
 
@@ -595,7 +595,7 @@ async fn a_deleted_repository_leaves_its_published_paths_to_the_organization(app
         app.delete(manage(repository))
             .acting_as(&manager)
             .await
-            .assert_redirect_to(route!(organizations::show, &organization)?);
+            .assert_redirect_to_route(organizations::show, &organization);
     }
 
     app.assert_database_count("repositories", 0).await;

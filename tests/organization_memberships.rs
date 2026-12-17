@@ -228,7 +228,7 @@ async fn members_can_remove_other_members(app: Application) -> laravel::Result<(
     app.delete(format!("{}/{}", memberships(&organization), removed.id))
         .acting_as(&member)
         .await
-        .assert_redirect_to(route!(organizations::members::index, &organization)?);
+        .assert_redirect_to_route(organizations::members::index, &organization);
 
     app.assert_model_missing(&removed).await;
     app.assert_database_count("organization_memberships", 1).await;
@@ -246,7 +246,7 @@ async fn members_can_leave(app: Application) -> laravel::Result<()> {
     app.delete(format!("{}/{}", memberships(&organization), own.id))
         .acting_as(&member)
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     app.assert_model_missing(&own).await;
 

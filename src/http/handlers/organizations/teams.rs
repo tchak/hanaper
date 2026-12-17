@@ -11,7 +11,7 @@ use crate::models::{Organization, Team, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Team)]
-#[validate(authorize(OrganizationPolicy::update, route("organization")))]
+#[validate(authorize(OrganizationPolicy::update, route))]
 pub struct NewTeam {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,

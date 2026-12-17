@@ -638,7 +638,7 @@ async fn a_choice_takes_the_options_imported_from_a_file(app: Application) -> la
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": import }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         listed_by_first_node(&fixture.repository).await?,
@@ -666,7 +666,7 @@ async fn a_choice_takes_the_options_of_a_pasted_list(app: Application) -> larave
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Town", "import": import }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         listed_by_first_node(&fixture.repository).await?,

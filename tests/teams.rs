@@ -52,7 +52,7 @@ async fn organization_members_create_teams_without_joining_them(app: Application
         .await?
         .expect("the team is created");
 
-    response.assert_redirect_to(route!(teams::show, &team)?);
+    response.assert_redirect_to_route(teams::show, &team);
 
     assert_eq!(team.organization_id, organization.id);
     assert_eq!(team.description.as_deref(), Some("To the moon."));
@@ -210,7 +210,7 @@ async fn organization_members_can_rename_and_describe_a_team(app: Application) -
         .acting_as(&user)
         .form([("name", "Fireworks"), ("description", "Smaller rockets.")])
         .await
-        .assert_redirect_to(route!(teams::show, &team)?);
+        .assert_redirect_to_route(teams::show, &team);
 
     app.assert_database_has(
         "teams",
@@ -319,7 +319,7 @@ async fn a_team_with_members_or_repositories_cannot_be_deleted(app: Application)
     app.delete(format!("/teams/{}", assigned.id))
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(organizations::teams::index, &organization)?);
+        .assert_redirect_to_route(organizations::teams::index, &organization);
 
     app.assert_model_missing(&assigned).await;
 

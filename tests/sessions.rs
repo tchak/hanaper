@@ -19,7 +19,7 @@ async fn users_can_sign_in(app: Application) -> laravel::Result<()> {
     app.post("/signin")
         .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
         .await
-        .assert_redirect_to(route!(applications::index)?)
+        .assert_redirect_to_route(applications::index, ())
         .assert_authenticated_as(&user);
 
     Ok(())
@@ -65,7 +65,7 @@ async fn users_can_sign_out(app: Application) -> laravel::Result<()> {
     app.post("/signout")
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(sessions::create)?)
+        .assert_redirect_to_route(sessions::create, ())
         .assert_guest();
 
     Ok(())
@@ -83,7 +83,7 @@ async fn members_of_an_organization_start_on_their_organizations(app: Applicatio
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     Ok(())
 }
@@ -100,7 +100,7 @@ async fn users_with_a_repository_and_no_organization_start_on_their_repositories
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
         .await
-        .assert_redirect_to(route!(repositories::index)?);
+        .assert_redirect_to_route(repositories::index, ());
 
     Ok(())
 }
@@ -114,7 +114,7 @@ async fn users_with_neither_start_on_their_applications(app: Application) -> lar
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
         .await
-        .assert_redirect_to(route!(applications::index)?);
+        .assert_redirect_to_route(applications::index, ());
 
     Ok(())
 }
@@ -126,7 +126,7 @@ async fn the_page_a_user_was_after_wins_over_their_teams(app: Application) -> la
     let page = route!(teams::show, &team)?;
 
     let guest = app.get(&page).await;
-    guest.assert_redirect_to(route!(sessions::create)?);
+    guest.assert_redirect_to_route(sessions::create, ());
 
     app.post("/signin")
         .with_cookies_from(&guest)

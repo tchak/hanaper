@@ -184,7 +184,7 @@ async fn organization_members_can_remove_team_members(app: Application) -> larav
     app.delete(format!("{}/{}", memberships(&team), only.id))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(teams::show, &team)?);
+        .assert_redirect_to_route(teams::show, &team);
 
     // Unlike an organization, a team may be left without members.
     app.assert_database_count("team_memberships", 0).await;

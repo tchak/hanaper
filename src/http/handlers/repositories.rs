@@ -14,7 +14,7 @@ use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
+use laravel::validation::{Rule, Rules, invalid};
 use serde_json::json;
 
 use crate::http::handlers::organizations;
@@ -23,6 +23,7 @@ use crate::models::{Application, Organization, Repository, RepositoryPath, Repos
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
+#[validate(authorize(RepositoryPolicy::update, route), rules = Self::rules)]
 pub struct RepositoryChanges {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,
@@ -34,21 +35,9 @@ pub struct RepositoryChanges {
     pub path: Option<String>,
 }
 
-impl ValidatesRequest for RepositoryChanges {
-    async fn authorize(request: &Request) -> laravel::Result<bool> {
-        let repository: Repository = request.model("repository").await?;
-
-        let Some(user) = request.user::<User>().await? else {
-            return Ok(false);
-        };
-
-        user.authorize(RepositoryPolicy::update, &repository).await?;
-
-        Ok(true)
-    }
-
+impl RepositoryChanges {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let repository: Repository = request.model("repository").await?;
+        let repository: Repository = request.bound().await?;
 
         Ok(match repository.state {
             RepositoryState::Draft => rules.field("path", [Rule::required()]),
@@ -60,10 +49,7 @@ impl ValidatesRequest for RepositoryChanges {
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let repositories: Vec<_> = Repository::with_member(&user)
         .with(Repository::organization)
-        .with_count(
-            Repository::applications
-                .query(|applications| applications.filter(Application::submitted_to_team_of(&user))),
-        )
+        .with_count_where(Repository::applications, Application::submitted_to_team_of(&user))
         .order_by(Repository::name)
         .order_by(Repository::id)
         .get()

@@ -10,7 +10,7 @@ use crate::models::{Organization, Repository, RepositoryPath, Slug, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
-#[validate(authorize(OrganizationPolicy::update, route("organization")))]
+#[validate(authorize(OrganizationPolicy::update, route))]
 pub struct NewRepository {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,

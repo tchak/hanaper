@@ -65,10 +65,10 @@ async fn guests_sign_in_before_starting(app: Application) -> laravel::Result<()>
 
     app.get(start(&repository))
         .await
-        .assert_redirect_to(route!(sessions::create)?);
+        .assert_redirect_to_route(sessions::create, ());
     app.post(start(&repository))
         .await
-        .assert_redirect_to(route!(sessions::create)?);
+        .assert_redirect_to_route(sessions::create, ());
 
     app.assert_database_count("applications", 0).await;
 
@@ -427,7 +427,7 @@ async fn an_application_is_hidden_from_those_who_do_not_own_it(app: Application)
     let application = models::Application::start(&repository, &applicant).await?;
     let page = format!("/applications/{}", application.id);
 
-    app.get(&page).await.assert_redirect_to(route!(sessions::create)?);
+    app.get(&page).await.assert_redirect_to_route(sessions::create, ());
     app.get(&page).acting_as(&manager).await.assert_not_found();
     app.post(format!("{page}/submission"))
         .acting_as(&manager)

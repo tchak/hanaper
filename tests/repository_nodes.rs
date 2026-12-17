@@ -87,7 +87,7 @@ async fn add(app: &Application, fixture: &Fixture, mut node: serde_json::Value) 
         .acting_as(&fixture.manager)
         .json(node)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     fn find(nodes: &[Node], label: &str) -> Option<NodeId> {
         nodes.iter().find_map(|node| match node.attributes.label == label {
@@ -304,7 +304,7 @@ async fn updating_a_node_replaces_its_attributes(app: Application) -> laravel::R
             "options": [{ "id": single.0, "label": "Not married", "value": "single" }, { "label": "Widowed" }],
         }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let schema = schema_of(&fixture.repository).await?;
     let [not_married, widowed] = options_of(&schema[0]);
@@ -338,7 +338,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "integer", "label": "Age", "required": true, "min": 0, "max": 120 }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
     app.put(node_seen(&fixture.repository, &identity, 0))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "repetition", "label": "Identity" }))
@@ -389,7 +389,7 @@ async fn a_field_takes_any_type_of_field_until_it_is_published(app: Application)
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "float", "label": "Age", "min": 0.5 }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].children[0].attributes.kind,
@@ -435,7 +435,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "integer", "label": "Height", "min": 50, "max": 250, "unit": "cm" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     // The page is told what the units are worth, to count the bounds of a number in another.
     app.get(page(&fixture.repository))
@@ -465,7 +465,7 @@ async fn a_number_keeps_a_unit_it_converts_to_once_it_is_published_with_one(app:
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "float", "label": "Height", "min": 0.5, "max": 2.5, "unit": "m" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -504,7 +504,7 @@ async fn a_text_takes_several_lines_once_it_is_asked_to(app: Application) -> lar
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text_long", "label": "Story", "required": true, "max_length": 2000 }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -548,7 +548,7 @@ async fn a_choice_takes_several_options_once_it_is_asked_to(app: Application) ->
         .acting_as(&fixture.manager)
         .json(several)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let schema = schema_of(&fixture.repository).await?;
 
@@ -603,7 +603,7 @@ async fn a_published_choice_saved_as_a_text_takes_its_options_back(app: Applicat
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "choice", "label": "Status", "options": [{ "id": single.0, "label": "Single" }] }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(options_of(&schema_of(&fixture.repository).await?[0]), [single]);
 
@@ -642,7 +642,7 @@ async fn a_date_is_kept_to_the_past_only_while_it_is_asked_to_be(app: Applicatio
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "date", "label": "Date of birth", "required": true }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -684,7 +684,7 @@ async fn a_date_in_the_past_is_bounded_in_the_past(app: Application) -> laravel:
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "date", "label": "Date of birth", "past": true, "earliest": "1900-01-01", "latest": today }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -748,7 +748,7 @@ async fn a_number_is_kept_positive_only_while_it_is_asked_to_be(app: Application
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "float", "label": "Children", "min": -1 }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -807,7 +807,7 @@ async fn a_date_and_time_is_kept_to_the_minute(app: Application) -> laravel::Res
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "datetime", "label": "Arrival", "past": true, "earliest": "2024-05-10T14:30:45" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(
         schema_of(&fixture.repository).await?[0].attributes.kind,
@@ -934,7 +934,7 @@ async fn a_node_moves_to_where_it_is_sent(app: Application) -> laravel::Result<(
         .acting_as(&fixture.manager)
         .json(json!({ "parent": PAGE }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     assert_eq!(outline(&schema_of(&fixture.repository).await?), "Age Name Children");
 
@@ -994,7 +994,7 @@ async fn removing_a_node_takes_a_say_on_what_it_holds(app: Application) -> larav
     app.delete(format!("{}?children=lift", node(&fixture.repository, &identity)))
         .acting_as(&fixture.manager)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
     app.delete(format!("{}?children=remove", node(&fixture.repository, &contact)))
         .acting_as(&fixture.manager)
         .await
@@ -1132,7 +1132,7 @@ async fn a_node_is_given_a_condition_which_it_keeps_until_told_otherwise(app: Ap
     // A form that leaves the condition out changes the rest.
     save(0, json!({ "kind": "text", "label": "Remarks" }))
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let schema = schema_of(&fixture.repository).await?;
 

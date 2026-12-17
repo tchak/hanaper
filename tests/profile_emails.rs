@@ -29,7 +29,7 @@ async fn confirmation_link(app: &Application, user: &User, email: &UserEmail) ->
     app.post(format!("{}/verification", path(email)))
         .acting_as(user)
         .await
-        .assert_redirect_to(route!(profile::show).unwrap());
+        .assert_redirect_to_route(profile::show, ());
 
     mail.queued::<ConfirmEmailAddress>()[0].mailable().url.clone()
 }
@@ -196,7 +196,7 @@ async fn users_confirm_an_address_with_the_link_sent_to_it(app: Application) -> 
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(profile::show)?);
+        .assert_redirect_to_route(profile::show, ());
 
     assert!(is_confirmed(&email).await?);
 
@@ -214,7 +214,7 @@ async fn confirming_the_primary_address_confirms_the_account(app: Application) -
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(profile::show)?);
+        .assert_redirect_to_route(profile::show, ());
 
     assert!(is_confirmed(&primary).await?);
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
@@ -276,14 +276,14 @@ async fn users_ask_for_the_link_again(app: Application) -> laravel::Result<()> {
         .component("Profile/Show")
         .flash("notice", "verification_link_sent");
 
-    mail.assert_queued_where::<ConfirmEmailAddress>(|queued| queued.has_to("taylor@work.example"));
+    mail.assert_queued_to::<ConfirmEmailAddress>("taylor@work.example");
     assert_eq!(mail.queued::<ConfirmEmailAddress>().len(), 1);
 
     // Not for an address that is confirmed already, nor for somebody else's.
     app.post(format!("{}/verification", path(&confirmed)))
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(profile::show)?);
+        .assert_redirect_to_route(profile::show, ());
     app.post(format!("{}/verification", path(&pending)))
         .acting_as(&stranger)
         .await
@@ -391,7 +391,7 @@ async fn a_user_who_mistyped_their_address_replaces_it(app: Application) -> lara
         .acting_as(&user)
         .form([("current_password", "password")])
         .await
-        .assert_redirect_to(route!(profile::show)?);
+        .assert_redirect_to_route(profile::show, ());
 
     let user = user.fresh().await?.expect("the user exists");
     assert_eq!(user.email, "taylor@example.com");
@@ -512,8 +512,8 @@ async fn people_are_added_by_any_address_they_have_confirmed(app: Application) -
         .await;
 
     // They are told at the address their account goes by.
-    mail.assert_queued_where::<AddedToOrganization>(|queued| queued.has_to("taylor@example.com"));
-    mail.assert_queued_where::<AddedToTeam>(|queued| queued.has_to("taylor@example.com"));
+    mail.assert_queued_to::<AddedToOrganization>("taylor@example.com");
+    mail.assert_queued_to::<AddedToTeam>("taylor@example.com");
 
     // By whichever address they are looked up, they are a member already.
     for known in ["taylor@example.com", "taylor@work.example", "taylor@club.example"] {
@@ -573,8 +573,8 @@ async fn confirming_an_address_accepts_the_invitations_sent_to_it(app: Applicati
     app.assert_database_count("organization_invitations", 1).await;
     app.assert_database_count("team_invitations", 0).await;
 
-    mail.assert_queued_where::<AddedToOrganization>(|queued| queued.has_to("taylor@example.com"));
-    mail.assert_queued_where::<AddedToTeam>(|queued| queued.has_to("taylor@example.com"));
+    mail.assert_queued_to::<AddedToOrganization>("taylor@example.com");
+    mail.assert_queued_to::<AddedToTeam>("taylor@example.com");
 
     Ok(())
 }

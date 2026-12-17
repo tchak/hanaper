@@ -11,7 +11,7 @@ use crate::models::{Organization, Repository, RepositoryPath, RepositoryPathStat
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+#[validate(authorize(RepositoryPolicy::update, route))]
 pub struct NewPath {
     #[validate(required, Slug)]
     path: String,

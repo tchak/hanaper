@@ -64,7 +64,7 @@ async fn add_node(
         .acting_as(&fixture.manager)
         .json(node)
         .await
-        .assert_redirect_to(route!(schema::show, &fixture.repository)?);
+        .assert_redirect_to_route(schema::show, &fixture.repository);
 
     let schema = draft(&fixture.repository).await?;
     let added = on_page(&schema).iter().find(|node| before.node(&node.id).is_none());

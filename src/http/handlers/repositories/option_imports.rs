@@ -10,7 +10,7 @@ use crate::policies::RepositoryPolicy;
 /// A list of options to import: a file that holds a table, of which a column has the labels and
 /// another may have the values, or a text that has a label to a line.
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::update, route("repository")))]
+#[validate(authorize(RepositoryPolicy::update, route))]
 pub struct ImportInput {
     #[validate(extensions("csv", "tsv", "txt", "xlsx", "ods"), max_kilobytes(5120))]
     file: Option<UploadedFile>,

@@ -108,13 +108,13 @@ async fn a_draft_can_lose_its_teams_and_their_members(app: Application) -> larav
     app.delete(membership(&only_membership(&staffed).await?))
         .acting_as(&manager)
         .await
-        .assert_redirect_to(route!(teams::show, &staffed)?);
+        .assert_redirect_to_route(teams::show, &staffed);
 
     for team in [&staffed, &other] {
         app.delete(assignment(&repository, team))
             .acting_as(&manager)
             .await
-            .assert_redirect_to(route!(repositories::teams::index, &repository)?);
+            .assert_redirect_to_route(repositories::teams::index, &repository);
     }
 
     app.assert_database_count("repository_team", 0).await;

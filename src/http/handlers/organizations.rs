@@ -26,7 +26,7 @@ pub struct NewOrganization {
 }
 
 #[laravel::input(fills = Organization)]
-#[validate(authorize(OrganizationPolicy::update, route("organization")))]
+#[validate(authorize(OrganizationPolicy::update, route))]
 pub struct OrganizationChanges {
     #[validate(required, max_length(255), SingleLine)]
     pub name: String,

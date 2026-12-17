@@ -76,7 +76,7 @@ async fn users_can_ask_for_a_new_link(app: Application) -> laravel::Result<()> {
         .component("EmailVerifications/Create")
         .flash("notice", "verification_link_sent");
 
-    mail.assert_queued_where::<VerificationEmail>(|queued| queued.has_to(&user.email));
+    mail.assert_queued_to::<VerificationEmail>(&user.email);
 
     Ok(())
 }
@@ -89,7 +89,7 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(applications::index)?);
+        .assert_redirect_to_route(applications::index, ());
 
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
 
@@ -106,7 +106,7 @@ async fn an_expired_link_sends_the_user_back_to_the_notice(app: Application) -> 
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(email_verifications::create)?);
+        .assert_redirect_to_route(email_verifications::create, ());
 
     assert!(!user.fresh().await?.expect("the user exists").has_verified_email());
 
@@ -131,7 +131,7 @@ async fn verifying_an_email_accepts_its_invitations(app: Application) -> laravel
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     app.assert_database_count("organization_memberships", 1).await;
     app.assert_database_has(
@@ -171,7 +171,7 @@ async fn verifying_an_email_accepts_its_team_invitations(app: Application) -> la
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(applications::index)?);
+        .assert_redirect_to_route(applications::index, ());
 
     app.assert_database_count("team_memberships", 1).await;
     app.assert_database_has("team_memberships", json!({ "team_id": rockets.id, "user_id": user.id }))

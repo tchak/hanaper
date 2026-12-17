@@ -9,7 +9,7 @@ use crate::models::{Repository, RepositoryView, User, ViewColumn, ViewColumns};
 use crate::policies::{RepositoryPolicy, RepositoryViewPolicy};
 
 #[laravel::input]
-#[validate(authorize(RepositoryPolicy::view, route("repository")))]
+#[validate(authorize(RepositoryPolicy::view, route))]
 pub struct NewView {
     #[validate(required, max_length(50), SingleLine)]
     name: String,
@@ -17,7 +17,7 @@ pub struct NewView {
 
 /// What a reviewer changes of a view: only what is sent is changed.
 #[laravel::input]
-#[validate(authorize(RepositoryViewPolicy::update, route("repository_view")))]
+#[validate(authorize(RepositoryViewPolicy::update, route))]
 pub struct ViewChanges {
     #[validate(required, max_length(50), SingleLine)]
     name: Sometimes<String>,

@@ -29,11 +29,11 @@ async fn guests_can_sign_up(app: Application) -> laravel::Result<()> {
 
     // A new user has no repository and no team, so they start on their applications.
     response
-        .assert_redirect_to(route!(applications::index)?)
+        .assert_redirect_to_route(applications::index, ())
         .assert_authenticated_as(&user);
 
     assert!(!user.has_verified_email());
-    mail.assert_queued_where::<VerificationEmail>(|queued| queued.has_to("taylor@example.com"));
+    mail.assert_queued_to::<VerificationEmail>("taylor@example.com");
 
     Ok(())
 }
@@ -85,7 +85,7 @@ async fn signed_in_users_are_sent_away_from_the_signup_page(app: Application) ->
     app.get("/signup")
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(organizations::index)?);
+        .assert_redirect_to_route(organizations::index, ());
 
     Ok(())
 }

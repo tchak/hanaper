@@ -85,7 +85,7 @@ async fn organization_members_create_repositories(app: Application) -> laravel::
         .await?
         .expect("the repository is created");
 
-    response.assert_redirect_to(route!(repositories::show, &repository)?);
+    response.assert_redirect_to_route(repositories::show, &repository);
 
     assert_eq!(repository.organization_id, organization.id);
     assert_eq!(repository.description.as_deref(), Some("Goes up."));
@@ -378,7 +378,7 @@ async fn team_members_cannot_manage_a_repository(app: Application) -> laravel::R
     app.get(&path)
         .acting_as(&member)
         .await
-        .assert_redirect_to(route!(repositories::applications::index, &repository)?);
+        .assert_redirect_to_route(repositories::applications::index, &repository);
     app.get(format!("{path}/edit"))
         .acting_as(&member)
         .await
@@ -477,7 +477,7 @@ async fn organization_members_can_rename_and_describe_a_repository(app: Applicat
         .acting_as(&user)
         .form([("name", "motor"), ("description", "Goes round."), ("path", "motor")])
         .await
-        .assert_redirect_to(route!(repositories::show, &repository)?);
+        .assert_redirect_to_route(repositories::show, &repository);
 
     app.assert_database_has(
         "repositories",
@@ -505,7 +505,7 @@ async fn organization_members_can_delete_a_repository(app: Application) -> larav
     app.delete(manage(&repository))
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(organizations::show, &organization)?);
+        .assert_redirect_to_route(organizations::show, &organization);
 
     app.assert_model_missing(&repository).await;
     app.assert_database_count("repository_team", 0).await;
