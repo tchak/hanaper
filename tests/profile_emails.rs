@@ -177,6 +177,47 @@ async fn an_account_holds_a_limited_number_of_addresses(app: Application) -> lar
 }
 
 #[laravel::test]
+async fn an_address_is_checked_as_it_is_typed(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory().create().await?;
+    create!(User::factory() { email: "jess@example.com" }).await?;
+
+    let check = |email: &str| {
+        app.post("/profile/emails")
+            .precognitive()
+            .header("Precognition-Validate-Only", "email")
+            .acting_as(&user)
+            .json(json!({ "email": email }))
+    };
+
+    check("Jess@Example.com")
+        .await
+        .assert_status(422)
+        .assert_invalid(&["email"]);
+
+    // Few enough a minute for it not to be a way to look addresses up.
+    for _ in 1..20 {
+        check("taylor@work.example").await.assert_successful_precognition();
+    }
+
+    check("taylor@work.example").await.assert_too_many_requests();
+
+    app.assert_database_missing("user_emails", json!({ "email": "taylor@work.example" }))
+        .await;
+    mail.assert_nothing_sent();
+
+    // Which doesn't keep the user from adding one.
+    app.post("/profile/emails")
+        .acting_as(&user)
+        .form([("email", "taylor@work.example")])
+        .await
+        .assert_redirect_to_route(profile::show, ());
+    mail.assert_queued_to::<ConfirmEmailAddress>("taylor@work.example");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn users_confirm_an_address_with_the_link_sent_to_it(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let email = address(&user, "taylor@work.example", false).await?;

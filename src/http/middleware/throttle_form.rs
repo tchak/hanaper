@@ -19,6 +19,12 @@ impl ThrottleForm {
                 .bucket("form-checks"),
         }
     }
+
+    /// Gives the checks of a form a limit of their own, for one whose checks tell something.
+    pub fn checks(mut self, checks: Throttle) -> Self {
+        self.checks = checks;
+        self
+    }
 }
 
 impl Middleware for ThrottleForm {

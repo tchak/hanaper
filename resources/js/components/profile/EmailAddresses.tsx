@@ -5,6 +5,7 @@ import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { Card } from '../Card';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { EmailField } from '../EmailField';
 import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
@@ -150,16 +151,13 @@ export function EmailAddresses({ emails }: { emails: Email[] }) {
         >
           {({ processing }) => (
             <>
-              <TextField
+              <EmailField
                 label={t({
                   comment: 'Label of the field for an email address the user adds to their account',
                   message: 'New email address',
                 })}
                 description={t`We'll send a link to this address for you to confirm it.`}
-                name="email"
-                type="email"
                 autoComplete="email"
-                isRequired
               />
               <Button type="submit" isPending={processing} className="self-start">
                 <Trans comment="Button that adds the email address typed in the field to the user's account">

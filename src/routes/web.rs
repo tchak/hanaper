@@ -62,9 +62,14 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(6).bucket("password-change"));
         route.delete("/profile/sessions/{session}", profile::sessions::destroy);
         route.delete("/profile/other-sessions", profile::other_sessions::destroy);
+        // Checks the address as it is typed, which tells whether it is somebody's: hence only so many.
         route
             .post("/profile/emails", profile::emails::store)
-            .middleware(Throttle::per_minute(6).bucket("email-add"));
+            .precognitive()
+            .middleware(
+                ThrottleForm::new(Throttle::per_minute(6).bucket("email-add"))
+                    .checks(Throttle::per_minute(20).and(Limit::per_hour(60)).bucket("email-checks")),
+            );
         route.delete("/profile/emails/{user_email}", profile::emails::destroy);
         route
             .post(
