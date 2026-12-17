@@ -1303,6 +1303,39 @@ async fn a_choice_changes_some_of_the_options_its_option_set_keeps(app: Applicat
 }
 
 #[laravel::test]
+async fn a_form_that_is_out_of_date_is_told_so_rather_than_of_its_options(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let before = options_of(&first_node(&fixture.repository).await?).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Town" }))
+        .await
+        .assert_redirect();
+
+    // The choice no longer has an option set, and the import is one that was taken.
+    for options in [
+        json!({ "removed_options": [before[0].0] }),
+        json!({ "import": towns.id }),
+    ] {
+        let mut node = json!({ "kind": "choice", "label": "Town" });
+        node.as_object_mut()
+            .expect("a node")
+            .extend(options.as_object().expect("what the choice is told").clone());
+
+        app.put(node_seen(&fixture.repository, &town, 0))
+            .acting_as(&fixture.manager)
+            .json(node)
+            .await
+            .assert_invalid(&["node"]);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_options_of_a_published_option_set_change_in_another_version(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;

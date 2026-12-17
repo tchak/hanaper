@@ -162,25 +162,27 @@ pub async fn update(
     let mut attributes = input.into_attributes()?;
 
     let incomplete = repository
-        .edit_node(Some(&params.node), options, |schema, published, options| {
-            schema.check_edits(&params.node, seen.edits)?;
+        .edit_node(
+            Some((&params.node, seen.edits)),
+            options,
+            |schema, published, options| {
+                if let Some(node) = schema.node(&params.node) {
+                    if audience.is_none() {
+                        attributes.audience = node.attributes.audience;
+                    }
 
-            if let Some(node) = schema.node(&params.node) {
-                if audience.is_none() {
-                    attributes.audience = node.attributes.audience;
+                    if keeps_condition {
+                        attributes.condition = node.attributes.condition.clone();
+                    }
                 }
 
-                if keeps_condition {
-                    attributes.condition = node.attributes.condition.clone();
+                if let Some(options) = options {
+                    attributes.kind.set_options(options);
                 }
-            }
 
-            if let Some(options) = options {
-                attributes.kind.set_options(options);
-            }
-
-            schema.update_node(&params.node, attributes, published)
-        })
+                schema.update_node(&params.node, attributes, published)
+            },
+        )
         .await
         .map_err(|error| for_the_form(error, node_type))?;
 

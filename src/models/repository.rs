@@ -573,13 +573,14 @@ impl Repository {
 
     /// Changes the schema like `edit_schema_against_published` does, for a change that adds a
     /// node or replaces the attributes of one, and returns the nodes it left with a condition to
-    /// complete. `node` is the one that is changed, unless the change adds it, and `options` what
-    /// its form says of its options, for a choice: the change is given those the choice goes by
-    /// from then on, as `FormOptions::settle` tells them. The conditions the change leaves are
-    /// held to the option sets they name: see `Schema::forget_set_options`.
+    /// complete. `seen` is the one that is changed, unless the change adds it, with how many times
+    /// it had been when its form was opened: see `Schema::check_edits`. `options` is what its form
+    /// says of its options, for a choice: the change is given those the choice goes by from then
+    /// on, as `FormOptions::settle` tells them. The conditions the change leaves are held to the
+    /// option sets they name: see `Schema::forget_set_options`.
     pub async fn edit_node(
         &self,
-        node: Option<&NodeId>,
+        seen: Option<(&NodeId, u32)>,
         options: Option<FormOptions>,
         edit: impl FnOnce(&mut Schema, Option<&Schema>, Option<ChoiceOptions>) -> Result<Vec<NodeId>, SchemaError>,
     ) -> laravel::Result<Vec<NodeId>> {
@@ -590,6 +591,12 @@ impl Repository {
             let draft = self.draft_revision().first_or_fail().await?;
             let mut schema = draft.schema.clone();
 
+            // Ahead of the options, which a form that is out of date may have wrong for that alone.
+            if let Some((node, edits)) = seen {
+                schema.check_edits(node, edits)?;
+            }
+
+            let node = seen.map(|(node, _)| node);
             let options = match options {
                 Some(options) => Some(options.settle(self, &mut schema, published.as_ref(), node).await?),
                 None => None,
