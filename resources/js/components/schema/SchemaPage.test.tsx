@@ -89,7 +89,7 @@ describe('moving a node', () => {
           .elements()
           .map((item) => item.textContent),
       )
-      .toEqual(['At the start of contactcontact', 'After ageage', 'After contactcontact']);
+      .toEqual(['At the start of 1. contactcontact', 'After ageage', 'After 1. contactcontact']);
     await page.getByRole('menuitem', { name: 'After age age' }).click();
 
     await expect
@@ -109,6 +109,17 @@ describe('moving a node', () => {
 
     await expect.element(page.getByText('There is nowhere else to move it.')).toBeVisible();
   });
+});
+
+test('a section is told its new number when another goes ahead of it', async () => {
+  const [contact, project] = [node('contact', 'section'), node('project', 'section')];
+  const { change } = await open([contact, project]);
+  await expect.element(page.getByText('2. project')).toBeVisible();
+
+  change([project, contact]);
+
+  await expect.element(page.getByText('1. project')).toBeVisible();
+  await expect.element(page.getByText('2. contact')).toBeVisible();
 });
 
 describe('adding a node', () => {

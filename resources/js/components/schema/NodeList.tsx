@@ -74,7 +74,7 @@ interface CardProps extends Omit<Props, 'nodes'> {
 
 /**
  * The card of a node. There can be hundreds, so it is only drawn again for a change to its node or to those right
- * around it: what depends on the rest of the schema is left to `ConditionToComplete` and `NodeCondition`.
+ * around it: what depends on the rest of the schema is left to components of their own, such as `SectionNumber`.
  */
 const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
@@ -117,7 +117,10 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
             {node.unit && ` · ${symbolOf(i18n, node.unit)}`}
           </span>
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium wrap-anywhere">{label}</span>
+            <span className="font-medium wrap-anywhere">
+              <SectionNumber node={node} />
+              {label}
+            </span>
             <NodeBadges node={node} />
             <ConditionToComplete node={node} />
             <ConditionNeverMet node={node} />
@@ -267,6 +270,13 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
     <div className={cardClassName}>{card}</div>
   );
 });
+
+/** The number of the node, if it is a section that has one. A change anywhere ahead of it in the schema can change it. */
+function SectionNumber({ node }: { node: SchemaNode }) {
+  const number = useSchema().numbers.get(node.id);
+
+  return number && <span className="text-fg-muted tabular-nums">{number} </span>;
+}
 
 function ConditionToComplete({ node }: { node: SchemaNode }) {
   const { hasConditionToComplete } = useSchema();

@@ -64,12 +64,13 @@ export function MoveNodeMenu({ node, parent, previous }: Props) {
 /** It takes going through the whole schema, which is left until the menu is open. */
 function Destinations({ node }: { node: SchemaNode }) {
   const { t } = useLingui();
-  const { nodes } = useSchema();
+  const { nodes, numbers } = useSchema();
   const { limits, move } = useSchemaEditor();
 
   return destinationsOf(nodes, node, limits).map(({ parent, after, depth }) => {
     const anchor = after ?? parent;
-    const label = anchor?.label;
+    const number = anchor && numbers.get(anchor.id);
+    const label = number ? `${number} ${anchor.label}` : anchor?.label;
 
     return (
       <MenuItem

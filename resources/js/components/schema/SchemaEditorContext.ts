@@ -30,6 +30,8 @@ export interface Schema {
   nodes: SchemaNode[];
   /** Every node of the schema by its id. */
   byId: ReadonlyMap<string, SchemaNode>;
+  /** The numbers of the sections by their ids, for those that have one. */
+  numbers: ReadonlyMap<string, string>;
   /** Whether the condition of the node lacks something, which keeps the form from being published. */
   hasConditionToComplete: (node: SchemaNode) => boolean;
   /** What keeps the condition of the node from ever being met, which keeps the form from being published too. */

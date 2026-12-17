@@ -11,6 +11,7 @@ import { type SetOptions, SetOptionsContext } from '../../components/schema/cond
 import type { DrawerTarget } from '../../components/schema/nodeForm';
 import type { OptionSetSummary } from '../../components/schema/optionImport';
 import { NodeList } from '../../components/schema/NodeList';
+import { sectionNumbers } from '../../components/schema/numbering';
 import {
   type Schema as EditedSchema,
   SchemaContext,
@@ -104,6 +105,7 @@ export default function Schema(props: Props) {
     (): EditedSchema => ({
       nodes,
       byId: nodesById(nodes),
+      numbers: sectionNumbers(nodes),
       hasConditionToComplete: (node) => toComplete.has(node.id),
       neverMet: (node) => neverMet.get(node.id),
     }),

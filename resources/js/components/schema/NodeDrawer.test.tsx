@@ -6,6 +6,7 @@ import { nodesById } from './conditions';
 import { type SetOptions, SetOptionsContext } from './conditionWording';
 import { NodeDrawer } from './NodeDrawer';
 import type { DrawerTarget } from './nodeForm';
+import { sectionNumbers } from './numbering';
 import type { StagedImport } from './optionImport';
 import { SchemaContext, type SchemaEditor, SchemaEditorContext } from './SchemaEditorContext';
 import { catalogue, limits, node, ratios } from './testFixtures';
@@ -48,6 +49,7 @@ function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
           value={{
             nodes,
             byId: nodesById(nodes),
+            numbers: sectionNumbers(nodes),
             hasConditionToComplete: () => false,
             neverMet: (node) => (node.id === neverMet?.id ? neverMet : undefined),
           }}
