@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::{Field, RuleError, ValidationRule};
 
-use crate::models::User;
+use crate::models::{User, UserEmail};
 
 /// How long an invitation waits for the person it was sent to.
 pub const DAYS_VALID: i64 = 7;
@@ -129,6 +129,13 @@ pub trait Invites: Sized + Sync {
     /// An invitation that expired is sent again. One that can't be sent isn't kept.
     async fn welcome(&self, address: &str) -> laravel::Result<Welcome> {
         db::transaction(async |_| {
+            // A confirmation of the address that is under way finishes first: it looks for the
+            // invitations to accept before this one would be made, so the person is added instead.
+            UserEmail::query()
+                .filter(UserEmail::email.eq(address))
+                .shared_lock()
+                .first()
+                .await?;
             self.lock().await?;
 
             if let Some(refusal) = self.refusal(address).await? {
@@ -187,7 +194,8 @@ pub trait Invitation: Sized {
 
     async fn withdraw(self) -> laravel::Result<()>;
 
-    /// The invitations sent to any of the addresses that haven't expired, with what they are to.
+    /// The invitations sent to any of the addresses that haven't expired, with what they are to,
+    /// in the order of what they are to: what accepts them locks it in that order.
     async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>>;
 
     fn is_expired(&self) -> bool {
@@ -197,15 +205,22 @@ pub trait Invitation: Sized {
     /// Turns every invitation that hasn't expired, and was sent to an address the user has
     /// confirmed, into a membership.
     async fn accept_all(user: &User) -> laravel::Result<()> {
-        for invitation in Self::pending_for(user.confirmed_addresses().await?).await? {
-            if invitation.to().has_member(user).await? {
-                invitation.withdraw().await?;
-            } else {
-                // Which drops the invitation, and any other that was sent to the user.
-                invitation.to().add_member(user).await?;
-            }
-        }
+        db::transaction(async |_| {
+            for invitation in Self::pending_for(user.confirmed_addresses().await?).await? {
+                // Whatever else adds the user meanwhile, such as confirming another of their
+                // addresses, goes first.
+                invitation.to().lock().await?;
 
-        Ok(())
+                if invitation.to().has_member(user).await? {
+                    invitation.withdraw().await?;
+                } else {
+                    // Which drops the invitation, and any other that was sent to the user.
+                    invitation.to().add_member(user).await?;
+                }
+            }
+
+            Ok(())
+        })
+        .await
     }
 }

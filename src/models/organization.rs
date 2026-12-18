@@ -169,6 +169,7 @@ impl Invitation for OrganizationInvitation {
             .with(OrganizationInvitation::organization)
             .filter(OrganizationInvitation::email.is_in(addresses))
             .filter(OrganizationInvitation::expires_at.is_future())
+            .order_by(OrganizationInvitation::organization_id)
             .get()
             .await
     }

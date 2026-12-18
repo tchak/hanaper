@@ -207,6 +207,7 @@ impl Invitation for TeamInvitation {
             .with(TeamInvitation::team)
             .filter(TeamInvitation::email.is_in(addresses))
             .filter(TeamInvitation::expires_at.is_future())
+            .order_by(TeamInvitation::team_id)
             .get()
             .await
     }
