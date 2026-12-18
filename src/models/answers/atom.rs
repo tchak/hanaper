@@ -121,22 +121,6 @@ pub struct ApplicationAtom {
     pub written_by: BelongsTo<Option<User>>,
 }
 
-impl Answer {
-    /// Whether the answer clears its field.
-    pub fn is_cleared(&self) -> bool {
-        match self {
-            Answer::Text { value } | Answer::TextLong { value } => value.is_none(),
-            Answer::Integer { value, .. } => value.is_none(),
-            Answer::Float { value, .. } => value.is_none(),
-            Answer::Date { value } => value.is_none(),
-            Answer::DateTime { value } => value.is_none(),
-            Answer::Boolean { value } => value.is_none(),
-            Answer::Choice { value } => value.is_none(),
-            Answer::ChoiceList { value } => value.is_none(),
-        }
-    }
-}
-
 impl AtomData {
     pub fn kind(&self) -> AtomKind {
         match self {

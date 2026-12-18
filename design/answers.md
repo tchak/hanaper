@@ -55,7 +55,9 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
   sequence main was never at is refused (422), and a write to a changeset that was merged or
   discarded too (409).
 - A write that leaves an atom saying what main says deletes it, which is how a field is reverted.
-  What it compares is `data` alone, until phase 5 brings `filled`.
+  What it compares is what the two answers say on the field as it is now, whatever type, unit or
+  labels they were written with: a switch left blank says it is off, and a list says its options
+  in no order. `filled` is left out of it until phase 5.
 - A boolean is false until it is switched on: never blank, unless it is hidden, and `blank?` and
   `present?` don't apply to it.
 

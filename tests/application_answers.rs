@@ -668,6 +668,39 @@ async fn a_change_reverted_leaves_the_buffer(_app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn a_switch_turned_off_again_leaves_the_buffer(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let consents = &fixture.fields.consents;
+    let in_draft = || {
+        ApplicationAtom::query()
+            .filter(ApplicationAtom::node_id.eq(consents))
+            .exists()
+    };
+
+    // A switch is off until it is turned on, so turning it off says what main says.
+    write(&app, &fixture, consents.as_str(), json!(true))
+        .await
+        .assert_no_content();
+    assert!(in_draft().await?);
+
+    write(&app, &fixture, consents.as_str(), json!(false))
+        .await
+        .assert_no_content();
+    assert!(!in_draft().await?);
+
+    // And so does clearing it.
+    write(&app, &fixture, consents.as_str(), json!(true))
+        .await
+        .assert_no_content();
+    write(&app, &fixture, consents.as_str(), json!(null))
+        .await
+        .assert_no_content();
+    assert!(!in_draft().await?);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
     app: Application,
 ) -> laravel::Result<()> {

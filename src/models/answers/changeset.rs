@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{Answer, ApplicationAtom, AtomData, AtomKind, FieldKey, RowMarker, RowRef, sequence_of};
-use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
+use crate::models::schema::{Audience, Node, NodeId, NodeKind, NodeType, Placed, condition};
 use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User};
 
 /// The flow a changeset is part of, which tells what its merge validates and what it is in the
@@ -112,7 +112,7 @@ impl ApplicationChangeset {
             };
             let answer = Answer::sent(place.node, sent).await?;
 
-            self.put(writer, &field.node, row.as_ref(), AtomData::Value(answer), sequence)
+            self.put(writer, place.node, row.as_ref(), AtomData::Value(answer), sequence)
                 .await
         })
         .await
@@ -193,19 +193,19 @@ impl ApplicationChangeset {
             let schema = self.writable_schema(&application, sequence).await?;
             let (marker, id) = self.marker_of(row).await?;
 
-            let is_repetition = placed(&schema, &marker.node_id)
-                .is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
-            let AtomData::Row(mut changed) = marker.data.clone() else {
+            let place =
+                placed(&schema, &marker.node_id).filter(|place| place.node.attributes.kind == NodeKind::Repetition);
+            let AtomData::Row(mut changed) = marker.data else {
                 unreachable!("a marker holds a row");
             };
-            if !is_repetition {
+            let Some(place) = place else {
                 return Err(laravel::abort_with(404, "The form has no such repetition."));
-            }
+            };
 
             changed.position = position.unwrap_or(changed.position);
             changed.deleted = deleted.unwrap_or(changed.deleted);
 
-            self.put(writer, &marker.node_id, Some(&id), AtomData::Row(changed), sequence)
+            self.put(writer, place.node, Some(&id), AtomData::Row(changed), sequence)
                 .await?;
 
             Ok(id)
@@ -290,26 +290,30 @@ impl ApplicationChangeset {
 
     /// Writes the atom of the key to the buffer, over the one main has. An atom that says what
     /// main says is deleted from the buffer instead, which is how a change is reverted: so is a
-    /// field cleared that main has no answer to.
+    /// field cleared that main has no answer to, and a switch turned off that main never turned on.
     async fn put(
         &self,
         writer: &User,
-        node: &NodeId,
+        node: &Node,
         row: Option<&RowId>,
         data: AtomData,
         sequence: i32,
     ) -> laravel::Result<()> {
         let on_main = ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(self.application_id))
-            .filter(at(node, row));
+            .filter(at(&node.id, row));
         let main = on_main.clone().filter(is_live()).first().await?;
-        let says_what_main_says = match &main {
-            Some(main) => main.data == data,
-            None => matches!(&data, AtomData::Value(answer) if answer.is_cleared()),
+        let says_what_main_says = match (&data, main.as_ref().map(|main| &main.data)) {
+            (AtomData::Row(marker), Some(AtomData::Row(on_main))) => marker == on_main,
+            (AtomData::Value(answer), Some(AtomData::Value(on_main))) => {
+                said(Some(answer), node) == said(Some(on_main), node)
+            }
+            (AtomData::Value(answer), None) => said(Some(answer), node) == said(None, node),
+            _ => false,
         };
 
         if says_what_main_says {
-            self.atoms().filter(at(node, row)).delete().await?;
+            self.atoms().filter(at(&node.id, row)).delete().await?;
 
             return Ok(());
         }
@@ -327,7 +331,7 @@ impl ApplicationChangeset {
                 application_id: self.application_id,
                 changeset_id: self.id,
                 written_by_id: writer.id,
-                node_id: node.clone(),
+                node_id: node.id.clone(),
                 row_id: row.cloned(),
                 kind: data.kind(),
                 data,
@@ -370,6 +374,25 @@ fn placed<'a>(schema: &'a Schema, node: &NodeId) -> Option<Placed<'a>> {
         .into_iter()
         .find(|place| place.node.id == *node)
         .filter(|place| place.node.attributes.audience == Audience::Everyone)
+}
+
+/// What an answer says to the node as it is now, whatever type, unit or labels it was written
+/// with: two answers that say the same are the same answer. A switch left blank says it is off,
+/// and a list says its options in no order.
+fn said(answer: Option<&Answer>, node: &Node) -> Option<condition::Value> {
+    let said = answer
+        .and_then(|answer| answer.shown_as(node))
+        .map(|shown| condition::Value::from(&shown));
+
+    match said {
+        None if node.attributes.kind.node_type() == NodeType::Boolean => Some(condition::Value::Boolean(false)),
+        Some(condition::Value::Choices(mut ids)) => {
+            ids.sort_by(|one, other| one.as_str().cmp(other.as_str()));
+
+            Some(condition::Value::Choices(ids))
+        }
+        said => said,
+    }
 }
 
 /// The atoms of the key, outside any item.
