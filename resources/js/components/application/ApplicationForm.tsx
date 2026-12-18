@@ -12,7 +12,7 @@ import { AnswerField } from './AnswerField';
 import { answerKey, type Row, type SentAnswers } from './answers';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
 import { FormPages } from './FormPages';
-import { type FormState, formOf } from './formState';
+import { FormState, formOf } from './formState';
 import { lacksOf, latestNow, REVIEW, refusalsByKey, unmetIn, visiblePages } from './pages';
 import { isSubmittable, ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
@@ -37,8 +37,11 @@ interface Props {
 export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows, submission }: Props) {
   const { t } = useLingui();
   const { auth, errors } = usePage<SharedProps>().props;
-  const state = formOf(auth.user?.id ?? null, application, sent, send);
-  const { answers, saving } = useSyncExternalStore(state.subscribe, state.current);
+  // The server that renders the page serves everyone, and is no tab to keep a form in.
+  const state = import.meta.env.SSR
+    ? new FormState(application, sent, send)
+    : formOf(auth.user?.id ?? null, application, sent, send);
+  const { answers, saving } = useSyncExternalStore(state.subscribe, state.current, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const pages = visiblePages(nodes, hidden);
   const now = latestNow();
