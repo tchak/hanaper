@@ -117,7 +117,9 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
 - The page shows main once the application is submitted. `GET
   /applications/{application}/as-submitted` shows main as of sequence 1 on
   `submitted_repository_revision_id`, linked from the summary while the two revisions differ.
-  Reviewers have no page of an application yet: the summary is the owners' only.
+  The members of the team an application was submitted to read main on
+  `GET /repositories/{repository}/applications/{application}`, linked from the table by its id
+  (`ApplicationPolicy::review`).
 - `?page=review-and-submit` is the step after the pages (`ReviewStep.tsx`): what each page lacks,
   with a link to it, the answers whole (`WholeSummary`), then the team and Submit, or why the draft
   can't be submitted. Submit waits for the queue (`FormState::settled`) and sends nothing while a

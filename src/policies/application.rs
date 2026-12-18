@@ -15,6 +15,21 @@ impl ApplicationPolicy {
         })
     }
 
+    /// The members of the team an application was submitted to review it, once it is submitted.
+    pub async fn review(user: &User, application: &Application) -> laravel::Result<Access> {
+        let reviews = Application::query()
+            .filter(Application::id.eq(application.id))
+            .filter(Application::submitted_to_team_of(user))
+            .exists()
+            .await?;
+
+        Ok(if reviews {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+
     /// An owner writes the answers of a draft.
     pub async fn write(user: &User, application: &Application) -> laravel::Result<Access> {
         let access = Self::view(user, application).await?;

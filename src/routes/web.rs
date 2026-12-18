@@ -167,7 +167,7 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::closure::{store})
                 .single()
                 .middleware_for([Action::Store], throttle_publications());
-            resource!(repositories::applications::{index});
+            resource!(repositories::applications::{index, show});
             resource!(repositories::views::{store, update, destroy})
                 .parameters([("views", "repository_view")])
                 .scope_bindings();

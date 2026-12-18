@@ -91,7 +91,11 @@ export default function Applications({
       isAlwaysShown: true,
       isRowHeader: true,
       minWidth: 300,
-      cell: (application) => <span className="font-mono text-xs">{application.id}</span>,
+      cell: (application) => (
+        <Link href={`/repositories/${id}/applications/${application.id}`} className="font-mono text-xs">
+          {application.id}
+        </Link>
+      ),
     },
     {
       id: 'state',

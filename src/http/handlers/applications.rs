@@ -135,7 +135,7 @@ async fn unless_submitted<T>(application: &Application, written: laravel::Result
 /// The answers to the fields for everyone, which their owners can see, by the field's id and, for
 /// one in a repetition, its row's (`field:row`); and the live rows of each repetition, in their
 /// order, with their positions.
-fn answers_for_everyone(answers: &Form, schema: &Schema) -> Value {
+pub(crate) fn answers_for_everyone(answers: &Form, schema: &Schema) -> Value {
     let everyone: HashSet<&NodeId> = schema
         .placed()
         .into_iter()

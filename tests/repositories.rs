@@ -282,6 +282,72 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
 }
 
 #[laravel::test]
+async fn team_members_read_an_application_submitted_to_them(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let applicant = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = create!(Organization::factory() { name: "Acme" }).await?;
+    let team = create!(Team::factory().with_member(&reviewer) { organization: &organization, name: "Rockets" }).await?;
+    let repository = create!(Repository::factory().with_form() { organization: &organization, name: "grant" }).await?;
+    repository.teams().attach(&team).await?;
+
+    let application = submitted(&repository, &applicant, &team).await?;
+    let name = support::labelled(&application.schema().await?, "Name");
+    let path = format!("{}/{}", review(&repository), application.id);
+
+    app.get(&path)
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Application")
+        .equals("repository.name", "grant")
+        .equals("organization.name", "Acme")
+        .equals("application.id", application.id)
+        .equals("application.state", "submitted")
+        .equals("application.submitted_by", "taylor@example.com")
+        .equals("application.team", "Rockets")
+        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+
+    // From the table, the page of each application is the reviewers' only.
+    app.get(&path).acting_as(&applicant).await.assert_not_found();
+
+    // Nor is a draft, nor an application through another repository's path.
+    let draft = Submission::start(&repository, &applicant).await?;
+    app.get(format!("{}/{}", review(&repository), draft.id))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    let elsewhere = Repository::factory().create().await?;
+    elsewhere.teams().attach(&team).await?;
+    app.get(format!("{}/{}", review(&elsewhere), application.id))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_of_another_team_cannot_read_an_application(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let applicant = User::factory().create().await?;
+    let repository = Repository::factory().with_form().create().await?;
+    let submitted_to = Team::factory().create().await?;
+    let other = Team::factory().with_member(&reviewer).create().await?;
+    repository.teams().attach([&submitted_to, &other]).await?;
+
+    let application = submitted(&repository, &applicant, &submitted_to).await?;
+
+    app.get(format!("{}/{}", review(&repository), application.id))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_applications_table_has_a_column_for_what_the_form_asks(app: Application) -> laravel::Result<()> {
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;

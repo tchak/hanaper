@@ -682,6 +682,12 @@ msgstr "Applicants start from an address you choose. When the form has to change
 msgid "Application"
 msgstr "Application"
 
+#. Heading of the page of an application a reviewer reads; {email} is the applicant's address
+#. Title of the page of an application a reviewer reads, as for a job or a grant; {email} is the applicant
+#: resources/js/pages/Repositories/Application.tsx
+msgid "Application from {email}"
+msgstr "Application from {email}"
+
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
@@ -1334,6 +1340,8 @@ msgid "How the rules are joined"
 msgstr "How the rules are joined"
 
 #. Column of the applications table holding the identifier of each application
+#. Label next to the identifier of an application
+#: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "ID"
 msgstr "ID"
@@ -2848,6 +2856,8 @@ msgid "Submitted applications"
 msgstr "Submitted applications"
 
 #. Column of the applications table holding the date and time each application was submitted
+#. Label next to the date and time an application was submitted
+#: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "Submitted at"
 msgstr "Submitted at"
@@ -2869,10 +2879,12 @@ msgstr "Take applications in, and review them as a team"
 
 #. Column of the applications table holding the name of the team each application was submitted to
 #. Label next to the name of the team an application was submitted to
+#. Label next to the name of the team an application was submitted to
 #. Label of the field that picks the team an application is submitted to
 #. Label of the field that picks the team to assign to a repository
 #: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Team"

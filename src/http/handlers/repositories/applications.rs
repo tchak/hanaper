@@ -3,8 +3,9 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use serde_json::json;
 
-use crate::models::{Application, Organization, Repository, RepositoryView, User, ViewColumn};
-use crate::policies::RepositoryPolicy;
+use crate::http::handlers::applications::answers_for_everyone;
+use crate::models::{Answers, Application, Organization, Repository, RepositoryView, User, ViewColumn};
+use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
 #[laravel::query]
 pub struct Shown {
@@ -76,6 +77,45 @@ pub async fn index(
             }),
             has_history => repository.has_history(),
             can => json!({ "update": user.can(RepositoryPolicy::update, &repository).await? }),
+        },
+    ))
+}
+
+/// An application submitted to one of the reviewer's teams: its answers as they are now, on the
+/// revision it answers.
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    mut application: Application,
+) -> laravel::Result<Page> {
+    user.authorize(ApplicationPolicy::review, &application).await?;
+
+    if application.repository().await?.id != repository.id {
+        return Err(laravel::abort(404));
+    }
+
+    application.load((Application::submitted_by, Application::team)).await?;
+
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
+    let schema = application.schema().await?;
+    let answers = Answers::main(&application).await?.on(&schema);
+
+    Ok(inertia::render(
+        "Repositories/Application",
+        props! {
+            repository => json!({ "id": repository.id, "name": repository.name }),
+            organization => json!({ "id": organization.id, "name": organization.name }),
+            application => json!({
+                "id": application.id,
+                "state": application.state,
+                "submitted_at": application.submitted_at,
+                "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
+                "team": application.team.as_ref().map(|team| &team.name),
+            }),
+            form => json!({
+                "nodes": schema.for_everyone(),
+                "answers": answers_for_everyone(&answers, &schema),
+            }),
         },
     ))
 }
