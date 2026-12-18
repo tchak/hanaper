@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::applications::fields::FieldParams;
 use crate::models::schema::{Audience, OptionId};
-use crate::models::{Application, OptionSet, RepositoryRevision, User};
+use crate::models::{Application, OptionSet, User};
 use crate::policies::ApplicationPolicy;
 
 #[laravel::query]
@@ -26,11 +26,7 @@ pub async fn index(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    let schema = RepositoryRevision::query()
-        .filter(RepositoryRevision::id.eq(application.repository_revision_id))
-        .value(RepositoryRevision::schema)
-        .await?
-        .or_abort(404)?;
+    let schema = application.schema().await?;
     let node = schema
         .node(&params.field)
         .filter(|node| node.attributes.audience == Audience::Everyone)

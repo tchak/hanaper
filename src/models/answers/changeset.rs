@@ -283,11 +283,7 @@ impl ApplicationChangeset {
             invalid!(sequence => "The application was never at this sequence.");
         }
 
-        RepositoryRevision::query()
-            .filter(RepositoryRevision::id.eq(application.repository_revision_id))
-            .value(RepositoryRevision::schema)
-            .await?
-            .ok_or_else(|| laravel::abort(404))
+        application.schema().await
     }
 
     /// The id of a row of the repetition that the changeset can see: one it added, or one of

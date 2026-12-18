@@ -12,8 +12,7 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::models::schema::{Audience, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, RepositoryRevision,
-    Schema, Team, User,
+    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, Schema, Team, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -56,11 +55,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     repository.load(Repository::organization).await?;
     let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
     let can_write = user.can(ApplicationPolicy::write, &application).await?;
-    let schema = RepositoryRevision::query()
-        .filter(RepositoryRevision::id.eq(application.repository_revision_id))
-        .value(RepositoryRevision::schema)
-        .await?
-        .or_abort(404)?;
+    let schema = application.schema().await?;
     // The owners are shown their draft until it is merged.
     let buffers: Vec<_> = ApplicationChangeset::open_draft_of(&application)
         .await?

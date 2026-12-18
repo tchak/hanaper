@@ -7,7 +7,9 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{ApplicationChangeset, Repository, RepositoryRevision, Team, TeamMembership, User, UserAgent};
+use crate::models::{
+    ApplicationChangeset, Repository, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -208,6 +210,16 @@ impl Application {
             )
             .first_or_fail()
             .await
+    }
+
+    /// The schema of the revision the application answers. Its revisions are not read whole: see
+    /// `repositories_of`.
+    pub async fn schema(&self) -> laravel::Result<Schema> {
+        RepositoryRevision::query()
+            .filter(RepositoryRevision::id.eq(self.repository_revision_id))
+            .value(RepositoryRevision::schema)
+            .await?
+            .or_abort(404)
     }
 
     pub fn can_be_submitted(&self) -> bool {
