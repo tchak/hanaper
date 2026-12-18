@@ -214,7 +214,8 @@ impl ValueType {
         match self {
             ValueType::Text => &[Blank, Present],
             ValueType::Number => &[Eq, NotEq, Lt, LtEq, Gt, GtEq, Blank, Present],
-            ValueType::Boolean => &[Eq, Blank, Present],
+            // A boolean is false until it is switched on: it is never blank, unless it is hidden.
+            ValueType::Boolean => &[Eq],
             ValueType::Choice => &[Eq, NotEq, In, NotIn, Blank, Present],
             ValueType::Choices => &[Includes, Excludes, Blank, Present],
             ValueType::Date | ValueType::DateTime => &[Eq, Lt, LtEq, Gt, GtEq, Blank, Present],

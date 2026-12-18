@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::models::schema::condition::Value;
-use crate::models::schema::{Answered, Hidden, NodeId, NodeKind};
+use crate::models::schema::{Answered, Hidden, NodeId, NodeKind, NodeType};
 use crate::models::{Application, ItemId, RowId, Schema};
 
 mod atom;
@@ -89,7 +89,8 @@ impl Answers {
     }
 
     /// The answers as the schema shows them. An atom whose node the schema doesn't have is left
-    /// out, and so are the values of a row that is deleted or that its repetition doesn't have.
+    /// out, and so are the values of a row that is deleted or that its repetition doesn't have. A
+    /// boolean that was never answered, or was cleared, is false.
     pub fn on(&self, schema: &Schema) -> Form {
         let placed: HashMap<_, _> = schema
             .placed()
@@ -144,6 +145,24 @@ impl Answers {
 
             if let Some(shown) = answer.shown_as(place.node).filter(|_| reachable) {
                 values.insert((atom.node_id.clone(), atom.row_id.clone()), shown);
+            }
+        }
+
+        // A boolean is a switch, which is off until it is switched on.
+        for place in placed.values() {
+            if place.node.attributes.kind.node_type() != NodeType::Boolean {
+                continue;
+            }
+
+            let in_rows: Vec<Option<RowId>> = match place.repetition {
+                Some(repetition) => rows.get(repetition).into_iter().flatten().cloned().map(Some).collect(),
+                None => vec![None],
+            };
+
+            for row in in_rows {
+                values
+                    .entry((place.node.id.clone(), row))
+                    .or_insert(Shown::Boolean(false));
             }
         }
 

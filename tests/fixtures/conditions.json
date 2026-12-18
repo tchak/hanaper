@@ -344,7 +344,6 @@
         "or",
         ["blank?", "node:age"],
         ["blank?", "node:height"],
-        ["blank?", "node:member"],
         ["blank?", "node:country"],
         ["present?", "node:languages"],
         ["present?", "node:born"],
@@ -505,6 +504,15 @@
       "target": "notes",
       "condition": ["=", "node:name", "Ada"],
       "issues": [{ "rule": [], "issue": "operator_not_applicable" }]
+    },
+    {
+      "name": "a boolean is never blank, being false until it is switched on",
+      "target": "notes",
+      "condition": ["or", ["blank?", "node:member"], ["present?", "node:member"]],
+      "issues": [
+        { "rule": [0], "issue": "operator_not_applicable" },
+        { "rule": [1], "issue": "operator_not_applicable" }
+      ]
     },
     {
       "name": "a boolean is true or false, not other than one",
@@ -723,7 +731,7 @@
       ]
     },
     {
-      "name": "a boolean that is false, which no answer is not",
+      "name": "a boolean that is false, which a hidden one is not",
       "target": "notes",
       "condition": ["=", "node:member", false],
       "cases": [
@@ -872,13 +880,12 @@
       ]
     },
     {
-      "name": "false and zero are answers",
+      "name": "zero is an answer",
       "target": "notes",
-      "condition": ["and", ["present?", "node:member"], ["present?", "node:age"]],
+      "condition": ["present?", "node:age"],
       "cases": [
-        { "values": { "member": false, "age": 0 }, "holds": true },
-        { "values": { "member": false }, "holds": false },
-        { "values": { "age": 0 }, "holds": false }
+        { "values": { "age": 0 }, "holds": true },
+        { "values": {}, "holds": false }
       ]
     },
     {

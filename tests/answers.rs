@@ -347,3 +347,35 @@ async fn main_holds_one_live_atom_per_key(_app: Application) -> laravel::Result<
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_boolean_is_false_until_it_is_switched_on(_app: Application) -> laravel::Result<()> {
+    let (application, owner) = started().await?;
+    let switch = |label: &str| labelled(label, NodeKind::Boolean { required: false });
+
+    let mut schema = blank();
+    let consents = schema.add_node(switch("Consents"), first())?;
+    let reason = schema.add_node(
+        shown_when(json!(["=", source(&consents), false]), text_field("Why not?")),
+        after(&consents),
+    )?;
+    let children = schema.add_node(labelled("Children", NodeKind::Repetition), after(&reason))?;
+    let vaccinated = schema.add_node(switch("Vaccinated"), inside(&children, None))?;
+    let ada = row_id("rbbb");
+
+    let first = merged(&application, &owner, 1).await?;
+    write(&first, &children, Some(&ada), row("a0", false)).await?;
+
+    let form = Answers::main(&application).await?.on(&schema);
+    assert_eq!(form.value(&consents, None), Some(&Shown::Boolean(false)));
+    assert_eq!(form.value(&vaccinated, Some(&ada)), Some(&Shown::Boolean(false)));
+    assert!(form.is_shown(&reason, None));
+
+    // Cleared, it is off again.
+    let mine = open(&application, &owner, ChangesetKind::OwnerCorrection).await?;
+    write(&mine, &consents, None, AtomData::Value(Answer::Boolean { value: None })).await?;
+    let view = Answers::with_buffers(&application, &[mine]).await?.on(&schema);
+    assert_eq!(view.value(&consents, None), Some(&Shown::Boolean(false)));
+
+    Ok(())
+}
