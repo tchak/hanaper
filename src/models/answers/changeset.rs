@@ -409,14 +409,27 @@ fn is_live() -> Condition {
     ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null()
 }
 
-/// Whether a position is written the way the client writes one: in letters and digits, which
-/// sort the same way everywhere.
+/// Whether a position is a key the client can place a row against, as `fractional-indexing`
+/// writes one: in letters and digits, which sort the same way everywhere. Its first letter tells
+/// how long its integer part is, from 2 for `a` and `Z` to 27 for `z` and `A`; what follows it,
+/// if anything, doesn't end in 0; and it isn't the smallest integer, which nothing goes before.
 fn check_position(position: &str) -> laravel::Result<()> {
-    if position.is_empty()
-        || position.len() > 64
+    let integer = match position.bytes().next() {
+        Some(head @ b'a'..=b'z') => usize::from(head - b'a') + 2,
+        Some(head @ b'A'..=b'Z') => usize::from(b'Z' - head) + 2,
+        _ => usize::MAX,
+    };
+    let is_smallest = position
+        .strip_prefix('A')
+        .is_some_and(|rest| rest.len() == 26 && rest.bytes().all(|digit| digit == b'0'));
+
+    if position.len() > 64
         || !position.chars().all(|character| character.is_ascii_alphanumeric())
+        || position.len() < integer
+        || position[integer..].ends_with('0')
+        || is_smallest
     {
-        invalid!(position => "A position is written in letters and digits, 64 at most.");
+        invalid!(position => "A position is a key that places the row among the others, 64 characters at most.");
     }
 
     Ok(())

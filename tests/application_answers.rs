@@ -583,12 +583,12 @@ async fn rows_are_added_once_and_named_by_their_lid_until_their_id_is_known(app:
 async fn a_row_is_added_where_the_client_puts_it_and_to_a_repetition(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
 
-    add_row(&app, &fixture, str::uuid(), "a-1")
-        .await
-        .assert_invalid(&["position"]);
-    add_row(&app, &fixture, str::uuid(), "")
-        .await
-        .assert_invalid(&["position"]);
+    // The client can place a row only against a key it writes itself.
+    for position in ["a-1", "", "1", "a", "b1", "a00", "Zz0", "A00000000000000000000000000"] {
+        add_row(&app, &fixture, str::uuid(), position)
+            .await
+            .assert_invalid(&["position"]);
+    }
 
     app.post(rows(&fixture.application))
         .acting_as(&fixture.owner)

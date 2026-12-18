@@ -72,8 +72,8 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
   - `autosave.ts` sends the writes one at a time. What is typed waits 500 ms, or until the field is
     left. Writes to the same target are folded into one, a failure is retried with a growing delay,
     a refusal is kept by its field, and a 401, 403, 404, 409 or 419 stops it.
-  - `rows.ts` places the rows with `fractional-indexing`, whose keys are base 62 like those the
-    server takes.
+  - `rows.ts` places the rows with `fractional-indexing`. The server takes only the keys it
+    writes, which it can place another row against.
   - `formState.ts` keeps the answers and the queue of an application for as long as the tab is
     open, apart from the page. Going back to a page that was left finds the answers as they were
     left, which Inertia's history would otherwise replace with older ones.
