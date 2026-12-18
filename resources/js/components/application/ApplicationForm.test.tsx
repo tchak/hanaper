@@ -30,6 +30,7 @@ const pages = [
         options: { source: 'inline', items: options('France', 'Belgium', 'Canada', 'Chile') },
       }),
       node('story', 'text_long', { label: 'Story', max_length: 10 }),
+      node('born', 'date', { label: 'Born' }),
       node('children', 'repetition', {
         label: 'Children',
         children: [node('child', 'text', { label: 'First name' })],
@@ -284,4 +285,17 @@ test('puts back the row last removed, with what it held', async () => {
       [`/applications/${app}/rows/rbbb`, { deleted: true, sequence: 3 }],
       [`/applications/${app}/rows/rbbb`, { deleted: false, sequence: 3 }],
     ]);
+});
+
+test('saves a date typed in once the typing stops, and not each date on the way', async () => {
+  const requests = fakeServer();
+  const answers: SentAnswers = { sequence: 3, values: { born: { type: 'date', value: '2020-05-10' } }, rows: {} };
+  await renderInApp(<Form answers={answers} />);
+
+  await page.getByRole('spinbutton', { name: /year/i }).click();
+  await userEvent.keyboard('1999');
+
+  await expect.poll(() => requests).toHaveLength(1);
+  await pause(600);
+  expect(requests.map(({ data }) => data)).toEqual([{ sequence: 3, value: '1999-05-10' }]);
 });

@@ -84,7 +84,11 @@ export function AnswerField({ field, row }: { field: SchemaNode; row: string | n
           maxValue={bound(field.max)}
           isReadOnly={isReadOnly}
           value={shown?.type === field.type ? shown.value : null}
-          onChange={(date) => set(date === null ? null : { type: field.type as 'date' | 'datetime', value: date })}
+          // A date is typed a digit at a time, each a date of its own, as the year 0001 on the way to 1999.
+          onChange={(date) =>
+            set(date === null ? null : { type: field.type as 'date' | 'datetime', value: date }, { isTyped: true })
+          }
+          onBlur={flush}
         />
       );
     }
