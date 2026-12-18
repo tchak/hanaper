@@ -17,7 +17,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `database/migrations/` — Database migrations, written in Rust.
 - `resources/js/pages/` — Inertia React page components.
 - `resources/js/locales/` — Lingui message catalogs (`.po`), one directory per locale.
-- `tests/` — Feature and direct component tests (`#[laravel::test]`), built as one binary: declare each new file as a `mod` in `tests/main.rs`, which is also where `support` lives, or it is never compiled. A test that needs a process of its own gets its own `[[test]]` in `Cargo.toml`.
+- `tests/` — Feature and direct component tests (`#[laravel::test]`), built as one binary: declare each new file as a `mod` in `tests/main.rs`, which is also where `support` lives, or it is never compiled. A test that needs a process of its own gets its own `[[test]]` in `Cargo.toml`. Keep tests out of `src/`: the library and the binary are built without a test harness, so a `#[cfg(test)]` module there never runs.
 
 ## Commands
 

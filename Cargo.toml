@@ -11,6 +11,14 @@ autotests = false
 # Keep `app` as the library name when renaming the package.
 [lib]
 name = "app"
+# Tests live under tests/: with none in src/, these would only cost a link and a rustdoc run.
+test = false
+doctest = false
+
+[[bin]]
+name = "redpoll"
+path = "src/main.rs"
+test = false
 
 [dependencies]
 base64 = "0.23.1"
@@ -35,6 +43,11 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# The tests that check the form's conditions against every answer take seconds unoptimized,
+# and decide how long the whole suite takes. Debug assertions and overflow checks stay on.
+[profile.test.package.redpoll]
+opt-level = 3
 
 [[test]]
 name = "suite"
