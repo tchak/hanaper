@@ -65,7 +65,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
       <SaveStatus snapshot={saving} />
       <FormPages
         pages={pages}
-        completed={pages.filter((page) => isComplete(page, answers, hidden)).map((page) => page.id)}
+        completed={pages.filter((page) => isComplete(page, answers, hidden, saving.refused)).map((page) => page.id)}
       >
         {(page) => <Nodes nodes={page.children} row={null} depth={0} />}
       </FormPages>

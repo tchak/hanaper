@@ -23,10 +23,16 @@ export function urlOf(url: string, page: string): string {
 }
 
 /**
- * Whether a page is filled in: every required field it shows has an answer, in each row of a repetition. A required
- * switch has to be on. What the answers hide asks for nothing.
+ * Whether a page is filled in: every required field it shows has an answer, in each row of a repetition, and none had
+ * its last answer refused by the server, which then doesn't have it. A required switch has to be on. What the answers
+ * hide asks for nothing.
  */
-export function isComplete(page: SchemaNode, answers: Answers, hidden: Set<string>): boolean {
+export function isComplete(
+  page: SchemaNode,
+  answers: Answers,
+  hidden: Set<string>,
+  refused: Record<string, string> = {},
+): boolean {
   const filled = (nodes: SchemaNode[], row: string | null): boolean =>
     nodes
       .filter((node) => !hidden.has(answerKey(node.id, row)))
@@ -36,7 +42,7 @@ export function isComplete(page: SchemaNode, answers: Answers, hidden: Set<strin
         }
         if (node.type === 'section') return filled(node.children, row);
 
-        return !node.required || isAnswered(node, answers, row);
+        return !(answerKey(node.id, row) in refused) && (!node.required || isAnswered(node, answers, row));
       });
 
   return filled(page.children, null);

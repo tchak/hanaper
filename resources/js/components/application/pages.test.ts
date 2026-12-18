@@ -50,6 +50,12 @@ describe('a page', () => {
     expect(isComplete(page, answers({ ...done, name: { type: 'text', value: '  ' } }), new Set(['why']))).toBe(false);
   });
 
+  test('is not complete while the server refuses one of its answers', () => {
+    const refused = { nickname: 'The answer can be 10 characters long.' };
+
+    expect(isComplete(page, answers(done), new Set(['why']), refused)).toBe(false);
+  });
+
   test('asks a required switch to be on', () => {
     expect(isComplete(page, answers({ name: done.name }), new Set(['why']))).toBe(false);
   });
