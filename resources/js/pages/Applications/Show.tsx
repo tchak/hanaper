@@ -79,77 +79,80 @@ export default function Show({ application, repository, organization, teams, for
         </Breadcrumbs>
       }
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <span className={muted}>{organization.name}</span>
-          <h1 className="text-2xl font-heading">{name}</h1>
-          {repository.description && (
-            <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
+      {/* A form reads down a column: its fields don't stretch across a wide screen. */}
+      <div className="flex max-w-3xl flex-col gap-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-2">
+            <span className={muted}>{organization.name}</span>
+            <h1 className="text-2xl font-heading">{name}</h1>
+            {repository.description && (
+              <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
+            )}
+          </div>
+          {can.write && (
+            <Link variant="secondary" href={urlOf(url, REVIEW)}>
+              <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
+                Review and submit
+              </Trans>
+            </Link>
           )}
         </div>
-        {can.write && (
-          <Link variant="secondary" href={urlOf(url, REVIEW)}>
-            <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
-              Review and submit
-            </Trans>
-          </Link>
+
+        <Card>
+          <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">
+            <dt className={muted}>
+              <Trans comment="Label next to the state of an application, such as Draft or Submitted">State</Trans>
+            </dt>
+            <dd>
+              <ApplicationStateBadge state={application.state} />
+            </dd>
+            <dt className={muted}>
+              <Trans comment="Label next to the day the user started an application">Started on</Trans>
+            </dt>
+            <dd>{startedOn}</dd>
+            {submittedOn && (
+              <>
+                <dt className={muted}>
+                  <Trans comment="Label next to the day an application was submitted">Submitted on</Trans>
+                </dt>
+                <dd>{submittedOn}</dd>
+              </>
+            )}
+            {application.team && (
+              <>
+                <dt className={muted}>
+                  <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
+                </dt>
+                <dd>{application.team}</dd>
+              </>
+            )}
+          </dl>
+        </Card>
+
+        {can.write ? (
+          <ApplicationForm
+            application={application.id}
+            nodes={form.nodes}
+            answers={form.answers}
+            listed={form.listed}
+            fewOptions={form.few_options}
+            maxRows={form.max_rows}
+            submission={{ teams, acceptsApplications: repository.accepts_applications }}
+          />
+        ) : (
+          <>
+            {application.can_differ_from_submitted && (
+              <p className={muted}>
+                <Trans>
+                  The form has changed since this application was submitted.{' '}
+                  <Link href={`/applications/${application.id}/as-submitted`}>See it as it was submitted</Link>.
+                </Trans>
+              </p>
+            )}
+            <AnswerSummary nodes={form.nodes} answers={form.answers} />
+          </>
         )}
       </div>
-
-      <Card>
-        <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">
-          <dt className={muted}>
-            <Trans comment="Label next to the state of an application, such as Draft or Submitted">State</Trans>
-          </dt>
-          <dd>
-            <ApplicationStateBadge state={application.state} />
-          </dd>
-          <dt className={muted}>
-            <Trans comment="Label next to the day the user started an application">Started on</Trans>
-          </dt>
-          <dd>{startedOn}</dd>
-          {submittedOn && (
-            <>
-              <dt className={muted}>
-                <Trans comment="Label next to the day an application was submitted">Submitted on</Trans>
-              </dt>
-              <dd>{submittedOn}</dd>
-            </>
-          )}
-          {application.team && (
-            <>
-              <dt className={muted}>
-                <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
-              </dt>
-              <dd>{application.team}</dd>
-            </>
-          )}
-        </dl>
-      </Card>
-
-      {can.write ? (
-        <ApplicationForm
-          application={application.id}
-          nodes={form.nodes}
-          answers={form.answers}
-          listed={form.listed}
-          fewOptions={form.few_options}
-          maxRows={form.max_rows}
-          submission={{ teams, acceptsApplications: repository.accepts_applications }}
-        />
-      ) : (
-        <>
-          {application.can_differ_from_submitted && (
-            <p className={muted}>
-              <Trans>
-                The form has changed since this application was submitted.{' '}
-                <Link href={`/applications/${application.id}/as-submitted`}>See it as it was submitted</Link>.
-              </Trans>
-            </p>
-          )}
-          <AnswerSummary nodes={form.nodes} answers={form.answers} />
-        </>
-      )}
     </AppLayout>
   );
 }
