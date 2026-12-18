@@ -14,12 +14,15 @@ async fn publish(repository: &mut Repository) -> laravel::Result<()> {
     repository.publish(&manager, &UserAgent::new("Firefox")).await
 }
 
-/// An application to the repository that its form was answered for and submitted to the team.
+/// An application to the repository that its form was answered for and submitted to the team,
+/// made its default one.
 async fn submitted(repository: &Repository, applicant: &User, team: &Team) -> laravel::Result<Submission> {
     let mut application = Submission::start(repository, applicant).await?;
 
+    repository.make_default(team).await?;
+
     support::answer_name(&application, applicant).await?;
-    application.submit(applicant, &UserAgent::new("Firefox"), team).await?;
+    application.submit(applicant, &UserAgent::new("Firefox")).await?;
 
     Ok(application)
 }
@@ -51,9 +54,10 @@ async fn users_see_the_repositories_assigned_to_their_teams(app: Application) ->
     create!(Repository::factory() { organization: &acme, name: "unassigned" }).await?;
 
     // Reaching a repository through two teams lists it once.
-    engine.teams().attach([&rockets, &anvils]).await?;
-    catalogue.teams().attach(&anvils).await?;
-    secret.teams().attach(&magnets).await?;
+    engine.assign(&rockets).await?;
+    engine.assign(&anvils).await?;
+    catalogue.assign(&anvils).await?;
+    secret.assign(&magnets).await?;
 
     app.get("/repositories")
         .acting_as(&user)
@@ -195,7 +199,7 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
     let organization = create!(Organization::factory() { name: "Acme" }).await?;
     let team = create!(Team::factory().with_member(&reviewer) { organization: &organization, name: "Rockets" }).await?;
     let repository = create!(Repository::factory().published() { organization: &organization, name: "grant" }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
     let jordan = create!(User::factory() { email: "jordan@example.com" }).await?;
@@ -206,27 +210,22 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
     Submission::start(&repository, &taylor).await?;
     // Nor is what was submitted to another repository.
     let elsewhere = Repository::factory().published().create().await?;
-    let others = elsewhere.teams().query().first_or_fail().await?;
     Submission::start(&elsewhere, &taylor)
         .await?
-        .submit(&taylor, &UserAgent::new("Firefox"), &others)
+        .submit(&taylor, &UserAgent::new("Firefox"))
         .await?;
 
-    // Nor what was submitted to a team of the repository the reviewer isn't in.
-    let another = repository
-        .teams()
-        .query()
-        .filter(Team::id.ne(team.id))
-        .first_or_fail()
-        .await?;
+    // Nor what was submitted to a team of the repository the reviewer isn't in: its default one
+    // until then.
     Submission::start(&repository, &jordan)
         .await?
-        .submit(&jordan, &UserAgent::new("Firefox"), &another)
+        .submit(&jordan, &UserAgent::new("Firefox"))
         .await?;
 
-    first.submit(&taylor, &UserAgent::new("Firefox"), &team).await?;
+    repository.make_default(&team).await?;
+    first.submit(&taylor, &UserAgent::new("Firefox")).await?;
     app.travel(1.hour());
-    second.submit(&jordan, &UserAgent::new("Firefox"), &team).await?;
+    second.submit(&jordan, &UserAgent::new("Firefox")).await?;
 
     app.get(review(&repository))
         .acting_as(&reviewer)
@@ -264,7 +263,7 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     let applicant = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     // Made to the first revision, before the repository is published and gets a second one.
     submitted(&repository, &applicant, &team).await?;
@@ -288,7 +287,7 @@ async fn team_members_read_an_application_submitted_to_them(app: Application) ->
     let organization = create!(Organization::factory() { name: "Acme" }).await?;
     let team = create!(Team::factory().with_member(&reviewer) { organization: &organization, name: "Rockets" }).await?;
     let repository = create!(Repository::factory().with_form() { organization: &organization, name: "grant" }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     let application = submitted(&repository, &applicant, &team).await?;
     let name = support::labelled(&application.schema().await?, "Name");
@@ -319,7 +318,7 @@ async fn team_members_read_an_application_submitted_to_them(app: Application) ->
         .assert_not_found();
 
     let elsewhere = Repository::factory().create().await?;
-    elsewhere.teams().attach(&team).await?;
+    elsewhere.assign(&team).await?;
     app.get(format!("{}/{}", review(&elsewhere), application.id))
         .acting_as(&reviewer)
         .await
@@ -335,7 +334,8 @@ async fn members_of_another_team_cannot_read_an_application(app: Application) ->
     let repository = Repository::factory().with_form().create().await?;
     let submitted_to = Team::factory().create().await?;
     let other = Team::factory().with_member(&reviewer).create().await?;
-    repository.teams().attach([&submitted_to, &other]).await?;
+    repository.assign(&submitted_to).await?;
+    repository.assign(&other).await?;
 
     let application = submitted(&repository, &applicant, &submitted_to).await?;
 
@@ -352,7 +352,7 @@ async fn the_applications_table_has_a_column_for_what_the_form_asks(app: Applica
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     // A draft takes applications to its draft revision.
     app.get(review(&repository))
@@ -375,7 +375,7 @@ async fn what_earlier_revisions_asked_keeps_its_column(app: Application) -> lara
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
     publish(&mut repository).await?;
 
     let name = repository.draft_revision().first_or_fail().await?.schema.nodes()[0].children[0]
@@ -440,7 +440,7 @@ async fn team_members_cannot_manage_a_repository(app: Application) -> laravel::R
     let organization = Organization::factory().create().await?;
     let team = create!(Team::factory().with_member(&member) { organization: &organization }).await?;
     let repository = create!(Repository::factory() { organization: &organization, name: "engine" }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     let path = manage(&repository);
 
@@ -472,7 +472,7 @@ async fn organization_members_review_only_through_a_team(app: Application) -> la
     let organization = Organization::factory().with_member(&manager).create().await?;
     let team = create!(Team::factory() { organization: &organization }).await?;
     let repository = create!(Repository::factory() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.get(review(&repository))
         .acting_as(&manager)
@@ -570,7 +570,7 @@ async fn organization_members_can_delete_a_repository(app: Application) -> larav
     let organization = Organization::factory().with_member(&user).create().await?;
     let team = create!(Team::factory() { organization: &organization }).await?;
     let repository = create!(Repository::factory() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.delete(manage(&repository))
         .acting_as(&user)

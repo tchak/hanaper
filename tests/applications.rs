@@ -152,7 +152,7 @@ async fn a_draft_takes_applications_from_its_own_people_only(app: Application) -
     let mut repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
 
     let reviewers = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
-    repository.teams().attach(&reviewers).await?;
+    repository.assign(&reviewers).await?;
     // A team of the organization that isn't assigned to the repository.
     create!(Team::factory().with_member(&bystander) { organization: &organization }).await?;
 
@@ -337,7 +337,7 @@ async fn the_header_links_to_the_lists_that_have_something_in_them(app: Applicat
         .equals("navigation.repositories", false)
         .equals("navigation.applications", false);
 
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
     models::Application::start(&repository, &user).await?;
 
     app.get("/applications")
@@ -410,9 +410,7 @@ async fn an_owner_sees_their_application(app: Application) -> laravel::Result<()
         .equals("repository.description", "For early-career researchers.")
         .equals("repository.accepts_applications", true)
         .equals("organization.name", "Science Fund")
-        // The teams it can be submitted to.
-        .has_count("teams", 1)
-        .equals("teams.0.id", reviewers(&repository).await?.id)
+        .equals("repository.has_default_team", true)
         .equals("can.submit", true);
 
     Ok(())
@@ -444,16 +442,18 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
     let user = User::factory().unverified().create().await?;
     let repository = Repository::factory().published().create().await?;
     let application = models::Application::start(&repository, &user).await?;
-    // The applicant picks one of the repository's teams.
-    let rockets = create!(Team::factory() { organization_id: repository.organization_id, name: "Rockets" }).await?;
-    repository.teams().attach(&rockets).await?;
+    // It goes to the repository's default team.
+    let rockets =
+        create!(Team::factory().with_member(&User::factory().create().await?) { organization_id: repository.organization_id, name: "Rockets" })
+            .await?;
+    repository.assign(&rockets).await?;
+    repository.make_default(&rockets).await?;
 
     app.travel(1.day());
 
     // The applicant is thanked on a page of its own, which links back to the application.
     app.post(submission(&application))
         .acting_as(&user)
-        .form([("team_id", rockets.id.to_string())])
         .follow_redirects()
         .await
         .assert_ok()
@@ -471,7 +471,6 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
         .component("Applications/Show")
         .equals("application.state", "submitted")
         .equals("application.team", "Rockets")
-        .has_count("teams", 0)
         .equals("can.submit", false);
 
     let submitted = application.fresh().await?.unwrap();
@@ -495,7 +494,6 @@ async fn a_submission_is_logged_as_a_transition(app: Application) -> laravel::Re
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
     let mut application = models::Application::start(&repository, &user).await?;
-    let team = reviewers(&repository).await?;
 
     // Starting an application is no transition.
     assert_eq!(application.transitions().count().await?, 0);
@@ -505,7 +503,6 @@ async fn a_submission_is_logged_as_a_transition(app: Application) -> laravel::Re
     app.post(submission(&application))
         .acting_as(&user)
         .header("user-agent", "Mozilla/5.0 (Macintosh) Firefox/140.0")
-        .form([("team_id", team.id.to_string())])
         .await
         .assert_redirect();
 
@@ -521,12 +518,7 @@ async fn a_submission_is_logged_as_a_transition(app: Application) -> laravel::Re
     assert_eq!(Some(transitions[0].created_at), submitted.submitted_at);
 
     // A submission that is refused is none either.
-    assert!(
-        application
-            .submit(&user, &UserAgent::new("Firefox"), &team)
-            .await
-            .is_err()
-    );
+    assert!(application.submit(&user, &UserAgent::new("Firefox")).await.is_err());
     assert_eq!(application.transitions().count().await?, 1);
 
     Ok(())
@@ -537,11 +529,9 @@ async fn a_transition_made_from_who_knows_what_says_so(app: Application) -> lara
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
     let application = models::Application::start(&repository, &user).await?;
-    let team = reviewers(&repository).await?;
 
     app.post(submission(&application))
         .acting_as(&user)
-        .form([("team_id", team.id.to_string())])
         .await
         .assert_redirect();
 
@@ -555,12 +545,10 @@ async fn a_transition_keeps_the_start_of_a_long_user_agent(app: Application) -> 
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
     let application = models::Application::start(&repository, &user).await?;
-    let team = reviewers(&repository).await?;
 
     app.post(submission(&application))
         .acting_as(&user)
         .header("user-agent", "a".repeat(10_000))
-        .form([("team_id", team.id.to_string())])
         .await
         .assert_redirect();
 
@@ -577,12 +565,9 @@ async fn an_application_is_submitted_only_once(app: Application) -> laravel::Res
     let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
     let mut application = models::Application::start(&repository, &user).await?;
-    let team = reviewers(&repository).await?;
-    let choice = [("team_id", team.id.to_string())];
 
     app.post(submission(&application))
         .acting_as(&user)
-        .form(choice.clone())
         .await
         .assert_redirect();
 
@@ -591,19 +576,13 @@ async fn an_application_is_submitted_only_once(app: Application) -> laravel::Res
     app.travel(1.day());
     app.post(submission(&application))
         .acting_as(&user)
-        .form(choice)
         .await
         .assert_forbidden();
 
     assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
 
     // Past the policy, as two submissions sent at once would be.
-    assert!(
-        application
-            .submit(&user, &UserAgent::new("Firefox"), &team)
-            .await
-            .is_err()
-    );
+    assert!(application.submit(&user, &UserAgent::new("Firefox")).await.is_err());
 
     assert_eq!(application.fresh().await?.unwrap().submitted_at, first);
 
@@ -632,7 +611,6 @@ async fn a_draft_cannot_be_submitted_to_a_closed_repository(app: Application) ->
 
     app.post(submission(&application))
         .acting_as(&user)
-        .form([("team_id", reviewers(&repository).await?.id.to_string())])
         .await
         .assert_forbidden();
 
@@ -648,9 +626,7 @@ async fn a_user_who_submitted_an_application_cannot_be_deleted(app: Application)
     let draft = models::Application::start(&repository, &user).await?;
     let mut submitted = models::Application::start(&repository, &user).await?;
 
-    submitted
-        .submit(&user, &UserAgent::new("Firefox"), &reviewers(&repository).await?)
-        .await?;
+    submitted.submit(&user, &UserAgent::new("Firefox")).await?;
 
     assert!(user.clone().delete().await.is_err());
     app.assert_model_exists(&user).await;
@@ -661,36 +637,6 @@ async fn a_user_who_submitted_an_application_cannot_be_deleted(app: Application)
 
     app.assert_model_missing(&user).await;
     app.assert_model_exists(&draft).await;
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_application_is_submitted_to_a_team_of_its_repository(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-    let repository = Repository::factory().published().create().await?;
-    let application = models::Application::start(&repository, &user).await?;
-    // A team of the same organization that the repository isn't assigned to.
-    let unassigned = create!(Team::factory() { organization_id: repository.organization_id }).await?;
-    let elsewhere = Team::factory().create().await?;
-
-    app.post(submission(&application))
-        .acting_as(&user)
-        .await
-        .assert_invalid(&["team_id"]);
-
-    for team in [&unassigned, &elsewhere] {
-        app.post(submission(&application))
-            .acting_as(&user)
-            .form([("team_id", team.id.to_string())])
-            .await
-            .assert_invalid(&["team_id"]);
-    }
-
-    let unchanged = application.fresh().await?.unwrap();
-
-    assert_eq!(unchanged.state, ApplicationState::Draft);
-    assert_eq!(unchanged.team_id, None);
 
     Ok(())
 }
@@ -708,15 +654,20 @@ async fn an_application_waits_for_its_repository_to_have_a_team(app: Application
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("teams", 0)
+        .equals("repository.has_default_team", false)
         .equals("can.submit", true);
-
-    let team = create!(Team::factory() { organization_id: repository.organization_id }).await?;
-    repository.teams().attach(&team).await?;
 
     app.post(submission(&application))
         .acting_as(&user)
-        .form([("team_id", team.id.to_string())])
+        .await
+        .assert_conflict();
+
+    // The first team assigned becomes the default one.
+    let team = create!(Team::factory() { organization_id: repository.organization_id }).await?;
+    repository.assign(&team).await?;
+
+    app.post(submission(&application))
+        .acting_as(&user)
         .await
         .assert_redirect();
 
@@ -732,15 +683,14 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
     let organization = Organization::factory().with_member(&manager).create().await?;
     let repository = create!(Repository::factory().published() { organization: &organization }).await?;
     let anvils = reviewers(&repository).await?;
-    // Another team with a member, so that the repository could do without either.
+    // Another team with a member, made the default one, which the application goes to.
     let rockets =
         create!(Team::factory().with_member(&manager) { organization: &organization, name: "Rockets" }).await?;
-    repository.teams().attach(&rockets).await?;
+    repository.assign(&rockets).await?;
+    repository.make_default(&rockets).await?;
 
     let mut application = models::Application::start(&repository, &applicant).await?;
-    application
-        .submit(&applicant, &UserAgent::new("Firefox"), &rockets)
-        .await?;
+    application.submit(&applicant, &UserAgent::new("Firefox")).await?;
 
     let teams = format!("/repositories/{}/teams", repository.id);
 
@@ -758,7 +708,7 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
 
     assert!(repository.has_team(&rockets).await?);
 
-    // The team its applications went to stays; the other one can go.
+    // The team its applications went to stays; the other one, no longer the default, can go.
     app.delete(format!("{teams}/{}", anvils.id))
         .acting_as(&manager)
         .await

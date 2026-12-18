@@ -57,6 +57,9 @@ pub struct Repository {
     pub published_at: Option<Timestamp>,
     /// When the repository was last closed. Kept once it is reopened.
     pub closed_at: Option<Timestamp>,
+    /// The team submitted applications go to: the first one assigned, until another is made the
+    /// default. A repository has none until a team is assigned to it.
+    pub default_team_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -64,6 +67,8 @@ pub struct Repository {
     pub organization: BelongsTo<Organization>,
     #[belongs_to_many]
     pub teams: BelongsToMany<Team>,
+    #[belongs_to]
+    pub default_team: BelongsTo<Option<Team>>,
     #[has_many]
     pub revisions: HasMany<RepositoryRevision>,
     /// The revision being prepared, which the next publication makes the active one.
@@ -117,36 +122,34 @@ impl Repository {
     }
 
     /// Once it is no longer a draft, a repository always keeps someone to review its
-    /// applications: at least one team with at least one member.
+    /// applications: a default team with at least one member.
     pub fn needs_reviewers(&self) -> bool {
         self.state != RepositoryState::Draft
     }
 
     pub async fn has_reviewers(&self) -> laravel::Result<bool> {
-        self.teams().query().has(Team::memberships).exists().await
-    }
-
-    /// Whether the repository could lose the team, or the team its members, and still have the
-    /// reviewers it needs.
-    pub async fn can_do_without(&self, team: &Team) -> laravel::Result<bool> {
-        if !self.needs_reviewers() {
-            return Ok(true);
+        match self.default_team_id {
+            Some(team) => {
+                Team::query()
+                    .filter(Team::id.eq(team))
+                    .has(Team::memberships)
+                    .exists()
+                    .await
+            }
+            None => Ok(false),
         }
-
-        self.teams()
-            .query()
-            .filter(Team::id.ne(team.id))
-            .has(Team::memberships)
-            .exists()
-            .await
     }
 
-    /// The team's repositories that can't do without it: see `can_do_without`.
+    pub fn is_default_team(&self, team: &Team) -> bool {
+        self.default_team_id == Some(team.id)
+    }
+
+    /// The repositories that rely on the team, which must keep a member: those it is the default
+    /// team of, once they are no longer drafts.
     pub fn relying_on(team: &Team) -> db::Builder<Repository> {
         Repository::query()
-            .has_where(Repository::teams, Team::id.eq(team.id))
+            .filter(Repository::default_team_id.eq(team.id))
             .filter(Repository::state.ne(RepositoryState::Draft))
-            .doesnt_have_where(Repository::teams, Team::id.ne(team.id) & Team::memberships.exists())
     }
 
     /// A draft takes applications like a published repository does; a closed one takes none.
@@ -666,23 +669,66 @@ impl Repository {
         OptionSet::leave(left).await
     }
 
-    /// Stops the team from being assigned to the repository, as long as it has none of its
-    /// applications and that leaves the repository the reviewers it needs.
+    /// Assigns the team to the repository. The first team assigned becomes its default one.
+    pub async fn assign(&self, team: &Team) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let mut current = self.locked().await?;
+
+            self.teams().attach(team).await?;
+
+            if current.default_team_id.is_none() {
+                update!(current { default_team: team }).await?;
+            }
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Makes the team, one of the repository's, the one submitted applications go to. Once the
+    /// repository is no longer a draft, the team needs a member to review them.
+    pub async fn make_default(&self, team: &Team) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let mut current = self.locked().await?;
+
+            if !current.has_team(team).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "This team is no longer assigned to the repository.",
+                ));
+            }
+
+            if current.needs_reviewers() && !team.memberships().exists().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A repository that is no longer a draft needs a default team with at least one member.",
+                ));
+            }
+
+            update!(current { default_team: team }).await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Stops the team from being assigned to the repository, as long as it is not the default
+    /// one and has none of its applications.
     pub async fn unassign(&self, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = self.locked().await?;
+
+            if current.is_default_team(team) {
+                return Err(laravel::abort_with(
+                    409,
+                    "The default team can't be removed from the repository. Make another team the default first.",
+                ));
+            }
 
             if current.has_applications_for(team).await? {
                 return Err(laravel::abort_with(
                     409,
                     "A team that has applications assigned to it can't be removed from the repository.",
-                ));
-            }
-
-            if !current.can_do_without(team).await? {
-                return Err(laravel::abort_with(
-                    409,
-                    "A repository that is no longer a draft must keep at least one team with a member.",
                 ));
             }
 
@@ -875,7 +921,7 @@ impl RepositoryFactory {
 
             create!(TeamMembership::factory() { team: &team }).await?;
 
-            repository.teams().attach(&team).await
+            repository.assign(&team).await
         })
     }
 }
@@ -936,7 +982,7 @@ impl Publication {
     /// Why the repository can't be published as it is, unless it can.
     pub fn refusal(&self) -> Option<&'static str> {
         if !self.has_reviewers {
-            return Some("A repository needs a team with at least one member before it can be published.");
+            return Some("A repository needs a default team with at least one member before it can be published.");
         }
 
         if !self.issues.is_empty() {

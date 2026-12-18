@@ -10,7 +10,7 @@ async fn repository_and_reviewer() -> laravel::Result<(Repository, User)> {
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     Ok((repository, reviewer))
 }
@@ -19,7 +19,7 @@ async fn repository_and_reviewer() -> laravel::Result<(Repository, User)> {
 async fn another_reviewer(repository: &Repository) -> laravel::Result<User> {
     let reviewer = User::factory().create().await?;
     let team = create!(Team::factory().with_member(&reviewer) { organization_id: repository.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     Ok(reviewer)
 }
@@ -334,7 +334,7 @@ async fn a_view_is_of_its_own_repository(app: Application) -> laravel::Result<()
     RepositoryView::add(&repository, &reviewer, "Mine too").await?;
 
     let other = create!(Repository::factory() { organization_id: repository.organization_id }).await?;
-    other.teams().attach(repository.teams().first_or_fail().await?).await?;
+    other.assign(&repository.teams().first_or_fail().await?).await?;
 
     let elsewhere = format!("/repositories/{}/views/{}", other.id, view.id);
 

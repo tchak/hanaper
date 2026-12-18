@@ -427,8 +427,8 @@ msgid "A repository that has applications can't be deleted."
 msgstr "A repository that has applications can't be deleted."
 
 #: resources/js/pages/Repositories/Teams.tsx
-msgid "A repository that is no longer a draft must keep at least one team with a member, so the only such team can't be removed."
-msgstr "A repository that is no longer a draft must keep at least one team with a member, so the only such team can't be removed."
+msgid "A repository that is no longer a draft needs a default team with at least one member, so a team without members can't be made the default."
+msgstr "A repository that is no longer a draft needs a default team with at least one member, so a team without members can't be made the default."
 
 #: resources/js/pages/Teams/Show.tsx
 msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
@@ -846,9 +846,7 @@ msgctxt "page title"
 msgid "Choose a new password"
 msgstr "Choose a new password"
 
-#. Placeholder of the field that picks the team an application is submitted to
 #. Placeholder of the field that picks the team to assign to a repository
-#: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Choose a team"
 msgstr "Choose a team"
@@ -856,15 +854,6 @@ msgstr "Choose a team"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the links applicants start their applications from."
 msgstr "Choose the links applicants start their applications from."
-
-#: resources/js/components/application/ReviewStep.tsx
-msgid "Choose the team that will review your application."
-msgstr "Choose the team that will review your application."
-
-#. Under the field that picks the team an application is submitted to, when none was picked
-#: resources/js/components/application/ReviewStep.tsx
-msgid "Choose the team to submit your application to."
-msgstr "Choose the team to submit your application to."
 
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the teams whose members review the applications."
@@ -996,6 +985,11 @@ msgstr "Days"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Decimal number"
 msgstr "Decimal number"
+
+#. Badge next to the team of a repository that submitted applications go to
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Default"
+msgstr "Default"
 
 #. Button that confirms a repository should be deleted
 #. Button that opens the confirmation before a repository is deleted
@@ -1496,8 +1490,8 @@ msgid "It is only shown when what holds it is:"
 msgstr "It is only shown when what holds it is:"
 
 #: resources/js/pages/Repositories/Publication.tsx
-msgid "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
-msgstr "It needs a team with at least one member to review its applications. <0>Choose its teams</0>"
+msgid "It needs a default team with at least one member to review its applications. <0>Choose its teams</0>"
+msgstr "It needs a default team with at least one member to review its applications. <0>Choose its teams</0>"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/GeneralProperties.tsx
@@ -1656,11 +1650,22 @@ msgstr "Make {email} your primary address"
 msgid "Make {slug} canonical"
 msgstr "Make {slug} canonical"
 
+#. Accessible name of the Make default button in a repository's list of teams; {teamName} is the team's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make {teamName} the default team"
+msgstr "Make {teamName} the default team"
+
 #. Button next to an alternative path of a repository; makes it the path the others redirect to
 #. Button that confirms an alternative path should become the repository's canonical path
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make canonical"
 msgstr "Make canonical"
+
+#. Button next to a team in a repository's list of teams; makes it the team submitted applications go to
+#. Button that confirms a team should become the one submitted applications go to
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make default"
+msgstr "Make default"
 
 #. Button next to a confirmed email address; makes it the one the user signs in with and is written to
 #. Button that confirms an email address should become the one the user signs in with
@@ -1671,6 +1676,10 @@ msgstr "Make primary"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make this path canonical?"
 msgstr "Make this path canonical?"
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make this team the default?"
+msgstr "Make this team the default?"
 
 #. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
 #: resources/js/pages/Repositories/Applications.tsx
@@ -2855,6 +2864,14 @@ msgstr "Submitted"
 msgid "Submitted applications"
 msgstr "Submitted applications"
 
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Submitted applications go to the default team, which can't be removed: make another team the default first."
+msgstr "Submitted applications go to the default team, which can't be removed: make another team the default first."
+
+#: resources/js/components/Notice.tsx
+msgid "Submitted applications will go to the new default team."
+msgstr "Submitted applications will go to the new default team."
+
 #. Column of the applications table holding the date and time each application was submitted
 #. Label next to the date and time an application was submitted
 #: resources/js/pages/Repositories/Application.tsx
@@ -2880,9 +2897,7 @@ msgstr "Take applications in, and review them as a team"
 #. Column of the applications table holding the name of the team each application was submitted to
 #. Label next to the name of the team an application was submitted to
 #. Label next to the name of the team an application was submitted to
-#. Label of the field that picks the team an application is submitted to
 #. Label of the field that picks the team to assign to a repository
-#: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
@@ -2995,6 +3010,11 @@ msgstr "The application as it was submitted on {submittedOn}, before the form ch
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
 msgstr "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
+
+#. {teamName} is the team's name, {name} the repository's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "The applications submitted to {name} from now on will go to the {teamName} team. Those already submitted stay with their team."
+msgstr "The applications submitted to {name} from now on will go to the {teamName} team. Those already submitted stay with their team."
 
 #: resources/js/components/profile/Sessions.tsx
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
@@ -3319,8 +3339,8 @@ msgid "This repository can't be published yet:"
 msgstr "This repository can't be published yet:"
 
 #: resources/js/pages/Repositories/Show.tsx
-msgid "This repository can't be published yet: it needs a team with at least one member to review its applications."
-msgstr "This repository can't be published yet: it needs a team with at least one member to review its applications."
+msgid "This repository can't be published yet: it needs a default team with at least one member to review its applications."
+msgstr "This repository can't be published yet: it needs a default team with at least one member to review its applications."
 
 #: resources/js/pages/Repositories/Show.tsx
 msgid "This repository can't be published yet: its form is empty."

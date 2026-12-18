@@ -23,6 +23,7 @@ pub enum Notice {
     SubmittedMeanwhile,
     TeamAssigned,
     TeamUnassigned,
+    DefaultTeamChanged,
     PathAdded,
     PathPromoted,
     PathReleased,

@@ -62,7 +62,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
   }, [saving.isOutdated]);
 
   /** Submits the draft once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
-  async function submit(team: string) {
+  async function submit() {
     setIsSubmitting(true);
     state.flush();
     const settled = await state.settled();
@@ -72,11 +72,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
       return;
     }
 
-    router.post(
-      `/applications/${application}/submission`,
-      { team_id: team },
-      { onFinish: () => setIsSubmitting(false) },
-    );
+    router.post(`/applications/${application}/submission`, {}, { onFinish: () => setIsSubmitting(false) });
   }
 
   const form: FormContextValue = {

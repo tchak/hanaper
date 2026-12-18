@@ -24,7 +24,7 @@ interface Props {
     id: string;
     name: string;
   };
-  /** Whether one of the repository's teams has a member, which it takes to publish a draft. */
+  /** Whether the repository's default team has a member, which it takes to publish a draft. */
   has_reviewers: boolean;
   /** Whether publishing would change the form applicants fill in: a draft has an empty one until it is published. */
   has_changes: boolean;
@@ -116,7 +116,7 @@ export default function Show({ repository, organization, has_reviewers, has_chan
           {needsReviewers && (
             <p>
               <Trans>
-                This repository can't be published yet: it needs a team with at least one member to review its
+                This repository can't be published yet: it needs a default team with at least one member to review its
                 applications.
               </Trans>
             </p>

@@ -314,8 +314,8 @@ async fn only_organization_members_change_the_state(app: Application) -> laravel
 
     let draft = create!(Repository::factory() { organization: &organization }).await?;
     let published = create!(Repository::factory().published() { organization: &organization }).await?;
-    draft.teams().attach(&team).await?;
-    published.teams().attach(&team).await?;
+    draft.assign(&team).await?;
+    published.assign(&team).await?;
 
     // Reviewing a repository's applications isn't managing it.
     app.post(publication(&draft))

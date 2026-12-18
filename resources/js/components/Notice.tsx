@@ -22,6 +22,7 @@ const notices: Record<string, MessageDescriptor> = {
   submitted_meanwhile: msg`This application was submitted meanwhile, so your last changes weren't saved.`,
   team_assigned: msg`The team has been assigned to the repository.`,
   team_unassigned: msg`The team is no longer assigned to the repository.`,
+  default_team_changed: msg`Submitted applications will go to the new default team.`,
   path_added: msg`The path has been added to the repository.`,
   path_promoted: msg`The repository has a new canonical path.`,
   path_released: msg`The path has been released.`,

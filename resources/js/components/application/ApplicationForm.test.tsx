@@ -51,19 +51,13 @@ beforeEach(() => {
 
 const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
 
-const rockets = {
-  teams: [
-    { id: 'rockets', name: 'Rockets' },
-    { id: 'comets', name: 'Comets' },
-  ],
-  acceptsApplications: true,
-};
+const submittable = { hasDefaultTeam: true, acceptsApplications: true };
 
 function Form({
   answers = empty,
   maxRows = 100,
   nodes = pages,
-  submission = rockets,
+  submission = submittable,
 }: {
   answers?: SentAnswers;
   maxRows?: number;
@@ -344,11 +338,6 @@ const short = [
 
 const review = () => history.replaceState(history.state, '', `${location.pathname}?page=review-and-submit`);
 
-async function pickTeam() {
-  await page.getByRole('button', { name: /Team/ }).click();
-  await page.getByRole('option', { name: 'Rockets' }).click();
-}
-
 test('lists what the pages lack, and offers to submit only once they lack nothing', async () => {
   fakeServer();
   review();
@@ -376,7 +365,7 @@ test('lists what the pages lack, and offers to submit only once they lack nothin
     .not.toBeInTheDocument();
 });
 
-test('submits once every answer is saved, to the team picked', async () => {
+test('submits once every answer is saved', async () => {
   const requests = fakeServer();
   await renderInApp(<Form nodes={short} />);
 
@@ -390,18 +379,25 @@ test('submits once every answer is saved, to the team picked', async () => {
     .toHaveTextContent("Once submitted, an application can't go back to being a draft.");
   await expect.element(page.getByRole('definition').first()).toHaveTextContent('Ada');
 
-  // The team is chosen, of the two the repository has.
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Choose the team to submit your application to.');
-  await pickTeam();
   await page.getByRole('button', { name: 'Submit' }).click();
 
   await expect
     .poll(() => requests.map(({ method, url, data }) => [method, url, data]))
     .toEqual([
       ['put', `/applications/${app}/answers/name`, { sequence: 3, value: 'Ada' }],
-      ['post', `/applications/${app}/submission`, { team_id: 'rockets' }],
+      ['post', `/applications/${app}/submission`, {}],
     ]);
+});
+
+test('submits nothing on the click that goes to the review step, which brings the button that submits', async () => {
+  const requests = fakeServer();
+  await renderInApp(<Form nodes={short} answers={{ ...empty, values: { name: { type: 'text', value: 'Ada' } } }} />);
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect.element(page.getByRole('button', { name: 'Submit' })).toBeEnabled();
+  await pause(100);
+
+  expect(requests).toEqual([]);
 });
 
 test("doesn't offer to submit while the server refuses one of the answers", async () => {
@@ -450,7 +446,7 @@ test('puts what the server refused of a submission on its fields, in the rows th
 test("says why a draft can't be submitted, rather than offering to", async () => {
   fakeServer();
   review();
-  await renderInApp(<Form nodes={short} submission={{ teams: [], acceptsApplications: true }} />);
+  await renderInApp(<Form nodes={short} submission={{ hasDefaultTeam: false, acceptsApplications: true }} />);
 
   await expect
     .element(page.getByText("This application can't be submitted yet: the repository has no team to review it."))

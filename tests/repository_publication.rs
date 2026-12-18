@@ -508,9 +508,8 @@ async fn application_in(repository: &Repository, state: ApplicationState) -> lar
         return Ok(application);
     }
 
-    let team = repository.teams().query().first_or_fail().await?;
     support::answer_name(&application, &applicant).await?;
-    application.submit(&applicant, &browser, &team).await?;
+    application.submit(&applicant, &browser).await?;
 
     if state == ApplicationState::Submitted {
         return Ok(application);
@@ -628,13 +627,12 @@ async fn a_reopened_application_moves_to_the_revision_published_since_its_decisi
 async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
-    let team = repository.teams().query().first_or_fail().await?;
     let first = repository.active_revision_id().await?;
 
     let applicant = User::factory().create().await?;
     let mut before = models::Application::start(&repository, &applicant).await?;
     support::answer_name(&before, &applicant).await?;
-    before.submit(&applicant, &UserAgent::new("Firefox"), &team).await?;
+    before.submit(&applicant, &UserAgent::new("Firefox")).await?;
     // Read before the publication, and submitted after it.
     let mut after = models::Application::start(&repository, &applicant).await?;
     support::answer_name(&after, &applicant).await?;
@@ -649,7 +647,7 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
         .assert_redirect();
 
     let second = fresh(&repository).await?.active_revision_id().await?;
-    after.submit(&applicant, &UserAgent::new("Firefox"), &team).await?;
+    after.submit(&applicant, &UserAgent::new("Firefox")).await?;
 
     let before = before.fresh().await?.expect("the application exists");
 
@@ -787,7 +785,7 @@ async fn only_organization_members_confirm_a_publication(app: Application) -> la
     let stranger = User::factory().create().await?;
     let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
     let repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     // Reviewing a repository's applications isn't managing it.
     for user in [&reviewer, &stranger] {

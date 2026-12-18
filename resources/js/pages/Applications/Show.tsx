@@ -9,7 +9,6 @@ import { type ApplicationState, ApplicationStateBadge } from '../../components/A
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
 import { Link } from '../../components/Link';
-import type { SelectOption } from '../../components/Select';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -32,12 +31,12 @@ interface Props {
     description: string | null;
     /** False once the repository is closed, which keeps a draft from being submitted. */
     accepts_applications: boolean;
+    /** Whether the repository has a default team, which a draft is submitted to. */
+    has_default_team: boolean;
   };
   organization: {
     name: string;
   };
-  /** The repository's teams, one of which a draft is submitted to. Empty when it can't be submitted. */
-  teams: SelectOption[];
   /** The form the application answers, as the revision it was started on has it. */
   form: {
     /** Its pages, without the nodes for the reviewers. */
@@ -57,7 +56,7 @@ interface Props {
   };
 }
 
-export default function Show({ application, repository, organization, teams, form, can }: Props) {
+export default function Show({ application, repository, organization, form, can }: Props) {
   const { i18n } = useLingui();
   const { url } = usePage();
   const { name } = repository;
@@ -137,7 +136,10 @@ export default function Show({ application, repository, organization, teams, for
             listed={form.listed}
             fewOptions={form.few_options}
             maxRows={form.max_rows}
-            submission={{ teams, acceptsApplications: repository.accepts_applications }}
+            submission={{
+              hasDefaultTeam: repository.has_default_team,
+              acceptsApplications: repository.accepts_applications,
+            }}
           />
         ) : (
           <>

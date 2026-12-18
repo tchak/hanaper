@@ -21,7 +21,7 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
 
-    let assigned = repository
+    let mut assigned = repository
         .teams()
         .query()
         .with_count(Team::memberships)
@@ -29,6 +29,8 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .order_by(Team::id)
         .get()
         .await?;
+    // The default team comes first.
+    assigned.sort_by_key(|team| !repository.is_default_team(team));
 
     let with_applications: Vec<Option<Uuid>> = repository
         .applications()
@@ -37,27 +39,23 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .pluck(Application::team_id)
         .await?;
 
-    // What `Repository::can_do_without` asks, answered from the teams already loaded.
-    let has_other_reviewers = |team: &Team| {
-        assigned
-            .iter()
-            .any(|other| other.id != team.id && other.memberships.count() > 0)
-    };
-
     let teams: Vec<_> = assigned
         .iter()
         .map(|team| {
             let has_applications = with_applications.contains(&Some(team.id));
+            let is_default = repository.is_default_team(team);
+            let members_count = team.memberships.count();
 
             json!({
                 "id": team.id,
                 "name": team.name,
                 "description": team.description,
-                "members_count": team.memberships.count(),
+                "members_count": members_count,
+                "is_default": is_default,
                 "has_applications": has_applications,
-                // A team keeps its applications, and a repository that is no longer a draft keeps a
-                // team with members.
-                "can_remove": !has_applications && (!repository.needs_reviewers() || has_other_reviewers(team)),
+                "can_remove": !is_default && !has_applications,
+                // A repository that is no longer a draft needs a default team with members.
+                "can_make_default": !is_default && (!repository.needs_reviewers() || members_count > 0),
             })
         })
         .collect();
@@ -84,6 +82,7 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
     ))
 }
 
+/// Assigns the team, which becomes the default one if it is the first: see `Repository::assign`.
 pub async fn store(repository: Repository, Valid(input): Valid<Assignment>) -> laravel::Result<Redirect> {
     let team = Team::query()
         .filter(Team::id.eq(input.team_id))
@@ -99,7 +98,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<Assignment>) -> l
         invalid!(team_id => "This team is already assigned to the repository.");
     }
 
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     Notice::TeamAssigned.flash()?;
 

@@ -295,7 +295,7 @@ async fn a_team_with_members_or_repositories_cannot_be_deleted(app: Application)
     let staffed = create!(Team::factory().with_member(&user) { organization: &organization }).await?;
     let assigned = create!(Team::factory() { organization: &organization }).await?;
     let repository = create!(Repository::factory() { organization: &organization }).await?;
-    repository.teams().attach(&assigned).await?;
+    repository.assign(&assigned).await?;
 
     for team in [&staffed, &assigned] {
         app.get(format!("/teams/{}/edit", team.id))
@@ -313,8 +313,9 @@ async fn a_team_with_members_or_repositories_cannot_be_deleted(app: Application)
         app.assert_model_exists(team).await;
     }
 
-    // Once nothing depends on the team any more, it can go.
-    repository.teams().detach(&assigned).await?;
+    // Once nothing depends on the team any more, it can go. A repository's default team leaves
+    // along with the repository.
+    repository.delete_and_release_paths().await?;
 
     app.delete(format!("/teams/{}", assigned.id))
         .acting_as(&user)

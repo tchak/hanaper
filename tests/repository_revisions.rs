@@ -524,8 +524,8 @@ async fn reviewers_see_the_history_of_a_form_too(app: Application) -> laravel::R
     let team = create!(Team::factory().with_member(&reviewer) { organization: &organization }).await?;
     let draft = create!(Repository::factory().with_form() { organization: &organization }).await?;
     let published = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
-    draft.teams().attach(&team).await?;
-    published.teams().attach(&team).await?;
+    draft.assign(&team).await?;
+    published.assign(&team).await?;
 
     // Where they review its applications, which leads there once there is a history.
     let review = |repository: &Repository| format!("/repositories/{}/applications", repository.id);

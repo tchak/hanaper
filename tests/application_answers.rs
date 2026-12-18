@@ -255,12 +255,9 @@ async fn submit(fixture: &mut Fixture) -> laravel::Result<()> {
         }
     }
 
-    let repository = fixture.application.repository().await?;
-    let team = repository.teams().query().first_or_fail().await?;
-
     fixture
         .application
-        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
+        .submit(&fixture.owner, &UserAgent::new("Firefox"))
         .await
 }
 

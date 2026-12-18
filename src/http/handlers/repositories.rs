@@ -1,5 +1,6 @@
 pub mod applications;
 pub mod closure;
+pub mod default_team;
 pub mod nodes;
 pub mod option_import_preview;
 pub mod option_imports;
@@ -98,7 +99,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
         props! {
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
-            // Without a team that has a member, a draft can't be published.
+            // Without a default team that has a member, a draft can't be published.
             has_reviewers,
             // Whether publishing would change the form applicants fill in.
             has_changes,

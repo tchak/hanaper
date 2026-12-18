@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, Schema, Team, User,
+    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, Schema, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -68,22 +68,6 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     }
     .on(&schema);
 
-    // The teams the application can be submitted to.
-    let teams: Vec<_> = if can_submit {
-        repository
-            .teams()
-            .query()
-            .order_by(Team::name)
-            .order_by(Team::id)
-            .get()
-            .await?
-            .iter()
-            .map(|team| json!({ "id": team.id, "name": team.name }))
-            .collect()
-    } else {
-        Vec::new()
-    };
-
     Ok(inertia::render(
         "Applications/Show",
         props! {
@@ -102,9 +86,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "name": repository.name,
                 "description": repository.description,
                 "accepts_applications": repository.accepts_applications(),
+                // Without a default team, a draft has nobody to be submitted to.
+                "has_default_team": repository.default_team_id.is_some(),
             }),
             organization => json!({ "name": repository.organization.name }),
-            teams,
             form => json!({
                 "nodes": schema.for_everyone(),
                 "answers": answers_for_everyone(&answers, &schema),

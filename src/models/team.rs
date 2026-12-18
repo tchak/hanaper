@@ -38,7 +38,7 @@ impl Team {
     pub async fn remove_member(&self, membership: TeamMembership) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Whatever decides if these repositories keep their reviewers waits here: publishing
-            // them, unassigning their teams, or removing the members of those teams.
+            // them, changing their default team, or removing the members of their teams.
             Repository::query()
                 .has_where(Repository::teams, Team::id.eq(self.id))
                 .order_by(Repository::id)
@@ -55,7 +55,7 @@ impl Team {
             if last && self.is_relied_on().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "A repository that is no longer a draft relies on this team, which must keep at least one member.",
+                    "This team is the default team of a repository that is no longer a draft, so it must keep at least one member.",
                 ));
             }
 
@@ -64,8 +64,8 @@ impl Team {
         .await
     }
 
-    /// Whether the team has to keep a member, because one of its repositories is no longer a
-    /// draft and has no other team with members to review its applications.
+    /// Whether the team has to keep a member, because it is the default team of a repository
+    /// that is no longer a draft.
     pub async fn is_relied_on(&self) -> laravel::Result<bool> {
         Repository::relying_on(self).exists().await
     }

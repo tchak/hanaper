@@ -29,7 +29,7 @@ interface Props {
   set_options: SetOptions;
   /** What the form lacks to be published. */
   issues: SchemaIssue[];
-  /** Whether one of the repository's teams has a member, which it takes to publish it. */
+  /** Whether the repository's default team has a member, which it takes to publish it. */
   has_reviewers: boolean;
   /** Tells this publication from what it becomes once the repository or its form changes: sent back to confirm it. */
   version: string;
@@ -122,7 +122,7 @@ export default function Publication({
             {!has_reviewers && (
               <li>
                 <Trans>
-                  It needs a team with at least one member to review its applications.{' '}
+                  It needs a default team with at least one member to review its applications.{' '}
                   <Link href={`/repositories/${id}/teams`}>Choose its teams</Link>
                 </Trans>
               </li>

@@ -41,7 +41,7 @@ function Form() {
       listed={{}}
       fewOptions={7}
       maxRows={100}
-      submission={{ teams: [{ id: 'rockets', name: 'Rockets' }], acceptsApplications: true }}
+      submission={{ hasDefaultTeam: true, acceptsApplications: true }}
     />
   );
 }

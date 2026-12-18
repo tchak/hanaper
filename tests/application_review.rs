@@ -11,10 +11,9 @@ fn browser() -> UserAgent {
 async fn submitted_application() -> laravel::Result<(Submission, User)> {
     let applicant = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
-    let team = repository.teams().query().first_or_fail().await?;
     let mut application = Submission::start(&repository, &applicant).await?;
 
-    application.submit(&applicant, &browser(), &team).await?;
+    application.submit(&applicant, &browser()).await?;
 
     Ok((application, User::factory().create().await?))
 }

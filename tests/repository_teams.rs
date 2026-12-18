@@ -26,6 +26,10 @@ fn teams(repository: &Repository) -> String {
     format!("/repositories/{}/teams", repository.id)
 }
 
+fn default_team(repository: &Repository) -> String {
+    format!("/repositories/{}/default-team", repository.id)
+}
+
 async fn assigned(repository: &Repository) -> laravel::Result<usize> {
     Ok(repository.teams().query().count().await? as usize)
 }
@@ -45,7 +49,8 @@ async fn organization_members_see_the_teams_of_a_repository(app: Application) ->
     let magnets = create!(Team::factory() { organization: &organization, name: "Magnets" }).await?;
     Team::factory().create().await?;
 
-    repository.teams().attach([&rockets, &anvils]).await?;
+    repository.assign(&rockets).await?;
+    repository.assign(&anvils).await?;
 
     app.get(teams(&repository))
         .acting_as(&manager)
@@ -56,10 +61,17 @@ async fn organization_members_see_the_teams_of_a_repository(app: Application) ->
         .equals("repository.id", repository.id)
         .equals("organization.id", organization.id)
         .has_count("teams", 2)
-        .equals("teams.0.name", "Anvils")
-        .equals("teams.0.members_count", 0)
-        .equals("teams.1.name", "Rockets")
-        .equals("teams.1.members_count", 2)
+        // The first team assigned is the default one, which comes first.
+        .equals("teams.0.name", "Rockets")
+        .equals("teams.0.members_count", 2)
+        .equals("teams.0.is_default", true)
+        .equals("teams.0.can_remove", false)
+        .equals("teams.0.can_make_default", false)
+        .equals("teams.1.name", "Anvils")
+        .equals("teams.1.members_count", 0)
+        .equals("teams.1.is_default", false)
+        .equals("teams.1.can_remove", true)
+        .equals("teams.1.can_make_default", true)
         // Only the organization's other teams can still be assigned.
         .has_count("available_teams", 1)
         .equals("available_teams.0.id", magnets.id)
@@ -98,6 +110,8 @@ async fn organization_members_assign_teams_to_a_repository(app: Application) -> 
         .assert_redirect();
 
     assert_eq!(assigned(&repository).await?, 2);
+    // The first team assigned is the default one; those that follow leave it so.
+    assert_eq!(repository.fresh().await?.unwrap().default_team_id, Some(rockets.id));
 
     Ok(())
 }
@@ -110,7 +124,7 @@ async fn a_team_is_assigned_only_once(app: Application) -> laravel::Result<()> {
         repository,
     } = fixture().await?;
     let team = create!(Team::factory() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.post(teams(&repository))
         .acting_as(&manager)
@@ -163,8 +177,10 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
         repository,
     } = fixture().await?;
     let member = User::factory().create().await?;
+    let default = create!(Team::factory() { organization: &organization }).await?;
     let team = create!(Team::factory().with_member(&member) { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&default).await?;
+    repository.assign(&team).await?;
 
     let path = format!("/repositories/{}/applications", repository.id);
 
@@ -175,7 +191,7 @@ async fn organization_members_remove_teams_from_a_repository(app: Application) -
         .await
         .assert_redirect_to_route(repositories::teams::index, &repository);
 
-    assert_eq!(assigned(&repository).await?, 0);
+    assert_eq!(assigned(&repository).await?, 1);
     app.assert_model_exists(&team).await;
 
     // The team was the member's only way in.
@@ -212,7 +228,7 @@ async fn team_members_and_strangers_cannot_change_the_teams(app: Application) ->
     let stranger = User::factory().create().await?;
     let team = create!(Team::factory().with_member(&member) { organization: &organization }).await?;
     let other = create!(Team::factory() { organization: &organization }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     // Reviewing a repository's applications isn't choosing who reviews them.
     app.get(teams(&repository)).acting_as(&member).await.assert_not_found();
@@ -240,7 +256,103 @@ async fn team_members_and_strangers_cannot_change_the_teams(app: Application) ->
         .await
         .assert_not_found();
 
+    repository.assign(&other).await?;
+
+    for user in [&member, &stranger] {
+        app.put(default_team(&repository))
+            .acting_as(user)
+            .form([("team_id", other.id.to_string())])
+            .await
+            .assert_not_found();
+    }
+
+    assert_eq!(assigned(&repository).await?, 2);
+    assert_eq!(repository.fresh().await?.unwrap().default_team_id, Some(team.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn organization_members_make_another_team_the_default(app: Application) -> laravel::Result<()> {
+    let Fixture {
+        manager,
+        organization,
+        repository,
+    } = fixture().await?;
+    let anvils = create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
+    let rockets = create!(Team::factory() { organization: &organization, name: "Rockets" }).await?;
+    repository.assign(&rockets).await?;
+    repository.assign(&anvils).await?;
+
+    app.put(default_team(&repository))
+        .acting_as(&manager)
+        .form([("team_id", anvils.id.to_string())])
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/Teams")
+        .url(&teams(&repository))
+        .flash("notice", "default_team_changed")
+        .equals("teams.0.name", "Anvils")
+        .equals("teams.0.is_default", true)
+        .equals("teams.0.can_remove", false)
+        .equals("teams.1.name", "Rockets")
+        .equals("teams.1.is_default", false)
+        .equals("teams.1.can_remove", true);
+
+    assert_eq!(repository.fresh().await?.unwrap().default_team_id, Some(anvils.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_default_team_cannot_be_removed(app: Application) -> laravel::Result<()> {
+    let Fixture {
+        manager,
+        organization,
+        repository,
+    } = fixture().await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+    repository.assign(&team).await?;
+
+    app.delete(format!("{}/{}", teams(&repository), team.id))
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
+
     assert_eq!(assigned(&repository).await?, 1);
+    assert_eq!(repository.fresh().await?.unwrap().default_team_id, Some(team.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_team_of_the_repository_becomes_its_default(app: Application) -> laravel::Result<()> {
+    let Fixture {
+        manager,
+        organization,
+        repository,
+    } = fixture().await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+    let unassigned = create!(Team::factory() { organization: &organization }).await?;
+    let elsewhere = Team::factory().create().await?;
+    repository.assign(&team).await?;
+
+    for other in [&unassigned, &elsewhere] {
+        app.put(default_team(&repository))
+            .acting_as(&manager)
+            .form([("team_id", other.id.to_string())])
+            .await
+            .assert_invalid(&["team_id"]);
+    }
+
+    app.put(default_team(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_invalid(&["team_id"]);
+
+    assert_eq!(repository.fresh().await?.unwrap().default_team_id, Some(team.id));
 
     Ok(())
 }

@@ -78,7 +78,7 @@ async fn members_of_an_organization_start_on_their_organizations(app: Applicatio
     // Having a repository as well doesn't change where they start.
     let team = Team::factory().with_member(&user).create().await?;
     let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
@@ -95,7 +95,7 @@ async fn users_with_a_repository_and_no_organization_start_on_their_repositories
     let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
     let team = Team::factory().with_member(&user).create().await?;
     let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])

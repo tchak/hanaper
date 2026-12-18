@@ -230,12 +230,12 @@ impl Application {
         self.state == ApplicationState::Draft
     }
 
-    /// Submits a draft in the name of the user, who is one of its owners, to one of the teams
-    /// assigned to its repository.
-    pub async fn submit(&mut self, user: &User, user_agent: &UserAgent, team: &Team) -> laravel::Result<()> {
+    /// Submits a draft in the name of the user, who is one of its owners, to its repository's
+    /// default team.
+    pub async fn submit(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
-            // Unassigning the team waits here, so it can't leave while an application reaches it.
-            // The repository is locked before the application, as a publication does: it moves the
+            // Changing the default team waits here, so the application reaches the one read. The
+            // repository is locked before the application, as a publication does: it moves the
             // pending applications to the revision it publishes.
             let repository = Repository::query()
                 .has_where(
@@ -261,12 +261,12 @@ impl Application {
                 ));
             }
 
-            if !repository.has_team(team).await? {
+            let Some(team) = repository.default_team_id else {
                 return Err(laravel::abort_with(
                     409,
-                    "This team is no longer assigned to the repository.",
+                    "This repository has no team to review applications yet.",
                 ));
-            }
+            };
 
             // The revision is the one the application answers now: a publication may have moved
             // it since it was read.
@@ -284,7 +284,7 @@ impl Application {
                 submitted_by: user,
                 submitted_repository_revision_id: current.repository_revision_id,
                 repository_revision_id: current.repository_revision_id,
-                team,
+                team_id: team,
             })
             .await?;
 

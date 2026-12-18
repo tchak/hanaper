@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { Badge } from '../../components/Badge';
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -18,10 +19,14 @@ interface Team {
   name: string;
   description: string | null;
   members_count: number;
+  /** Whether submitted applications go to the team. The default team comes first. */
+  is_default: boolean;
   /** Whether applications to the repository were submitted to the team. */
   has_applications: boolean;
-  /** False for a team that has applications, and for the one a repository that is no longer a draft can't do without. */
+  /** False for the default team, and for a team that has applications. */
   can_remove: boolean;
+  /** False for the default team, and for a team without members once the repository is no longer a draft. */
+  can_make_default: boolean;
 }
 
 interface Props {
@@ -33,7 +38,7 @@ interface Props {
     id: string;
     name: string;
   };
-  /** The teams assigned to the repository. */
+  /** The teams assigned to the repository, the default one first. */
   teams: Team[];
   /** The organization's teams that aren't assigned yet. */
   available_teams: SelectOption[];
@@ -84,6 +89,13 @@ export default function Teams({ repository, organization, teams, available_teams
                 <span className="flex flex-col gap-1 text-sm">
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <Link href={`/teams/${team.id}`}>{teamName}</Link>
+                    {team.is_default && (
+                      <Badge tone="info">
+                        <Trans comment="Badge next to the team of a repository that submitted applications go to">
+                          Default
+                        </Trans>
+                      </Badge>
+                    )}
                     <MembersCount count={team.members_count} />
                   </span>
                   {team.description && (
@@ -91,53 +103,95 @@ export default function Teams({ repository, organization, teams, available_teams
                   )}
                 </span>
 
-                {team.can_remove && (
-                  <ConfirmDialog
-                    trigger={
-                      <Button
-                        variant="secondary"
-                        aria-label={t({
-                          comment:
-                            "Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name",
-                          message: `Remove ${teamName}`,
-                        })}
-                      >
-                        <Trans comment="Button next to a team in a repository's list of teams; stops the team from being assigned to the repository">
-                          Remove
-                        </Trans>
-                      </Button>
-                    }
-                    title={t`Remove this team?`}
-                    confirmLabel={t({
-                      comment: 'Button that confirms a team should no longer be assigned to a repository',
-                      message: 'Remove team',
-                    })}
-                    action={`/repositories/${id}/teams/${team.id}`}
-                    method="delete"
-                  >
-                    <Trans comment="{teamName} is the team's name, {name} the repository's name">
-                      The {teamName} team will no longer be assigned to {name}. Its members lose access unless they
-                      belong to another assigned team.
-                    </Trans>
-                  </ConfirmDialog>
-                )}
+                <span className="flex shrink-0 gap-2">
+                  {team.can_make_default && (
+                    <ConfirmDialog
+                      trigger={
+                        <Button
+                          variant="secondary"
+                          aria-label={t({
+                            comment:
+                              "Accessible name of the Make default button in a repository's list of teams; {teamName} is the team's name",
+                            message: `Make ${teamName} the default team`,
+                          })}
+                        >
+                          <Trans comment="Button next to a team in a repository's list of teams; makes it the team submitted applications go to">
+                            Make default
+                          </Trans>
+                        </Button>
+                      }
+                      title={t`Make this team the default?`}
+                      confirmLabel={t({
+                        comment: 'Button that confirms a team should become the one submitted applications go to',
+                        message: 'Make default',
+                      })}
+                      confirmVariant="primary"
+                      action={`/repositories/${id}/default-team`}
+                      method="put"
+                      fields={<input type="hidden" name="team_id" value={team.id} />}
+                    >
+                      <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                        The applications submitted to {name} from now on will go to the {teamName} team. Those already
+                        submitted stay with their team.
+                      </Trans>
+                    </ConfirmDialog>
+                  )}
+                  {team.can_remove && (
+                    <ConfirmDialog
+                      trigger={
+                        <Button
+                          variant="secondary"
+                          aria-label={t({
+                            comment:
+                              "Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name",
+                            message: `Remove ${teamName}`,
+                          })}
+                        >
+                          <Trans comment="Button next to a team in a repository's list of teams; stops the team from being assigned to the repository">
+                            Remove
+                          </Trans>
+                        </Button>
+                      }
+                      title={t`Remove this team?`}
+                      confirmLabel={t({
+                        comment: 'Button that confirms a team should no longer be assigned to a repository',
+                        message: 'Remove team',
+                      })}
+                      action={`/repositories/${id}/teams/${team.id}`}
+                      method="delete"
+                    >
+                      <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                        The {teamName} team will no longer be assigned to {name}. Its members lose access unless they
+                        belong to another assigned team.
+                      </Trans>
+                    </ConfirmDialog>
+                  )}
+                </span>
               </ListItem>
             );
           })}
         </List>
       )}
 
-      {teams.some((team) => team.has_applications) && (
+      {teams.length > 0 && (
+        <p className={muted}>
+          <Trans>
+            Submitted applications go to the default team, which can't be removed: make another team the default first.
+          </Trans>
+        </p>
+      )}
+
+      {teams.some((team) => !team.is_default && team.has_applications) && (
         <p className={muted}>
           <Trans>A team that has applications assigned to it can't be removed.</Trans>
         </p>
       )}
 
-      {teams.some((team) => !team.can_remove && !team.has_applications) && (
+      {teams.some((team) => !team.is_default && !team.can_make_default) && (
         <p className={muted}>
           <Trans>
-            A repository that is no longer a draft must keep at least one team with a member, so the only such team
-            can't be removed.
+            A repository that is no longer a draft needs a default team with at least one member, so a team without
+            members can't be made the default.
           </Trans>
         </p>
       )}

@@ -1,27 +1,26 @@
 import { usePage } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { type FormEvent, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Form } from 'react-aria-components';
 
 import { Link } from '../Link';
-import { Select, type SelectOption } from '../Select';
 import { muted } from '../styles';
 import type { SchemaNode } from '../schema/types';
 import type { Answers } from './answers';
 import { WholeSummary } from './AnswerSummary';
 import { type Lack, urlOf } from './pages';
 
-/** What the draft is submitted to, and whether it can be. */
+/** Whether the draft can be submitted. */
 export interface Submission {
-  /** The repository's teams, one of which the draft is submitted to. */
-  teams: SelectOption[];
+  /** Whether the repository has a default team, which the draft is submitted to. */
+  hasDefaultTeam: boolean;
   /** False once the repository is closed, which keeps a draft from being submitted. */
   acceptsApplications: boolean;
 }
 
 /** Whether the draft can be submitted at all, whatever its answers: else the step says why not. */
-export function isSubmittable({ teams, acceptsApplications }: Submission) {
-  return acceptsApplications && teams.length > 0;
+export function isSubmittable({ hasDefaultTeam, acceptsApplications }: Submission) {
+  return acceptsApplications && hasDefaultTeam;
 }
 
 interface Props {
@@ -34,37 +33,18 @@ interface Props {
   /** Why the server refused the submission, by field. */
   errors: Record<string, string>;
   submission: Submission;
-  /** Submits the draft to the team. It isn't asked to while the pages lack something, which keeps it from being sent. */
-  onSubmit: (team: string) => void;
+  /** Submits the draft. It isn't asked to while the pages lack something, which keeps it from being sent. */
+  onSubmit: () => void;
 }
 
 /**
- * The step after the pages of a form, from which its draft is submitted: what its pages lack, its answers to be read
- * whole before what can't be undone, and the team to submit it to.
+ * The step after the pages of a form, from which its draft is submitted: what its pages lack, and its answers to be
+ * read whole before what can't be undone.
  */
 export function ReviewStep({ form, nodes, answers, lacking, errors, submission, onSubmit }: Props) {
-  const { t } = useLingui();
-  // A repository with a single team leaves nothing to choose.
-  const [team, setTeam] = useState(submission.teams.length === 1 ? submission.teams[0].id : null);
-  const [isTeamMissing, setIsTeamMissing] = useState(false);
-  const teamError =
-    errors.team_id ??
-    (isTeamMissing
-      ? t({
-          comment: 'Under the field that picks the team an application is submitted to, when none was picked',
-          message: 'Choose the team to submit your application to.',
-        })
-      : undefined);
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (team === null) {
-      setIsTeamMissing(true);
-      return;
-    }
-
-    onSubmit(team);
+    onSubmit();
   }
 
   return (
@@ -108,42 +88,13 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
         <p className={muted}>
           <Trans>This repository is closed and no longer accepts applications.</Trans>
         </p>
-      ) : submission.teams.length === 0 ? (
+      ) : !submission.hasDefaultTeam ? (
         <p className={muted}>
           <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
         </p>
       ) : (
-        <Form
-          id={form}
-          onSubmit={submit}
-          validationBehavior="aria"
-          className="flex flex-col gap-4 border-t border-line pt-6"
-        >
-          <Select
-            label={t({
-              comment: 'Label of the field that picks the team an application is submitted to',
-              message: 'Team',
-            })}
-            placeholder={t({
-              comment: 'Placeholder of the field that picks the team an application is submitted to',
-              message: 'Choose a team',
-            })}
-            description={t`Choose the team that will review your application.`}
-            options={submission.teams}
-            selectedKey={team}
-            onSelectionChange={(key) => {
-              setTeam(key === null ? null : String(key));
-              setIsTeamMissing(false);
-            }}
-            isInvalid={teamError !== undefined}
-            isRequired
-          />
-          {teamError && (
-            <p role="alert" className="text-sm text-error">
-              {teamError}
-            </p>
-          )}
-        </Form>
+        // What the button under the step submits. The draft goes to the repository's default team.
+        <Form id={form} onSubmit={submit} />
       )}
     </div>
   );

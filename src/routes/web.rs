@@ -172,6 +172,7 @@ pub fn routes(route: &mut Router) {
                 .parameters([("views", "repository_view")])
                 .scope_bindings();
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
+            resource!(repositories::default_team::{update}).single();
             resource!(repositories::paths::promotion::{store})
                 .parameters([("paths", "repository_path")])
                 .single()

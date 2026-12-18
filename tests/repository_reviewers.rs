@@ -30,6 +30,14 @@ fn assignment(repository: &Repository, team: &Team) -> String {
     format!("/repositories/{}/teams/{}", repository.id, team.id)
 }
 
+fn teams_of(repository: &Repository) -> String {
+    format!("/repositories/{}/teams", repository.id)
+}
+
+fn default_team(repository: &Repository) -> String {
+    format!("/repositories/{}/default-team", repository.id)
+}
+
 fn membership(membership: &TeamMembership) -> String {
     format!("/teams/{}/memberships/{}", membership.team_id, membership.id)
 }
@@ -39,7 +47,7 @@ async fn only_membership(team: &Team) -> laravel::Result<TeamMembership> {
 }
 
 #[laravel::test]
-async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: Application) -> laravel::Result<()> {
+async fn a_repository_is_published_once_its_default_team_has_a_member(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
     let publication = format!("{}/publication", manage(&repository));
@@ -52,7 +60,7 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
 
     // A team nobody belongs to reviews nothing.
     let team = team_of(&organization, 0).await?;
-    repository.teams().attach(&team).await?;
+    repository.assign(&team).await?;
 
     app.get(manage(&repository))
         .acting_as(&manager)
@@ -90,40 +98,84 @@ async fn a_repository_is_published_once_a_team_with_a_member_reviews_it(app: App
 }
 
 #[laravel::test]
-async fn a_draft_can_lose_its_teams_and_their_members(app: Application) -> laravel::Result<()> {
+async fn the_members_of_another_team_do_not_publish_a_repository(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
-    let repository = create!(Repository::factory() { organization: &organization }).await?;
-    let staffed = team_of(&organization, 1).await?;
-    let other = team_of(&organization, 1).await?;
-    repository.teams().attach([&staffed, &other]).await?;
+    let repository = create!(Repository::factory().with_form() { organization: &organization }).await?;
+    let empty = team_of(&organization, 0).await?;
+    let others = team_of(&organization, 1).await?;
+    repository.assign(&empty).await?;
+    repository.assign(&others).await?;
 
-    app.get(format!("/repositories/{}/teams", repository.id))
+    app.get(format!("{}/publication/create", manage(&repository)))
         .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("teams.0.can_remove", true)
-        .equals("teams.1.can_remove", true);
+        .equals("has_reviewers", false)
+        .equals("can.publish", false);
 
-    app.delete(membership(&only_membership(&staffed).await?))
+    repository.make_default(&others).await?;
+
+    app.get(format!("{}/publication/create", manage(&repository)))
         .acting_as(&manager)
         .await
-        .assert_redirect_to_route(teams::show, &staffed);
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_reviewers", true)
+        .equals("can.publish", true);
 
-    for team in [&staffed, &other] {
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_keeps_only_its_default_team(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory() { organization: &organization }).await?;
+    let default = team_of(&organization, 1).await?;
+    let other = team_of(&organization, 1).await?;
+    let empty = team_of(&organization, 0).await?;
+    repository.assign(&default).await?;
+    repository.assign(&other).await?;
+    repository.assign(&empty).await?;
+
+    app.get(teams_of(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("teams.0.is_default", true)
+        .equals("teams.0.can_remove", false)
+        .equals("teams.1.can_remove", true)
+        .equals("teams.2.can_remove", true)
+        // A draft can make a team nobody belongs to its default one.
+        .equals("teams.1.can_make_default", true)
+        .equals("teams.2.can_make_default", true);
+
+    // Its default team's members can all leave.
+    app.delete(membership(&only_membership(&default).await?))
+        .acting_as(&manager)
+        .await
+        .assert_redirect_to_route(teams::show, &default);
+
+    for team in [&other, &empty] {
         app.delete(assignment(&repository, team))
             .acting_as(&manager)
             .await
             .assert_redirect_to_route(repositories::teams::index, &repository);
     }
 
-    app.assert_database_count("repository_team", 0).await;
+    app.delete(assignment(&repository, &default))
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
+
+    app.assert_database_count("repository_team", 1).await;
 
     Ok(())
 }
 
 #[laravel::test]
-async fn a_repository_past_the_draft_keeps_a_team_with_a_member(app: Application) -> laravel::Result<()> {
+async fn a_repository_past_the_draft_keeps_a_default_team_with_a_member(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
 
     for repository in [
@@ -132,57 +184,78 @@ async fn a_repository_past_the_draft_keeps_a_team_with_a_member(app: Application
     ] {
         let reviewers = repository.teams().query().first_or_fail().await?;
         let empty = team_of(&organization, 0).await?;
-        repository.teams().attach(&empty).await?;
+        let others = team_of(&organization, 1).await?;
+        repository.assign(&empty).await?;
+        repository.assign(&others).await?;
 
-        app.delete(assignment(&repository, &reviewers))
+        app.get(teams_of(&repository))
             .acting_as(&manager)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .has_count("teams", 3)
+            .equals("teams.0.id", reviewers.id)
+            .equals("teams.0.can_remove", false)
+            .equals("teams.1.can_remove", true)
+            .equals("teams.2.can_remove", true);
+
+        // A team nobody belongs to can't review the applications.
+        app.put(default_team(&repository))
+            .acting_as(&manager)
+            .form([("team_id", empty.id.to_string())])
             .await
             .assert_conflict();
 
-        // A team without members isn't what the repository relies on.
-        app.delete(assignment(&repository, &empty))
+        app.put(default_team(&repository))
             .acting_as(&manager)
+            .form([("team_id", others.id.to_string())])
             .await
             .assert_redirect();
 
-        let others = team_of(&organization, 1).await?;
-        repository.teams().attach(&others).await?;
-
-        app.get(format!("/repositories/{}/teams", repository.id))
-            .acting_as(&manager)
-            .await
-            .assert_ok()
-            .assert_inertia()
-            .has_count("teams", 2)
-            .equals("teams.0.can_remove", true)
-            .equals("teams.1.can_remove", true);
-
+        // The former default team can go now.
         app.delete(assignment(&repository, &reviewers))
             .acting_as(&manager)
             .await
             .assert_redirect();
-
-        app.get(format!("/repositories/{}/teams", repository.id))
-            .acting_as(&manager)
-            .await
-            .assert_ok()
-            .assert_inertia()
-            .has_count("teams", 1)
-            .equals("teams.0.can_remove", false);
 
         app.delete(assignment(&repository, &others))
             .acting_as(&manager)
             .await
             .assert_conflict();
 
-        assert_eq!(repository.teams().query().count().await?, 1);
+        let repository = repository.fresh().await?.unwrap();
+
+        assert_eq!(repository.default_team_id, Some(others.id));
+        assert_eq!(repository.teams().query().count().await?, 2);
     }
 
     Ok(())
 }
 
 #[laravel::test]
-async fn the_last_member_of_a_team_a_repository_relies_on_stays(app: Application) -> laravel::Result<()> {
+async fn a_team_without_members_is_not_offered_as_the_default(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().published() { organization: &organization }).await?;
+    repository.assign(&team_of(&organization, 0).await?).await?;
+    repository.assign(&team_of(&organization, 1).await?).await?;
+
+    app.get(teams_of(&repository))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("teams", 3)
+        .equals("teams.0.can_make_default", false)
+        .equals("teams.1.members_count", 0)
+        .equals("teams.1.can_make_default", false)
+        .equals("teams.2.members_count", 1)
+        .equals("teams.2.can_make_default", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_last_member_of_a_default_team_stays(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().published() { organization: &organization }).await?;
     let reviewers = repository.teams().query().first_or_fail().await?;
@@ -210,18 +283,22 @@ async fn the_last_member_of_a_team_a_repository_relies_on_stays(app: Application
 
     app.assert_model_exists(&last).await;
 
-    // A team nobody belongs to takes nothing over.
-    repository.teams().attach(&team_of(&organization, 0).await?).await?;
+    // Another team with members takes nothing over until it is made the default one.
+    let others = team_of(&organization, 1).await?;
+    repository.assign(&others).await?;
 
     app.get(format!("/teams/{}", reviewers.id))
         .acting_as(&manager)
         .await
         .assert_inertia()
         .equals("must_keep_a_member", true);
+    app.get(format!("/teams/{}", others.id))
+        .acting_as(&manager)
+        .await
+        .assert_inertia()
+        .equals("must_keep_a_member", false);
 
-    // Another team with members takes over the reviews.
-    let others = team_of(&organization, 1).await?;
-    repository.teams().attach(&others).await?;
+    repository.make_default(&others).await?;
 
     app.get(format!("/teams/{}", reviewers.id))
         .acting_as(&manager)
@@ -237,7 +314,6 @@ async fn the_last_member_of_a_team_a_repository_relies_on_stays(app: Application
 
     app.assert_model_missing(&last).await;
 
-    // Which now makes that other team the one the repository relies on.
     app.delete(membership(&only_membership(&others).await?))
         .acting_as(&manager)
         .await
@@ -251,7 +327,7 @@ async fn a_draft_relies_on_no_team(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory() { organization: &organization }).await?;
     let reviewers = team_of(&organization, 1).await?;
-    repository.teams().attach(&reviewers).await?;
+    repository.assign(&reviewers).await?;
 
     app.get(format!("/teams/{}", reviewers.id))
         .acting_as(&manager)

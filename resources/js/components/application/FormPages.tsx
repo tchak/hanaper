@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Check, CircleAlert, Send } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Key, Wizard, WizardPanel, WizardPanels, WizardStep, WizardStepList } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -194,12 +194,13 @@ export function FormPages({ pages, completed = [], invalid = [], children, final
           ) : (
             <span />
           )}
+          {/* Apart, by their keys: the click on Next would otherwise go on to the button that takes its place. */}
           {index < steps.length - 1 ? (
-            <Button slot="next">
+            <Button key="next" slot="next">
               <Trans comment="Button under a page of an application's form, which goes to the page after">Next</Trans>
             </Button>
           ) : (
-            final?.action
+            <Fragment key="final">{final?.action}</Fragment>
           )}
         </div>
       )}
