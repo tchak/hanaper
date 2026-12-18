@@ -169,6 +169,9 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - `filled` and `filled_from`, set by the write of a choice for the fields its option fills in the
   same audience. Another source overwrites a field, and the same one keeps a customised value,
   changing only `filled`.
+- What an editor writes to a filled field carries main's `filled` and `filled_from`, as they are at
+  each write rather than at the first, so a field customised in a buffer is still known as filled.
+  Nothing writes them before then.
 - The write answers with what it filled, for the form to show it at once. The client could work the
   fills out itself, from the data the options carry, which an offline layer would need. That is
   left until there is one.

@@ -355,7 +355,6 @@ impl ApplicationChangeset {
             .filter(ApplicationAtom::until.is_null() | ApplicationAtom::until.gt(sequence))
             .first()
             .await?;
-        let (filled, filled_from) = main.map_or((None, None), |main| (main.filled, main.filled_from));
 
         ApplicationAtom::upsert(
             row!([ApplicationAtom {
@@ -366,8 +365,6 @@ impl ApplicationChangeset {
                 row_id: row.cloned(),
                 kind: data.kind(),
                 data,
-                filled,
-                filled_from,
                 base: sequence,
                 replaces_id: replaces.map(|atom| atom.id),
             }]),
