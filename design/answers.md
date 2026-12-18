@@ -100,27 +100,89 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
 The merge, as far as the draft needs it, in the transaction of `Application::submit`, with the
 application locked.
 
-- **Validation** of the fields for everyone, on the current revision, in a module of its own that
-  every merge will use:
+- The revision is that of the application as it is once locked (`current`), not as the request
+  read it: a publication may have moved it meanwhile. Validation, the clearing pass and the
+  changeset's revision all go by it.
+- **Validation** of the fields for everyone, on that revision, in a module of its own that every
+  merge will use:
   - a required field is answered, a required boolean is on, and a text keeps to its `max_length`;
+  - a number keeps to its `min` and `max`, and is zero or more when it is `positive`; a date and a
+    datetime keep to their `min` and `max`, and are not after today, or now, when they are `past`.
+    The writes check none of these, leaving them to the merge (`Answer::sent`);
+  - each is checked on the answer as the revision shows it, cast to the node's type and counted in
+    its unit, which its bounds are counted in too;
+  - `past` has no time zone to go by, the dates being civil. Today is the date in UTC+14, the
+    furthest ahead, so no applicant is refused the date of their own today. The clock is given to
+    the validation, so the vectors can fix it;
   - what the answers hide asks for nothing;
-  - the refusals are keyed as the writes are, `node` or `node:row`, for the form to show each by its
-    field, and its page as not complete.
-- The client's idea of a complete page (`pages.ts`) is to agree with it. It should be held to it by
-  vectors both run, as the conditions are, in `tests/fixtures/validation.json`.
+  - a refusal is given once per field, keyed by the field's `node`, however many of its rows it
+    applies to: a required field left blank in 100 rows is one refusal, not 100. What is refused
+    is flashed with the session, so its size goes by the fields of the form and never by the rows.
+    The form tells which rows each refusal applies to by the same rules, which it runs itself.
+- The client's rules (`pages.ts`) are to agree with the server's, both for a page being complete
+  and for the rows a refusal applies to. They are held to it by vectors both run, as the
+  conditions are, in `tests/fixtures/validation.json`.
 - **The clearing pass**: what the draft wrote to a field that is hidden in the result is deleted.
   The draft has no main under it, so nothing else is cleared.
+  - It goes through the atoms, not through what `Schema::hidden` tells: that only covers the live
+    rows.
+  - A row the draft deleted is not merged, nor anything written in it. Every row of the draft was
+    added by it, so a deleted one never was on main, and restoring it later would bring back what
+    the applicant threw away.
 - **The merge**: take sequence 1, set `since`, wipe the lids, and give the changeset its author (the
   owner who submits), its revision, `merged_at` and `user_agent`. A draft is merged even when empty.
-- **Reading after submission**: the summary shows main as of sequence 1 on
-  `submitted_repository_revision`, to the owners and to the reviewers. The open draft is read only
-  before submission.
+- **Reading after submission**: the summary shows main now on `repository_revision_id`, to the
+  owners and to the reviewers, as it is read in every phase after this one. The application as it
+  was submitted, main as of sequence 1 on `submitted_repository_revision_id`, is a page of its own,
+  linked from the summary when it can differ from it: when the two revisions differ, and, once
+  corrections are merged (4a), when main is past sequence 1. The open draft is read only before
+  submission.
 - **The form**:
   - Submit waits for the queue to be sent, then submits, and doesn't while a write was refused or
     the queue was stopped.
-  - The refusals of the submission are put on their fields, and the steps of their pages show them.
-  - Submit could move to the last page, as "Review and submit", going to the summary of the draft
-    first. This is to decide.
+  - The refusals of the submission are put on their fields, in the rows the client's rules tell,
+    and the steps of their pages show them.
+  - A write refused with a 409 because the application was submitted meanwhile, from another tab
+    or by another owner, stops the queue and loads the page again. It lands on the summary, with a
+    notice that the application was submitted and that the last changes weren't saved (see "The
+    confirmation").
+- **Review and submit**: a step of its own after the pages of the form, which is where a draft is
+  submitted from. It takes the place of the Submit button at the top of the page and of its dialog.
+  - It lists the pages that are not complete, each with what it lacks and a link to it, by the
+    client's rules. It shows nothing of the kind once every page is complete.
+  - Below, the answers of the draft as a summary (`AnswerSummary`), read once whole before what
+    can't be undone.
+  - Then the team to submit to, the Submit button, and the sentence saying that a submitted
+    application can't go back to being a draft. The step is the confirmation: there is no dialog.
+  - Going to the step takes the focus from the field being typed in, which sends its write, so
+    Submit only has to wait for the queue.
+  - Submit with pages that are not complete shows them without sending anything. The server still
+    decides: a submission it refuses comes back to this step, which lists the refusals by their
+    pages, as the steps of those pages show them.
+  - It is named in the URL as the pages are, by a key no node can have: `?page=review-and-submit`,
+    ids having no dashes.
+  - It is never ticked, and "Page 2 of 5" on a small screen leaves it out: it is no page of the
+    form.
+  - The top of the page keeps a "Review and submit" link to the step, from whichever page.
+  - When the draft can't be submitted, the step says why, rather than showing a button that does
+    nothing: the repository is closed, or it has no team to submit to.
+  - Once the application is submitted, the step is gone, and the page shows the summary.
+- **The confirmation**: a submission that goes through lands on a page of its own, which thanks the
+  applicant for their application, rather than on the summary with a notice.
+  - It is the `show` of the submission, `GET /applications/{application}/submission`, next to the
+    `store` that submits, rather than a verb on `applications`. Its trail ends with it, after the
+    application's.
+  - It links back to the application, where the summary is.
+  - It is for the owners, and only once the application is submitted: a draft goes to its form.
+    It can be loaded again, and says the same, without anything being flashed.
+  - Its message is the same for every repository for now. A repository is to be able to word its
+    own later, which takes the place of it.
+  - A tab that finds the application submitted by someone else (a 409 on a write) still lands on
+    the summary with its notice: it didn't submit. The notice no longer serves a submission that
+    goes through, so it is reworded for this case, and renamed to tell it: `ApplicationSubmitted`
+    becomes `SubmittedMeanwhile`, "This application was submitted meanwhile, so your last changes
+    weren't saved." The write that is refused flashes it before its 409, which the page loaded
+    again then shows, as every notice is flashed by the server.
 - The 2 submitted applications of the development database have no merged draft and show nothing.
   Nothing is deployed, so they are reset rather than migrated.
 
@@ -131,6 +193,10 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - An owner opens a correction once the application is submitted, writes to it as to the draft, and
   merges or discards it. The handlers are a sub-resource of the application, one for the correction
   and one for its merge, rather than verbs on `applications`.
+- The form after submission goes through `repository_revision_id`, as the summary does. Before it
+  is shown, the application is checked to be on the latest published revision, and moved to it if
+  not. A publication already moves the pending applications to the revision it publishes, so this
+  is a guard that should never act.
 - The writes already set `base` and `replaces_id`, so a write from a view older than main is taken,
   and is in conflict from the start. What is new is reading the conflicts and the merge.
 - A refused sequence comes back as a 422 on `sequence`, which `autosave.ts` shows by the field that
@@ -157,6 +223,8 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   second correction.
 - What each state of the application lets be written and merged: corrections while submitted, a
   `review` from submission on. The corrections still open are discarded when the review starts.
+- A decided application keeps the revision it was decided on: the form of a `review` written to it
+  goes through that revision, and is not moved to the latest.
 - A buffer goes with the role it was opened in: an owner removed, or a reviewer leaving the team,
   loses theirs, without a warning or a notice.
 - The page sends a reviewer the fields for reviewers only as well, which the form shows in their own
