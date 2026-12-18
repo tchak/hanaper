@@ -204,11 +204,13 @@ fn text(sent: Option<Value>, max_length: Option<u32>) -> laravel::Result<Option<
 }
 
 /// The options of the choice that have the ids, as they are when they are picked: an option
-/// keeps its label and its value as they were then. Each of the ids has to be one of them, once.
+/// keeps its label and its value as they were then. Each of the ids has to be one of them, once:
+/// a choice has each of its options once, so an id that is none of them or that is sent twice
+/// leaves fewer options than ids.
 async fn picked(options: &ChoiceOptions, ids: Vec<OptionId>) -> laravel::Result<Vec<ChoiceOption>> {
     let options = OptionSet::among(options, &ids).await?;
 
-    if options.len() != ids.len() || ids.iter().enumerate().any(|(index, id)| ids[..index].contains(id)) {
+    if options.len() != ids.len() {
         invalid!(value => "The answer has to be among the options of the field, each of them once.");
     }
 
