@@ -132,7 +132,7 @@ pub async fn destroy(user: Authenticated<User>, team: Team) -> laravel::Result<R
 
     let organization_id = team.organization_id;
 
-    team.delete().await?;
+    team.delete_unused().await?;
 
     Notice::TeamDeleted.flash()?;
 

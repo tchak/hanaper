@@ -87,6 +87,24 @@ impl Team {
     pub async fn can_be_deleted(&self) -> laravel::Result<bool> {
         Ok(!self.memberships().exists().await? && !self.repositories().query().exists().await?)
     }
+
+    /// Deletes the team, as long as it can still be.
+    pub async fn delete_unused(self) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // A member being added, or the team being assigned to a repository, goes first.
+            self.locked().await?;
+
+            if !self.can_be_deleted().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A team that has members or repositories can't be deleted.",
+                ));
+            }
+
+            self.delete().await
+        })
+        .await
+    }
 }
 
 impl Invites for Team {
