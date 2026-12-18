@@ -219,3 +219,16 @@ test('takes back a row the server refused, with what was typed in it', async () 
   await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
   expect(requests).toEqual([]);
 });
+
+test('keeps the answers given once the session ended, which can still be changed', async () => {
+  fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/member`, () => ({ status: 401, data: { message: 'Unauthenticated.' } }));
+  await renderInApp(<Form />);
+
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent('Your session has ended. Sign in again and come back to this form to save your latest answers.');
+  await expect.element(page.getByRole('textbox', { name: 'Name' })).not.toHaveAttribute('readonly');
+});

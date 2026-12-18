@@ -183,3 +183,35 @@ test('a row the server refused is told by its repetition, and the writes to it a
     refused: { children: 'A repetition holds 2 rows at most.' },
   });
 });
+
+test('writes wait once the session ended, and go on once the form is shown again', async () => {
+  const { requests, send, answer } = server();
+  const autosave = new Autosave({ send, application: 'app' });
+
+  autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
+  await answer({ status: 'paused' });
+  autosave.write({ kind: 'answer', key: 'age', value: 36 }, 0);
+  autosave.resume();
+  expect(requests).toHaveLength(1);
+  expect(autosave.snapshot().state).toBe('paused');
+  expect(autosave.hasPending()).toBe(true);
+
+  autosave.reopen();
+  await answer();
+  await answer();
+  expect(requests.map(({ data }) => data.value)).toEqual(['Ada', 'Ada', 36]);
+  expect(autosave.snapshot().state).toBe('saved');
+});
+
+test('writes that were stopped go on once the form is shown again', async () => {
+  const { requests, send, answer } = server();
+  const autosave = new Autosave({ send, application: 'app' });
+
+  autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
+  await answer({ status: 'stopped', error: 'This action is unauthorized.' });
+  autosave.reopen();
+  await answer();
+
+  expect(requests).toHaveLength(2);
+  expect(autosave.snapshot()).toMatchObject({ state: 'saved', stopped: null });
+});

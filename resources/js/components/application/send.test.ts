@@ -26,6 +26,11 @@ test('a write that would fail the same way again is refused, with what the serve
   expect(outcomeOf(answered(413, '<html>'))).toEqual({ status: 'refused', error: '' });
 });
 
+test('a write made once the session ended waits for the user to be signed in again', () => {
+  expect(outcomeOf(answered(401, { message: 'Unauthenticated.' }))).toEqual({ status: 'paused' });
+  expect(outcomeOf(answered(419))).toEqual({ status: 'paused' });
+});
+
 test('a write the form can no longer make stops the others', () => {
   expect(outcomeOf(answered(409, { message: 'This application is no longer a draft.' }))).toEqual({
     status: 'stopped',

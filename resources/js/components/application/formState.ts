@@ -101,6 +101,11 @@ export class FormState {
     this.autosave.resume();
   }
 
+  /** Sends again what was stopped or paused, as once the server shows the form again to someone who can write to it. */
+  reopen(): void {
+    this.autosave.reopen();
+  }
+
   hasPending(): boolean {
     return this.autosave.hasPending();
   }

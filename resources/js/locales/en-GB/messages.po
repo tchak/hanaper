@@ -3493,3 +3493,8 @@ msgstr "Your primary address is the one you sign in with, and the one we write t
 #: resources/js/components/Notice.tsx
 msgid "Your primary email address has been changed. We've told the previous one by email."
 msgstr "Your primary email address has been changed. We've told the previous one by email."
+
+#. Above an application's form, when the user's session ended before their latest answers were sent
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Your session has ended. Sign in again and come back to this form to save your latest answers."
+msgstr "Your session has ended. Sign in again and come back to this form to save your latest answers."

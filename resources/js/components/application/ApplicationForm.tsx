@@ -34,7 +34,11 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const pages = visiblePages(nodes, hidden);
 
-  useEffect(() => state.receive(sent), [state, sent]);
+  useEffect(() => {
+    state.receive(sent);
+    // The server showed the form to someone who can write to it, as once they are signed in again.
+    state.reopen();
+  }, [state, sent]);
   useSavedOnLeaving(state);
 
   const form: FormContextValue = {

@@ -29,10 +29,12 @@ export type Outcome =
   | { status: 'refused'; error: string }
   /** The form can't be written to any longer, as once it is submitted. */
   | { status: 'stopped'; error: string }
+  /** The session ended: it is sent again once the form is shown to someone signed in. */
+  | { status: 'paused' }
   /** It didn't reach the server, or the server couldn't take it then: it is sent again later. */
   | { status: 'unreachable' };
 
-export type SaveState = 'saved' | 'saving' | 'retrying' | 'stopped';
+export type SaveState = 'saved' | 'saving' | 'retrying' | 'paused' | 'stopped';
 
 export interface Snapshot {
   state: SaveState;
@@ -72,6 +74,7 @@ export class Autosave {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private refused: Record<string, string> = {};
   private stopped: string | null = null;
+  private isPaused = false;
   private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
     Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
 
@@ -123,6 +126,16 @@ export class Autosave {
     void this.pump();
   }
 
+  /**
+   * Sends again what was stopped or paused, as once the server shows the form again to someone who can write to it:
+   * whatever kept the writes from it no longer holds.
+   */
+  reopen(): void {
+    this.stopped = null;
+    this.isPaused = false;
+    this.resume();
+  }
+
   /** Takes back the writes that are yet to be sent and are no longer to be, as those to a row the server refused. */
   drop(isDropped: (write: Write) => boolean): void {
     for (const entry of this.queue.filter(({ queued }) => isDropped(queued.write))) clearTimeout(entry.timer);
@@ -138,18 +151,20 @@ export class Autosave {
   snapshot(): Snapshot {
     const state: SaveState = this.stopped
       ? 'stopped'
-      : this.retry !== null
-        ? 'retrying'
-        : this.hasPending()
-          ? 'saving'
-          : 'saved';
+      : this.isPaused
+        ? 'paused'
+        : this.retry !== null
+          ? 'retrying'
+          : this.hasPending()
+            ? 'saving'
+            : 'saved';
 
     return { state, refused: this.refused, stopped: this.stopped };
   }
 
   private async pump(): Promise<void> {
     this.changed();
-    if (this.sending || this.stopped || this.retry !== null) return;
+    if (this.sending || this.stopped || this.isPaused || this.retry !== null) return;
 
     const index = this.queue.findIndex((entry) => entry.isReady);
     if (index === -1) return;
@@ -174,6 +189,10 @@ export class Autosave {
       case 'stopped':
         this.stopped = outcome.error;
         this.queue.unshift(entry);
+        break;
+      case 'paused':
+        this.isPaused = true;
+        this.putBack(entry);
         break;
       case 'unreachable':
         this.putBack(entry);

@@ -37,12 +37,14 @@ export function outcomeOf({ status, data }: Response): Outcome {
     case 503:
     case 504:
       return { status: 'unreachable' };
-    // Signed out, no longer the owner, the page outlived the session, or the application was submitted.
+    // Signed out, or the page outlived the session: kept for once the user is signed in again.
     case 401:
+    case 419:
+      return { status: 'paused' };
+    // No longer the owner, or the application was submitted.
     case 403:
     case 404:
     case 409:
-    case 419:
       return { status: 'stopped', error: messageOf(data) };
     default:
       return { status: 'refused', error: messageOf(data) };

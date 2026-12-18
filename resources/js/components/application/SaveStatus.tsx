@@ -29,6 +29,14 @@ export function SaveStatus({ snapshot: { state, stopped } }: { snapshot: Snapsho
           </Trans>
         </>
       )}
+      {state === 'paused' && (
+        <span className="flex items-center gap-2 text-error">
+          <TriangleAlert aria-hidden className="size-4 shrink-0" />
+          <Trans comment="Above an application's form, when the user's session ended before their latest answers were sent">
+            Your session has ended. Sign in again and come back to this form to save your latest answers.
+          </Trans>
+        </span>
+      )}
       {state === 'stopped' && (
         <span className="flex items-center gap-2 text-error">
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
