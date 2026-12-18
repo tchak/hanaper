@@ -14,7 +14,7 @@ import { FormContext, type FormContextValue, useForm } from './FormContext';
 import { FormPages } from './FormPages';
 import { type FormState, formOf } from './formState';
 import { lacksOf, latestNow, REVIEW, refusalsByKey, unmetIn, visiblePages } from './pages';
-import { ReviewStep, type Submission } from './ReviewStep';
+import { isSubmittable, ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
 import { send } from './send';
 import { hiddenBy } from './visibility';
@@ -53,6 +53,8 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     state.reopen();
   }, [state, sent]);
   useFlushedOnLeaving(state);
+  const review = useId();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // What became of the form is told by the page loaded again, as once it was submitted meanwhile.
   useEffect(() => {
@@ -61,13 +63,19 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
 
   /** Submits the draft once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
   async function submit(team: string) {
+    setIsSubmitting(true);
     state.flush();
     const settled = await state.settled();
 
-    if (settled.state !== 'saved' || Object.keys(settled.refused).length > 0) return;
+    if (settled.state !== 'saved' || Object.keys(settled.refused).length > 0) {
+      setIsSubmitting(false);
+      return;
+    }
 
-    await new Promise<void>((resolve) =>
-      router.post(`/applications/${application}/submission`, { team_id: team }, { onFinish: () => resolve() }),
+    router.post(
+      `/applications/${application}/submission`,
+      { team_id: team },
+      { onFinish: () => setIsSubmitting(false) },
     );
   }
 
@@ -109,6 +117,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
           }),
           content: (
             <ReviewStep
+              form={review}
               nodes={pages}
               answers={answers}
               lacking={lacking}
@@ -116,6 +125,13 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
               submission={submission}
               onSubmit={submit}
             />
+          ),
+          action: isSubmittable(submission) && (
+            <Button type="submit" form={review} isPending={isSubmitting}>
+              <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
+                Submit
+              </Trans>
+            </Button>
           ),
         }}
       >

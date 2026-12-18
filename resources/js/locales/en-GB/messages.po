@@ -2841,7 +2841,7 @@ msgid "Submission"
 msgstr "Submission"
 
 #. Button at the end of an application form that sends it, as for a job or a grant
-#: resources/js/components/application/ReviewStep.tsx
+#: resources/js/components/application/ApplicationForm.tsx
 msgid "Submit"
 msgstr "Submit"
 

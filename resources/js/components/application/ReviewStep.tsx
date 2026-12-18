@@ -3,7 +3,6 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { type FormEvent, useRef, useState } from 'react';
 import { Form } from 'react-aria-components';
 
-import { Button } from '../Button';
 import { Link } from '../Link';
 import { Select, type SelectOption } from '../Select';
 import { muted } from '../styles';
@@ -20,7 +19,14 @@ export interface Submission {
   acceptsApplications: boolean;
 }
 
+/** Whether the draft can be submitted at all, whatever its answers: else the step says why not. */
+export function isSubmittable({ teams, acceptsApplications }: Submission) {
+  return acceptsApplications && teams.length > 0;
+}
+
 interface Props {
+  /** The id of its form, which the button that submits it, under the step, names. */
+  form: string;
   nodes: SchemaNode[];
   answers: Answers;
   /** The pages that lack something, each with what it lacks. */
@@ -28,21 +34,20 @@ interface Props {
   /** Why the server refused the submission, by field. */
   errors: Record<string, string>;
   submission: Submission;
-  /** Submits the draft to the team, once what it lacks is told. Settles once the server answered, or nothing was sent. */
-  onSubmit: (team: string) => Promise<void>;
+  /** Submits the draft to the team, once what it lacks is told. */
+  onSubmit: (team: string) => void;
 }
 
 /**
  * The step after the pages of a form, from which its draft is submitted: what its pages lack, its answers to be read
  * whole before what can't be undone, and the team to submit it to.
  */
-export function ReviewStep({ nodes, answers, lacking, errors, submission, onSubmit }: Props) {
+export function ReviewStep({ form, nodes, answers, lacking, errors, submission, onSubmit }: Props) {
   const { t } = useLingui();
   const lacks = useRef<HTMLHeadingElement>(null);
   // A repository with a single team leaves nothing to choose.
   const [team, setTeam] = useState(submission.teams.length === 1 ? submission.teams[0].id : null);
   const [isTeamMissing, setIsTeamMissing] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const teamError =
     errors.team_id ??
     (isTeamMissing
@@ -52,7 +57,7 @@ export function ReviewStep({ nodes, answers, lacking, errors, submission, onSubm
         })
       : undefined);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     // What the pages lack is shown above: nothing is sent.
@@ -65,9 +70,7 @@ export function ReviewStep({ nodes, answers, lacking, errors, submission, onSubm
       return;
     }
 
-    setIsSubmitting(true);
-    await onSubmit(team);
-    setIsSubmitting(false);
+    onSubmit(team);
   }
 
   return (
@@ -107,7 +110,12 @@ export function ReviewStep({ nodes, answers, lacking, errors, submission, onSubm
           <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
         </p>
       ) : (
-        <Form onSubmit={submit} validationBehavior="aria" className="flex flex-col gap-4 border-t border-line pt-6">
+        <Form
+          id={form}
+          onSubmit={submit}
+          validationBehavior="aria"
+          className="flex flex-col gap-4 border-t border-line pt-6"
+        >
           <Select
             label={t({
               comment: 'Label of the field that picks the team an application is submitted to',
@@ -135,13 +143,6 @@ export function ReviewStep({ nodes, answers, lacking, errors, submission, onSubm
           <p className={muted}>
             <Trans>Once submitted, an application can't go back to being a draft.</Trans>
           </p>
-          <div>
-            <Button type="submit" isPending={isSubmitting}>
-              <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
-                Submit
-              </Trans>
-            </Button>
-          </div>
         </Form>
       )}
     </div>

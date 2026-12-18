@@ -16,6 +16,8 @@ export interface FinalStep {
   id: string;
   label: string;
   content: ReactNode;
+  /** What goes under it in place of the button to the next page, such as the one that sends what it holds. */
+  action?: ReactNode;
 }
 
 interface Props {
@@ -181,7 +183,7 @@ export function FormPages({ pages, completed = [], invalid = [], children, final
           </WizardPanel>
         )}
       </WizardPanels>
-      {steps.length > 1 && (
+      {(steps.length > 1 || isFinal) && (
         <div className="flex justify-between gap-4">
           {index > 0 ? (
             <Button slot="previous" variant="secondary">
@@ -192,10 +194,12 @@ export function FormPages({ pages, completed = [], invalid = [], children, final
           ) : (
             <span />
           )}
-          {index < steps.length - 1 && (
+          {index < steps.length - 1 ? (
             <Button slot="next">
               <Trans comment="Button under a page of an application's form, which goes to the page after">Next</Trans>
             </Button>
+          ) : (
+            final?.action
           )}
         </div>
       )}
