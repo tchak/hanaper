@@ -63,7 +63,7 @@ pub enum Value {
 /// The answers a condition is evaluated against. A column has none when its field was left
 /// blank, when it is hidden, and when the form never asked for it.
 pub trait Values {
-    fn value(&self, column: &Column) -> Option<&Value>;
+    fn value(&self, column: &Column) -> Option<Value>;
 }
 
 impl Resolved {
@@ -74,7 +74,7 @@ impl Resolved {
             Resolved::Test(test) => {
                 let answer = values.value(&test.column).filter(|value| !value.is_blank());
 
-                test.predicate.holds(answer)
+                test.predicate.holds(answer.as_ref())
             }
         }
     }
@@ -140,9 +140,9 @@ impl Value {
 }
 
 impl Values for HashMap<NodeId, Value> {
-    fn value(&self, column: &Column) -> Option<&Value> {
+    fn value(&self, column: &Column) -> Option<Value> {
         match column {
-            Column::Node(id) => self.get(id),
+            Column::Node(id) => self.get(id).cloned(),
         }
     }
 }

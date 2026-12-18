@@ -16,6 +16,7 @@ pub mod condition;
 mod diff;
 mod fill;
 mod unit;
+mod visibility;
 
 use super::ids::nth_id;
 use condition::{ConditionIssue, Contradiction, NeverHolds, ParseError, Scope};
@@ -30,6 +31,7 @@ pub use diff::{
 };
 pub use fill::Fill;
 pub use unit::{Dimension, Unit};
+pub use visibility::{Answered, Hidden};
 
 /// The form a revision of a repository asks for: pages, which hold a tree of sections, repetitions,
 /// notices and fields. A schema is only changed through its mutations, each of which either leaves it valid
@@ -532,6 +534,11 @@ impl Schema {
     /// and each repetition ahead of the fields it repeats.
     pub fn fillable_nodes(&self) -> Vec<Fillable<'_>> {
         Placed::fillable(&self.nodes)
+    }
+
+    /// Every node, in the order of the schema, with where it is.
+    pub fn placed(&self) -> Vec<Placed<'_>> {
+        Placed::all(&self.nodes)
     }
 
     /// The time it is where the day is the furthest along. The dates of a form are in no time zone,
@@ -1274,11 +1281,11 @@ impl Distinct {
 }
 
 /// A node and where it is in its schema.
-struct Placed<'a> {
-    node: &'a Node,
-    parent: Option<&'a NodeId>,
+pub struct Placed<'a> {
+    pub node: &'a Node,
+    pub parent: Option<&'a NodeId>,
     /// The repetition that holds it, however deep in it the node is.
-    repetition: Option<&'a NodeId>,
+    pub repetition: Option<&'a NodeId>,
     path: Vec<&'a str>,
 }
 

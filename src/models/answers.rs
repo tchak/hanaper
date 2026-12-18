@@ -1,0 +1,211 @@
+//! The answers of an application, stored as atoms written in changesets: see design/atoms.md.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::models::schema::condition::Value;
+use crate::models::schema::{Answered, Hidden, NodeId, NodeKind};
+use crate::models::{Application, ItemId, RowId, Schema};
+
+mod atom;
+mod changeset;
+mod projection;
+
+pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, RowMarker};
+pub use changeset::{ApplicationChangeset, ChangesetKind};
+pub use projection::Shown;
+
+/// What an atom is the latest of: its node, its row for a node in a repetition, and its item.
+type Key = (NodeId, Option<RowId>, Option<ItemId>);
+
+/// The atoms of an application that a view shows, one per key: those of main, as it is now or
+/// as it was, with those of an editor's buffers in their place.
+#[derive(Debug)]
+pub struct Answers {
+    sequence: i32,
+    atoms: HashMap<Key, ApplicationAtom>,
+}
+
+/// The answers of an application as a revision shows them: projected on its nodes, in the live
+/// rows of its repetitions, and told hidden or shown by its conditions.
+#[derive(Debug)]
+pub struct Form {
+    sequence: i32,
+    values: HashMap<(NodeId, Option<RowId>), Shown>,
+    rows: HashMap<NodeId, Vec<RowId>>,
+    hidden: Hidden,
+}
+
+impl Answers {
+    /// Main as it is now.
+    pub async fn main(application: &Application) -> laravel::Result<Answers> {
+        // Read ahead of the atoms, so a view is never older than it says.
+        let sequence = sequence_of(application).await?;
+        let atoms = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(application.id))
+            .filter(ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null())
+            .get()
+            .await?;
+
+        Ok(Answers::of(sequence, atoms))
+    }
+
+    /// Main as it was once the changeset of the sequence was merged.
+    pub async fn as_of(application: &Application, sequence: i32) -> laravel::Result<Answers> {
+        let atoms = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(application.id))
+            .filter(ApplicationAtom::since.le(sequence))
+            .filter(ApplicationAtom::until.is_null() | ApplicationAtom::until.gt(sequence))
+            .get()
+            .await?;
+
+        Ok(Answers::of(sequence, atoms))
+    }
+
+    /// Main as it is now, with the atoms of the buffers in place of those of the same key: what
+    /// the editor whose buffers they are is shown. Their buffers never hold the same key, each
+    /// holding the fields of an audience of its own.
+    pub async fn with_buffers(application: &Application, buffers: &[ApplicationChangeset]) -> laravel::Result<Answers> {
+        let mut answers = Answers::main(application).await?;
+        let open: Vec<_> = buffers
+            .iter()
+            .filter(|buffer| buffer.application_id == application.id && buffer.is_open())
+            .map(|buffer| buffer.id)
+            .collect();
+        let written = ApplicationAtom::query()
+            .filter(ApplicationAtom::changeset_id.is_in(open))
+            .get()
+            .await?;
+
+        answers.atoms.extend(written.into_iter().map(|atom| (key(&atom), atom)));
+
+        Ok(answers)
+    }
+
+    /// The sequence of main the view was read at: 0 before anything was merged.
+    pub fn sequence(&self) -> i32 {
+        self.sequence
+    }
+
+    /// The answers as the schema shows them. An atom whose node the schema doesn't have is left
+    /// out, and so are the values of a row that is deleted or that its repetition doesn't have.
+    pub fn on(&self, schema: &Schema) -> Form {
+        let placed: HashMap<_, _> = schema
+            .placed()
+            .into_iter()
+            .map(|place| (&place.node.id, place))
+            .collect();
+
+        let mut rows: HashMap<NodeId, Vec<(&str, RowId)>> = HashMap::new();
+
+        for atom in self.atoms.values() {
+            let (AtomData::Row(marker), Some(row)) = (&atom.data, &atom.row_id) else {
+                continue;
+            };
+            let is_repetition = placed
+                .get(&atom.node_id)
+                .is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
+
+            if is_repetition && !marker.deleted {
+                rows.entry(atom.node_id.clone())
+                    .or_default()
+                    .push((&marker.position, row.clone()));
+            }
+        }
+
+        let rows: HashMap<NodeId, Vec<RowId>> = rows
+            .into_iter()
+            .map(|(repetition, mut rows)| {
+                rows.sort();
+
+                (repetition, rows.into_iter().map(|(_, row)| row).collect())
+            })
+            .collect();
+        let live: HashSet<(&NodeId, &RowId)> = rows
+            .iter()
+            .flat_map(|(repetition, rows)| rows.iter().map(move |row| (repetition, row)))
+            .collect();
+
+        let mut values = HashMap::new();
+
+        for atom in self.atoms.values() {
+            let (AtomData::Value(answer), None) = (&atom.data, &atom.item_id) else {
+                continue;
+            };
+            let Some(place) = placed.get(&atom.node_id) else {
+                continue;
+            };
+            let reachable = match (place.repetition, &atom.row_id) {
+                (None, None) => true,
+                (Some(repetition), Some(row)) => live.contains(&(repetition, row)),
+                _ => false,
+            };
+
+            if let Some(shown) = answer.shown_as(place.node).filter(|_| reachable) {
+                values.insert((atom.node_id.clone(), atom.row_id.clone()), shown);
+            }
+        }
+
+        let mut form = Form {
+            sequence: self.sequence,
+            values,
+            rows,
+            hidden: Hidden::default(),
+        };
+        form.hidden = schema.hidden(&form);
+
+        form
+    }
+
+    fn of(sequence: i32, atoms: Vec<ApplicationAtom>) -> Answers {
+        Answers {
+            sequence,
+            atoms: atoms.into_iter().map(|atom| (key(&atom), atom)).collect(),
+        }
+    }
+}
+
+impl Form {
+    /// The sequence of main the answers were read at.
+    pub fn sequence(&self) -> i32 {
+        self.sequence
+    }
+
+    /// What is answered to the field, in the row for a field in a repetition, whether the field
+    /// is shown or not.
+    pub fn value(&self, field: &NodeId, row: Option<&RowId>) -> Option<&Shown> {
+        self.values.get(&(field.clone(), row.cloned()))
+    }
+
+    /// The live rows of the repetition, in their order.
+    pub fn rows(&self, repetition: &NodeId) -> &[RowId] {
+        self.rows.get(repetition).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn is_shown(&self, node: &NodeId, row: Option<&RowId>) -> bool {
+        !self.hidden.contains(node, row)
+    }
+}
+
+impl Answered for Form {
+    fn rows(&self, repetition: &NodeId) -> &[RowId] {
+        Form::rows(self, repetition)
+    }
+
+    fn value(&self, field: &NodeId, row: Option<&RowId>) -> Option<Value> {
+        Form::value(self, field, row).map(Value::from)
+    }
+}
+
+/// The sequence main is at: that of the last changeset merged, or 0.
+async fn sequence_of(application: &Application) -> laravel::Result<i32> {
+    let sequence: Option<i32> = ApplicationChangeset::query()
+        .filter(ApplicationChangeset::application_id.eq(application.id))
+        .max(ApplicationChangeset::sequence)
+        .await?;
+
+    Ok(sequence.unwrap_or(0))
+}
+
+fn key(atom: &ApplicationAtom) -> Key {
+    (atom.node_id.clone(), atom.row_id.clone(), atom.item_id.clone())
+}

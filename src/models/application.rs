@@ -81,6 +81,10 @@ pub struct Application {
     /// When the application was approved, rejected or dismissed.
     pub decided_at: Option<Timestamp>,
     pub decided_by_id: Option<Uuid>,
+    /// How many ids of rows and items were handed out, to every changeset of the application: see
+    /// `RowId`.
+    #[default]
+    pub next_id: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
