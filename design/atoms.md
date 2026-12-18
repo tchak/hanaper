@@ -35,6 +35,8 @@ application_changesets
 
   unique (application_id, sequence)
   unique (application_id, author_id, kind) nulls not distinct where sequence is null
+  unique (application_id, author_id) where sequence is null
+    and kind in (owner_correction, reviewer_correction)
 
 application_atoms
   id                          uuid
@@ -162,7 +164,7 @@ The kind also tells whether an owner or a reviewer merged, as they were then. Wh
 a reviewer changes, and someone can be both, so it can't be worked out afterwards from who
 merged. Someone who is both opens a changeset as the one or the other. For now they have one
 correction open at a time, as an owner or as a reviewer, so no two of their buffers hold the same
-field. The table doesn't hold them to it: opening the second is refused.
+field. The table holds them to it, by an index of its own: opening the second is refused.
 
 The state of the application tells which kinds can be written to and merged. A `review` can at
 any time once the application is submitted. A correction of either kind can only while it is
@@ -185,17 +187,24 @@ that are still open when the review starts are discarded with the transition.
   their `owner_correction`, and a reviewer who leaves the team the application was submitted to
   loses their `reviewer_correction` and their `review`. They are discarded with the change that
   takes the role away, so none is left that no one can merge. Someone who is both keeps the
-  buffers of the role they keep. The draft is the owners' together, and stays.
+  buffers of the role they keep. The draft is the owners' together, and stays. See "Locks" for
+  how a buffer opened meanwhile, or written to, is not missed.
 - A buffer is not meant to last. One that is discarded from under its author, at the start of a
   review or with their role, goes without a warning to whoever causes it and without a notice
   to its author.
 - Writing to a buffer upserts its atom in place, so a buffer keeps no history of its own.
-- An atom says what main says when its `data`, `filled` and `filled_from` are those of the live
-  main atom of its key, as they are stored and not as they are shown, or when it is cleared and
-  main has none for its key. A fill that only changes
-  the `filled` of a customised field says something else, and so does a value written again in
-  the type its node has come to have. A buffer keeps no atom that says what main says: a write
-  that leaves one so deletes it, which is how a field is reverted.
+- An atom says what main says when it says the same on its field as it is now as the live main
+  atom of its key, whatever type, unit or labels each was written with: its value, its `filled`,
+  and its `filled_from`. A cleared value says what no atom says, a switch left blank that it is
+  off, and a list its options in no order. A fill that only changes the `filled` of a customised
+  field says something else. A buffer keeps no atom that says what main says: a write that leaves
+  one so deletes it, which is how a field is reverted.
+  - What main has is compared as the field shows it, which is what its editor saw, so a value
+    written in another unit or before its labels changed is not taken for a change to it.
+  - The exception is a main atom that the field can't show whole: a list cut to its first option,
+    a moment cut to its day, a number rounded to fewer decimals or to a whole one, anything shown
+    as text. An editor who writes what is shown then confirms it, and it is a change: merged, it
+    takes the place of what the field could only show in part, which filters still match.
 - Within a buffer, the last write wins. Two owners in the draft, or two tabs of one editor,
   overwrite each other a field at a time. Conflicts are between a buffer and main only.
 - A view comes with the sequence main was at, and a write sends it back. The buffer atom keeps
@@ -220,7 +229,8 @@ that are still open when the review starts are discarded with the transition.
 ### Merging
 
 A merge is the same whoever makes it, an owner or a reviewer. In one transaction, with the
-application locked:
+repository locked in share and then the application, the revision being read once they are (see
+"Locks"):
 
 1. Delete the buffer's atoms that say what main already says.
 2. Check for conflicts. The merge is refused until each one is resolved: the last writer never
@@ -289,6 +299,28 @@ The conflicts of a row are resolved the same two ways. Of what they wrote in a r
 deleted, the editor restores the row, or drops it. Of a row they deleted that changed on main,
 they are shown what changed and delete it again, which brings its `base` up to date, or drop the
 deletion.
+
+### Locks
+
+What changes the answers, or who can, takes its locks in one order: the team, the repository, the
+application, and several applications in the order of their ids. None takes them in another, and
+a write takes only the application, so none waits on another in a circle.
+
+| What                          | Locks, in order                                                         |
+|-------------------------------|-------------------------------------------------------------------------|
+| Removing a member of a team   | the team, its repositories, the applications in the order of their ids  |
+| Opening a reviewer's buffer   | the team the application was submitted to, in share, then the application |
+| Opening an owner's correction | the application                                                         |
+| Submitting                    | the repository, then the application                                    |
+| Merging                       | the repository, in share, then the application                          |
+| Writing                       | the application, in share                                               |
+
+- The application is what a merge and the writes meet on: a merge waits for the writes under way,
+  and a write that comes after finds the buffer merged or discarded.
+- The team is what removing a member and opening a buffer meet on. A team reviews what was
+  submitted to it from a repository it was since unassigned from, so its repositories don't cover
+  every application a member of it can open a buffer on.
+- The repository is what a merge and a publication meet on: see "Filtering".
 
 ### Deciding
 
@@ -550,6 +582,10 @@ application_values        one row per value on main that a filter can match
   would write over a value, or delete a row, that its editor never saw.
 - **Ids made by the client.** A row would be usable without a round trip, but the server would
   have to check ids it didn't make. The lid gives the idempotency without that.
+- **Telling what says what main says by the atoms as they are stored.** Nothing would be cast to
+  compare them, but a value written again in another unit, or an option picked again after its
+  label changed, would be a change no one meant, and a field put back as its editor saw it would
+  not be reverted but conflict with main.
 - **Normalizing when an owner merges.** Writing the atoms again as the current revision reads
   them, as the record of the owner accepting what it changed. It made the merges of owners and of
   reviewers differ, put casts among the corrections in the history, and lost what was written to

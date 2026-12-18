@@ -57,7 +57,9 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
 - A write that leaves an atom saying what main says deletes it, which is how a field is reverted.
   What it compares is what the two answers say on the field as it is now, whatever type, unit or
   labels they were written with: a switch left blank says it is off, and a list says its options
-  in no order. `filled` is left out of it until phase 5.
+  in no order. `filled` is left out of it until phase 5, and the main atoms the field can't show
+  whole until 4a. `design/atoms.md` was written to compare atoms as they are stored, and now holds
+  this rule.
 - A repetition holds 100 rows at most (`NodeKind::MAX_ROWS`), the deleted ones aside: adding one
   more, or restoring one, is refused, and the form stops offering to add one. The writes are
   throttled, 120 a minute and 10,000 a day for each user, which the client meets by sending again
@@ -183,8 +185,18 @@ application locked.
     becomes `SubmittedMeanwhile`, "This application was submitted meanwhile, so your last changes
     weren't saved." The write that is refused flashes it before its 409, which the page loaded
     again then shows, as every notice is flashed by the server.
-- The 2 submitted applications of the development database have no merged draft and show nothing.
-  Nothing is deployed, so they are reset rather than migrated.
+- **The tests**: those that submit to a form with a required field, the `Name` of the factory's
+  `with_form()`, are refused once submission validates (in `tests/application_answers.rs`,
+  `tests/repositories.rs` and `tests/repository_publication.rs`). Those that test something other
+  than validation answer it first, through a helper shared by the tests that writes the draft as
+  the app does (`write_answer`), rather than going round it. The forms of `published()` alone have
+  no field, and are submitted as they are.
+- **The development database**: its 2 submitted applications were submitted before this phase, so
+  their drafts are still open, with their answers, and they have no sequence 1 to show. Nothing is
+  deployed, so they are put back to draft rather than migrated: their state, `submitted_at`,
+  `submitted_by_id`, `submitted_repository_revision_id` and `team_id` are reset, and the transition
+  of their submission deleted, by hand and with nothing in the code. Their drafts are kept, and
+  submitting them again goes through the merge.
 
 ### 4a: Merging and conflicts
 
@@ -193,6 +205,13 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - An owner opens a correction once the application is submitted, writes to it as to the draft, and
   merges or discards it. The handlers are a sub-resource of the application, one for the correction
   and one for its merge, rather than verbs on `applications`.
+- **Opening a correction** locks the application (`FOR UPDATE`), then checks its state and that the
+  user owns it, so it can't cross `start_review`, which discards the corrections under the same
+  lock. Opening one that is open already gives it back, so a second press is harmless.
+- The table holds the rule of one correction per editor: a unique index on
+  `(application_id, author_id)` where `sequence is null` and `kind` is a correction, whichever
+  kind. The migration of the atoms is not deployed, so it is changed rather than followed by
+  another.
 - The form after submission goes through `repository_revision_id`, as the summary does. Before it
   is shown, the application is checked to be on the latest published revision, and moved to it if
   not. A publication already moves the pending applications to the revision it publishes, so this
@@ -202,6 +221,17 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - A refused sequence comes back as a 422 on `sequence`, which `autosave.ts` shows by the field that
   was written, as if its answer were wrong. It is to stop the queue instead, and ask for the page
   to be loaded again.
+- **What says what main says**, now that a buffer has a main under it, takes its exception: a
+  main atom that its field can't show whole, which `projection.rs` tells as it casts it (a list
+  cut to its first option, a moment cut to its day, a number rounded, anything shown as text). A
+  write that says what such an atom shows is kept as a change rather than deleted, so an editor
+  who confirms what they see replaces what the field only showed in part. The write and step 1 of
+  the merge go by the same function, `said` as it is now with this added.
+- **The merge locks** the repository (`FOR SHARE`), then the application (`FOR UPDATE`), and only
+  then reads the revision it validates against. 4a could do without the repository, a publication
+  waiting for the application anyway, but phase 7 needs it, and taking it from the first merge
+  keeps the order of the locks from changing once merging is shipped. See "Locks" in
+  `design/atoms.md`.
 - The whole merge of "Merging", in order: the atoms that say what main says, the conflicts by key and
   by row, the validation, the clearing pass comparing main before with the result, the write order
   that keeps one live atom per key, and the discarding of a changeset left empty.
@@ -220,13 +250,29 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - `reviewer_correction` and `review`. A write goes to the buffer that the audience of its field
   calls for, so a reviewer has up to two open, merged apart.
 - One open changeset per editor and kind. Someone who is both an owner and a reviewer is refused a
-  second correction.
+  second correction, by the index of 4a.
+- **Opening a reviewer's buffer** locks the team the application was submitted to (`FOR SHARE`),
+  then the application (`FOR UPDATE`), then checks that the user is still in the team. The team,
+  not the repository: a team goes on reviewing what was submitted to it from a repository it was
+  since unassigned from, which removing one of its members doesn't lock.
 - What each state of the application lets be written and merged: corrections while submitted, a
   `review` from submission on. The corrections still open are discarded when the review starts.
 - A decided application keeps the revision it was decided on: the form of a `review` written to it
   goes through that revision, and is not moved to the latest.
 - A buffer goes with the role it was opened in: an owner removed, or a reviewer leaving the team,
   loses theirs, without a warning or a notice.
+  - `Team::remove_member` locks the team (`FOR UPDATE`) before its repositories, as it locks them
+    now, and deletes the membership. It then locks, in the order of their ids, the applications
+    submitted to the team on which the member has a `reviewer_correction` or a `review` open, and
+    deletes them, their atoms going with them. An opening either is done before, and its buffer is
+    found, or comes after, and finds the user out of the team.
+  - A write under way holds the application in share, so the discard waits for it, and a write
+    that comes after finds its changeset gone: a 409, rather than a key that no longer points at
+    anything.
+  - Every way of taking a role away goes through this. `remove_member` is the only one so far:
+    leaving the organisation leaves the teams as they are, and nothing removes an owner yet. What
+    comes to remove one locks the application and discards their `owner_correction` in the same
+    transaction.
 - The page sends a reviewer the fields for reviewers only as well, which the form shows in their own
   pages or sections.
 - **Deciding** is refused while a required field for reviewers only is unanswered on main. The other
@@ -240,6 +286,9 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - What an editor writes to a filled field carries main's `filled` and `filled_from`, as they are at
   each write rather than at the first, so a field customised in a buffer is still known as filled.
   Nothing writes them before then.
+- What says what main says takes in `filled` and `filled_from`, by the same function as the value:
+  `filled` compared as the field shows it, with the same exception, and `filled_from` as it is
+  stored.
 - The write answers with what it filled, for the form to show it at once. The client could work the
   fills out itself, from the data the options carry, which an offline layer would need. That is
   left until there is one.
@@ -261,8 +310,8 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 
 - `application_values` and its indexes. A function turns an atom into its rows, its value held in
   every form its type can be read as, a number counted in the smallest unit of its dimension.
-- Brought up to date by every merge (step 7), under a shared lock of the repository taken before the
-  application's. A `laravel` command rebuilds it.
+- Brought up to date by every merge (step 7), under the shared lock of the repository that merges
+  take from 4a on. A `laravel` command rebuilds it.
 - The publication that gives a number its first unit rescales that node's rows in one statement.
 - Filters and sorting on the applications of a repository. The columns of a `RepositoryView` are
   read from projected atoms, as the page of an application reads them, not from this table.
