@@ -12,6 +12,8 @@ import {
 export interface NumberFieldProps extends Omit<AriaNumberFieldProps, 'className' | 'children' | 'value' | 'onChange'> {
   label: string;
   description?: string;
+  /** What is wrong with the value, shown while `isInvalid` is set. */
+  errorMessage?: string;
   /** What the number is counted in, shown after it: `cm`. */
   unit?: string;
   /** None while the field is empty. */
@@ -19,7 +21,7 @@ export interface NumberFieldProps extends Omit<AriaNumberFieldProps, 'className'
   onChange: (value: number | null) => void;
 }
 
-export function NumberField({ label, description, unit, value, onChange, ...props }: NumberFieldProps) {
+export function NumberField({ label, description, errorMessage, unit, value, onChange, ...props }: NumberFieldProps) {
   return (
     <AriaNumberField
       validationBehavior="aria"
@@ -46,7 +48,7 @@ export function NumberField({ label, description, unit, value, onChange, ...prop
           {description}
         </Text>
       )}
-      <FieldError className="text-sm text-error" />
+      <FieldError className="text-sm text-error">{errorMessage}</FieldError>
     </AriaNumberField>
   );
 }

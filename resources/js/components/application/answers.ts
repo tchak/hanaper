@@ -1,0 +1,90 @@
+import type { ChoiceOption, SchemaNode } from '../schema/types';
+
+/** An answer as the server shows it, in the type of its field. */
+export type Shown =
+  | { type: 'text'; value: string }
+  | { type: 'integer' | 'float'; value: number }
+  /** Written out: `2024-05-10`, and with a time `2024-05-10T14:30:00`. */
+  | { type: 'date' | 'datetime'; value: string }
+  | { type: 'boolean'; value: boolean }
+  | { type: 'choice'; value: ChoiceOption }
+  | { type: 'choice_list'; value: ChoiceOption[] };
+
+/**
+ * A row of a repetition. It is known by its id once the server gave it one, and until then by the lid the page made
+ * for it: the server takes either, so a write never waits for the answer to another.
+ */
+export interface Row {
+  key: string;
+  position: string;
+}
+
+/** The answers of a form, by the key of their field: see `answerKey`. */
+export interface Answers {
+  values: Record<string, Shown>;
+  /** The live rows of each repetition, in their order. */
+  rows: Record<string, Row[]>;
+}
+
+/** What the server sends of the answers of the form. */
+export interface SentAnswers {
+  /** The sequence of the application the answers were read at, which each write says it was made from. */
+  sequence: number;
+  values: Record<string, Shown>;
+  rows: Record<string, { id: string; position: string }[]>;
+}
+
+export function answersOf({ values, rows }: SentAnswers): Answers {
+  return {
+    values,
+    rows: Object.fromEntries(
+      Object.entries(rows).map(([repetition, list]) => [
+        repetition,
+        list.map(({ id, position }) => ({ key: id, position })),
+      ]),
+    ),
+  };
+}
+
+/** How the server names the answer to a field: by the field, and for one in a repetition by its row too. */
+export function answerKey(field: string, row: string | null): string {
+  return row === null ? field : `${field}:${row}`;
+}
+
+/**
+ * The answer to the field. A boolean is a switch, which is off until it is switched on: it is never without an
+ * answer.
+ */
+export function answerTo(answers: Answers, field: Pick<SchemaNode, 'id' | 'type'>, row: string | null): Shown | null {
+  const shown = answers.values[answerKey(field.id, row)];
+
+  if (shown) return shown;
+
+  return field.type === 'boolean' ? { type: 'boolean', value: false } : null;
+}
+
+/** The value the server is sent for an answer, or for none, which clears the field. */
+export function sentValue(shown: Shown | null): unknown {
+  if (shown === null) return null;
+
+  switch (shown.type) {
+    case 'choice':
+      return shown.value.id;
+    case 'choice_list':
+      return shown.value.map((option) => option.id);
+    default:
+      return shown.value;
+  }
+}
+
+/** The answers with the one to a field changed, or taken away. */
+export function withAnswer(answers: Answers, key: string, shown: Shown | null): Answers {
+  const { [key]: _, ...values } = answers.values;
+
+  return { ...answers, values: shown === null ? values : { ...values, [key]: shown } };
+}
+
+/** Whether a text is as good as no answer, as it is for the server: blank, or only spaces. */
+export function isBlank(text: string): boolean {
+  return text.trim() === '';
+}

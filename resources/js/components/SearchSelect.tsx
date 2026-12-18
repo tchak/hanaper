@@ -5,6 +5,7 @@ import {
   Select as AriaSelect,
   Autocomplete,
   Button,
+  FieldError,
   Input,
   type Key,
   Label,
@@ -13,8 +14,10 @@ import {
   Popover,
   SearchField,
   SelectValue,
+  Text,
 } from 'react-aria-components';
 
+import { FieldLabel } from './FieldLabel';
 import type { SelectOption } from './Select';
 
 interface Props {
@@ -32,6 +35,13 @@ interface Props {
   onSearchChange: (search: string) => void;
   /** Why the search found nothing to tell of, when it failed. */
   failure?: ReactNode;
+  description?: string;
+  /** Whether something has to be picked: one that says it doesn't is marked as such. */
+  isRequired?: boolean;
+  isDisabled?: boolean;
+  isInvalid?: boolean;
+  /** What is wrong with what is picked, shown while `isInvalid` is set. */
+  errorMessage?: string;
 }
 
 /**
@@ -48,6 +58,11 @@ export function SearchSelect({
   search,
   onSearchChange,
   failure,
+  description,
+  isRequired,
+  isDisabled,
+  isInvalid,
+  errorMessage,
 }: Props) {
   const { t } = useLingui();
   // What is picked comes first until something is looked for, for several options to be seen, and unpicked.
@@ -75,9 +90,14 @@ export function SearchSelect({
       onOpenChange={(isOpen) => isOpen || onSearchChange('')}
       // It doesn't open on an empty list otherwise, and what failed would never be told.
       allowsEmptyCollection={Boolean(failure)}
+      isRequired={isRequired}
+      isDisabled={isDisabled}
+      isInvalid={isInvalid}
       className="group flex flex-col gap-1.5"
     >
-      <Label className="text-sm font-medium text-fg">{label}</Label>
+      <Label className="text-sm font-medium text-fg">
+        <FieldLabel label={label} isRequired={isRequired} />
+      </Label>
       <Button className="flex items-center justify-between gap-4 rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
         <SelectValue className="min-w-0 wrap-anywhere data-placeholder:text-fg-subtle">
           {({ defaultChildren }) =>
@@ -89,6 +109,12 @@ export function SearchSelect({
           <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </Button>
+      {description && (
+        <Text slot="description" className="text-sm text-fg-subtle">
+          {description}
+        </Text>
+      )}
+      <FieldError className="text-sm text-error">{errorMessage}</FieldError>
       <Popover className="flex min-w-(--trigger-width) flex-col rounded-control border border-line bg-surface p-1 shadow-lg">
         <Autocomplete inputValue={search} onInputChange={onSearchChange}>
           <SearchField

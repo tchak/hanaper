@@ -188,8 +188,8 @@ msgstr "{held, plural, one {{label} will be removed from the form, with the elem
 #. Form field label, followed by a marker saying the field may be left empty
 #. Form field label, followed by a marker saying the field may be left empty
 #: resources/js/components/DatePicker.tsx
+#: resources/js/components/FieldLabel.tsx
 #: resources/js/components/NumberField.tsx
-#: resources/js/components/TextField.tsx
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 
@@ -266,6 +266,11 @@ msgstr "{rules, plural, one {Rule {positions} can never be met along with the ru
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 msgstr "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
+
+#. Under a text field: how many characters were typed, of how many it can have, as in 120 / 1,000
+#: resources/js/components/TextField.tsx
+msgid "{typed} / {limit}"
+msgstr "{typed} / {limit}"
 
 #. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
 #: resources/js/components/schema/ChangeList.tsx
@@ -457,6 +462,11 @@ msgstr "Add an element after"
 msgid "Add an element after {label}"
 msgstr "Add an element after {label}"
 
+#. Button under a repeated group of fields, such as children, that adds one more entry
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Add an entry"
+msgstr "Add an entry"
+
 #. Button in a page of a form, or in one of its sections, that has no elements yet: adds the first one
 #: resources/js/components/schema/NodeList.tsx
 msgid "Add element"
@@ -585,6 +595,11 @@ msgstr "Added on {addedOn} · Never used"
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "After {label}"
 msgstr "After {label}"
+
+#. Above an application's form, once every answer given so far is saved
+#: resources/js/components/application/SaveStatus.tsx
+msgid "All answers saved"
+msgstr "All answers saved"
 
 #. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
 #: resources/js/components/schema/nodeTypes.ts
@@ -810,6 +825,11 @@ msgstr "Choose the team that will review your application to {name}. Once submit
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the teams whose members review the applications."
 msgstr "Choose the teams whose members review the applications."
+
+#. Button under a choice that may be left unanswered, which takes back the option that was picked
+#: resources/js/components/application/ChoiceField.tsx
+msgid "Clear"
+msgstr "Clear"
 
 #. Button on a published repository's page that closes it; a verb
 #: resources/js/pages/Repositories/Show.tsx
@@ -1106,6 +1126,11 @@ msgstr "Enter the email address you sign in with, and we'll send you a link to c
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Enter your password again to add a passkey."
 msgstr "Enter your password again to add a passkey."
+
+#. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Entry {number} of {count}"
+msgstr "Entry {number} of {count}"
 
 #. Status of an invitation that can no longer be used; {date} is when it stopped being valid
 #: resources/js/components/Invitations.tsx
@@ -1651,8 +1676,10 @@ msgstr "Move {label} elsewhere"
 msgid "Move {label} up"
 msgstr "Move {label} up"
 
+#. Button that moves an entry of a repeated group of fields down
 #. Tooltip of the button on an element of a form that moves it after the next one
 #. Tooltip of the button that moves an option of a choice field after the next one
+#: resources/js/components/application/ApplicationForm.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move down"
@@ -1699,8 +1726,10 @@ msgstr "Move page {label} earlier"
 msgid "Move page {label} later"
 msgstr "Move page {label} later"
 
+#. Button that moves an entry of a repeated group of fields up
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
+#: resources/js/components/application/ApplicationForm.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move up"
@@ -1773,6 +1802,11 @@ msgstr "No application has been submitted to your teams yet."
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "No changes to the form."
 msgstr "No changes to the form."
+
+#. Under the heading of a repeated group of fields, such as children, while it has no entry
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "No entries yet."
+msgstr "No entries yet."
 
 #. Choice of the field of a form that a column of an imported file fills in: it fills in none
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -1858,6 +1892,11 @@ msgstr "None"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
+
+#. Above an application's form, when the answers couldn't be sent, as when the connection is lost
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Not saved yet. Trying again…"
+msgstr "Not saved yet. Trying again…"
 
 #. What a rule wants a checkbox of a form to be
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -2245,10 +2284,12 @@ msgstr "Remembered it? <0>Sign in</0>"
 #. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
+#. Button that removes an entry of a repeated group of fields
 #. Tooltip of the button on an element of a form that removes it
 #. Tooltip of the button that removes an option of a choice field
 #. Tooltip of the button that removes an option of a choice field
 #. Tooltip of the button that removes one of the rules that show an element of a form
+#: resources/js/components/application/ApplicationForm.tsx
 #: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/profile/Passkeys.tsx
 #: resources/js/components/RemoveMemberButton.tsx
@@ -2283,6 +2324,11 @@ msgstr "Remove {teamName}"
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Remove element"
 msgstr "Remove element"
+
+#. Tooltip of the button that removes an entry of a repeated group of fields, as entry 2
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Remove entry {number}"
+msgstr "Remove entry {number}"
 
 #. Choice when removing a page or a section of a form: its elements are removed with it
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -2460,7 +2506,9 @@ msgstr "Rules"
 msgid "Save"
 msgstr "Save"
 
+#. Above an application's form, while the answers just given are sent
 #. Shown next to the buttons of the properties of an element of a form while they are being saved
+#: resources/js/components/application/SaveStatus.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "Saving…"
 msgstr "Saving…"
@@ -3372,6 +3420,11 @@ msgstr "Your application has been submitted."
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."
 msgstr "Your email address is confirmed."
+
+#. Above an application's form, when the server no longer takes its answers; followed by why
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Your latest answers couldn't be saved."
+msgstr "Your latest answers couldn't be saved."
 
 #: resources/js/components/Notice.tsx
 msgid "Your other sessions have been signed out."

@@ -34,6 +34,8 @@ pub struct Form {
     sequence: i32,
     values: HashMap<(NodeId, Option<RowId>), Shown>,
     rows: HashMap<NodeId, Vec<RowId>>,
+    /// Where each live row is among the others, which a row added or moved is placed against.
+    positions: HashMap<RowId, String>,
     hidden: Hidden,
 }
 
@@ -115,6 +117,11 @@ impl Answers {
             }
         }
 
+        let positions: HashMap<RowId, String> = rows
+            .values()
+            .flatten()
+            .map(|(position, row)| (row.clone(), (*position).to_owned()))
+            .collect();
         let rows: HashMap<NodeId, Vec<RowId>> = rows
             .into_iter()
             .map(|(repetition, mut rows)| {
@@ -170,6 +177,7 @@ impl Answers {
             sequence: self.sequence,
             values,
             rows,
+            positions,
             hidden: Hidden::default(),
         };
         form.hidden = schema.hidden(&form);
@@ -197,9 +205,21 @@ impl Form {
         self.values.get(&(field.clone(), row.cloned()))
     }
 
+    /// Every value, by its field and its row, whether the field is shown or not.
+    pub fn values(&self) -> impl Iterator<Item = (&NodeId, Option<&RowId>, &Shown)> {
+        self.values
+            .iter()
+            .map(|((field, row), shown)| (field, row.as_ref(), shown))
+    }
+
     /// The live rows of the repetition, in their order.
     pub fn rows(&self, repetition: &NodeId) -> &[RowId] {
         self.rows.get(repetition).map_or(&[], Vec::as_slice)
+    }
+
+    /// Where a live row is among the others of its repetition.
+    pub fn position(&self, row: &RowId) -> Option<&str> {
+        self.positions.get(row).map(String::as_str)
     }
 
     pub fn is_shown(&self, node: &NodeId, row: Option<&RowId>) -> bool {

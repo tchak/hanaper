@@ -1,0 +1,116 @@
+use app::models::schema::NodeId;
+use app::models::{self, Cells, ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+mod support;
+
+use support::{PAGE, on_page};
+
+struct Fixture {
+    application: models::Application,
+    owner: User,
+    /// A choice whose options an option set keeps: `Town 1` to `Town 101`.
+    town: NodeId,
+}
+
+async fn fixture(app: &Application, audience: &str) -> laravel::Result<Fixture> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let mut repository =
+        create!(Repository::factory().with_reviewers().with_page() { organization: &organization }).await?;
+    let options: Vec<ImportedOption> = (1..=101)
+        .map(|number| ImportedOption {
+            label: format!("Town {number}"),
+            value: None,
+            cells: Cells::default(),
+        })
+        .collect();
+    let towns = OptionSet::import(&repository, &options, Vec::new()).await?;
+
+    app.post(format!("/repositories/{}/nodes?parent={PAGE}", repository.id))
+        .acting_as(&manager)
+        .json(json!({ "kind": "choice", "label": "Town", "import": towns.id, "audience": audience }))
+        .await
+        .assert_redirect();
+
+    let draft = repository.draft_revision().first_or_fail().await?;
+    let town = on_page(&draft.schema)[0].id.clone();
+
+    repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    let owner = User::factory().create().await?;
+    let application = models::Application::start(&repository, &owner).await?;
+
+    Ok(Fixture {
+        application,
+        owner,
+        town,
+    })
+}
+
+fn options_of(fixture: &Fixture, query: &str) -> String {
+    format!(
+        "/applications/{}/fields/{}/options?{query}",
+        fixture.application.id, fixture.town
+    )
+}
+
+fn labels(body: &Value) -> Vec<&str> {
+    body["options"]
+        .as_array()
+        .expect("the options")
+        .iter()
+        .map(|option| option["label"].as_str().expect("a label"))
+        .collect()
+}
+
+#[laravel::test]
+async fn an_applicant_searches_the_options_an_option_set_keeps(app: Application) -> laravel::Result<()> {
+    let fixture = fixture(&app, "everyone").await?;
+
+    let response = app
+        .get(options_of(&fixture, "search=town%2010"))
+        .acting_as(&fixture.owner)
+        .await;
+    response.assert_ok();
+    let found: Value = response.json();
+
+    // Those whose label starts with what is typed come first.
+    assert_eq!(found["total"], 3);
+    assert_eq!(labels(&found), ["Town 10", "Town 100", "Town 101"]);
+
+    let response = app.get(options_of(&fixture, "search=")).acting_as(&fixture.owner).await;
+    let all: Value = response.json();
+    assert_eq!(all["total"], 101);
+
+    // Then told what the ones that are picked are called.
+    let id = all["options"][1]["id"].as_str().expect("an id");
+    let response = app
+        .get(options_of(&fixture, &format!("ids[]={id}")))
+        .acting_as(&fixture.owner)
+        .await;
+    assert_eq!(labels(&response.json()), ["Town 2"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_owners_search_the_options_of_the_fields_for_everyone(app: Application) -> laravel::Result<()> {
+    let fixture = fixture(&app, "everyone").await?;
+    let stranger = User::factory().create().await?;
+
+    app.get(options_of(&fixture, "search=town"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    let for_reviewers = self::fixture(&app, "reviewers").await?;
+    app.get(options_of(&for_reviewers, "search=town"))
+        .acting_as(&for_reviewers.owner)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}

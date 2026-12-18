@@ -67,17 +67,20 @@ impl ApplicationChangeset {
 
     /// The draft of the application, for as long as it is one.
     pub async fn draft_of(application: &Application) -> laravel::Result<ApplicationChangeset> {
-        let draft = ApplicationChangeset::query()
+        match ApplicationChangeset::open_draft_of(application).await? {
+            Some(draft) if application.state == ApplicationState::Draft => Ok(draft),
+            _ => Err(laravel::abort_with(409, "This application is no longer a draft.")),
+        }
+    }
+
+    /// The draft of the application while it is yet to be merged, whatever state the application is in.
+    pub async fn open_draft_of(application: &Application) -> laravel::Result<Option<ApplicationChangeset>> {
+        ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(application.id))
             .filter(ApplicationChangeset::kind.eq(ChangesetKind::Draft))
             .filter(ApplicationChangeset::sequence.is_null())
             .first()
-            .await?;
-
-        match draft {
-            Some(draft) if application.state == ApplicationState::Draft => Ok(draft),
-            _ => Err(laravel::abort_with(409, "This application is no longer a draft.")),
-        }
+            .await
     }
 
     pub fn is_open(&self) -> bool {

@@ -507,6 +507,23 @@ impl Schema {
         &self.nodes
     }
 
+    /// Its pages as the applicants are shown them: without the nodes for the reviewers only, nor
+    /// what they hold.
+    pub fn for_everyone(&self) -> Vec<Node> {
+        fn keep(nodes: &[Node]) -> Vec<Node> {
+            nodes
+                .iter()
+                .filter(|node| node.attributes.audience == Audience::Everyone)
+                .map(|node| Node {
+                    children: keep(&node.children),
+                    ..node.clone()
+                })
+                .collect()
+        }
+
+        keep(&self.nodes)
+    }
+
     /// The nodes that are for the reviewers only. Those of a published schema stay theirs: see
     /// `update_node`.
     pub fn nodes_for_reviewers(&self) -> Vec<&NodeId> {

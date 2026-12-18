@@ -1,0 +1,258 @@
+/**
+ * The answers of a form, saved as they are given, a field at a time. Writes go to the server one after the other, in
+ * the order they were made, so a row is added before anything is written in it. A write is plain data that says what
+ * the form it was made from showed, and the server takes it again just the same: whatever keeps them could send them
+ * once more, as one kept across a lost connection would.
+ */
+
+export type Write =
+  | { kind: 'answer'; key: string; value: unknown }
+  | { kind: 'add_row'; repetition: string; lid: string; position: string }
+  | { kind: 'change_row'; row: string; position?: string; deleted?: boolean };
+
+/** A write, with the sequence of the application the form it was made from was read at. */
+export interface Queued {
+  write: Write;
+  sequence: number;
+}
+
+export interface Request {
+  method: 'post' | 'put';
+  url: string;
+  data: Record<string, unknown>;
+}
+
+/** What became of a write. */
+export type Outcome =
+  | { status: 'saved' }
+  /** It isn't what the field takes: sending it again won't change that. */
+  | { status: 'refused'; error: string }
+  /** The form can't be written to any longer, as once it is submitted. */
+  | { status: 'stopped'; error: string }
+  /** It didn't reach the server, or the server couldn't take it then: it is sent again later. */
+  | { status: 'unreachable' };
+
+export type SaveState = 'saved' | 'saving' | 'retrying' | 'stopped';
+
+export interface Snapshot {
+  state: SaveState;
+  /** Why the server refused the last answer sent to a field, by the field's key. */
+  refused: Record<string, string>;
+  /** Why the form can't be written to, once it can't. */
+  stopped: string | null;
+}
+
+interface Entry {
+  /** What the write is to: later writes to it take its place while it waits. */
+  target: string;
+  queued: Queued;
+  /** Whether it can be sent: one that is still being typed waits for the typing to stop. */
+  isReady: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+export interface AutosaveOptions {
+  send: (request: Request) => Promise<Outcome>;
+  application: string;
+  onChange?: (snapshot: Snapshot) => void;
+  /** How long typing has to stop for before what was typed is sent. */
+  pause?: number;
+  /** How long to wait before sending again what didn't reach the server, after one failure, two… */
+  retries?: number[];
+}
+
+const RETRIES = [1000, 2000, 5000, 10_000, 30_000];
+
+export class Autosave {
+  private queue: Entry[] = [];
+  private sending: Entry | null = null;
+  private failures = 0;
+  private retry: ReturnType<typeof setTimeout> | null = null;
+  private refused: Record<string, string> = {};
+  private stopped: string | null = null;
+  private readonly options: Required<Omit<AutosaveOptions, 'onChange'>> & Pick<AutosaveOptions, 'onChange'>;
+
+  constructor(options: AutosaveOptions) {
+    this.options = { pause: 500, retries: RETRIES, ...options };
+  }
+
+  /** Saves the write: at once, or with `isTyped` once the typing stops or `flush` is called. */
+  write(write: Write, sequence: number, { isTyped = false } = {}): void {
+    const target = targetOf(write);
+    const waiting = this.queue.find((entry) => entry.target === target);
+    const queued = { write, sequence };
+
+    if (waiting) {
+      clearTimeout(waiting.timer);
+      waiting.queued = merged(waiting.queued, queued);
+      waiting.isReady = !isTyped;
+    }
+
+    const entry = waiting ?? { target, queued, isReady: !isTyped };
+    if (!waiting) this.queue.push(entry);
+    if (isTyped) {
+      entry.timer = setTimeout(() => {
+        entry.isReady = true;
+        void this.pump();
+      }, this.options.pause);
+    }
+
+    void this.pump();
+  }
+
+  /** Sends what is still being typed without waiting any longer, as when the field is left. */
+  flush(): void {
+    for (const entry of this.queue) {
+      clearTimeout(entry.timer);
+      entry.isReady = true;
+    }
+
+    this.resume();
+  }
+
+  /** Tries again at once what didn't reach the server, as when the connection is back. */
+  resume(): void {
+    if (this.retry !== null) {
+      clearTimeout(this.retry);
+      this.retry = null;
+    }
+
+    void this.pump();
+  }
+
+  /** Whether some of the answers are yet to be saved. */
+  hasPending(): boolean {
+    return this.sending !== null || this.queue.length > 0;
+  }
+
+  snapshot(): Snapshot {
+    const state: SaveState = this.stopped
+      ? 'stopped'
+      : this.retry !== null
+        ? 'retrying'
+        : this.hasPending()
+          ? 'saving'
+          : 'saved';
+
+    return { state, refused: this.refused, stopped: this.stopped };
+  }
+
+  private async pump(): Promise<void> {
+    this.changed();
+    if (this.sending || this.stopped || this.retry !== null) return;
+
+    const index = this.queue.findIndex((entry) => entry.isReady);
+    if (index === -1) return;
+
+    const [entry] = this.queue.splice(index, 1);
+    this.sending = entry;
+    const outcome = await this.options.send(requestFor(this.options.application, entry.queued));
+    this.sending = null;
+
+    switch (outcome.status) {
+      case 'saved':
+        this.failures = 0;
+        this.forget(entry);
+        break;
+      case 'refused':
+        this.failures = 0;
+        if (entry.queued.write.kind === 'answer') {
+          this.refused = { ...this.refused, [entry.queued.write.key]: outcome.error };
+        }
+        break;
+      case 'stopped':
+        this.stopped = outcome.error;
+        this.queue.unshift(entry);
+        break;
+      case 'unreachable':
+        this.putBack(entry);
+        this.wait();
+        break;
+    }
+
+    void this.pump();
+  }
+
+  /** Takes back the refusal of an earlier answer to the field, once one is saved. */
+  private forget({ queued: { write } }: Entry): void {
+    if (write.kind !== 'answer' || !(write.key in this.refused)) return;
+
+    const { [write.key]: _, ...refused } = this.refused;
+    this.refused = refused;
+  }
+
+  /** Puts a write that didn't go through back ahead of the others, unless a later one to the same target took its place. */
+  private putBack(entry: Entry): void {
+    const later = this.queue.find((waiting) => waiting.target === entry.target);
+
+    if (later) {
+      later.queued = merged(entry.queued, later.queued);
+    } else {
+      this.queue.unshift(entry);
+    }
+  }
+
+  private wait(): void {
+    const { retries } = this.options;
+    const delay = retries[Math.min(this.failures, retries.length - 1)];
+    this.failures += 1;
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      void this.pump();
+    }, delay);
+  }
+
+  private changed(): void {
+    this.options.onChange?.(this.snapshot());
+  }
+}
+
+/** What a write is to: the answer to a field, a row added, or a row changed. */
+function targetOf(write: Write): string {
+  switch (write.kind) {
+    case 'answer':
+      return `answer ${write.key}`;
+    case 'add_row':
+      return `add ${write.lid}`;
+    case 'change_row':
+      return `change ${write.row}`;
+  }
+}
+
+/** A later write to the same target, in place of an earlier one: what a row changes adds up. */
+function merged(earlier: Queued, later: Queued): Queued {
+  if (earlier.write.kind === 'change_row' && later.write.kind === 'change_row') {
+    const { position, deleted } = later.write;
+
+    return {
+      ...later,
+      write: {
+        ...earlier.write,
+        ...(position !== undefined && { position }),
+        ...(deleted !== undefined && { deleted }),
+      },
+    };
+  }
+
+  return later;
+}
+
+/** The request that makes the write to the application. */
+export function requestFor(application: string, { write, sequence }: Queued): Request {
+  const base = `/applications/${application}`;
+
+  switch (write.kind) {
+    case 'answer':
+      return { method: 'put', url: `${base}/answers/${write.key}`, data: { sequence, value: write.value } };
+    case 'add_row': {
+      const { repetition, lid, position } = write;
+
+      return { method: 'post', url: `${base}/rows`, data: { repetition, lid, position, sequence } };
+    }
+    case 'change_row': {
+      const { row, kind: _, ...change } = write;
+
+      return { method: 'put', url: `${base}/rows/${row}`, data: { ...change, sequence } };
+    }
+  }
+}

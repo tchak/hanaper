@@ -1,11 +1,14 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { ApplicationForm } from '../../components/application/ApplicationForm';
+import type { SentAnswers } from '../../components/application/answers';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Select, type SelectOption } from '../../components/Select';
+import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -31,12 +34,24 @@ interface Props {
   };
   /** The repository's teams, one of which a draft is submitted to. Empty when it can't be submitted. */
   teams: SelectOption[];
+  /** The form the application answers, as the revision it was started on has it. */
+  form: {
+    /** Its pages, without the nodes for the reviewers. */
+    nodes: SchemaNode[];
+    answers: SentAnswers;
+    /** All the options of the choices that leave few enough of them to an option set to be shown whole, by choice. */
+    listed: Record<string, ChoiceOption[]>;
+    /** How many options a choice has at most to be shown whole, each with a radio or a checkbox. */
+    few_options: number;
+  };
   can: {
     submit: boolean;
+    /** Whether the user can change the answers: an owner can, until the application is submitted. */
+    write: boolean;
   };
 }
 
-export default function Show({ application, repository, organization, teams, can }: Props) {
+export default function Show({ application, repository, organization, teams, form, can }: Props) {
   const { t, i18n } = useLingui();
   const { name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -152,6 +167,15 @@ export default function Show({ application, repository, organization, teams, can
           </p>
         </Card>
       )}
+
+      <ApplicationForm
+        application={application.id}
+        nodes={form.nodes}
+        answers={form.answers}
+        listed={form.listed}
+        fewOptions={form.few_options}
+        isReadOnly={!can.write}
+      />
     </AppLayout>
   );
 }

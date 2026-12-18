@@ -666,3 +666,93 @@ async fn a_change_reverted_leaves_the_buffer(_app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Fields {
+        name,
+        consents,
+        note,
+        children,
+        child,
+        ..
+    } = &fixture.fields;
+    let byron = str::uuid();
+
+    write(&app, &fixture, name.as_str(), json!("Ada"))
+        .await
+        .assert_no_content();
+    let row = row_id(&add_row(&app, &fixture, byron, "a0").await);
+    write(&app, &fixture, &format!("{child}:{byron}"), json!("Byron"))
+        .await
+        .assert_no_content();
+
+    // What the reviewers wrote on main, which the owners aren't shown.
+    let review = create!(ApplicationChangeset {
+        application: &fixture.application,
+        author: &fixture.owner,
+        kind: ChangesetKind::Review,
+        sequence: 1,
+        repository_revision_id: fixture.application.repository_revision_id,
+        merged_at: laravel::now(),
+        user_agent: "Tests",
+    })
+    .await?;
+    create!(ApplicationAtom {
+        application_id: fixture.application.id,
+        changeset_id: review.id,
+        node_id: note.clone(),
+        kind: AtomKind::Value,
+        data: AtomData::Value(Answer::Text {
+            value: Some("Seen".to_owned()),
+        }),
+        since: 1,
+    })
+    .await?;
+
+    let page = format!("/applications/{}", fixture.application.id);
+    let never_names_the_note = |value: Value| !value.to_string().contains(note.as_str());
+
+    app.get(&page)
+        .acting_as(&fixture.owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Show")
+        .equals("can.write", true)
+        .equals("form.few_options", 7)
+        .satisfies("form.nodes", never_names_the_note)
+        .equals("form.answers.sequence", 1)
+        .equals(
+            &format!("form.answers.values.{name}"),
+            json!({ "type": "text", "value": "Ada" }),
+        )
+        // A switch that was never switched on is off.
+        .equals(&format!("form.answers.values.{consents}.value"), false)
+        .equals(&format!("form.answers.values.{child}:{row}.value"), "Byron")
+        .equals(
+            &format!("form.answers.rows.{children}"),
+            json!([{ "id": row, "position": "a0" }]),
+        )
+        .satisfies("form.answers.values", never_names_the_note);
+
+    let repository = fixture.application.repository().await?;
+    let team = repository.teams().query().first_or_fail().await?;
+    fixture
+        .application
+        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
+        .await?;
+
+    // Submitted, the draft is read as it was left until it is merged.
+    app.get(&page)
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals("can.write", false)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+
+    Ok(())
+}

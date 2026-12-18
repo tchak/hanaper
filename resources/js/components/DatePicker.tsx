@@ -27,6 +27,8 @@ export interface DatePickerProps extends Omit<
 > {
   label: string;
   description?: string;
+  /** What is wrong with the value, shown while `isInvalid` is set. */
+  errorMessage?: string;
   /** Written out, as `2024-05-10`, or with a time as `2024-05-10T14:30:00`. None while the field is empty. */
   value: string | null;
   onChange: (value: string | null) => void;
@@ -41,6 +43,7 @@ export interface DatePickerProps extends Omit<
 export function DatePicker({
   label,
   description,
+  errorMessage,
   value,
   onChange,
   withTime = false,
@@ -89,7 +92,7 @@ export function DatePicker({
           {description}
         </Text>
       )}
-      <FieldError className="text-sm text-error" />
+      <FieldError className="text-sm text-error">{errorMessage}</FieldError>
       <Popover className="rounded-control border border-line bg-surface p-3 text-fg shadow-lg">
         <Calendar className="flex flex-col gap-3">
           <header className="flex items-center gap-2">

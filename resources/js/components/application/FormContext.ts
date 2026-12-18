@@ -1,0 +1,36 @@
+import { createContext, useContext } from 'react';
+
+import type { ChoiceOption, SchemaNode } from '../schema/types';
+import type { Answers, Shown } from './answers';
+
+export interface FormContextValue {
+  application: string;
+  answers: Answers;
+  /** The keys of the nodes the answers hide. */
+  hidden: Set<string>;
+  /** Why the server refused the last answer to a field, by the field's key. */
+  refused: Record<string, string>;
+  /** All the options of the choices that leave few enough of them to an option set to be shown whole. */
+  listed: Record<string, ChoiceOption[]>;
+  /** How many options a choice has at most to be shown whole. */
+  fewOptions: number;
+  /** Whether the answers can only be read: once the application is submitted. */
+  isReadOnly: boolean;
+  /** Gives the field an answer, or takes its answer away. One that is typed is saved once the typing stops. */
+  answer: (field: SchemaNode, row: string | null, shown: Shown | null, options?: { isTyped?: boolean }) => void;
+  /** Saves what is still being typed, as when a field is left. */
+  flush: () => void;
+  addRow: (repetition: SchemaNode) => void;
+  moveRow: (repetition: SchemaNode, index: number, by: -1 | 1) => void;
+  removeRow: (repetition: SchemaNode, row: string) => void;
+}
+
+export const FormContext = createContext<FormContextValue | null>(null);
+
+export function useForm(): FormContextValue {
+  const form = useContext(FormContext);
+
+  if (!form) throw new Error('A field of a form is only shown in one.');
+
+  return form;
+}

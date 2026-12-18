@@ -114,6 +114,7 @@ pub fn routes(route: &mut Router) {
         // Saved as they are typed in, a field at a time.
         resource!(applications::answers::{update});
         resource!(applications::rows::{store, update});
+        resource!(applications::fields::options::{index});
 
         route.middleware(RequireVerifiedEmail).group(|route| {
             // Their forms are checked as they are typed in.

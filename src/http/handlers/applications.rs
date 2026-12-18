@@ -1,16 +1,27 @@
 pub mod answers;
+pub mod fields;
 pub mod rows;
 pub mod submission;
 
+use std::collections::{BTreeMap, HashSet};
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::http::Notice;
-use crate::models::{Application, Repository, RepositoryPath, Team, User};
+use crate::models::schema::{Audience, NodeId};
+use crate::models::{
+    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, RepositoryRevision,
+    Schema, Team, User,
+};
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
 const PER_PAGE: u64 = 25;
+
+/// How many options a choice has at most to be shown whole, each with a radio or a checkbox. One
+/// with more is searched as the applicant types.
+const FEW_OPTIONS: usize = 7;
 
 /// The user's applications, the latest first, a page at a time.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -44,6 +55,18 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     let mut repository = application.repository().await?;
     repository.load(Repository::organization).await?;
     let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
+    let can_write = user.can(ApplicationPolicy::write, &application).await?;
+    let schema = RepositoryRevision::query()
+        .filter(RepositoryRevision::id.eq(application.repository_revision_id))
+        .value(RepositoryRevision::schema)
+        .await?
+        .or_abort(404)?;
+    // The owners are shown their draft until it is merged.
+    let buffers: Vec<_> = ApplicationChangeset::open_draft_of(&application)
+        .await?
+        .into_iter()
+        .collect();
+    let answers = Answers::with_buffers(&application, &buffers).await?.on(&schema);
 
     // The teams the application can be submitted to.
     let teams: Vec<_> = if can_submit {
@@ -78,9 +101,75 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             }),
             organization => json!({ "name": repository.organization.name }),
             teams,
-            can => json!({ "submit": can_submit }),
+            form => json!({
+                "nodes": schema.for_everyone(),
+                "answers": answers_for_everyone(&answers, &schema),
+                "listed": listed_options(&schema).await?,
+                "few_options": FEW_OPTIONS,
+            }),
+            can => json!({ "submit": can_submit, "write": can_write }),
         },
     ))
+}
+
+/// The answers to the fields for everyone, which their owners can see, by the field's id and, for
+/// one in a repetition, its row's (`field:row`); and the live rows of each repetition, in their
+/// order, with their positions.
+fn answers_for_everyone(answers: &Form, schema: &Schema) -> Value {
+    let everyone: HashSet<&NodeId> = schema
+        .placed()
+        .into_iter()
+        .filter(|place| place.node.attributes.audience == Audience::Everyone)
+        .map(|place| &place.node.id)
+        .collect();
+
+    let values: BTreeMap<String, _> = answers
+        .values()
+        .filter(|(field, _, _)| everyone.contains(field))
+        .map(|(field, row, shown)| match row {
+            Some(row) => (format!("{field}:{row}"), shown),
+            None => (field.to_string(), shown),
+        })
+        .collect();
+    let rows: BTreeMap<&NodeId, Vec<Value>> = everyone
+        .iter()
+        .filter(|id| !answers.rows(id).is_empty())
+        .map(|id| {
+            let rows = answers
+                .rows(id)
+                .iter()
+                .map(|row| json!({ "id": row, "position": answers.position(row) }))
+                .collect();
+
+            (*id, rows)
+        })
+        .collect();
+
+    json!({ "sequence": answers.sequence(), "values": values, "rows": rows })
+}
+
+/// All the options of the choices for everyone that leave few enough of them to an option set to
+/// be shown whole, by the choice's id. Those a choice lists itself come with it.
+async fn listed_options(schema: &Schema) -> laravel::Result<BTreeMap<&NodeId, Value>> {
+    let sets = schema.option_sets();
+    let summaries = OptionSet::summaries(sets).await?;
+    let mut listed = BTreeMap::new();
+
+    for place in schema.placed() {
+        let node = place.node;
+        let (Some(options), Some(set)) = (node.attributes.kind.options(), node.attributes.kind.option_set()) else {
+            continue;
+        };
+        let few = summaries
+            .get(&set)
+            .is_some_and(|summary| summary.count as usize <= FEW_OPTIONS);
+
+        if node.attributes.audience == Audience::Everyone && few {
+            listed.insert(&node.id, json!(OptionSet::page(options, "", 1).await?.options));
+        }
+    }
+
+    Ok(listed)
 }
 
 /// The page a repository's start link leads to, from which a user starts an application. An
