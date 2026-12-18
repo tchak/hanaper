@@ -8,7 +8,7 @@ export interface FormContextValue {
   answers: Answers;
   /** The keys of the nodes the answers hide. */
   hidden: Set<string>;
-  /** Why the server refused the last answer to a field, by the field's key. */
+  /** Why the server refused the last answer to a field, by the field's key, or a row added, by its repetition. */
   refused: Record<string, string>;
   /** All the options of the choices that leave few enough of them to an option set to be shown whole. */
   listed: Record<string, ChoiceOption[]>;

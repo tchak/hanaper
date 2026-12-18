@@ -197,3 +197,25 @@ test('goes on with the other answers when the server fails one', async () => {
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'blue' });
   await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
 });
+
+test('takes back a row the server refused, with what was typed in it', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/rows`, async () => {
+    await pause(300);
+
+    return {
+      status: 422,
+      data: { message: 'Invalid.', errors: { repetition: ['A repetition holds 2 rows at most.'] } },
+    };
+  });
+  await renderInApp(<Form />);
+
+  await page.getByRole('button', { name: 'Add an entry' }).click();
+  await page.getByRole('textbox', { name: 'First name (optional)' }).fill('Byron');
+  await page.getByRole('textbox', { name: 'Name' }).click();
+
+  await expect.element(page.getByRole('alert')).toHaveTextContent('A repetition holds 2 rows at most.');
+  await expect.element(page.getByRole('textbox', { name: 'First name (optional)' })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
+  expect(requests).toEqual([]);
+});

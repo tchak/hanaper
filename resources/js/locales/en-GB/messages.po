@@ -2928,6 +2928,11 @@ msgstr "The element has been updated. Conditions that depended on it are no long
 msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
 
+#. Under a repeated group of fields, when the server refused the entry just added without saying why
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "The entry couldn't be added."
+msgstr "The entry couldn't be added."
+
 #. Setting of the import of a file: its first row holds the names of its columns, not an option
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The first row names the columns"

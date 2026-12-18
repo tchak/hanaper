@@ -36,7 +36,7 @@ export type SaveState = 'saved' | 'saving' | 'retrying' | 'stopped';
 
 export interface Snapshot {
   state: SaveState;
-  /** Why the server refused the last answer sent to a field, by the field's key. */
+  /** Why the server refused the last answer sent to a field, by the field's key, or a row added, by its repetition. */
   refused: Record<string, string>;
   /** Why the form can't be written to, once it can't. */
   stopped: string | null;
@@ -55,6 +55,8 @@ export interface AutosaveOptions {
   send: (request: Request) => Promise<Outcome>;
   application: string;
   onChange?: (snapshot: Snapshot) => void;
+  /** Told of a write the server refused, before anything else is sent. */
+  onRefused?: (write: Write) => void;
   /** How long typing has to stop for before what was typed is sent. */
   pause?: number;
   /** How long to wait before sending again what didn't reach the server, after one failure, two… */
@@ -70,7 +72,8 @@ export class Autosave {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private refused: Record<string, string> = {};
   private stopped: string | null = null;
-  private readonly options: Required<Omit<AutosaveOptions, 'onChange'>> & Pick<AutosaveOptions, 'onChange'>;
+  private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
+    Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
 
   constructor(options: AutosaveOptions) {
     this.options = { pause: 500, retries: RETRIES, ...options };
@@ -120,6 +123,13 @@ export class Autosave {
     void this.pump();
   }
 
+  /** Takes back the writes that are yet to be sent and are no longer to be, as those to a row the server refused. */
+  drop(isDropped: (write: Write) => boolean): void {
+    for (const entry of this.queue.filter(({ queued }) => isDropped(queued.write))) clearTimeout(entry.timer);
+    this.queue = this.queue.filter(({ queued }) => !isDropped(queued.write));
+    this.changed();
+  }
+
   /** Whether some of the answers are yet to be saved. */
   hasPending(): boolean {
     return this.sending !== null || this.queue.length > 0;
@@ -154,12 +164,13 @@ export class Autosave {
         this.failures = 0;
         this.forget(entry);
         break;
-      case 'refused':
+      case 'refused': {
+        const key = refusalKeyOf(entry.queued.write);
         this.failures = 0;
-        if (entry.queued.write.kind === 'answer') {
-          this.refused = { ...this.refused, [entry.queued.write.key]: outcome.error };
-        }
+        if (key !== null) this.refused = { ...this.refused, [key]: outcome.error };
+        this.options.onRefused?.(entry.queued.write);
         break;
+      }
       case 'stopped':
         this.stopped = outcome.error;
         this.queue.unshift(entry);
@@ -173,11 +184,12 @@ export class Autosave {
     void this.pump();
   }
 
-  /** Takes back the refusal of an earlier answer to the field, once one is saved. */
+  /** Takes back the refusal of an earlier answer to the field, or row added to the repetition, once one is saved. */
   private forget({ queued: { write } }: Entry): void {
-    if (write.kind !== 'answer' || !(write.key in this.refused)) return;
+    const key = refusalKeyOf(write);
+    if (key === null || !(key in this.refused)) return;
 
-    const { [write.key]: _, ...refused } = this.refused;
+    const { [key]: _, ...refused } = this.refused;
     this.refused = refused;
   }
 
@@ -216,6 +228,18 @@ function targetOf(write: Write): string {
       return `add ${write.lid}`;
     case 'change_row':
       return `change ${write.row}`;
+  }
+}
+
+/** What the refusal of a write is told by: the field of an answer, or the repetition of a row added. */
+function refusalKeyOf(write: Write): string | null {
+  switch (write.kind) {
+    case 'answer':
+      return write.key;
+    case 'add_row':
+      return write.repetition;
+    case 'change_row':
+      return null;
   }
 }
 

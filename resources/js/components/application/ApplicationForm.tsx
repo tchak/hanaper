@@ -120,8 +120,9 @@ function Heading({ node, depth }: { node: SchemaNode; depth: number }) {
 /** The rows of a repetition, each with the fields it repeats, which the applicant adds, moves and removes. */
 function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: number }) {
   const { t } = useLingui();
-  const { answers, isReadOnly, maxRows, addRow, moveRow, removeRow } = useForm();
+  const { answers, refused, isReadOnly, maxRows, addRow, moveRow, removeRow } = useForm();
   const rows = answers.rows[repetition.id] ?? [];
+  const refusal = refused[repetition.id];
   const count = rows.length;
   const id = useId();
 
@@ -209,6 +210,15 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
             </p>
           )}
         </div>
+      )}
+      {refusal !== undefined && (
+        <p role="alert" className="text-sm text-error">
+          {refusal || (
+            <Trans comment="Under a repeated group of fields, when the server refused the entry just added without saying why">
+              The entry couldn't be added.
+            </Trans>
+          )}
+        </p>
       )}
     </section>
   );

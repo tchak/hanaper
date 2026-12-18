@@ -51,6 +51,11 @@ export function answerKey(field: string, row: string | null): string {
   return row === null ? field : `${field}:${row}`;
 }
 
+/** The row an answer is in, by its key: none for one outside a repetition. */
+export function rowOfKey(key: string): string | null {
+  return key.split(':')[1] ?? null;
+}
+
 /**
  * The answer to the field. A boolean is a switch, which is off until it is switched on: it is never without an
  * answer.

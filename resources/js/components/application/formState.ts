@@ -1,6 +1,15 @@
 import type { SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answersOf, type SentAnswers, type Shown, sentValue, withAnswer } from './answers';
-import { Autosave, type Outcome, type Request, type Snapshot } from './autosave';
+import {
+  type Answers,
+  answerKey,
+  answersOf,
+  rowOfKey,
+  type SentAnswers,
+  type Shown,
+  sentValue,
+  withAnswer,
+} from './answers';
+import { Autosave, type Outcome, type Request, type Snapshot, type Write } from './autosave';
 import { addedRow, inOrder, movedPosition } from './rows';
 
 export interface FormView {
@@ -27,6 +36,7 @@ export class FormState {
       send,
       application,
       onChange: (saving) => this.update({ ...this.view, saving }),
+      onRefused: (write) => this.refused(write),
     });
   }
 
@@ -93,6 +103,20 @@ export class FormState {
 
   hasPending(): boolean {
     return this.autosave.hasPending();
+  }
+
+  /** Takes a row the server refused away, with what was written to it since: there is nowhere for that to go. */
+  private refused(write: Write): void {
+    if (write.kind !== 'add_row') return;
+
+    const { repetition, lid } = write;
+    this.autosave.drop((later) =>
+      later.kind === 'answer' ? rowOfKey(later.key) === lid : later.kind === 'change_row' && later.row === lid,
+    );
+    this.setRows(
+      { id: repetition },
+      this.rowsOf({ id: repetition }).filter((row) => row.key !== lid),
+    );
   }
 
   private rowsOf(repetition: Pick<SchemaNode, 'id'>) {

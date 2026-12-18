@@ -157,3 +157,29 @@ test('a write names the sequence its form was read at', () => {
     data: { deleted: false, sequence: 4 },
   });
 });
+
+test('a row the server refused is told by its repetition, and the writes to it are taken back', async () => {
+  const { requests, send, answer } = server();
+  const refusedWrites: string[] = [];
+  const autosave: Autosave = new Autosave({
+    send,
+    application: 'app',
+    onRefused: (write) => {
+      refusedWrites.push(write.kind);
+      autosave.drop((later) => later.kind === 'answer' && later.key === 'name:lid-1');
+    },
+  });
+
+  autosave.write({ kind: 'add_row', repetition: 'children', lid: 'lid-1', position: 'a0' }, 0);
+  autosave.write({ kind: 'answer', key: 'name:lid-1', value: 'Ada' }, 0);
+  autosave.write({ kind: 'answer', key: 'age', value: 36 }, 0);
+  await answer({ status: 'refused', error: 'A repetition holds 2 rows at most.' });
+  await answer();
+
+  expect(refusedWrites).toEqual(['add_row']);
+  expect(requests.map(({ url }) => url)).toEqual(['/applications/app/rows', '/applications/app/answers/age']);
+  expect(autosave.snapshot()).toMatchObject({
+    state: 'saved',
+    refused: { children: 'A repetition holds 2 rows at most.' },
+  });
+});
