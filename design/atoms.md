@@ -267,9 +267,10 @@ repository locked in share and then the application, the revision being read onc
    - What main has in a field that was hidden already is left as it is. A publication hid it,
      not the merge: see "Revisions".
 6. Take the next sequence. Set `until` on the main atoms that are replaced, then `since` on the
-   buffer's atoms, whose lids are wiped, and give the changeset its sequence, with the revision
-   the application answers and when and from where it was merged. The draft gets its author,
-   the owner who submits. The order matters: the index that keeps one live atom per key on main
+   buffer's atoms, whose lids are wiped and which take the `filled` and `filled_from` of the main
+   atom they replace when they have none of their own (see "Fills"), and give the changeset its
+   sequence, with the revision the application answers and when and from where it was merged.
+   The draft gets its author, the owner who submits. The order matters: the index that keeps one live atom per key on main
    is checked at each statement, and would refuse the new atoms while those they replace are
    still live.
 7. Bring `application_values` up to date (see "Filtering").
@@ -358,7 +359,11 @@ parameters at the start of the form, the API, or an option from an external API.
 - Filling a field sets both the value and `filled`. Typing over it changes only the value, so the
   filled value can be brought back without any catalogue or request.
 - A field is customised when its value differs from `filled`.
-- A buffer atom written over a main atom carries its `filled` and `filled_from` along.
+- A buffer holds only the fills it made. An atom that its editor typed and that its buffer didn't
+  fill has no `filled` and `filled_from` of its own, and stands for those of the main atom it
+  replaces, the one its editor was shown: they are read from there, and written into it when it is
+  merged. Copied when it is written, they would go stale, or overwrite what the buffer filled
+  itself, such as the draft's, which has no main under it.
 - When a field is filled again:
   - from a **different source** (another option is picked), it is overwritten, customised or
     not, unless the fill crosses audiences (see below);

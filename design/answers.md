@@ -283,12 +283,23 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - `filled` and `filled_from`, set by the write of a choice for the fields its option fills in the
   same audience. Another source overwrites a field, and the same one keeps a customised value,
   changing only `filled`.
-- What an editor writes to a filled field carries main's `filled` and `filled_from`, as they are at
-  each write rather than at the first, so a field customised in a buffer is still known as filled.
-  Nothing writes them before then.
-- What says what main says takes in `filled` and `filled_from`, by the same function as the value:
-  `filled` compared as the field shows it, with the same exception, and `filled_from` as it is
-  stored.
+- A buffer holds only the fills it made. Carrying main's `filled` and `filled_from` with each write
+  would overwrite a fill the buffer made itself, such as the draft's, which has no main under it:
+  what a buffer filled and what it copied from main can't be told apart once stored.
+  - A fill in the buffer writes the value, `filled` and `filled_from` of the field's atom.
+  - What an editor types leaves `filled` and `filled_from` as they are, as the upsert already does.
+    An atom the buffer made by typing has none of its own.
+  - An atom with none of its own stands for those of the main atom it replaces (`replaces_id`), the
+    one its editor was shown. They are read from there by the editor's view, to tell a field
+    customised, by what says what main says, and by a fill that tells the same source from another.
+  - The merge writes them into the atoms that have none of their own, from the live main atom each
+    replaces, which is the one at its base once the conflicts are resolved. It is done as the lids
+    are wiped, while the atom is still the buffer's, so no merged atom is written again.
+  - A buffer's own fill comes before main's: it is the latest choice of its editor. If main's choice
+    changed meanwhile, the choice is in conflict, and is resolved there.
+- What says what main says takes in `filled` and `filled_from`, by the same function as the value,
+  each atom's being its own or those it stands for: `filled` compared as the field shows it, with
+  the same exception, and `filled_from` as it is stored.
 - The write answers with what it filled, for the form to show it at once. The client could work the
   fills out itself, from the data the options carry, which an offline layer would need. That is
   left until there is one.
