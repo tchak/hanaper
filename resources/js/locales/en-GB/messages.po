@@ -1127,6 +1127,12 @@ msgstr "Enter the email address you sign in with, and we'll send you a link to c
 msgid "Enter your password again to add a passkey."
 msgstr "Enter your password again to add a passkey."
 
+#. Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back
+#. placeholder {0}: removed.number
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Entry {0} removed."
+msgstr "Entry {0} removed."
+
 #. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
 #. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
 #: resources/js/components/application/AnswerSummary.tsx
@@ -3255,6 +3261,11 @@ msgstr "Unconfirmed"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Under review"
 msgstr "Under review"
+
+#. Button that puts back the entry of a repeated group of fields that was just removed
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Undo"
+msgstr "Undo"
 
 #. Tooltip of the button on a folded section of a form that shows what it holds
 #: resources/js/components/schema/NodeList.tsx

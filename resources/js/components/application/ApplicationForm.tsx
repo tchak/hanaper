@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
@@ -9,7 +9,7 @@ import { muted } from '../styles';
 import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
-import { answerKey, type SentAnswers } from './answers';
+import { answerKey, type Row, type SentAnswers } from './answers';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
 import { FormPages } from './FormPages';
 import { type FormState, formOf } from './formState';
@@ -58,6 +58,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     addRow: (repetition) => state.addRow(repetition, crypto.randomUUID()),
     moveRow: (repetition, index, by) => state.moveRow(repetition, index, by),
     removeRow: (repetition, key) => state.removeRow(repetition, key),
+    restoreRow: (repetition, row) => state.restoreRow(repetition, row),
   };
 
   return (
@@ -126,11 +127,13 @@ function Heading({ node, depth }: { node: SchemaNode; depth: number }) {
 /** The rows of a repetition, each with the fields it repeats, which the applicant adds, moves and removes. */
 function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: number }) {
   const { t } = useLingui();
-  const { answers, refused, isReadOnly, maxRows, addRow, moveRow, removeRow } = useForm();
+  const { answers, refused, isReadOnly, maxRows, addRow, moveRow, removeRow, restoreRow } = useForm();
   const rows = answers.rows[repetition.id] ?? [];
   const refusal = refused[repetition.id];
   const count = rows.length;
   const id = useId();
+  // The row last removed, which can be put back until another is added or removed.
+  const [removed, setRemoved] = useState<{ row: Row; number: number } | null>(null);
 
   return (
     <section className="flex flex-col gap-4">
@@ -183,7 +186,10 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
                       comment: 'Tooltip of the button that removes an entry of a repeated group of fields, as entry 2',
                       message: `Remove entry ${number}`,
                     })}
-                    onPress={() => removeRow(repetition, row.key)}
+                    onPress={() => {
+                      removeRow(repetition, row.key);
+                      setRemoved({ row, number });
+                    }}
                   >
                     <Trash2 aria-hidden className="size-4" />
                   </IconButton>
@@ -201,9 +207,39 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
           </Trans>
         </p>
       )}
+      {removed && !isReadOnly && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p id={`${id}-removed`} className={muted}>
+            <Trans comment="Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back">
+              Entry {removed.number} removed.
+            </Trans>
+          </p>
+          <Button
+            variant="secondary"
+            // The button that removed the entry went with it.
+            autoFocus
+            aria-describedby={`${id}-removed`}
+            onPress={() => {
+              restoreRow(repetition, removed.row);
+              setRemoved(null);
+            }}
+          >
+            <Trans comment="Button that puts back the entry of a repeated group of fields that was just removed">
+              Undo
+            </Trans>
+          </Button>
+        </div>
+      )}
       {!isReadOnly && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" isDisabled={count >= maxRows} onPress={() => addRow(repetition)}>
+          <Button
+            variant="secondary"
+            isDisabled={count >= maxRows}
+            onPress={() => {
+              setRemoved(null);
+              addRow(repetition);
+            }}
+          >
             <Trans comment="Button under a repeated group of fields, such as children, that adds one more entry">
               Add an entry
             </Trans>

@@ -3,6 +3,7 @@ import {
   type Answers,
   answerKey,
   answersOf,
+  type Row,
   rowOfKey,
   type SentAnswers,
   type Shown,
@@ -89,6 +90,12 @@ export class FormState {
       this.rowsOf(repetition).filter((row) => row.key !== key),
     );
     this.autosave.write({ kind: 'change_row', row: key, deleted: true }, this.sequence);
+  }
+
+  /** Puts back a row that was removed, with what it held: the server keeps the answers of a deleted row. */
+  restoreRow(repetition: Pick<SchemaNode, 'id'>, row: Row): void {
+    this.setRows(repetition, inOrder([...this.rowsOf(repetition), row]));
+    this.autosave.write({ kind: 'change_row', row: row.key, deleted: false }, this.sequence);
   }
 
   /** Saves what is still being typed, as when a field or the page is left. */

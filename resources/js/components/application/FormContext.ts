@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { ChoiceOption, SchemaNode } from '../schema/types';
-import type { Answers, Shown } from './answers';
+import type { Answers, Row, Shown } from './answers';
 
 export interface FormContextValue {
   application: string;
@@ -25,6 +25,7 @@ export interface FormContextValue {
   addRow: (repetition: SchemaNode) => void;
   moveRow: (repetition: SchemaNode, index: number, by: -1 | 1) => void;
   removeRow: (repetition: SchemaNode, row: string) => void;
+  restoreRow: (repetition: SchemaNode, row: Row) => void;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

@@ -256,3 +256,32 @@ test('warns before the tab is closed on answers that are still on their way, onc
   window.dispatchEvent(closingOnceSaved);
   expect(closingOnceSaved.defaultPrevented).toBe(false);
 });
+
+test('puts back the row last removed, with what it held', async () => {
+  const requests = fakeServer();
+  const answers: SentAnswers = {
+    sequence: 3,
+    values: { 'child:rbbb': { type: 'text', value: 'Ada' }, 'child:rccc': { type: 'text', value: 'Byron' } },
+    rows: {
+      children: [
+        { id: 'rbbb', position: 'a0' },
+        { id: 'rccc', position: 'a1' },
+      ],
+    },
+  };
+  await renderInApp(<Form answers={answers} />);
+
+  await page.getByRole('button', { name: 'Remove' }).first().click();
+  await expect.element(page.getByRole('button', { name: 'Undo' })).toHaveFocus();
+  await expect.element(page.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Entry 1 removed.');
+  await page.getByRole('button', { name: 'Undo' }).click();
+
+  await expect.element(page.getByRole('textbox', { name: 'First name (optional)' }).first()).toHaveValue('Ada');
+  await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  await expect
+    .poll(() => requests.map(({ url, data }) => [url, data]))
+    .toEqual([
+      [`/applications/${app}/rows/rbbb`, { deleted: true, sequence: 3 }],
+      [`/applications/${app}/rows/rbbb`, { deleted: false, sequence: 3 }],
+    ]);
+});
