@@ -96,3 +96,19 @@ test('forgets the forms of another user, whose answers are sent no more', async 
   expect(again.current().answers.values.name).toEqual({ type: 'text', value: 'Ada' });
   expect(requests).toHaveLength(1);
 });
+
+test('writes the rows that make room for one moved between two of the same position', async () => {
+  const { requests, send } = server();
+  const rows = [
+    { id: 'rbbb', position: 'a0' },
+    { id: 'rccc', position: 'a1' },
+    { id: 'rddd', position: 'a1' },
+  ];
+  const form = formOf('ada', crypto.randomUUID(), { ...sent(4, 'Ada'), rows: { children: rows } }, send);
+
+  form.moveRow({ id: 'children' }, 0, 1);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(form.current().answers.rows.children.map((row) => row.key)).toEqual(['rccc', 'rbbb', 'rddd']);
+  expect(requests.map(({ url }) => url.replace(/^\/applications\/[^/]+/, ''))).toEqual(['/rows/rddd', '/rows/rbbb']);
+});

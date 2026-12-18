@@ -11,7 +11,7 @@ import {
   withAnswer,
 } from './answers';
 import { Autosave, type Outcome, type Request, type Snapshot, type Write } from './autosave';
-import { addedRow, inOrder, movedPosition } from './rows';
+import { addedRow, inOrder, moved } from './rows';
 
 export interface FormView {
   answers: Answers;
@@ -74,14 +74,16 @@ export class FormState {
     );
   }
 
+  /** Moves the row at the index by one, and the rows that have to make room for it, when it goes between two tied. */
   moveRow(repetition: Pick<SchemaNode, 'id'>, index: number, by: -1 | 1): void {
     const rows = this.rowsOf(repetition);
-    const position = movedPosition(rows, index, by);
-    if (position === null) return;
-    const { key } = rows[index];
+    const placed = new Map(moved(rows, index, by).map(({ key, position }) => [key, position]));
+    if (placed.size === 0) return;
 
-    this.setRows(repetition, inOrder(rows.map((row) => (row.key === key ? { ...row, position } : row))));
-    this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
+    this.setRows(repetition, inOrder(rows.map((row) => ({ ...row, position: placed.get(row.key) ?? row.position }))));
+    for (const [key, position] of placed) {
+      this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
+    }
   }
 
   removeRow(repetition: Pick<SchemaNode, 'id'>, key: string): void {
