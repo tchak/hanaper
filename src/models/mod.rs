@@ -16,7 +16,8 @@ mod user_email;
 mod user_session;
 
 pub use answers::{
-    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, Form, RowMarker, Shown,
+    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
+    RowMarker, RowRef, Shown,
 };
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
 pub use ids::{ItemId, RowId};

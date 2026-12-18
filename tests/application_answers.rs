@@ -1,0 +1,668 @@
+use app::models::schema::{
+    Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, Unit,
+};
+use app::models::{
+    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
+    Repository, RowId, Schema, Shown, User, UserAgent,
+};
+use laravel::model::create;
+use laravel::str::{self, Uuid};
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::civil::date;
+use serde_json::{Value, json};
+
+/// The fields of the form an applicant fills in.
+struct Fields {
+    name: NodeId,
+    age: NodeId,
+    height: NodeId,
+    born: NodeId,
+    arrived: NodeId,
+    consents: NodeId,
+    colour: NodeId,
+    colours: NodeId,
+    red: OptionId,
+    /// The options of the list, which are its own.
+    reds: OptionId,
+    blues: OptionId,
+    note: NodeId,
+    section: NodeId,
+    children: NodeId,
+    child: NodeId,
+}
+
+/// An application started by its owner, to a repository whose form has a field of each type, one
+/// for the reviewers, and a repetition.
+struct Fixture {
+    application: models::Application,
+    owner: User,
+    schema: Schema,
+    fields: Fields,
+}
+
+async fn fixture() -> laravel::Result<Fixture> {
+    let owner = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+
+    let fields = repository
+        .edit_schema(|schema| {
+            let page = schema.nodes()[0].id.clone();
+            let mut last: Option<NodeId> = None;
+            let mut add = |schema: &mut Schema, attributes: NodeAttributes| {
+                let at = Position {
+                    parent: Some(page.clone()),
+                    after: last.clone(),
+                };
+                let id = schema.add_node(attributes, at)?;
+                last = Some(id.clone());
+
+                Ok::<_, app::models::schema::SchemaError>(id)
+            };
+
+            let name = add(
+                schema,
+                field(
+                    "Name",
+                    NodeKind::Text {
+                        required: true,
+                        max_length: Some(10),
+                    },
+                ),
+            )?;
+            let age = add(schema, field("Age", integer(None)))?;
+            let height = add(
+                schema,
+                field(
+                    "Height",
+                    NodeKind::Float {
+                        required: false,
+                        positive: false,
+                        min: None,
+                        max: None,
+                        unit: Some(Unit::Metre),
+                    },
+                ),
+            )?;
+            let born = add(
+                schema,
+                field(
+                    "Born",
+                    NodeKind::Date {
+                        required: false,
+                        past: false,
+                        min: None,
+                        max: None,
+                    },
+                ),
+            )?;
+            let arrived = add(
+                schema,
+                field(
+                    "Arrived",
+                    NodeKind::DateTime {
+                        required: false,
+                        past: false,
+                        min: None,
+                        max: None,
+                    },
+                ),
+            )?;
+            let consents = add(schema, field("Consents", NodeKind::Boolean { required: false }))?;
+            let colour = add(
+                schema,
+                field(
+                    "Colour",
+                    NodeKind::Choice {
+                        required: false,
+                        options: options(),
+                    },
+                ),
+            )?;
+            let colours = add(
+                schema,
+                field(
+                    "Colours",
+                    NodeKind::ChoiceList {
+                        required: false,
+                        options: options(),
+                    },
+                ),
+            )?;
+            let note = add(
+                schema,
+                NodeAttributes {
+                    audience: Audience::Reviewers,
+                    ..text("Note")
+                },
+            )?;
+            let section = add(schema, field("Section", NodeKind::Section))?;
+            schema.add_node(
+                text("Inside"),
+                Position {
+                    parent: Some(section.clone()),
+                    after: None,
+                },
+            )?;
+            let children = add(schema, field("Children", NodeKind::Repetition))?;
+            let child = schema.add_node(
+                text("Child"),
+                Position {
+                    parent: Some(children.clone()),
+                    after: None,
+                },
+            )?;
+
+            let ids = |id: &NodeId| -> Vec<OptionId> {
+                let node = schema.node(id).expect("the choice exists");
+                let items = node.attributes.kind.inline_options().expect("inline options");
+
+                items.iter().map(|item| item.id.clone()).collect()
+            };
+            let [red, _] = <[OptionId; 2]>::try_from(ids(&colour)).expect("two options");
+            let [reds, blues] = <[OptionId; 2]>::try_from(ids(&colours)).expect("two options");
+
+            Ok(Fields {
+                name,
+                age,
+                height,
+                born,
+                arrived,
+                consents,
+                colour,
+                colours,
+                red,
+                reds,
+                blues,
+                note,
+                section,
+                children,
+                child,
+            })
+        })
+        .await?;
+
+    let manager = User::factory().create().await?;
+    repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    let application = models::Application::start(&repository, &owner).await?;
+    let schema = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("the repository is published")
+        .schema;
+
+    Ok(Fixture {
+        application,
+        owner,
+        schema,
+        fields,
+    })
+}
+
+fn field(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
+    }
+}
+
+fn text(label: &str) -> NodeAttributes {
+    field(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+fn integer(unit: Option<Unit>) -> NodeKind {
+    NodeKind::Integer {
+        required: false,
+        positive: false,
+        min: None,
+        max: None,
+        unit,
+    }
+}
+
+fn options() -> ChoiceOptions {
+    let option = |label: &str| ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: None,
+    };
+
+    ChoiceOptions::Inline {
+        items: vec![option("Red"), option("Blue")],
+    }
+}
+
+fn answer(application: &models::Application, key: &str) -> String {
+    format!("/applications/{}/answers/{key}", application.id)
+}
+
+fn rows(application: &models::Application) -> String {
+    format!("/applications/{}/rows", application.id)
+}
+
+/// Sends the answer to the field as the owner, from a view of the draft.
+async fn write(app: &Application, fixture: &Fixture, key: &str, value: Value) -> TestResponse {
+    app.put(answer(&fixture.application, key))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({ "sequence": 0, "value": value }))
+        .await
+}
+
+async fn add_row(app: &Application, fixture: &Fixture, lid: Uuid, position: &str) -> TestResponse {
+    app.post(rows(&fixture.application))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({
+            "repetition": fixture.fields.children,
+            "lid": lid,
+            "position": position,
+            "sequence": 0,
+        }))
+        .await
+}
+
+async fn change_row(app: &Application, fixture: &Fixture, row: &str, change: Value) -> TestResponse {
+    let mut change = change;
+    change["sequence"] = json!(0);
+
+    app.put(format!("{}/{row}", rows(&fixture.application)))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(change)
+        .await
+}
+
+async fn draft(fixture: &Fixture) -> laravel::Result<ApplicationChangeset> {
+    ApplicationChangeset::draft_of(&fixture.application).await
+}
+
+/// The draft as its owners are shown it.
+async fn view(fixture: &Fixture) -> laravel::Result<Form> {
+    let draft = draft(fixture).await?;
+
+    Ok(Answers::with_buffers(&fixture.application, &[draft])
+        .await?
+        .on(&fixture.schema))
+}
+
+fn row_id(response: &TestResponse) -> RowId {
+    let body: Value = response.json();
+    let id = body["id"].as_str().expect("the row's id").to_owned();
+
+    RowId::from(id)
+}
+
+#[laravel::test]
+async fn an_application_is_started_with_a_draft_its_owners_share(_app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let draft = draft(&fixture).await?;
+
+    assert_eq!(draft.kind, ChangesetKind::Draft);
+    assert_eq!(draft.author_id, None);
+    assert!(draft.is_open());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn owners_save_their_answers_a_field_at_a_time(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        name,
+        age,
+        height,
+        born,
+        arrived,
+        consents,
+        colour,
+        colours,
+        red,
+        reds,
+        blues,
+        ..
+    } = &fixture.fields;
+
+    for (field, value) in [
+        (name, json!("Ada")),
+        (age, json!(36)),
+        (height, json!(1.65)),
+        (born, json!("1815-12-10")),
+        (arrived, json!("1835-07-08T14:30")),
+        (consents, json!(true)),
+        (colour, json!(red)),
+        (colours, json!([blues, reds])),
+    ] {
+        write(&app, &fixture, field.as_str(), value).await.assert_no_content();
+    }
+
+    let form = view(&fixture).await?;
+    assert_eq!(form.value(name, None), Some(&Shown::Text("Ada".to_owned())));
+    assert_eq!(form.value(age, None), Some(&Shown::Integer(36)));
+    assert_eq!(form.value(height, None), Some(&Shown::Float(1.65)));
+    assert_eq!(form.value(born, None), Some(&Shown::Date(date(1815, 12, 10))));
+    assert_eq!(
+        form.value(arrived, None),
+        Some(&Shown::DateTime(date(1835, 7, 8).at(14, 30, 0, 0)))
+    );
+    assert_eq!(form.value(consents, None), Some(&Shown::Boolean(true)));
+    // An option keeps its label, and a list goes in the order of the options.
+    let option = |id: &OptionId, label: &str| ChoiceOption {
+        id: id.clone(),
+        label: label.to_owned(),
+        value: None,
+    };
+    assert_eq!(form.value(colour, None), Some(&Shown::Choice(option(red, "Red"))));
+    assert_eq!(
+        form.value(colours, None),
+        Some(&Shown::ChoiceList(vec![option(reds, "Red"), option(blues, "Blue")]))
+    );
+
+    // Saved again, a field holds the last value, written by its owner from a view of the draft.
+    write(&app, &fixture, name.as_str(), json!("Ada King"))
+        .await
+        .assert_no_content();
+
+    let atom = ApplicationAtom::query()
+        .filter(ApplicationAtom::node_id.eq(name))
+        .sole()
+        .await?;
+    assert_eq!(atom.changeset_id, draft(&fixture).await?.id);
+    assert_eq!(atom.written_by_id, Some(fixture.owner.id));
+    assert_eq!(atom.base, 0);
+    assert_eq!(atom.replaces_id, None);
+    assert_eq!(atom.since, None);
+    assert_eq!(
+        view(&fixture).await?.value(name, None),
+        Some(&Shown::Text("Ada King".to_owned()))
+    );
+
+    // A field cleared in the draft leaves nothing of it behind, there being nothing on main to clear.
+    write(&app, &fixture, name.as_str(), json!(null))
+        .await
+        .assert_no_content();
+    write(&app, &fixture, colours.as_str(), json!([]))
+        .await
+        .assert_no_content();
+
+    assert!(
+        !ApplicationAtom::query()
+            .filter(ApplicationAtom::node_id.is_in([name.clone(), colours.clone()]))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_isnt_an_answer_of_its_field_is_refused(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        name,
+        age,
+        height,
+        born,
+        arrived,
+        consents,
+        colour,
+        colours,
+        red,
+        reds,
+        ..
+    } = &fixture.fields;
+
+    for (field, value) in [
+        (name, json!("Ada Lovelace, Countess")),
+        (name, json!("Ada\nLovelace")),
+        (name, json!(12)),
+        (age, json!("36")),
+        (age, json!(36.5)),
+        (height, json!(1.6555)),
+        (born, json!("1815-13-10")),
+        (born, json!("10/12/1815")),
+        (arrived, json!("1835-07-08T14:30:15")),
+        (consents, json!("yes")),
+        (colour, json!("nothing")),
+        (colour, json!([red])),
+        (colours, json!([reds, reds])),
+        (colours, json!(reds)),
+        // The options of a choice are its own.
+        (colours, json!([red])),
+    ] {
+        write(&app, &fixture, field.as_str(), value)
+            .await
+            .assert_invalid(&["value"]);
+    }
+
+    assert!(!ApplicationAtom::query().exists().await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_fields_for_everyone_are_written_to_a_draft(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        name,
+        note,
+        section,
+        child,
+        ..
+    } = &fixture.fields;
+
+    for key in [
+        "nothing".to_owned(),
+        "not-a-key".to_owned(),
+        note.to_string(),
+        section.to_string(),
+        // A field in a repetition is written in a row, and one outside in none.
+        child.to_string(),
+        format!("{name}:{}", str::uuid()),
+        format!("{child}:{}", str::uuid()),
+        format!("{child}:rbbb"),
+    ] {
+        write(&app, &fixture, &key, json!("Ada")).await.assert_not_found();
+    }
+
+    // A view can't be ahead of main.
+    app.put(answer(&fixture.application, name.as_str()))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({ "sequence": 1, "value": "Ada" }))
+        .await
+        .assert_invalid(&["sequence"]);
+
+    assert!(!ApplicationAtom::query().exists().await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_owners_of_a_draft_write_to_it(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let stranger = User::factory().create().await?;
+    let name = fixture.fields.name.clone();
+
+    app.put(answer(&fixture.application, name.as_str()))
+        .acting_as(&stranger)
+        .header("accept", "application/json")
+        .json(json!({ "sequence": 0, "value": "Ada" }))
+        .await
+        .assert_not_found();
+
+    let repository = fixture.application.repository().await?;
+    let team = repository.teams().query().first_or_fail().await?;
+    fixture
+        .application
+        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
+        .await?;
+
+    write(&app, &fixture, name.as_str(), json!("Ada"))
+        .await
+        .assert_forbidden();
+    add_row(&app, &fixture, str::uuid(), "a0").await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn rows_are_added_once_and_named_by_their_lid_until_their_id_is_known(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields { children, child, .. } = &fixture.fields;
+    let (ada, byron) = (str::uuid(), str::uuid());
+
+    // The ids of rows are those of the application, handed out once.
+    let response = add_row(&app, &fixture, ada, "a1").await;
+    response.assert_ok();
+    let first = row_id(&response);
+    assert_eq!(Some(&first), RowId::nth(0).as_ref());
+
+    let retried = add_row(&app, &fixture, ada, "a1").await;
+    assert_eq!(row_id(&retried), first);
+
+    let second = row_id(&add_row(&app, &fixture, byron, "a0").await);
+    assert_eq!(Some(&second), RowId::nth(1).as_ref());
+    assert_eq!(fixture.application.fresh().await?.expect("the application").next_id, 2);
+
+    // A row's fields are written by its lid as well as by its id.
+    write(&app, &fixture, &format!("{child}:{ada}"), json!("Ada"))
+        .await
+        .assert_no_content();
+    write(&app, &fixture, &format!("{child}:{second}"), json!("Byron"))
+        .await
+        .assert_no_content();
+
+    let form = view(&fixture).await?;
+    assert_eq!(form.rows(children), [second.clone(), first.clone()]);
+    assert_eq!(form.value(child, Some(&first)), Some(&Shown::Text("Ada".to_owned())));
+    assert_eq!(form.value(child, Some(&second)), Some(&Shown::Text("Byron".to_owned())));
+
+    // Moved and deleted, by its lid or its id, a row keeps its lid until the draft is merged.
+    change_row(&app, &fixture, &ada.to_string(), json!({ "position": "a0V" }))
+        .await
+        .assert_json_path("id", json!(first));
+    assert_eq!(view(&fixture).await?.rows(children), [second.clone(), first.clone()]);
+    change_row(&app, &fixture, first.as_str(), json!({ "position": "Zz" }))
+        .await
+        .assert_ok();
+    assert_eq!(view(&fixture).await?.rows(children), [first.clone(), second.clone()]);
+
+    change_row(&app, &fixture, second.as_str(), json!({ "deleted": true }))
+        .await
+        .assert_ok();
+    let form = view(&fixture).await?;
+    assert_eq!(form.rows(children), std::slice::from_ref(&first));
+    assert_eq!(form.value(child, Some(&second)), None);
+
+    change_row(&app, &fixture, byron.to_string().as_str(), json!({ "deleted": false }))
+        .await
+        .assert_ok();
+    assert_eq!(view(&fixture).await?.rows(children), [first.clone(), second.clone()]);
+    let marker = ApplicationAtom::query()
+        .filter(ApplicationAtom::row_id.eq(&first) & ApplicationAtom::node_id.eq(children))
+        .sole()
+        .await?;
+    assert_eq!(marker.lid, Some(ada));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_is_added_where_the_client_puts_it_and_to_a_repetition(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    add_row(&app, &fixture, str::uuid(), "a-1")
+        .await
+        .assert_invalid(&["position"]);
+    add_row(&app, &fixture, str::uuid(), "")
+        .await
+        .assert_invalid(&["position"]);
+
+    app.post(rows(&fixture.application))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({
+            "repetition": fixture.fields.name,
+            "lid": str::uuid(),
+            "position": "a0",
+            "sequence": 0,
+        }))
+        .await
+        .assert_not_found();
+    change_row(&app, &fixture, "rbbb", json!({ "deleted": true }))
+        .await
+        .assert_not_found();
+
+    assert!(!ApplicationAtom::query().exists().await?);
+    assert_eq!(fixture.application.fresh().await?.expect("the application").next_id, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_reverted_leaves_the_buffer(_app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let name = &fixture.fields.name;
+
+    // Main has the answer once the draft is merged, which a later phase does.
+    let merged = create!(ApplicationChangeset {
+        application: &fixture.application,
+        author: &fixture.owner,
+        kind: ChangesetKind::OwnerCorrection,
+        sequence: 1,
+        repository_revision_id: fixture.application.repository_revision_id,
+        merged_at: laravel::now(),
+        user_agent: "Tests",
+    })
+    .await?;
+    let on_main = create!(ApplicationAtom {
+        application_id: fixture.application.id,
+        changeset_id: merged.id,
+        node_id: name.clone(),
+        kind: AtomKind::Value,
+        data: AtomData::Value(Answer::Text {
+            value: Some("Ada".to_owned()),
+        }),
+        since: 1,
+    })
+    .await?;
+    let correction = create!(ApplicationChangeset {
+        application: &fixture.application,
+        author: &fixture.owner,
+        kind: ChangesetKind::OwnerCorrection,
+    })
+    .await?;
+    let in_buffer = || {
+        ApplicationAtom::query()
+            .filter(ApplicationAtom::changeset_id.eq(correction.id))
+            .first()
+    };
+
+    let key: FieldKey = name.as_str().parse().expect("a field's key");
+
+    correction
+        .write_answer(&fixture.owner, &key, Some(json!("Ada King")), 1)
+        .await?;
+    let written = in_buffer().await?.expect("the change is in the buffer");
+    assert_eq!(written.replaces_id, Some(on_main.id));
+    assert_eq!(written.base, 1);
+
+    correction
+        .write_answer(&fixture.owner, &key, Some(json!("Ada")), 1)
+        .await?;
+    assert!(in_buffer().await?.is_none());
+
+    Ok(())
+}

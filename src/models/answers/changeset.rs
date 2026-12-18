@@ -1,10 +1,15 @@
-use laravel::model::{BelongsTo, model};
+use laravel::db::{self, Condition};
+use laravel::model::{BelongsTo, create, model, row, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use crate::models::{Application, RepositoryRevision, User};
+use super::{Answer, ApplicationAtom, AtomData, AtomKind, FieldKey, RowMarker, RowRef, sequence_of};
+use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
+use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User};
 
 /// The flow a changeset is part of, which tells what its merge validates and what it is in the
 /// history.
@@ -50,7 +55,343 @@ pub struct ApplicationChangeset {
 }
 
 impl ApplicationChangeset {
+    /// Opens the draft of an application that is just started, which its owners write to
+    /// together until it is submitted.
+    pub async fn open_draft(application: &Application) -> laravel::Result<ApplicationChangeset> {
+        create!(ApplicationChangeset {
+            application,
+            kind: ChangesetKind::Draft,
+        })
+        .await
+    }
+
+    /// The draft of the application, for as long as it is one.
+    pub async fn draft_of(application: &Application) -> laravel::Result<ApplicationChangeset> {
+        let draft = ApplicationChangeset::query()
+            .filter(ApplicationChangeset::application_id.eq(application.id))
+            .filter(ApplicationChangeset::kind.eq(ChangesetKind::Draft))
+            .filter(ApplicationChangeset::sequence.is_null())
+            .first()
+            .await?;
+
+        match draft {
+            Some(draft) if application.state == ApplicationState::Draft => Ok(draft),
+            _ => Err(laravel::abort_with(409, "This application is no longer a draft.")),
+        }
+    }
+
     pub fn is_open(&self) -> bool {
         self.sequence.is_none()
     }
+
+    /// Writes what the editor sent for a field to the buffer, read as `Answer::sent` reads it.
+    /// `sequence` is that of main as the editor was shown it: what they write is held to what
+    /// they saw when it is merged.
+    pub async fn write_answer(
+        &self,
+        writer: &User,
+        field: &FieldKey,
+        sent: Option<Value>,
+        sequence: i32,
+    ) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let application = self.locked_application(Lock::Shared).await?;
+            let schema = self.writable_schema(&application, sequence).await?;
+            let place = placed(&schema, &field.node).filter(|place| place.node.attributes.kind.is_field());
+            let Some(place) = place else {
+                return Err(laravel::abort_with(404, "The form has no such field."));
+            };
+
+            let row = match (place.repetition, &field.row) {
+                (None, None) => None,
+                (Some(repetition), Some(row)) => Some(self.row_of(repetition, row).await?.1),
+                _ => return Err(laravel::abort_with(404, "The form has no such field.")),
+            };
+            let answer = Answer::sent(place.node, sent).await?;
+
+            self.put(writer, &field.node, row.as_ref(), AtomData::Value(answer), sequence)
+                .await
+        })
+        .await
+    }
+
+    /// Adds a row to the repetition, at the position, and tells the id it is given. The client
+    /// names it by the lid it made for it, so sending it again only tells the id again.
+    pub async fn add_row(
+        &self,
+        writer: &User,
+        repetition: &NodeId,
+        lid: Uuid,
+        position: String,
+        sequence: i32,
+    ) -> laravel::Result<RowId> {
+        check_position(&position)?;
+
+        db::transaction(async |_| {
+            // Taken first, as it is to hand out the id: rows are added one at a time.
+            let mut application = self.locked_application(Lock::Exclusive).await?;
+            let schema = self.writable_schema(&application, sequence).await?;
+
+            if let Some(added) = self.atoms().filter(ApplicationAtom::lid.eq(lid)).first().await? {
+                return Ok(added.row_id.expect("a lid names a row"));
+            }
+
+            let is_repetition =
+                placed(&schema, repetition).is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
+            if !is_repetition {
+                return Err(laravel::abort_with(404, "The form has no such repetition."));
+            }
+
+            let id = u64::try_from(application.next_id)
+                .ok()
+                .and_then(RowId::nth)
+                .ok_or_else(|| laravel::abort_with(409, "This application has no more rows to give."))?;
+            update!(application {
+                next_id: application.next_id + 1
+            })
+            .await?;
+
+            create!(ApplicationAtom {
+                application_id: self.application_id,
+                changeset_id: self.id,
+                written_by_id: writer.id,
+                node_id: repetition.clone(),
+                row_id: id.clone(),
+                kind: AtomKind::Row,
+                data: AtomData::Row(RowMarker {
+                    position,
+                    deleted: false,
+                }),
+                lid,
+                base: sequence,
+            })
+            .await?;
+
+            Ok(id)
+        })
+        .await
+    }
+
+    /// Moves the row to the position, deletes it or restores it, and tells its id.
+    pub async fn change_row(
+        &self,
+        writer: &User,
+        row: &RowRef,
+        position: Option<String>,
+        deleted: Option<bool>,
+        sequence: i32,
+    ) -> laravel::Result<RowId> {
+        if let Some(position) = &position {
+            check_position(position)?;
+        }
+
+        db::transaction(async |_| {
+            let application = self.locked_application(Lock::Shared).await?;
+            let schema = self.writable_schema(&application, sequence).await?;
+            let (marker, id) = self.marker_of(row).await?;
+
+            let is_repetition = placed(&schema, &marker.node_id)
+                .is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
+            let AtomData::Row(mut changed) = marker.data.clone() else {
+                unreachable!("a marker holds a row");
+            };
+            if !is_repetition {
+                return Err(laravel::abort_with(404, "The form has no such repetition."));
+            }
+
+            changed.position = position.unwrap_or(changed.position);
+            changed.deleted = deleted.unwrap_or(changed.deleted);
+
+            self.put(writer, &marker.node_id, Some(&id), AtomData::Row(changed), sequence)
+                .await?;
+
+            Ok(id)
+        })
+        .await
+    }
+
+    fn atoms(&self) -> db::Builder<ApplicationAtom> {
+        ApplicationAtom::query().filter(ApplicationAtom::changeset_id.eq(self.id))
+    }
+
+    /// The application, locked until the transaction ends: a merge waits for the writes under
+    /// way, and they wait for it.
+    async fn locked_application(&self, lock: Lock) -> laravel::Result<Application> {
+        let query = Application::query().filter(Application::id.eq(self.application_id));
+
+        match lock {
+            Lock::Shared => query.shared_lock().first_or_fail().await,
+            Lock::Exclusive => query.lock_for_update().first_or_fail().await,
+        }
+    }
+
+    /// The schema of the revision the application answers, as long as the changeset can be
+    /// written to from a view of main at the sequence. A view can't be ahead of main.
+    async fn writable_schema(&self, application: &Application, sequence: i32) -> laravel::Result<Schema> {
+        let open = ApplicationChangeset::query()
+            .filter(ApplicationChangeset::id.eq(self.id) & ApplicationChangeset::sequence.is_null())
+            .exists()
+            .await?;
+
+        if !open {
+            return Err(laravel::abort_with(409, "These changes were merged or discarded."));
+        }
+        if !(0..=sequence_of(application).await?).contains(&sequence) {
+            invalid!(sequence => "The application was never at this sequence.");
+        }
+
+        RepositoryRevision::query()
+            .filter(RepositoryRevision::id.eq(application.repository_revision_id))
+            .value(RepositoryRevision::schema)
+            .await?
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The id of a row of the repetition that the changeset can see: one it added, or one of
+    /// main, deleted or not.
+    async fn row_of(&self, repetition: &NodeId, row: &RowRef) -> laravel::Result<(ApplicationAtom, RowId)> {
+        let (marker, id) = self.marker_of(row).await?;
+
+        match marker.node_id == *repetition {
+            true => Ok((marker, id)),
+            false => Err(laravel::abort_with(404, "The repetition has no such row.")),
+        }
+    }
+
+    /// The marker of a row as the changeset sees it, with the id of the row.
+    async fn marker_of(&self, row: &RowRef) -> laravel::Result<(ApplicationAtom, RowId)> {
+        let rows = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.application_id))
+            .filter(ApplicationAtom::kind.eq(AtomKind::Row));
+        let marker = match row {
+            RowRef::Lid(lid) => {
+                rows.filter(ApplicationAtom::changeset_id.eq(self.id) & ApplicationAtom::lid.eq(*lid))
+                    .first()
+                    .await?
+            }
+            RowRef::Id(id) => {
+                // The buffer's own marker comes first, its null `since` sorting ahead of the others.
+                rows.filter(ApplicationAtom::row_id.eq(id))
+                    .filter(ApplicationAtom::changeset_id.eq(self.id) | is_live())
+                    .order_by(ApplicationAtom::since.desc())
+                    .first()
+                    .await?
+            }
+        };
+
+        marker
+            .and_then(|marker| Some((marker.row_id.clone()?, marker)))
+            .map(|(id, marker)| (marker, id))
+            .ok_or_else(|| laravel::abort_with(404, "There is no such row."))
+    }
+
+    /// Writes the atom of the key to the buffer, over the one main has. An atom that says what
+    /// main says is deleted from the buffer instead, which is how a change is reverted: so is a
+    /// field cleared that main has no answer to.
+    async fn put(
+        &self,
+        writer: &User,
+        node: &NodeId,
+        row: Option<&RowId>,
+        data: AtomData,
+        sequence: i32,
+    ) -> laravel::Result<()> {
+        let on_main = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.application_id))
+            .filter(at(node, row));
+        let main = on_main.clone().filter(is_live()).first().await?;
+        let says_what_main_says = match &main {
+            Some(main) => main.data == data,
+            None => matches!(&data, AtomData::Value(answer) if answer.is_cleared()),
+        };
+
+        if says_what_main_says {
+            self.atoms().filter(at(node, row)).delete().await?;
+
+            return Ok(());
+        }
+
+        // The atom of main its editor was shown, rather than the one main has by now.
+        let replaces = on_main
+            .filter(ApplicationAtom::since.le(sequence))
+            .filter(ApplicationAtom::until.is_null() | ApplicationAtom::until.gt(sequence))
+            .first()
+            .await?;
+        let (filled, filled_from) = main.map_or((None, None), |main| (main.filled, main.filled_from));
+
+        ApplicationAtom::upsert(
+            row!([ApplicationAtom {
+                application_id: self.application_id,
+                changeset_id: self.id,
+                written_by_id: writer.id,
+                node_id: node.clone(),
+                row_id: row.cloned(),
+                kind: data.kind(),
+                data,
+                filled,
+                filled_from,
+                base: sequence,
+                replaces_id: replaces.map(|atom| atom.id),
+            }]),
+            (
+                ApplicationAtom::changeset_id,
+                ApplicationAtom::node_id,
+                ApplicationAtom::row_id,
+                ApplicationAtom::item_id,
+            ),
+            (
+                ApplicationAtom::written_by_id,
+                ApplicationAtom::kind,
+                ApplicationAtom::data,
+                ApplicationAtom::base,
+                ApplicationAtom::replaces_id,
+            ),
+        )
+        .await?;
+
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Lock {
+    Shared,
+    Exclusive,
+}
+
+/// The node of the schema an editor writes to, where it is: one for everyone, which is all
+/// that the draft holds.
+fn placed<'a>(schema: &'a Schema, node: &NodeId) -> Option<Placed<'a>> {
+    schema
+        .placed()
+        .into_iter()
+        .find(|place| place.node.id == *node)
+        .filter(|place| place.node.attributes.audience == Audience::Everyone)
+}
+
+/// The atoms of the key, outside any item.
+fn at(node: &NodeId, row: Option<&RowId>) -> Condition {
+    let row = match row {
+        Some(row) => ApplicationAtom::row_id.eq(row),
+        None => ApplicationAtom::row_id.is_null(),
+    };
+
+    ApplicationAtom::node_id.eq(node) & row & ApplicationAtom::item_id.is_null()
+}
+
+fn is_live() -> Condition {
+    ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null()
+}
+
+/// Whether a position is written the way the client writes one: in letters and digits, which
+/// sort the same way everywhere.
+fn check_position(position: &str) -> laravel::Result<()> {
+    if position.is_empty()
+        || position.len() > 64
+        || !position.chars().all(|character| character.is_ascii_alphanumeric())
+    {
+        invalid!(position => "A position is written in letters and digits, 64 at most.");
+    }
+
+    Ok(())
 }

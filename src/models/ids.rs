@@ -72,6 +72,11 @@ impl fmt::Display for OptionId {
 }
 
 impl RowId {
+    /// The id for the nth row or item the application hands out.
+    pub fn nth(sequence: u64) -> Option<RowId> {
+        nth_id(sequence).map(RowId)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

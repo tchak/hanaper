@@ -7,7 +7,7 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Repository, RepositoryRevision, Team, TeamMembership, User, UserAgent};
+use crate::models::{ApplicationChangeset, Repository, RepositoryRevision, Team, TeamMembership, User, UserAgent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -145,6 +145,7 @@ impl Application {
                 user
             })
             .await?;
+            ApplicationChangeset::open_draft(&application).await?;
 
             Ok(application)
         })

@@ -1,3 +1,5 @@
+pub mod answers;
+pub mod rows;
 pub mod submission;
 
 use laravel::inertia::{self, Page, props};
