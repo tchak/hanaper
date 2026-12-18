@@ -109,7 +109,7 @@ impl ApplicationChangeset {
 
             let row = match (place.repetition, &field.row) {
                 (None, None) => None,
-                (Some(repetition), Some(row)) => Some(self.row_of(repetition, row).await?.1),
+                (Some(repetition), Some(row)) => Some(self.row_of(repetition, row).await?),
                 _ => return Err(laravel::abort_with(404, "The form has no such field.")),
             };
             let answer = Answer::sent(place.node, sent).await?;
@@ -138,7 +138,7 @@ impl ApplicationChangeset {
             let schema = self.writable_schema(&application, sequence).await?;
 
             if let Some(added) = self.atoms().filter(ApplicationAtom::lid.eq(lid)).first().await? {
-                return Ok(added.row_id.expect("a lid names a row"));
+                return Ok(added.row_id.expect("a marker names its row"));
             }
 
             let is_repetition =
@@ -202,8 +202,8 @@ impl ApplicationChangeset {
         db::transaction(async |_| {
             let application = self.locked_application(lock).await?;
             let schema = self.writable_schema(&application, sequence).await?;
-            let (marker, id) = self.marker_of(row).await?;
-
+            let marker = self.marker_of(row).await?;
+            let id = marker.row_id.clone().expect("a marker names its row");
             let place =
                 placed(&schema, &marker.node_id).filter(|place| place.node.attributes.kind == NodeKind::Repetition);
             let AtomData::Row(mut changed) = marker.data else {
@@ -237,20 +237,17 @@ impl ApplicationChangeset {
             .filter(ApplicationAtom::changeset_id.eq(self.id) | is_live())
             .get()
             .await?;
-        let mut rows: HashMap<Option<RowId>, ApplicationAtom> = HashMap::new();
+        let mut deleted: HashMap<Option<RowId>, bool> = HashMap::new();
 
         for marker in markers {
-            let is_the_buffers = marker.changeset_id == self.id;
+            let AtomData::Row(row) = marker.data else { continue };
 
-            if is_the_buffers || !rows.contains_key(&marker.row_id) {
-                rows.insert(marker.row_id.clone(), marker);
+            if marker.changeset_id == self.id || !deleted.contains_key(&marker.row_id) {
+                deleted.insert(marker.row_id, row.deleted);
             }
         }
 
-        Ok(rows
-            .values()
-            .filter(|marker| matches!(&marker.data, AtomData::Row(row) if !row.deleted))
-            .count())
+        Ok(deleted.values().filter(|deleted| !**deleted).count())
     }
 
     fn atoms(&self) -> db::Builder<ApplicationAtom> {
@@ -288,17 +285,18 @@ impl ApplicationChangeset {
 
     /// The id of a row of the repetition that the changeset can see: one it added, or one of
     /// main, deleted or not.
-    async fn row_of(&self, repetition: &NodeId, row: &RowRef) -> laravel::Result<(ApplicationAtom, RowId)> {
-        let (marker, id) = self.marker_of(row).await?;
+    async fn row_of(&self, repetition: &NodeId, row: &RowRef) -> laravel::Result<RowId> {
+        let marker = self.marker_of(row).await?;
 
-        match marker.node_id == *repetition {
-            true => Ok((marker, id)),
-            false => Err(laravel::abort_with(404, "The repetition has no such row.")),
+        if marker.node_id != *repetition {
+            return Err(laravel::abort_with(404, "The repetition has no such row."));
         }
+
+        Ok(marker.row_id.expect("a marker names its row"))
     }
 
-    /// The marker of a row as the changeset sees it, with the id of the row.
-    async fn marker_of(&self, row: &RowRef) -> laravel::Result<(ApplicationAtom, RowId)> {
+    /// The marker of a row as the changeset sees it.
+    async fn marker_of(&self, row: &RowRef) -> laravel::Result<ApplicationAtom> {
         let rows = ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(self.application_id))
             .filter(ApplicationAtom::kind.eq(AtomKind::Row));
@@ -318,10 +316,7 @@ impl ApplicationChangeset {
             }
         };
 
-        marker
-            .and_then(|marker| Some((marker.row_id.clone()?, marker)))
-            .map(|(id, marker)| (marker, id))
-            .ok_or_else(|| laravel::abort_with(404, "There is no such row."))
+        marker.ok_or_else(|| laravel::abort_with(404, "There is no such row."))
     }
 
     /// Writes the atom of the key to the buffer, over the one main has. An atom that says what
