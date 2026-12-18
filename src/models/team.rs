@@ -37,6 +37,16 @@ impl Team {
         Team::query().has_where(Team::memberships, TeamMembership::user_id.eq(user.id))
     }
 
+    /// The team as it is now, locked until the transaction ends. What adds to its members or takes
+    /// them away waits here for whatever else does.
+    pub async fn locked(&self) -> laravel::Result<Team> {
+        Team::query()
+            .filter(Team::id.eq(self.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
+    }
+
     /// Removes the member, unless they are the last one of a team that a repository relies on.
     pub async fn remove_member(&self, membership: TeamMembership) -> laravel::Result<()> {
         db::transaction(async |_| {
@@ -85,11 +95,7 @@ impl Invites for Team {
     const NOUN: &str = "team";
 
     async fn lock(&self) -> laravel::Result<()> {
-        Team::query()
-            .filter(Team::id.eq(self.id))
-            .lock_for_update()
-            .first_or_fail()
-            .await?;
+        self.locked().await?;
 
         Ok(())
     }
