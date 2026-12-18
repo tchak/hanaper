@@ -106,6 +106,11 @@ export class FormState {
     this.autosave.reopen();
   }
 
+  /** Sends nothing more of the answers, as once the user is signed out. */
+  discard(): void {
+    this.autosave.discard();
+  }
+
   /** Whether some answers are yet to be saved, and can still be: those of a form that was stopped can't. */
   hasUnsaved(): boolean {
     return this.view.saving.state !== 'stopped' && this.autosave.hasPending();
@@ -146,6 +151,8 @@ export class FormState {
 }
 
 const forms = new Map<string, FormState>();
+/** The user the forms are kept for. */
+let keptFor: string | null = null;
 let isWatching = false;
 
 /**
@@ -165,12 +172,19 @@ function watch(): void {
   });
 }
 
-/** The form of the application, kept since the tab first showed it: with what the server sent then, the first time. */
+/**
+ * The form of the application, kept since the tab first showed it to the user: with what the server sent then, the
+ * first time. Those kept for another user are forgotten.
+ */
 export function formOf(
+  user: string | null,
   application: string,
   sent: SentAnswers,
   send: (request: Request) => Promise<Outcome>,
 ): FormState {
+  if (user !== keptFor) forgetForms();
+  keptFor = user;
+
   const known = forms.get(application);
   if (known) return known;
 
@@ -179,4 +193,13 @@ export function formOf(
   watch();
 
   return form;
+}
+
+/**
+ * Forgets the forms that are kept, and sends nothing more of their answers, as once the user is signed out: what
+ * waited would otherwise be sent with the session of whoever signs in next in the tab.
+ */
+export function forgetForms(): void {
+  for (const form of forms.values()) form.discard();
+  forms.clear();
 }

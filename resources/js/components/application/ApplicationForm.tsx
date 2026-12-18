@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { muted } from '../styles';
+import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
 import { answerKey, type SentAnswers } from './answers';
@@ -29,7 +30,8 @@ interface Props {
 
 /** The form of an application, a page at a time, whose answers are saved as they are given. */
 export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows }: Props) {
-  const state = formOf(application, sent, send);
+  const { auth } = usePage<SharedProps>().props;
+  const state = formOf(auth.user?.id ?? null, application, sent, send);
   const { answers, saving } = useSyncExternalStore(state.subscribe, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const pages = visiblePages(nodes, hidden);

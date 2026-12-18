@@ -75,6 +75,7 @@ export class Autosave {
   private refused: Record<string, string> = {};
   private stopped: string | null = null;
   private isPaused = false;
+  private isDiscarded = false;
   private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
     Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
 
@@ -143,6 +144,15 @@ export class Autosave {
     this.changed();
   }
 
+  /** Sends nothing more, as once the user it writes for is signed out: what is on its way still lands. */
+  discard(): void {
+    for (const entry of this.queue) clearTimeout(entry.timer);
+    if (this.retry !== null) clearTimeout(this.retry);
+    this.queue = [];
+    this.retry = null;
+    this.isDiscarded = true;
+  }
+
   /** Whether some of the answers are yet to be saved. */
   hasPending(): boolean {
     return this.sending !== null || this.queue.length > 0;
@@ -164,7 +174,7 @@ export class Autosave {
 
   private async pump(): Promise<void> {
     this.changed();
-    if (this.sending || this.stopped || this.isPaused || this.retry !== null) return;
+    if (this.isDiscarded || this.sending || this.stopped || this.isPaused || this.retry !== null) return;
 
     const index = this.queue.findIndex((entry) => entry.isReady);
     if (index === -1) return;

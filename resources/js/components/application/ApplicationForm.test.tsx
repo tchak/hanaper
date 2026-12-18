@@ -5,6 +5,7 @@ import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import type { SentAnswers } from './answers';
 import { ApplicationForm } from './ApplicationForm';
+import { forgetForms } from './formState';
 
 function node(id: string, type: SchemaNode['type'], extra: Partial<SchemaNode> = {}): SchemaNode {
   return { id, type, label: id, description: null, audience: 'everyone', edits: 0, children: [], ...extra };
@@ -41,6 +42,7 @@ const pages = [
 let app = '';
 
 beforeEach(() => {
+  forgetForms();
   app = crypto.randomUUID();
   history.replaceState(history.state, '', location.pathname);
 });
@@ -245,5 +247,10 @@ test('warns before the tab is closed on answers that are still on their way, onc
   const closing = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(closing);
   expect(closing.defaultPrevented).toBe(true);
+
   release();
+  await pause(50);
+  const closingOnceSaved = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closingOnceSaved);
+  expect(closingOnceSaved.defaultPrevented).toBe(false);
 });

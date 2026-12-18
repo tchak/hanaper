@@ -19,25 +19,25 @@ function server() {
 test('is kept for its application, with the answers given since the server sent them', () => {
   const { send } = server();
   const application = crypto.randomUUID();
-  const form = formOf(application, sent(0, 'Ada'), send);
+  const form = formOf('ada', application, sent(0, 'Ada'), send);
 
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
 
   // Shown again with what the server sent then, as when the browser goes back to it.
-  const again = formOf(application, sent(0, 'Ada'), send);
+  const again = formOf('ada', application, sent(0, 'Ada'), send);
   expect(again).toBe(form);
   expect(again.current().answers.values.name).toEqual({ type: 'text', value: 'Ada King' });
-  expect(formOf(crypto.randomUUID(), sent(0, 'Ada'), send)).not.toBe(form);
+  expect(formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), send)).not.toBe(form);
 });
 
 test('takes the answers the server sends once they are of a later sequence', () => {
   const { send } = server();
   const application = crypto.randomUUID();
-  const form = formOf(application, sent(0, 'Ada'), send);
+  const form = formOf('ada', application, sent(0, 'Ada'), send);
   const seen: string[] = [];
   form.subscribe(() => seen.push('changed'));
 
-  formOf(application, sent(1, 'Ada Lovelace'), send).receive(sent(1, 'Ada Lovelace'));
+  formOf('ada', application, sent(1, 'Ada Lovelace'), send).receive(sent(1, 'Ada Lovelace'));
 
   expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
   expect(seen).toEqual(['changed']);
@@ -45,7 +45,7 @@ test('takes the answers the server sends once they are of a later sequence', () 
 
 test('writes rows and their changes with the sequence its answers were read at', async () => {
   const { requests, send } = server();
-  const form = formOf(crypto.randomUUID(), { ...sent(4, 'Ada'), rows: {} }, send);
+  const form = formOf('ada', crypto.randomUUID(), { ...sent(4, 'Ada'), rows: {} }, send);
 
   form.addRow({ id: 'children' }, 'lid-1');
   form.addRow({ id: 'children' }, 'lid-2');
@@ -65,7 +65,7 @@ test('writes rows and their changes with the sequence its answers were read at',
 
 test('has unsaved answers until they are saved, unless the form was stopped', async () => {
   let outcome: Outcome = { status: 'paused' };
-  const form = formOf(crypto.randomUUID(), sent(0, 'Ada'), async () => outcome);
+  const form = formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), async () => outcome);
 
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -75,4 +75,24 @@ test('has unsaved answers until they are saved, unless the form was stopped', as
   form.reopen();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(form.hasUnsaved()).toBe(false);
+});
+
+test('forgets the forms of another user, whose answers are sent no more', async () => {
+  const { requests, send } = server();
+  const application = crypto.randomUUID();
+  let outcome: Outcome = { status: 'unreachable' };
+  const form = formOf('ada', application, sent(0, 'Ada'), async (request) => (await send(request), outcome));
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requests).toHaveLength(1);
+
+  const again = formOf('byron', application, sent(0, 'Ada'), send);
+  outcome = { status: 'saved' };
+  form.resume();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(again).not.toBe(form);
+  expect(again.current().answers.values.name).toEqual({ type: 'text', value: 'Ada' });
+  expect(requests).toHaveLength(1);
 });

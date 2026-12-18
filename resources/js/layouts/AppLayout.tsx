@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
+import { forgetForms } from '../components/application/formState';
 import { Link } from '../components/Link';
 import { Menu, MenuItem, MenuSection, MenuSeparator } from '../components/Menu';
 import { Notice } from '../components/Notice';
@@ -51,7 +52,7 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
                       message: 'Profile',
                     })}
                   </MenuItem>
-                  <MenuItem onAction={() => router.post('/signout')}>
+                  <MenuItem onAction={() => router.post('/signout', {}, { onSuccess: forgetForms })}>
                     {t({ comment: "Item of the header menu that ends the user's session", message: 'Sign out' })}
                   </MenuItem>
                 </MenuSection>
