@@ -131,5 +131,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     .statement()
     .await?;
 
+    // For the marker of a row named by its id alone, whose repetition isn't known.
+    tx.query("CREATE INDEX application_atoms_row_markers ON application_atoms (application_id, row_id) WHERE kind = 'row'")
+        .statement()
+        .await?;
+
     Ok(())
 }
