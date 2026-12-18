@@ -23,23 +23,29 @@ function isRefusal(error: unknown): error is { response: Response } {
   return typeof error === 'object' && error !== null && 'response' in error;
 }
 
-function outcomeOf({ status, data }: Response): Outcome {
+/**
+ * What became of a write, by the status the server answered with. Only what says the server couldn't take it then is
+ * sent again: anything else would fail the same way each time, and hold up every write after it.
+ */
+export function outcomeOf({ status, data }: Response): Outcome {
   if (status < 400) return { status: 'saved' };
 
-  const error = messageOf(data);
-
   switch (status) {
-    case 422:
-      return { status: 'refused', error };
+    case 408:
+    case 429:
+    case 502:
+    case 503:
+    case 504:
+      return { status: 'unreachable' };
     // Signed out, no longer the owner, the page outlived the session, or the application was submitted.
     case 401:
     case 403:
     case 404:
     case 409:
     case 419:
-      return { status: 'stopped', error };
+      return { status: 'stopped', error: messageOf(data) };
     default:
-      return { status: 'unreachable' };
+      return { status: 'refused', error: messageOf(data) };
   }
 }
 

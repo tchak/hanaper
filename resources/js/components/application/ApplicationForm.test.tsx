@@ -182,3 +182,18 @@ test('tells by a field why the server refused its answer', async () => {
 
   await expect.element(story).toHaveAccessibleDescription(/The answer can be 10 characters long\./);
 });
+
+test('goes on with the other answers when the server fails one', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/story`, () => ({ status: 500, data: '' }));
+  await renderInApp(<Form />);
+
+  const story = page.getByRole('textbox', { name: 'Story (optional)' });
+  await story.click();
+  await userEvent.keyboard('Once');
+  await page.getByRole('radio', { name: 'Blue' }).click({ force: true });
+
+  await expect.element(story).toHaveAccessibleDescription(/This answer couldn't be saved\./);
+  await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'blue' });
+  await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
+});

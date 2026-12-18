@@ -3143,6 +3143,11 @@ msgstr "These rules can never be met: the element is never shown."
 msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
 msgstr "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
 
+#. Under a field of an application form, when the server refused its answer without saying why
+#: resources/js/components/application/AnswerField.tsx
+msgid "This answer couldn't be saved."
+msgstr "This answer couldn't be saved."
+
 #: resources/js/pages/Applications/Show.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
 msgstr "This application can't be submitted yet: the repository has no team to review it."

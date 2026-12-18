@@ -25,7 +25,7 @@ export interface Request {
 /** What became of a write. */
 export type Outcome =
   | { status: 'saved' }
-  /** It isn't what the field takes: sending it again won't change that. */
+  /** The server won't take it, as when it isn't what the field takes: sending it again won't change that. */
   | { status: 'refused'; error: string }
   /** The form can't be written to any longer, as once it is submitted. */
   | { status: 'stopped'; error: string }

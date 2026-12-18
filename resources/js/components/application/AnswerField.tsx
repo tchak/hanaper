@@ -15,15 +15,24 @@ const DECIMALS = 3;
 
 /** The field of a form, as the type of its node has it be answered, in the row it is in when it is repeated. */
 export function AnswerField({ field, row }: { field: SchemaNode; row: string | null }) {
-  const { i18n } = useLingui();
+  const { t, i18n } = useLingui();
   const { answers, refused, isReadOnly, answer, flush } = useForm();
   const shown = answerTo(answers, field, row);
-  const error = refused[answerKey(field.id, row)];
+  const refusal = refused[answerKey(field.id, row)];
+  // The server may refuse an answer without saying why, as when it fails.
+  const error =
+    refusal === undefined
+      ? undefined
+      : refusal ||
+        t({
+          comment: 'Under a field of an application form, when the server refused its answer without saying why',
+          message: "This answer couldn't be saved.",
+        });
   const common = {
     label: field.label,
     description: field.description ?? undefined,
     isRequired: Boolean(field.required),
-    isInvalid: Boolean(error),
+    isInvalid: error !== undefined,
     errorMessage: error,
   };
   const set = (next: Shown | null, options?: { isTyped?: boolean }) => answer(field, row, next, options);

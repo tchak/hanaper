@@ -1,0 +1,34 @@
+import { expect, test } from 'vite-plus/test';
+
+import { outcomeOf } from './send';
+
+const answered = (status: number, data: unknown = '') => ({
+  status,
+  data: typeof data === 'string' ? data : JSON.stringify(data),
+});
+
+test('a write the server took is saved', () => {
+  expect(outcomeOf(answered(204))).toEqual({ status: 'saved' });
+});
+
+test('a write the server could not take then is sent again', () => {
+  for (const status of [408, 429, 502, 503, 504]) {
+    expect(outcomeOf(answered(status))).toEqual({ status: 'unreachable' });
+  }
+});
+
+test('a write that would fail the same way again is refused, with what the server said', () => {
+  expect(outcomeOf(answered(422, { message: 'Invalid.', errors: { value: ['Too long.'] } }))).toEqual({
+    status: 'refused',
+    error: 'Too long.',
+  });
+  expect(outcomeOf(answered(500, { message: 'Server Error' }))).toEqual({ status: 'refused', error: 'Server Error' });
+  expect(outcomeOf(answered(413, '<html>'))).toEqual({ status: 'refused', error: '' });
+});
+
+test('a write the form can no longer make stops the others', () => {
+  expect(outcomeOf(answered(409, { message: 'This application is no longer a draft.' }))).toEqual({
+    status: 'stopped',
+    error: 'This application is no longer a draft.',
+  });
+});
