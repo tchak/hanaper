@@ -669,10 +669,18 @@ impl Repository {
         OptionSet::leave(left).await
     }
 
-    /// Assigns the team to the repository. The first team assigned becomes its default one.
+    /// Assigns the team to the repository, unless it already is. The first team assigned becomes
+    /// its default one.
     pub async fn assign(&self, team: &Team) -> laravel::Result<()> {
         db::transaction(async |_| {
             let mut current = self.locked().await?;
+
+            if current.has_team(team).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "This team is already assigned to the repository.",
+                ));
+            }
 
             self.teams().attach(team).await?;
 
