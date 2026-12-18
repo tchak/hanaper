@@ -24,7 +24,7 @@ pub async fn index(user: Authenticated<User>, organization: Organization) -> lar
 
     let teams: Vec<_> = organization
         .teams()
-        .with_count(Team::memberships)
+        .with_count((Team::memberships, Team::repositories, Team::applications))
         .order_by(Team::name)
         .order_by(Team::id)
         .get()
@@ -36,6 +36,9 @@ pub async fn index(user: Authenticated<User>, organization: Organization) -> lar
                 "name": team.name,
                 "description": team.description,
                 "members_count": team.memberships.count(),
+                "repositories_count": team.repositories.count(),
+                // Only a submitted application has a team.
+                "applications_count": team.applications.count(),
             })
         })
         .collect();

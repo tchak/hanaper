@@ -2,8 +2,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
-import { MembersCount } from '../../components/MembersCount';
 import { Section } from '../../components/Section';
+import { TeamCounts } from '../../components/TeamCounts';
 import { type Organization, OrganizationLayout } from '../../layouts/OrganizationLayout';
 
 interface Team {
@@ -11,6 +11,10 @@ interface Team {
   name: string;
   description: string | null;
   members_count: number;
+  /** How many of the organisation's repositories the team is assigned to. */
+  repositories_count: number;
+  /** How many applications were submitted to the team, to any of its repositories. */
+  applications_count: number;
 }
 
 interface Props {
@@ -49,10 +53,10 @@ export default function Teams({ organization, teams }: Props) {
           <List>
             {teams.map((team) => (
               <li key={team.id} className="flex flex-col gap-1 px-4 py-3">
-                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <Link href={`/teams/${team.id}`}>{team.name}</Link>
-                  <MembersCount count={team.members_count} />
-                </span>
+                <Link href={`/teams/${team.id}`} className="self-start">
+                  {team.name}
+                </Link>
+                <TeamCounts team={team} />
                 {team.description && (
                   <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{team.description}</p>
                 )}

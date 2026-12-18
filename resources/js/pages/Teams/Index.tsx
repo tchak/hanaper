@@ -1,10 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
-import { ApplicationsCount } from '../../components/ApplicationsCount';
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
-import { MembersCount } from '../../components/MembersCount';
-import { RepositoriesCount } from '../../components/RepositoriesCount';
+import { TeamCounts } from '../../components/TeamCounts';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Team {
@@ -43,11 +41,7 @@ export default function Index({ teams }: Props) {
                 <Link href={`/teams/${team.id}`}>{team.name}</Link>
                 <span className="text-sm text-fg-muted">{team.organization}</span>
               </span>
-              <span className="flex flex-wrap gap-x-3 gap-y-1">
-                <MembersCount count={team.members_count} />
-                <RepositoriesCount count={team.repositories_count} />
-                <ApplicationsCount count={team.applications_count} />
-              </span>
+              <TeamCounts team={team} />
               {team.description && (
                 <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{team.description}</p>
               )}

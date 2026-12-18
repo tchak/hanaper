@@ -267,9 +267,16 @@ async fn an_organization_lists_its_teams(app: Application) -> laravel::Result<()
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
 
-    create!(Team::factory().with_member(&user) { organization: &organization, name: "Rockets" }).await?;
+    let rockets = create!(Team::factory().with_member(&user) { organization: &organization, name: "Rockets" }).await?;
     create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
     Team::factory().create().await?;
+    // A draft takes applications, which go to its first team.
+    let grant = create!(Repository::factory() { organization: &organization }).await?;
+    grant.assign(&rockets).await?;
+    models::Application::start(&grant, &user)
+        .await?
+        .submit(&user, &UserAgent::new("Firefox"))
+        .await?;
 
     app.get(format!("/organizations/{}/teams", organization.id))
         .acting_as(&user)
@@ -280,8 +287,12 @@ async fn an_organization_lists_its_teams(app: Application) -> laravel::Result<()
         .has_count("teams", 2)
         .equals("teams.0.name", "Anvils")
         .equals("teams.0.members_count", 0)
+        .equals("teams.0.repositories_count", 0)
+        .equals("teams.0.applications_count", 0)
         .equals("teams.1.name", "Rockets")
-        .equals("teams.1.members_count", 1);
+        .equals("teams.1.members_count", 1)
+        .equals("teams.1.repositories_count", 1)
+        .equals("teams.1.applications_count", 1);
 
     Ok(())
 }
