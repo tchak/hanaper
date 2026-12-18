@@ -5,6 +5,7 @@ import {
   allows,
   countedIn,
   type DrawerTarget,
+  forAudience,
   initialData,
   nextKey,
   type NodeFormData,
@@ -41,6 +42,22 @@ function data(type: NodeType, changes: Partial<NodeFormData> = {}): NodeFormData
   return { ...initialData(adding(type)), ...changes };
 }
 
+describe('forAudience', () => {
+  test('makes a new field required as fields for the audience are by default', () => {
+    const target = adding('text');
+    const forReviewers = forAudience(initialData(target), 'reviewers', target);
+
+    expect(forReviewers).toMatchObject({ audience: 'reviewers', required: false });
+    expect(forAudience(forReviewers, 'everyone', target).required).toBe(true);
+  });
+
+  test('leaves whether a field that exists is required', () => {
+    const target = editing('text', { required: false });
+
+    expect(forAudience(initialData(target), 'everyone', target).required).toBe(false);
+  });
+});
+
 describe('initialData', () => {
   test('starts a new choice with an option to fill in, and no other type', () => {
     expect(initialData(adding('choice')).options).toEqual([{ key: 0, id: null, label: '', value: '' }]);
@@ -62,6 +79,13 @@ describe('initialData', () => {
       earliest: null,
       latest: '2024-05-10',
     });
+  });
+
+  test('makes a new field required when applicants fill it in', () => {
+    expect(initialData(adding('text')).required).toBe(true);
+    expect(initialData({ ...adding('text'), lock: 'parent' }).required).toBe(false);
+    expect(initialData(adding('boolean')).required).toBe(false);
+    expect(initialData(editing('text', { required: false })).required).toBe(false);
   });
 
   test('is for the reviewers when the node has to be', () => {

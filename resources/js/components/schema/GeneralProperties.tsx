@@ -13,6 +13,7 @@ interface Props {
   set: SetProperty;
   /** Why the node has to be for the reviewers only, when it does. */
   lock: AudienceLock | null;
+  onAudienceChange: (audience: NodeFormData['audience']) => void;
   /** Whether to start with the label. It is for the drawer that opens, not for the tab that is gone back to. */
   autoFocus: boolean;
   /** What is particular to the fields, ahead of who gets to see the node. */
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /** What every node has: its label, its description and who it is for, which is everyone for a page. */
-export function GeneralProperties({ data, set, lock, autoFocus, children }: Props) {
+export function GeneralProperties({ data, set, lock, onAudienceChange, autoFocus, children }: Props) {
   const { t } = useLingui();
 
   return (
@@ -78,7 +79,7 @@ export function GeneralProperties({ data, set, lock, autoFocus, children }: Prop
           <Switch
             name="audience"
             isSelected={data.audience === 'reviewers'}
-            onChange={(isSelected) => set('audience', isSelected ? 'reviewers' : 'everyone')}
+            onChange={(isSelected) => onAudienceChange(isSelected ? 'reviewers' : 'everyone')}
             isDisabled={lock !== null}
             description={
               lock === 'parent' ? (

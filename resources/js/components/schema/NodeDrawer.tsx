@@ -25,6 +25,7 @@ import { GeneralProperties } from './GeneralProperties';
 import {
   countedIn,
   type DrawerTarget,
+  forAudience,
   initialData,
   type NodeFormData,
   type OptionRow,
@@ -130,6 +131,11 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
     form.clearErrors(field);
+  }
+
+  function setAudience(audience: NodeFormData['audience']) {
+    form.setData((current) => forAudience(current, audience, target));
+    form.clearErrors('audience', 'required');
   }
 
   function retype(kind: NodeType) {
@@ -272,7 +278,13 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
             )}
           </TabList>
           <TabPanel id="general">
-            <GeneralProperties data={data} set={set} lock={target.lock} autoFocus={isOpening}>
+            <GeneralProperties
+              data={data}
+              set={set}
+              lock={target.lock}
+              onAudienceChange={setAudience}
+              autoFocus={isOpening}
+            >
               <AnswerSettings data={data} target={target} units={units} onRetype={retype} onUnitChange={setUnit} />
               {/* Only what applicants fill in has a family, as opposed to what holds or explains other nodes. */}
               {familyOf(type) && (

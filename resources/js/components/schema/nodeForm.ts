@@ -110,13 +110,15 @@ export function initialData(target: DrawerTarget): NodeFormData {
   const options = node?.options?.source === 'inline' ? node.options.items : former;
   // A choice needs at least one option, so a new one starts with one to fill in.
   const blank = target.mode === 'add' && hasOptions(target.type) ? [blankOption(0)] : [];
+  const kind = target.mode === 'add' ? target.type : target.node.type;
+  const audience = target.lock ? 'reviewers' : (node?.audience ?? 'everyone');
 
   return {
-    kind: target.mode === 'add' ? target.type : target.node.type,
+    kind,
     label: node?.label ?? '',
     description: node?.description ?? '',
-    audience: target.lock ? 'reviewers' : (node?.audience ?? 'everyone'),
-    required: node?.required ?? false,
+    audience,
+    required: node?.required ?? isRequiredByDefault(kind, audience),
     max_length: node?.max_length ?? null,
     bounded: node?.min != null || node?.max != null,
     // A number's bounds are numbers, and a date's are written out.
@@ -136,6 +138,21 @@ export function initialData(target: DrawerTarget): NodeFormData {
     removed_fills: [],
     condition: formOf(node?.condition),
   };
+}
+
+/**
+ * Whether a new field starts required: one the applicants fill in does, but not a switch, which would then have to be
+ * turned on.
+ */
+function isRequiredByDefault(kind: NodeType, audience: SchemaNode['audience']): boolean {
+  return audience === 'everyone' && kind !== 'boolean';
+}
+
+/** The properties once the node is for the audience: a new field is required as fields for it are by default. */
+export function forAudience(current: NodeFormData, audience: SchemaNode['audience'], target: DrawerTarget) {
+  const required = target.mode === 'add' ? isRequiredByDefault(current.kind, audience) : current.required;
+
+  return { ...current, audience, required };
 }
 
 /** The properties as the server reads them. */
