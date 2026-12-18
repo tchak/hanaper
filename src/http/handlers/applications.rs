@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::Notice;
-use crate::models::schema::{Audience, NodeId, NodeKind};
+use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, Schema, Team, User,
 };
@@ -146,26 +146,19 @@ fn answers_for_everyone(answers: &Form, schema: &Schema) -> Value {
 
 /// All the options of the choices for everyone that leave few enough of them to an option set to
 /// be shown whole, by the choice's id. Those a choice lists itself come with it.
-async fn listed_options(schema: &Schema) -> laravel::Result<BTreeMap<&NodeId, Value>> {
-    let sets = schema.option_sets();
-    let summaries = OptionSet::summaries(sets).await?;
-    let mut listed = BTreeMap::new();
+async fn listed_options(schema: &Schema) -> laravel::Result<BTreeMap<&NodeId, Vec<ChoiceOption>>> {
+    let listed = OptionSet::listed(schema.option_sets(), FEW_OPTIONS).await?;
 
-    for place in schema.placed() {
-        let node = place.node;
-        let (Some(options), Some(set)) = (node.attributes.kind.options(), node.attributes.kind.option_set()) else {
-            continue;
-        };
-        let few = summaries
-            .get(&set)
-            .is_some_and(|summary| summary.count as usize <= FEW_OPTIONS);
+    Ok(schema
+        .placed()
+        .into_iter()
+        .filter(|place| place.node.attributes.audience == Audience::Everyone)
+        .filter_map(|place| {
+            let set = place.node.attributes.kind.option_set()?;
 
-        if node.attributes.audience == Audience::Everyone && few {
-            listed.insert(&node.id, json!(OptionSet::page(options, "", 1).await?.options));
-        }
-    }
-
-    Ok(listed)
+            Some((&place.node.id, listed.get(&set)?.clone()))
+        })
+        .collect())
 }
 
 /// The page a repository's start link leads to, from which a user starts an application. An

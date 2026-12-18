@@ -691,3 +691,40 @@ async fn what_an_import_cant_fill_in_is_refused(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_applicant_is_sent_whole_the_option_sets_that_have_few_options(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns { town, .. } = towns(&app, &fixture).await?;
+    // One option more than the page shows whole, filling a field of its own.
+    let houses = add_node(&app, &fixture, None, json!({ "kind": "integer", "label": "Houses" })).await?;
+    let many: String = (1..=8).map(|number| format!("Hamlet {number};{number};1\n")).collect();
+    let imported = import(&app, &fixture, &format!("Hamlet;Code;Houses\n{many}"), &[(2, &houses)]).await;
+    let hamlet = json!({ "kind": "choice", "label": "Hamlet", "import": id_of(&imported) });
+    let hamlet = add_node(&app, &fixture, None, hamlet).await?;
+
+    fixture
+        .repository
+        .publish(&fixture.manager, &UserAgent::new("Firefox"))
+        .await?;
+    let owner = User::factory().create().await?;
+    let application = app::models::Application::start(&fixture.repository, &owner).await?;
+
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .satisfies("form.listed", move |listed: serde_json::Value| {
+            let labels: Vec<&str> = listed[town.as_str()]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|option| option["label"].as_str())
+                .collect();
+
+            labels == ["Paris", "Lyon", "Nice"] && listed.get(hamlet.as_str()).is_none()
+        });
+
+    Ok(())
+}

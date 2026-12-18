@@ -212,6 +212,16 @@ struct NewOption<'a> {
     from_version: i32,
 }
 
+/// One of the first options of a set, as `OptionSet::listed` reads them.
+#[derive(db::FromRow)]
+struct FirstOption {
+    option_set_id: Uuid,
+    version: i32,
+    id: OptionId,
+    label: String,
+    value: Option<String>,
+}
+
 /// A version of a set, for the query that is told of several.
 struct Named {
     option_set_id: Uuid,
@@ -579,6 +589,52 @@ impl OptionSet {
         }
 
         Ok(summaries)
+    }
+
+    /// All the options of each of the sets that has at most so many at the version it is named
+    /// at, in their order. A set that has more is left out, having only its first read.
+    pub async fn listed(
+        sets: HashSet<SetVersion>,
+        at_most: usize,
+    ) -> laravel::Result<HashMap<SetVersion, Vec<ChoiceOption>>> {
+        let mut listed: HashMap<SetVersion, Vec<ChoiceOption>> = HashMap::new();
+
+        if sets.is_empty() {
+            return Ok(listed);
+        }
+
+        let named: Vec<Named> = sets.into_iter().map(Named::from).collect();
+        let read = at_most as i64 + 1;
+        let first: Vec<FirstOption> = db::query!(
+            "SELECT named.option_set_id, named.version, first.id, first.label, first.value \
+             FROM (VALUES {...named(option_set_id, version)}) AS named (option_set_id, version) \
+             CROSS JOIN LATERAL ( \
+                 SELECT id, label, value, position FROM option_set_options AS options \
+                 WHERE options.option_set_id = named.option_set_id \
+                   AND options.from_version <= named.version \
+                   AND (options.until_version IS NULL OR options.until_version > named.version) \
+                 ORDER BY position LIMIT {read} \
+             ) first \
+             ORDER BY named.option_set_id, named.version, first.position"
+        )
+        .select_as()
+        .await?;
+
+        for option in first {
+            let set = SetVersion {
+                option_set_id: option.option_set_id,
+                version: option.version,
+            };
+
+            listed.entry(set).or_default().push(ChoiceOption {
+                id: option.id,
+                label: option.label,
+                value: option.value,
+            });
+        }
+        listed.retain(|_, options| options.len() <= at_most);
+
+        Ok(listed)
     }
 
     /// The labels of those of the options that their sets have at the version they are named at,
