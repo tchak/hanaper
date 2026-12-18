@@ -349,8 +349,8 @@ async function pickTeam() {
   await page.getByRole('option', { name: 'Rockets' }).click();
 }
 
-test('lists what the pages lack, and sends nothing while they do', async () => {
-  const requests = fakeServer();
+test('lists what the pages lack, and offers to submit only once they lack nothing', async () => {
+  fakeServer();
   review();
   const answers: SentAnswers = {
     ...empty,
@@ -370,11 +370,10 @@ test('lists what the pages lack, and sends nothing while they do', async () => {
     .toHaveAttribute('href', expect.stringMatching(/\?page=about$/));
   await expect.element(page.getByText('Name: has to be answered', { exact: true })).toBeVisible();
   await expect.element(page.getByText('First name: has to be answered, in 2 entries')).toBeVisible();
-
-  await pickTeam();
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect.element(lacks).toHaveFocus();
-  expect(requests).toEqual([]);
+  await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  await expect
+    .element(page.getByText("Once submitted, an application can't go back to being a draft."))
+    .not.toBeInTheDocument();
 });
 
 test('submits once every answer is saved, to the team picked', async () => {
@@ -386,6 +385,9 @@ test('submits once every answer is saved, to the team picked', async () => {
   // Going to the step leaves the field, whose answer is sent.
   await page.getByRole('button', { name: 'Next' }).click();
   await expect.element(page.getByRole('heading', { name: 'Some pages are not complete' })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole('note'))
+    .toHaveTextContent("Once submitted, an application can't go back to being a draft.");
   await expect.element(page.getByRole('definition').first()).toHaveTextContent('Ada');
 
   // The team is chosen, of the two the repository has.
@@ -402,8 +404,8 @@ test('submits once every answer is saved, to the team picked', async () => {
     ]);
 });
 
-test('submits nothing while the server refuses one of the answers', async () => {
-  const requests = fakeServer();
+test("doesn't offer to submit while the server refuses one of the answers", async () => {
+  fakeServer();
   fakeEndpoint(`/applications/${app}/answers/story`, () => ({
     status: 422,
     data: { message: 'Too long.', errors: { value: ['The answer can be 10 characters long.'] } },
@@ -418,10 +420,7 @@ test('submits nothing while the server refuses one of the answers', async () => 
   await page.getByRole('button', { name: 'Next' }).click();
 
   await expect.element(page.getByText("Story: couldn't be saved")).toBeVisible();
-  await pickTeam();
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await pause(100);
-  expect(requests).toEqual([]);
+  await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
 });
 
 test('puts what the server refused of a submission on its fields, in the rows the rules tell, and marks their pages', async () => {

@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Form } from 'react-aria-components';
 
 import { Link } from '../Link';
@@ -34,7 +34,7 @@ interface Props {
   /** Why the server refused the submission, by field. */
   errors: Record<string, string>;
   submission: Submission;
-  /** Submits the draft to the team, once what it lacks is told. */
+  /** Submits the draft to the team. It isn't asked to while the pages lack something, which keeps it from being sent. */
   onSubmit: (team: string) => void;
 }
 
@@ -44,7 +44,6 @@ interface Props {
  */
 export function ReviewStep({ form, nodes, answers, lacking, errors, submission, onSubmit }: Props) {
   const { t } = useLingui();
-  const lacks = useRef<HTMLHeadingElement>(null);
   // A repository with a single team leaves nothing to choose.
   const [team, setTeam] = useState(submission.teams.length === 1 ? submission.teams[0].id : null);
   const [isTeamMissing, setIsTeamMissing] = useState(false);
@@ -60,11 +59,6 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    // What the pages lack is shown above: nothing is sent.
-    if (lacking.length > 0) {
-      lacks.current?.focus();
-      return;
-    }
     if (team === null) {
       setIsTeamMissing(true);
       return;
@@ -75,19 +69,19 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
 
   return (
     <div className="flex flex-col gap-8">
-      {lacking.length > 0 && (
+      {lacking.length > 0 ? (
         <section className="flex flex-col gap-3 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
-          <h3 ref={lacks} tabIndex={-1} className="font-medium outline-none">
+          <h3 className="font-medium">
             <Trans comment="Heading of the list of the pages of an application form that still lack answers, before it is submitted">
               Some pages are not complete
             </Trans>
           </h3>
           <ul className="flex flex-col gap-3">
-            {lacking.map(({ page, lacks: missing }) => (
+            {lacking.map(({ page, lacks }) => (
               <li key={page.id} className="flex flex-col gap-1">
                 <PageLink page={page} />
                 <ul className="flex list-disc flex-col gap-0.5 pl-5">
-                  {missing.map((lack) => (
+                  {lacks.map((lack) => (
                     <li key={lack.field.id}>
                       <LackOf lack={lack} refusal={errors[lack.field.id]} />
                     </li>
@@ -97,6 +91,15 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
             ))}
           </ul>
         </section>
+      ) : (
+        isSubmittable(submission) && (
+          <p
+            role="note"
+            className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg"
+          >
+            <Trans>Once submitted, an application can't go back to being a draft.</Trans>
+          </p>
+        )
       )}
 
       <WholeSummary nodes={nodes} answers={answers} />
@@ -140,9 +143,6 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
               {teamError}
             </p>
           )}
-          <p className={muted}>
-            <Trans>Once submitted, an application can't go back to being a draft.</Trans>
-          </p>
         </Form>
       )}
     </div>

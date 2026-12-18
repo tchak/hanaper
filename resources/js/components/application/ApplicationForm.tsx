@@ -127,7 +127,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
             />
           ),
           action: isSubmittable(submission) && (
-            <Button type="submit" form={review} isPending={isSubmitting}>
+            <Button type="submit" form={review} isDisabled={lacking.length > 0} isPending={isSubmitting}>
               <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
                 Submit
               </Trans>
