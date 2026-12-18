@@ -73,7 +73,9 @@ test('saves what is typed once the typing stops, and what is picked at once', as
 
   await page.getByRole('radio', { name: 'Blue' }).click({ force: true });
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'blue' });
-  await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
+  await expect.element(page.getByText('All answers saved')).toBeVisible();
+  // Saved after each pause in typing, the answers aren't announced to be.
+  await expect.element(page.getByRole('status')).toBeEmptyDOMElement();
 
   // What is picked doesn't wait for what is still being typed, which is saved as it is once the field is left.
   await page.getByRole('textbox', { name: 'Name' }).click();
@@ -197,7 +199,7 @@ test('goes on with the other answers when the server fails one', async () => {
 
   await expect.element(story).toHaveAccessibleDescription(/This answer couldn't be saved\./);
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'blue' });
-  await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
+  await expect.element(page.getByText('All answers saved')).toBeVisible();
 });
 
 test('takes back a row the server refused, with what was typed in it', async () => {
@@ -218,7 +220,7 @@ test('takes back a row the server refused, with what was typed in it', async () 
 
   await expect.element(page.getByRole('alert')).toHaveTextContent('A repetition holds 2 rows at most.');
   await expect.element(page.getByRole('textbox', { name: 'First name (optional)' })).not.toBeInTheDocument();
-  await expect.element(page.getByRole('status')).toHaveTextContent('All answers saved');
+  await expect.element(page.getByText('All answers saved')).toBeVisible();
   expect(requests).toEqual([]);
 });
 
