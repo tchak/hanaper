@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { ApplicationsCount } from '../../components/ApplicationsCount';
 import { Badge } from '../../components/Badge';
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
@@ -21,8 +22,8 @@ interface Team {
   members_count: number;
   /** Whether submitted applications go to the team. The default team comes first. */
   is_default: boolean;
-  /** Whether applications to the repository were submitted to the team. */
-  has_applications: boolean;
+  /** How many applications to the repository were submitted to the team. */
+  applications_count: number;
   /** False for the default team, and for a team that has applications. */
   can_remove: boolean;
   /** False for the default team, and for a team without members once the repository is no longer a draft. */
@@ -97,6 +98,7 @@ export default function Teams({ repository, organization, teams, available_teams
                       </Badge>
                     )}
                     <MembersCount count={team.members_count} />
+                    {team.applications_count > 0 && <ApplicationsCount count={team.applications_count} />}
                   </span>
                   {team.description && (
                     <span className={`${muted} max-w-prose whitespace-pre-line`}>{team.description}</span>
@@ -181,7 +183,7 @@ export default function Teams({ repository, organization, teams, available_teams
         </p>
       )}
 
-      {teams.some((team) => !team.is_default && team.has_applications) && (
+      {teams.some((team) => !team.is_default && team.applications_count > 0) && (
         <p className={muted}>
           <Trans>A team that has applications assigned to it can't be removed.</Trans>
         </p>

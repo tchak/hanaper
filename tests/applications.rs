@@ -683,7 +683,7 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
     let organization = Organization::factory().with_member(&manager).create().await?;
     let repository = create!(Repository::factory().published() { organization: &organization }).await?;
     let anvils = reviewers(&repository).await?;
-    // Another team with a member, made the default one, which the application goes to.
+    // Another team with a member, made the default one, which an application goes to.
     let rockets =
         create!(Team::factory().with_member(&manager) { organization: &organization, name: "Rockets" }).await?;
     repository.assign(&rockets).await?;
@@ -691,6 +691,18 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
 
     let mut application = models::Application::start(&repository, &applicant).await?;
     application.submit(&applicant, &UserAgent::new("Firefox")).await?;
+    // Neither a draft nor what was submitted to another repository counts.
+    models::Application::start(&repository, &applicant).await?;
+    let elsewhere = create!(Repository::factory().published() { organization: &organization }).await?;
+    elsewhere.assign(&rockets).await?;
+    elsewhere.make_default(&rockets).await?;
+    models::Application::start(&elsewhere, &applicant)
+        .await?
+        .submit(&applicant, &UserAgent::new("Firefox"))
+        .await?;
+
+    // Once no longer the default, the team its application went to still stays.
+    repository.make_default(&anvils).await?;
 
     let teams = format!("/repositories/{}/teams", repository.id);
 
@@ -699,7 +711,12 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("teams", 2);
+        .has_count("teams", 2)
+        .equals("teams.0.id", anvils.id)
+        .equals("teams.0.applications_count", 0)
+        .equals("teams.1.name", "Rockets")
+        .equals("teams.1.applications_count", 1)
+        .equals("teams.1.can_remove", false);
 
     app.delete(format!("{teams}/{}", rockets.id))
         .acting_as(&manager)
@@ -707,22 +724,6 @@ async fn a_team_keeps_the_applications_submitted_to_it(app: Application) -> lara
         .assert_conflict();
 
     assert!(repository.has_team(&rockets).await?);
-
-    // The team its applications went to stays; the other one, no longer the default, can go.
-    app.delete(format!("{teams}/{}", anvils.id))
-        .acting_as(&manager)
-        .await
-        .assert_redirect();
-
-    app.get(&teams)
-        .acting_as(&manager)
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .has_count("teams", 1)
-        .equals("teams.0.name", "Rockets")
-        .equals("teams.0.has_applications", true)
-        .equals("teams.0.can_remove", false);
 
     // Nor can the team be deleted from under them.
     app.delete(format!("/teams/{}", rockets.id))

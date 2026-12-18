@@ -74,7 +74,7 @@ msgstr "{conditionsNeverMet, plural, one {# element has a condition that can nev
 msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
 msgstr "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
 
-#. Next to a repository's name in the list of repositories a user reviews: how many applications, as for a job or a grant, were submitted to the user's teams
+#. Next to a name in a list: how many applications, as for a job or a grant, a repository holds for its reviewer, or were submitted to a team
 #: resources/js/components/ApplicationsCount.tsx
 msgid "{count, plural, =0 {No applications} one {# application} other {# applications}}"
 msgstr "{count, plural, =0 {No applications} one {# application} other {# applications}}"

@@ -5,7 +5,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::Notice;
-use crate::models::{Application, Organization, Repository, Team, User};
+use crate::models::{Application, Organization, Repository, RepositoryRevision, Team, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
@@ -25,6 +25,10 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .teams()
         .query()
         .with_count(Team::memberships)
+        .with_count_where(
+            Team::applications,
+            Application::repository_revision.exists_where(RepositoryRevision::repository_id.eq(repository.id)),
+        )
         .order_by(Team::name)
         .order_by(Team::id)
         .get()
@@ -32,17 +36,10 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
     // The default team comes first.
     assigned.sort_by_key(|team| !repository.is_default_team(team));
 
-    let with_applications: Vec<Option<Uuid>> = repository
-        .applications()
-        .filter(Application::team_id.is_not_null())
-        .distinct()
-        .pluck(Application::team_id)
-        .await?;
-
     let teams: Vec<_> = assigned
         .iter()
         .map(|team| {
-            let has_applications = with_applications.contains(&Some(team.id));
+            let applications_count = team.applications.count();
             let is_default = repository.is_default_team(team);
             let members_count = team.memberships.count();
 
@@ -51,9 +48,9 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
                 "name": team.name,
                 "description": team.description,
                 "members_count": members_count,
+                "applications_count": applications_count,
                 "is_default": is_default,
-                "has_applications": has_applications,
-                "can_remove": !is_default && !has_applications,
+                "can_remove": !is_default && applications_count == 0,
                 // A repository that is no longer a draft needs a default team with members.
                 "can_make_default": !is_default && (!repository.needs_reviewers() || members_count > 0),
             })

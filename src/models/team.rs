@@ -6,7 +6,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::{AddedToTeam, InvitedToTeam};
-use crate::models::{Invitation, Invites, Organization, Repository, User, invitation};
+use crate::models::{Application, Invitation, Invites, Organization, Repository, User, invitation};
 
 #[model]
 pub struct Team {
@@ -25,6 +25,9 @@ pub struct Team {
     pub invitations: HasMany<TeamInvitation>,
     #[belongs_to_many]
     pub repositories: BelongsToMany<Repository>,
+    /// The applications submitted to the team, to any of its repositories.
+    #[has_many]
+    pub applications: HasMany<Application>,
 }
 
 impl Team {

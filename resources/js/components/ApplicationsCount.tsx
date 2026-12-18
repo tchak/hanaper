@@ -1,6 +1,9 @@
 import { Plural } from '@lingui/react/macro';
 
-/** How many applications a repository holds for its reviewer, shown next to its name in a list of repositories. */
+/**
+ * How many applications there are, shown next to a name in a list: those a repository holds for its reviewer, or
+ * those submitted to a team.
+ */
 export function ApplicationsCount({ count }: { count: number }) {
   return (
     <span className="text-sm text-fg-muted">
@@ -9,7 +12,7 @@ export function ApplicationsCount({ count }: { count: number }) {
         _0="No applications"
         one="# application"
         other="# applications"
-        comment="Next to a repository's name in the list of repositories a user reviews: how many applications, as for a job or a grant, were submitted to the user's teams"
+        comment="Next to a name in a list: how many applications, as for a job or a grant, a repository holds for its reviewer, or were submitted to a team"
       />
     </span>
   );
