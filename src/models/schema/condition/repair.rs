@@ -203,7 +203,7 @@ impl Condition {
             }
             Condition::Rule(rule) => {
                 if let Some(set) = rule.set(sets) {
-                    named.extend(rule.options().map(|id| (set, OptionId(id.to_owned()))));
+                    named.extend(rule.options().map(|id| (set, OptionId::from(id.to_owned()))));
                 }
             }
         }
@@ -227,7 +227,7 @@ impl Condition {
                 let named = rule.values.len();
 
                 rule.values.retain(
-                    |value| !matches!(value, Constant::Text(id) if gone.contains(&(set, OptionId(id.clone())))),
+                    |value| !matches!(value, Constant::Text(id) if gone.contains(&(set, OptionId::from(id.clone())))),
                 );
 
                 rule.values.len() < named

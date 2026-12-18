@@ -1072,6 +1072,61 @@ fn a_number_published_with_a_unit_keeps_one_it_converts_to() -> Result<(), Schem
 }
 
 #[test]
+fn a_number_keeps_the_unit_it_was_first_published_with() -> Result<(), SchemaError> {
+    let first_unit = |schema: &Schema, id: &NodeId| schema.node(id).expect("the node exists").first_unit;
+
+    let mut published = blank();
+    let height = published.add_node(integer("Height", None, None), first())?;
+    let stay = published.add_node(counted_in(Unit::Month, integer("Stay", None, None)), first())?;
+    let name = published.add_node(text("Name"), first())?;
+    published.record_first_units();
+
+    assert_eq!(first_unit(&published, &height), None);
+    assert_eq!(first_unit(&published, &stay), Some(Unit::Month));
+    assert_eq!(first_unit(&published, &name), None);
+
+    // A number published without a unit is counted in the one it is next published with, not in
+    // those it was given meanwhile.
+    let mut draft = published.clone();
+    draft.update_node(
+        &height,
+        counted_in(Unit::Kilogram, integer("Height", None, None)),
+        Some(&published),
+    )?;
+    draft.update_node(
+        &height,
+        counted_in(Unit::Centimetre, integer("Height", None, None)),
+        Some(&published),
+    )?;
+    assert_eq!(first_unit(&draft, &height), None);
+
+    draft.record_first_units();
+    assert_eq!(first_unit(&draft, &height), Some(Unit::Centimetre));
+
+    // It keeps it whatever unit or type it is given afterwards.
+    let published = draft.clone();
+    draft.update_node(
+        &height,
+        counted_in(Unit::Metre, float("Height", None, None)),
+        Some(&published),
+    )?;
+    draft.update_node(
+        &stay,
+        counted_in(Unit::Year, integer("Stay", None, None)),
+        Some(&published),
+    )?;
+    draft.record_first_units();
+    assert_eq!(first_unit(&draft, &height), Some(Unit::Centimetre));
+    assert_eq!(first_unit(&draft, &stay), Some(Unit::Month));
+
+    draft.update_node(&height, text("Height"), Some(&published))?;
+    draft.record_first_units();
+    assert_eq!(first_unit(&draft, &height), Some(Unit::Centimetre));
+
+    Ok(())
+}
+
+#[test]
 fn the_units_of_a_dimension_are_worth_each_other() {
     let worth = |unit: Unit, other: Unit| {
         assert!(unit.converts_to(other) && other.converts_to(unit));

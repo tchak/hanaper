@@ -85,6 +85,7 @@ impl AggregateSchema {
                         Node {
                             id: node.id.clone(),
                             edits: node.edits,
+                            first_unit: node.first_unit,
                             attributes: node.attributes.clone(),
                             children: Vec::new(),
                         },

@@ -233,7 +233,7 @@ fn option(source: &NodeKind, value: &Constant) -> Result<OptionId, RuleIssue> {
         .is_none_or(|options| options.iter().any(|option| option.id.as_str() == id));
 
     match is_known {
-        true => Ok(OptionId(id.clone())),
+        true => Ok(OptionId::from(id.clone())),
         false => Err(RuleIssue::UnknownOption { option: id.clone() }),
     }
 }

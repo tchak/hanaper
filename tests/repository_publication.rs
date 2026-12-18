@@ -1,4 +1,4 @@
-use app::models::schema::{Audience, Condition, NodeAttributes, NodeKind, Position};
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeKind, Position, Unit};
 use app::models::{self, ApplicationState, Decision, Organization, Repository, RepositoryState, Team, User, UserAgent};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -412,6 +412,48 @@ async fn a_published_repository_publishes_the_changes_to_its_form(app: Applicati
     assert_eq!(first.fresh().await?.expect("the revision exists").schema, first.schema);
     assert_eq!(repository.revisions().count().await?, 3);
     assert_eq!(repository.draft_revision().first_or_fail().await?.schema, second.schema);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_publication_keeps_the_unit_a_number_is_first_counted_in(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let repository = create!(Repository::factory().with_form().published() { organization: &organization }).await?;
+    let height = labelled(
+        "Height",
+        NodeKind::Integer {
+            required: false,
+            positive: false,
+            min: None,
+            max: None,
+            unit: Some(Unit::Centimetre),
+        },
+    );
+    let height = repository
+        .edit_schema(|schema| schema.add_node(height, support::first()))
+        .await?;
+
+    app.post(confirmed(&repository).await?)
+        .acting_as(&manager)
+        .follow_redirects()
+        .await
+        .assert_ok();
+
+    let published = repository
+        .published_revision()
+        .first()
+        .await?
+        .expect("the repository keeps a published revision");
+    let draft = repository.draft_revision().first_or_fail().await?;
+
+    // The draft that follows starts from it too.
+    for schema in [&published.schema, &draft.schema] {
+        assert_eq!(
+            schema.node(&height).and_then(|node| node.first_unit),
+            Some(Unit::Centimetre)
+        );
+    }
 
     Ok(())
 }

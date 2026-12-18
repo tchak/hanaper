@@ -716,13 +716,18 @@ impl Repository {
     /// Publishes the draft revision, and tells which one it was.
     async fn publish_draft_revision(&self, published_at: Timestamp) -> laravel::Result<Uuid> {
         let mut draft = self.draft_revision().first_or_fail().await?;
+        let mut schema = draft.schema.clone();
+        schema.record_first_units();
 
         // The draft has to be published before its successor is created: a repository can't have two.
-        update!(draft { published_at }).await?;
+        update!(draft {
+            published_at,
+            schema: schema.clone(),
+        })
+        .await?;
 
-        OptionSet::freeze(draft.schema.option_sets()).await?;
+        OptionSet::freeze(schema.option_sets()).await?;
 
-        let schema = draft.schema;
         create!(RepositoryRevision {
             repository: self,
             schema

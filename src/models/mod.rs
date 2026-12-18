@@ -1,4 +1,5 @@
 mod application;
+mod ids;
 pub mod invitation;
 mod option_set;
 mod organization;
@@ -14,6 +15,7 @@ mod user_email;
 mod user_session;
 
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
+pub use ids::{ItemId, RowId};
 pub use invitation::{Addable, Invitation, Invites, Refusal, Welcome};
 pub use option_set::{
     Cells, ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,

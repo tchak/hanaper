@@ -2,13 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::iter;
 use std::mem;
-use std::ops::RangeInclusive;
 
+use laravel::Enum;
 use laravel::db;
 use laravel::errors::Status;
 use laravel::str::Uuid;
 use laravel::time::{civil, tz};
-use laravel::{Enum, Newtype};
 use serde::{Deserialize, Serialize};
 
 mod aggregate;
@@ -18,8 +17,10 @@ mod diff;
 mod fill;
 mod unit;
 
+use super::ids::nth_id;
 use condition::{ConditionIssue, Contradiction, NeverHolds, ParseError, Scope};
 
+pub use super::ids::{NodeId, OptionId};
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use cell::MAX_CELL;
 pub use condition::Condition;
@@ -49,6 +50,11 @@ pub struct Node {
     /// it is from one prepared from what it was: see `check_edits`.
     #[serde(default)]
     pub edits: u32,
+    /// The unit a number was first published with, which it keeps whatever unit or type it is
+    /// given afterwards. A number published without a unit was counted in the unit it is given
+    /// later all along, see `check_unit`: an answer given with no unit is counted in this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_unit: Option<Unit>,
     #[serde(flatten)]
     pub attributes: NodeAttributes,
     /// Only a page, a section or a repetition has any.
@@ -282,17 +288,6 @@ pub enum Alike {
     Label(u64),
     Value(u64),
 }
-
-/// Names a node within its repository: the same node keeps its id from revision to revision and
-/// in a duplicate of the repository.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Newtype)]
-#[serde(transparent)]
-pub struct NodeId(String);
-
-/// Names an option of a choice, the way a `NodeId` names a node.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Newtype)]
-#[serde(transparent)]
-pub struct OptionId(String);
 
 /// Something a schema asks to be filled in, and where it asks for it: a field, or a repetition,
 /// which is filled in a row at a time.
@@ -665,7 +660,7 @@ impl Schema {
     /// keep their ids from one to the other.
     pub fn identify<'a>(&mut self, options: impl IntoIterator<Item = &'a mut ChoiceOption>) -> Result<(), SchemaError> {
         for option in options.into_iter().filter(|option| option.id.is_unassigned()) {
-            option.id = OptionId(take_id(&mut self.next_id)?);
+            option.id = OptionId::from(take_id(&mut self.next_id)?);
         }
 
         Ok(())
@@ -706,7 +701,7 @@ impl Schema {
     pub fn add_node(&mut self, mut attributes: NodeAttributes, at: Position) -> Result<NodeId, SchemaError> {
         // A node that comes takes nothing from the others, so no condition is left to complete.
         let (id, _) = self.edit(|schema| {
-            let id = NodeId(take_id(&mut schema.next_id)?);
+            let id = NodeId::from(take_id(&mut schema.next_id)?);
 
             attributes.trim();
             identify_options(&mut schema.next_id, &mut attributes.kind, &[])?;
@@ -714,6 +709,7 @@ impl Schema {
                 Node {
                     id: id.clone(),
                     edits: 0,
+                    first_unit: None,
                     attributes,
                     children: Vec::new(),
                 },
@@ -776,6 +772,22 @@ impl Schema {
             Ok(())
         })
         .map(|((), incomplete)| incomplete)
+    }
+
+    /// Has each number that is counted in a unit for the first time keep it as its first unit:
+    /// called on the schema that is being published.
+    pub fn record_first_units(&mut self) {
+        fn record(nodes: &mut [Node]) {
+            for node in nodes {
+                if node.first_unit.is_none() {
+                    node.first_unit = node.attributes.kind.unit();
+                }
+
+                record(&mut node.children);
+            }
+        }
+
+        record(&mut self.nodes);
     }
 
     /// Whether the first page was shown under a condition `before`, which it lost on becoming the
@@ -1261,40 +1273,6 @@ impl Distinct {
     }
 }
 
-impl NodeId {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl From<String> for NodeId {
-    fn from(id: String) -> Self {
-        Self(id)
-    }
-}
-
-impl fmt::Display for NodeId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl OptionId {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    pub fn is_unassigned(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl fmt::Display for OptionId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
 /// A node and where it is in its schema.
 struct Placed<'a> {
     node: &'a Node,
@@ -1492,7 +1470,7 @@ fn identify_options(next_id: &mut u64, kind: &mut NodeKind, known: &[OptionId]) 
     check_known(items, known)?;
 
     for item in items.iter_mut().filter(|item| item.id.is_unassigned()) {
-        item.id = OptionId(take_id(next_id)?);
+        item.id = OptionId::from(take_id(next_id)?);
     }
 
     Ok(())
@@ -1609,50 +1587,4 @@ fn empty(siblings: &mut Vec<Node>, index: usize, children: Children) -> Result<(
             Ok(())
         }
     }
-}
-
-const ID_ALPHABET: &[u8; 30] = b"0123456789bcdfghjkmnpqrstvwxyz";
-const ID_LETTERS: &[u8] = ID_ALPHABET.split_at(10).1;
-/// How long an id is: the first ones are the shortest, and they get longer as those of a length
-/// run out. A form of a few nodes has short ids, and one whose choices import their options
-/// by the tens of thousands, again and again, still has billions to hand out.
-const ID_LENGTHS: RangeInclusive<u32> = 4..=7;
-/// Shares no factor with how many ids there are of any length, so stepping by it reaches every
-/// id of a length once.
-const ID_STRIDE: u64 = 10_012_151;
-const ID_OFFSET: u64 = 5_436_563;
-
-/// How many ids there are of a length: a letter, then letters or digits.
-const fn ids_of(length: u32) -> u64 {
-    20 * 30u64.pow(length - 1)
-}
-
-/// The id for the nth one handed out: `cbms`, `r574`, `dzvh`… Those of a length are numbered in a fixed
-/// order that looks like none, so the lengths, the stride and the offset can never change. The
-/// leading letter keeps an id from being read as a number.
-fn nth_id(sequence: u64) -> Option<String> {
-    // Its place among the ids of its length, once those of the lengths before are counted out.
-    let mut place = sequence;
-
-    for length in ID_LENGTHS {
-        let ids = ids_of(length);
-
-        if place >= ids {
-            place -= ids;
-            continue;
-        }
-
-        let mut rest = (place * ID_STRIDE + ID_OFFSET) % ids;
-        let mut id = vec![0; length as usize];
-
-        for character in id[1..].iter_mut().rev() {
-            *character = ID_ALPHABET[(rest % 30) as usize];
-            rest /= 30;
-        }
-        id[0] = ID_LETTERS[rest as usize];
-
-        return Some(id.into_iter().map(char::from).collect());
-    }
-
-    None
 }
