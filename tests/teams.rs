@@ -1,5 +1,5 @@
 use app::http::handlers::{organizations, teams};
-use app::models::{Organization, Repository, Team, TeamInvitation, User, invitation};
+use app::models::{self, Organization, Repository, Team, TeamInvitation, User, UserAgent, invitation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -24,6 +24,41 @@ async fn users_see_only_the_teams_they_belong_to(app: Application) -> laravel::R
         .equals("teams.0.description", "Heavy things.")
         .equals("teams.1.name", "Rockets")
         .equals("teams.1.organization", "Acme");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_see_how_many_members_repositories_and_applications_their_teams_have(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let applicant = User::factory().create().await?;
+    let organization = Organization::factory().create().await?;
+    let team =
+        create!(Team::factory().with_member(&user).with_member(&applicant) { organization: &organization }).await?;
+    let grant = create!(Repository::factory().published() { organization: &organization }).await?;
+    let survey = create!(Repository::factory() { organization: &organization }).await?;
+    grant.assign(&team).await?;
+    grant.make_default(&team).await?;
+    survey.assign(&team).await?;
+
+    models::Application::start(&grant, &applicant)
+        .await?
+        .submit(&applicant, &UserAgent::new("Firefox"))
+        .await?;
+    // A draft has no team yet.
+    models::Application::start(&grant, &applicant).await?;
+
+    app.get("/teams")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("teams", 1)
+        .equals("teams.0.members_count", 2)
+        .equals("teams.0.repositories_count", 2)
+        .equals("teams.0.applications_count", 1);
 
     Ok(())
 }

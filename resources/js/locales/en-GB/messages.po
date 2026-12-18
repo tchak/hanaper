@@ -84,6 +84,11 @@ msgstr "{count, plural, =0 {No applications} one {# application} other {# applic
 msgid "{count, plural, =0 {No members} one {# member} other {# members}}"
 msgstr "{count, plural, =0 {No members} one {# member} other {# members}}"
 
+#. Next to a team's name in a list of teams: how many repositories the team reviews the applications of
+#: resources/js/components/RepositoriesCount.tsx
+msgid "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}"
+msgstr "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}"
+
 #. Starts the summary of the changes a publication made to a form, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, one {# element added} other {# elements added}}"

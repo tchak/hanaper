@@ -23,6 +23,7 @@ pub struct TeamChanges {
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let teams: Vec<_> = Team::with_member(&user)
         .with(Team::organization)
+        .with_count((Team::memberships, Team::repositories, Team::applications))
         .order_by(Team::name)
         .order_by(Team::id)
         .get()
@@ -34,6 +35,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "name": team.name,
                 "description": team.description,
                 "organization": team.organization.name,
+                "members_count": team.memberships.count(),
+                "repositories_count": team.repositories.count(),
+                // Only a submitted application has a team.
+                "applications_count": team.applications.count(),
             })
         })
         .collect();
