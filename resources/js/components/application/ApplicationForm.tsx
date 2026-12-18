@@ -1,18 +1,18 @@
 import { router } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 
 import { Button } from '../Button';
-import { Card } from '../Card';
 import { IconButton } from '../IconButton';
 import { muted } from '../styles';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
-import { type Answers, answerKey, answersOf, type SentAnswers, sentValue, withAnswer } from './answers';
-import { Autosave, type Snapshot } from './autosave';
+import { answerKey, type SentAnswers } from './answers';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
-import { addedRow, inOrder, movedPosition } from './rows';
+import { FormPages } from './FormPages';
+import { type FormState, formOf } from './formState';
+import { isComplete, visiblePages } from './pages';
 import { SaveStatus } from './SaveStatus';
 import { send } from './send';
 import { hiddenBy } from './visibility';
@@ -26,73 +26,41 @@ interface Props {
   fewOptions: number;
 }
 
-/** The form of an application, whose answers are saved as they are given. */
+/** The form of an application, a page at a time, whose answers are saved as they are given. */
 export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions }: Props) {
-  const [answers, setAnswers] = useState<Answers>(() => answersOf(sent));
-  const [snapshot, setSnapshot] = useState<Snapshot>({ state: 'saved', refused: {}, stopped: null });
-  const [autosave] = useState(() => new Autosave({ send, application, onChange: setSnapshot }));
+  const state = formOf(application, sent, send);
+  const { answers, saving } = useSyncExternalStore(state.subscribe, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
-  const { sequence } = sent;
+  const pages = visiblePages(nodes, hidden);
 
-  useSavedOnLeaving(autosave);
-
-  const setRows = (repetition: SchemaNode, change: (rows: Answers['rows'][string]) => Answers['rows'][string]) =>
-    setAnswers((current) => ({
-      ...current,
-      rows: { ...current.rows, [repetition.id]: change(current.rows[repetition.id] ?? []) },
-    }));
+  useEffect(() => state.receive(sent), [state, sent]);
+  useSavedOnLeaving(state);
 
   const form: FormContextValue = {
     application,
     answers,
     hidden,
-    refused: snapshot.refused,
+    refused: saving.refused,
     listed,
     fewOptions,
     // Once the server takes no more answers, what is given would be lost.
-    isReadOnly: snapshot.state === 'stopped',
-    answer: (field, row, shown, { isTyped = false } = {}) => {
-      const key = answerKey(field.id, row);
-
-      setAnswers((current) => withAnswer(current, key, shown));
-      autosave.write({ kind: 'answer', key, value: sentValue(shown) }, sequence, { isTyped });
-    },
-    flush: () => autosave.flush(),
-    addRow: (repetition) => {
-      const row = addedRow(answers.rows[repetition.id] ?? [], crypto.randomUUID());
-
-      setRows(repetition, (rows) => [...rows, row]);
-      autosave.write({ kind: 'add_row', repetition: repetition.id, lid: row.key, position: row.position }, sequence);
-    },
-    moveRow: (repetition, index, by) => {
-      const rows = answers.rows[repetition.id] ?? [];
-      const position = movedPosition(rows, index, by);
-      if (position === null) return;
-      const { key } = rows[index];
-
-      setRows(repetition, (current) => inOrder(current.map((row) => (row.key === key ? { ...row, position } : row))));
-      autosave.write({ kind: 'change_row', row: key, position }, sequence);
-    },
-    removeRow: (repetition, key) => {
-      setRows(repetition, (rows) => rows.filter((row) => row.key !== key));
-      autosave.write({ kind: 'change_row', row: key, deleted: true }, sequence);
-    },
+    isReadOnly: saving.state === 'stopped',
+    answer: (field, row, shown, options) => state.answer(field, row, shown, options),
+    flush: () => state.flush(),
+    addRow: (repetition) => state.addRow(repetition, crypto.randomUUID()),
+    moveRow: (repetition, index, by) => state.moveRow(repetition, index, by),
+    removeRow: (repetition, key) => state.removeRow(repetition, key),
   };
 
   return (
     <FormContext.Provider value={form}>
-      <SaveStatus snapshot={snapshot} />
-      {nodes
-        .filter((page) => !hidden.has(page.id))
-        .map((page) => (
-          <Card key={page.id} className="flex flex-col gap-6">
-            <header className="flex flex-col gap-1">
-              <h2 className="text-lg font-heading">{page.label}</h2>
-              {page.description && <p className={`${muted} whitespace-pre-line`}>{page.description}</p>}
-            </header>
-            <Nodes nodes={page.children} row={null} depth={0} />
-          </Card>
-        ))}
+      <SaveStatus snapshot={saving} />
+      <FormPages
+        pages={pages}
+        completed={pages.filter((page) => isComplete(page, answers, hidden)).map((page) => page.id)}
+      >
+        {(page) => <Nodes nodes={page.children} row={null} depth={0} />}
+      </FormPages>
     </FormContext.Provider>
   );
 }
@@ -238,19 +206,19 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
 /**
  * Sends what is still being typed when the page is left, warns before a tab is closed on answers that aren't saved,
  * and sends again at once what didn't go through when the connection is back. What is on its way when the user goes
- * to another page of the app is still saved: the queue outlives the form.
+ * to another page of the app is still saved: the form outlives its page.
  */
-function useSavedOnLeaving(autosave: Autosave) {
+function useSavedOnLeaving(state: FormState) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      autosave.flush();
-      if (autosave.hasPending()) event.preventDefault();
+      state.flush();
+      if (state.hasPending()) event.preventDefault();
     };
     const hide = () => {
-      if (document.visibilityState === 'hidden') autosave.flush();
+      if (document.visibilityState === 'hidden') state.flush();
     };
-    const resume = () => autosave.resume();
-    const stopListening = router.on('before', () => autosave.flush());
+    const resume = () => state.resume();
+    const stopListening = router.on('before', () => state.flush());
 
     window.addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', hide);
@@ -262,5 +230,5 @@ function useSavedOnLeaving(autosave: Autosave) {
       window.removeEventListener('online', resume);
       stopListening();
     };
-  }, [autosave]);
+  }, [state]);
 }

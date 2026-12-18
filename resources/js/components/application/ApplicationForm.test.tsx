@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test';
+import { beforeEach, expect, test } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
@@ -37,10 +37,18 @@ const pages = [
   }),
 ];
 
+/** The application of the test: the form of each is kept apart from the others. */
+let app = '';
+
+beforeEach(() => {
+  app = crypto.randomUUID();
+  history.replaceState(history.state, '', location.pathname);
+});
+
 const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
 
 function Form({ answers = empty }: { answers?: SentAnswers }) {
-  return <ApplicationForm application="app" nodes={pages} answers={answers} listed={{}} fewOptions={3} />;
+  return <ApplicationForm application={app} nodes={pages} answers={answers} listed={{}} fewOptions={3} />;
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,7 +63,7 @@ test('saves what is typed once the typing stops, and what is picked at once', as
   await expect.poll(() => requests).toHaveLength(1);
   expect(requests[0]).toEqual({
     method: 'put',
-    url: '/applications/app/answers/name',
+    url: `/applications/${app}/answers/name`,
     data: { sequence: 3, value: 'Ada' },
   });
 
@@ -104,11 +112,11 @@ test('adds a row, and saves its fields by the lid it made for it', async () => {
 
   const [added, written] = requests;
   const { lid, position } = added.data as { lid: string; position: string };
-  expect(added).toMatchObject({ method: 'post', url: '/applications/app/rows', data: { repetition: 'children' } });
+  expect(added).toMatchObject({ method: 'post', url: `/applications/${app}/rows`, data: { repetition: 'children' } });
   expect(position).toMatch(/^[0-9A-Za-z]+$/);
   expect(written).toEqual({
     method: 'put',
-    url: `/applications/app/answers/child:${lid}`,
+    url: `/applications/${app}/answers/child:${lid}`,
     data: { sequence: 3, value: 'Byron' },
   });
 });
@@ -135,8 +143,8 @@ test('moves and removes the rows it was sent, by their ids', async () => {
   await expect
     .poll(() => requests.map(({ url, data }) => [url, data]))
     .toEqual([
-      ['/applications/app/rows/rccc', { position: expect.stringMatching(/^[0-9A-Za-z]+$/), sequence: 3 }],
-      ['/applications/app/rows/rbbb', { deleted: true, sequence: 3 }],
+      [`/applications/${app}/rows/rccc`, { position: expect.stringMatching(/^[0-9A-Za-z]+$/), sequence: 3 }],
+      [`/applications/${app}/rows/rbbb`, { deleted: true, sequence: 3 }],
     ]);
   const [[, moved]] = requests.map(({ url, data }) => [url, data] as const);
   expect((moved as { position: string }).position < 'a0').toBe(true);
@@ -144,7 +152,7 @@ test('moves and removes the rows it was sent, by their ids', async () => {
 
 test('tells by a field why the server refused its answer', async () => {
   fakeServer();
-  fakeEndpoint('/applications/app/answers/story', () => ({
+  fakeEndpoint(`/applications/${app}/answers/story`, () => ({
     status: 422,
     data: { message: 'Too long.', errors: { value: ['The answer can be 10 characters long.'] } },
   }));

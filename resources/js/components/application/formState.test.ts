@@ -1,0 +1,64 @@
+import { expect, test } from 'vite-plus/test';
+
+import type { SentAnswers } from './answers';
+import type { Request } from './autosave';
+import { formOf } from './formState';
+
+const sent = (sequence: number, name: string): SentAnswers => ({
+  sequence,
+  values: { name: { type: 'text', value: name } },
+  rows: {},
+});
+
+function server() {
+  const requests: Request[] = [];
+
+  return { requests, send: async (request: Request) => (requests.push(request), { status: 'saved' as const }) };
+}
+
+test('is kept for its application, with the answers given since the server sent them', () => {
+  const { send } = server();
+  const application = crypto.randomUUID();
+  const form = formOf(application, sent(0, 'Ada'), send);
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+
+  // Shown again with what the server sent then, as when the browser goes back to it.
+  const again = formOf(application, sent(0, 'Ada'), send);
+  expect(again).toBe(form);
+  expect(again.current().answers.values.name).toEqual({ type: 'text', value: 'Ada King' });
+  expect(formOf(crypto.randomUUID(), sent(0, 'Ada'), send)).not.toBe(form);
+});
+
+test('takes the answers the server sends once they are of a later sequence', () => {
+  const { send } = server();
+  const application = crypto.randomUUID();
+  const form = formOf(application, sent(0, 'Ada'), send);
+  const seen: string[] = [];
+  form.subscribe(() => seen.push('changed'));
+
+  formOf(application, sent(1, 'Ada Lovelace'), send).receive(sent(1, 'Ada Lovelace'));
+
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
+  expect(seen).toEqual(['changed']);
+});
+
+test('writes rows and their changes with the sequence its answers were read at', async () => {
+  const { requests, send } = server();
+  const form = formOf(crypto.randomUUID(), { ...sent(4, 'Ada'), rows: {} }, send);
+
+  form.addRow({ id: 'children' }, 'lid-1');
+  form.addRow({ id: 'children' }, 'lid-2');
+  form.moveRow({ id: 'children' }, 1, -1);
+  form.removeRow({ id: 'children' }, 'lid-1');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(form.current().answers.rows.children.map((row) => row.key)).toEqual(['lid-2']);
+  expect(requests.map(({ data }) => data.sequence)).toEqual([4, 4, 4, 4]);
+  expect(requests.map(({ url }) => url.replace(/^\/applications\/[^/]+/, ''))).toEqual([
+    '/rows',
+    '/rows',
+    '/rows/lid-2',
+    '/rows/lid-1',
+  ]);
+});

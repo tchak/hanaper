@@ -1787,7 +1787,9 @@ msgid "New view"
 msgstr "New view"
 
 #. Button under a long list, that shows the page of it that comes after the one shown
+#. Button under a page of an application's form, which goes to the page after
 #. Link under a long list, to the page of it that comes after the one shown
+#: resources/js/components/application/FormPages.tsx
 #: resources/js/components/Pagination.tsx
 msgid "Next"
 msgstr "Next"
@@ -2101,6 +2103,11 @@ msgstr "Page"
 msgid "Page {current} of {last}"
 msgstr "Page {current} of {last}"
 
+#. Above a page of an application's form, on a small screen, as in Page 2 of 5
+#: resources/js/components/application/FormPages.tsx
+msgid "Page {number} of {count}"
+msgstr "Page {number} of {count}"
+
 #. Label of the field for the label of the first page of a form
 #: resources/js/components/schema/FirstPageForm.tsx
 msgid "Page label"
@@ -2112,7 +2119,9 @@ msgid "Page properties"
 msgstr "Page properties"
 
 #. Accessible name of the links under a long list that lead to its previous and next pages
+#. Accessible name of the list of the pages of an application form
 #. Accessible name of the tabs that each show a page of a form where the form is built
+#: resources/js/components/application/FormPages.tsx
 #: resources/js/components/Pagination.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "Pages"
@@ -2174,7 +2183,9 @@ msgid "Picking an option fills in these fields with what its row has. Only the f
 msgstr "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
 
 #. Button under a long list, that shows the page of it that comes before the one shown
+#. Button under a page of an application's form, which goes to the page before
 #. Link under a long list, to the page of it that comes before the one shown
+#: resources/js/components/application/FormPages.tsx
 #: resources/js/components/Pagination.tsx
 msgid "Previous"
 msgstr "Previous"

@@ -1,10 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
-import { Card } from '../Card';
 import { muted } from '../styles';
 import { holdsNodes, type SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answersOf, answerTo, type SentAnswers } from './answers';
+import { FormPages } from './FormPages';
+import { visiblePages } from './pages';
 import { writtenAnswer } from './summary';
 import { hiddenBy } from './visibility';
 
@@ -20,21 +21,19 @@ interface Shown {
 }
 
 /**
- * The answers of an application that can no longer be changed, written out under the questions they answer. What the
- * answers hide is left out, as the form leaves it out, and so are the notices, which were said to whoever filled it in.
+ * The answers of an application that can no longer be changed, written out under the questions they answer, a page at
+ * a time as the form has them. What the answers hide is left out, as the form leaves it out, and so are the notices,
+ * which were said to whoever filled it in.
  */
 export function AnswerSummary({ nodes, answers: sent }: Props) {
   const answers = useMemo(() => answersOf(sent), [sent]);
   const shown = { answers, hidden: useMemo(() => hiddenBy(nodes, answers), [nodes, answers]) };
 
-  return nodes
-    .filter((page) => !shown.hidden.has(page.id))
-    .map((page) => (
-      <Card key={page.id} className="flex flex-col gap-6">
-        <h2 className="text-lg font-heading">{page.label}</h2>
-        <Nodes nodes={page.children} row={null} depth={0} shown={shown} />
-      </Card>
-    ));
+  return (
+    <FormPages pages={visiblePages(nodes, shown.hidden)}>
+      {(page) => <Nodes nodes={page.children} row={null} depth={0} shown={shown} />}
+    </FormPages>
+  );
 }
 
 interface NodesProps {
