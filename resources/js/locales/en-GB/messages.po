@@ -1877,6 +1877,11 @@ msgstr "No longer takes several lines"
 msgid "No longer takes several options"
 msgstr "No longer takes several options"
 
+#. Next to the disabled button that adds an entry to a repeated group of fields, once it is full
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "No more than {maxRows} entries can be added."
+msgstr "No more than {maxRows} entries can be added."
+
 #. Shown in a long list of options to pick from, when none has what was searched for
 #. Shown in a long list of options to pick from, when none has what was searched for
 #: resources/js/components/schema/SetOptionsEditor.tsx

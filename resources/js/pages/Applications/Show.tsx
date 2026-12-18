@@ -44,6 +44,8 @@ interface Props {
     listed: Record<string, ChoiceOption[]>;
     /** How many options a choice has at most to be shown whole, each with a radio or a checkbox. */
     few_options: number;
+    /** How many entries a repetition holds at most. */
+    max_rows: number;
   };
   can: {
     submit: boolean;
@@ -176,6 +178,7 @@ export default function Show({ application, repository, organization, teams, for
           answers={form.answers}
           listed={form.listed}
           fewOptions={form.few_options}
+          maxRows={form.max_rows}
         />
       ) : (
         <AnswerSummary nodes={form.nodes} answers={form.answers} />

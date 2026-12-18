@@ -14,6 +14,8 @@ export interface FormContextValue {
   listed: Record<string, ChoiceOption[]>;
   /** How many options a choice has at most to be shown whole. */
   fewOptions: number;
+  /** How many entries a repetition holds at most. */
+  maxRows: number;
   /** Whether the answers can only be read: once the server takes no more of them, as when the application was submitted meanwhile. */
   isReadOnly: boolean;
   /** Gives the field an answer, or takes its answer away. One that is typed is saved once the typing stops. */

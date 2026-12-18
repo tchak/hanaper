@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::Notice;
-use crate::models::schema::{Audience, NodeId};
+use crate::models::schema::{Audience, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, RepositoryRevision,
     Schema, Team, User,
@@ -106,6 +106,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "answers": answers_for_everyone(&answers, &schema),
                 "listed": listed_options(&schema).await?,
                 "few_options": FEW_OPTIONS,
+                "max_rows": NodeKind::MAX_ROWS,
             }),
             can => json!({ "submit": can_submit, "write": can_write }),
         },

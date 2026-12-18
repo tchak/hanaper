@@ -47,8 +47,10 @@ beforeEach(() => {
 
 const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
 
-function Form({ answers = empty }: { answers?: SentAnswers }) {
-  return <ApplicationForm application={app} nodes={pages} answers={answers} listed={{}} fewOptions={3} />;
+function Form({ answers = empty, maxRows = 100 }: { answers?: SentAnswers; maxRows?: number }) {
+  return (
+    <ApplicationForm application={app} nodes={pages} answers={answers} listed={{}} fewOptions={3} maxRows={maxRows} />
+  );
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -148,6 +150,20 @@ test('moves and removes the rows it was sent, by their ids', async () => {
     ]);
   const [[, moved]] = requests.map(({ url, data }) => [url, data] as const);
   expect((moved as { position: string }).position < 'a0').toBe(true);
+});
+
+test('adds no more rows than a repetition holds', async () => {
+  fakeServer();
+  await renderInApp(<Form maxRows={2} />);
+  const add = page.getByRole('button', { name: 'Add an entry' });
+
+  await add.click();
+  await add.click();
+  await expect.element(add).toBeDisabled();
+  await expect.element(page.getByText('No more than 2 entries can be added.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove' }).first().click();
+  await expect.element(add).toBeEnabled();
 });
 
 test('tells by a field why the server refused its answer', async () => {

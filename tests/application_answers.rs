@@ -3,7 +3,7 @@ use app::models::schema::{
 };
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
-    Repository, RowId, Schema, Shown, User, UserAgent,
+    Repository, RowId, RowMarker, Schema, Shown, User, UserAgent,
 };
 use laravel::model::create;
 use laravel::str::{self, Uuid};
@@ -575,6 +575,58 @@ async fn rows_are_added_once_and_named_by_their_lid_until_their_id_is_known(app:
         .sole()
         .await?;
     assert_eq!(marker.lid, Some(ada));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repetition_holds_so_many_rows(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let children = &fixture.fields.children;
+    let draft = draft(&fixture).await?;
+
+    // Those it has, but one.
+    for nth in 0..NodeKind::MAX_ROWS as u64 - 1 {
+        create!(ApplicationAtom {
+            application_id: fixture.application.id,
+            changeset_id: draft.id,
+            node_id: children.clone(),
+            row_id: RowId::nth(1_000 + nth).expect("a row's id"),
+            kind: AtomKind::Row,
+            data: AtomData::Row(RowMarker {
+                position: "a0".to_owned(),
+                deleted: false,
+            }),
+        })
+        .await?;
+    }
+
+    let last = str::uuid();
+    let response = add_row(&app, &fixture, last, "a1").await;
+    response.assert_ok();
+    let id = row_id(&response);
+    add_row(&app, &fixture, str::uuid(), "a2")
+        .await
+        .assert_invalid(&["repetition"]);
+    // Sent again, the last row added is only told again.
+    add_row(&app, &fixture, last, "a1")
+        .await
+        .assert_json_path("id", json!(id));
+
+    // A row deleted makes room, which it can't be restored to once another takes it.
+    change_row(&app, &fixture, id.as_str(), json!({ "deleted": true }))
+        .await
+        .assert_ok();
+    add_row(&app, &fixture, str::uuid(), "a2").await.assert_ok();
+    change_row(&app, &fixture, id.as_str(), json!({ "deleted": false }))
+        .await
+        .assert_invalid(&["deleted"]);
+    // Moved, it still is.
+    change_row(&app, &fixture, id.as_str(), json!({ "position": "a3" }))
+        .await
+        .assert_ok();
+
+    assert_eq!(view(&fixture).await?.rows(children).len(), NodeKind::MAX_ROWS);
 
     Ok(())
 }

@@ -111,9 +111,18 @@ pub fn routes(route: &mut Router) {
         );
         resource!(applications::{index, show});
         resource!(applications::submission::{store}).single();
-        // Saved as they are typed in, a field at a time.
-        resource!(applications::answers::{update});
-        resource!(applications::rows::{store, update});
+        // Saved as they are typed in, a field at a time: a write a second or so while typing, which
+        // the client sends again later when it is throttled.
+        route
+            .middleware(
+                Throttle::per_minute(120)
+                    .and(Limit::per_day(10_000))
+                    .bucket("application-writes"),
+            )
+            .group(|route| {
+                resource!(applications::answers::{update});
+                resource!(applications::rows::{store, update});
+            });
         resource!(applications::fields::options::{index});
 
         route.middleware(RequireVerifiedEmail).group(|route| {

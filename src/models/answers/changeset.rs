@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, create, model, row, update};
 use laravel::prelude::*;
@@ -144,6 +146,9 @@ impl ApplicationChangeset {
             if !is_repetition {
                 return Err(laravel::abort_with(404, "The form has no such repetition."));
             }
+            if self.live_rows(repetition).await? >= NodeKind::MAX_ROWS {
+                invalid!(repetition => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
+            }
 
             let id = u64::try_from(application.next_id)
                 .ok()
@@ -188,8 +193,14 @@ impl ApplicationChangeset {
             check_position(position)?;
         }
 
+        // A row restored counts against the rows of its repetition, as one added does.
+        let lock = match deleted {
+            Some(false) => Lock::Exclusive,
+            _ => Lock::Shared,
+        };
+
         db::transaction(async |_| {
-            let application = self.locked_application(Lock::Shared).await?;
+            let application = self.locked_application(lock).await?;
             let schema = self.writable_schema(&application, sequence).await?;
             let (marker, id) = self.marker_of(row).await?;
 
@@ -201,6 +212,10 @@ impl ApplicationChangeset {
             let Some(place) = place else {
                 return Err(laravel::abort_with(404, "The form has no such repetition."));
             };
+            if changed.deleted && deleted == Some(false) && self.live_rows(&place.node.id).await? >= NodeKind::MAX_ROWS
+            {
+                invalid!(deleted => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
+            }
 
             changed.position = position.unwrap_or(changed.position);
             changed.deleted = deleted.unwrap_or(changed.deleted);
@@ -211,6 +226,31 @@ impl ApplicationChangeset {
             Ok(id)
         })
         .await
+    }
+
+    /// How many rows of the repetition the changeset sees that aren't deleted: those of main, with
+    /// its own markers in their place, and those it added.
+    async fn live_rows(&self, repetition: &NodeId) -> laravel::Result<usize> {
+        let markers = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.application_id))
+            .filter(ApplicationAtom::node_id.eq(repetition) & ApplicationAtom::kind.eq(AtomKind::Row))
+            .filter(ApplicationAtom::changeset_id.eq(self.id) | is_live())
+            .get()
+            .await?;
+        let mut rows: HashMap<Option<RowId>, ApplicationAtom> = HashMap::new();
+
+        for marker in markers {
+            let is_the_buffers = marker.changeset_id == self.id;
+
+            if is_the_buffers || !rows.contains_key(&marker.row_id) {
+                rows.insert(marker.row_id.clone(), marker);
+            }
+        }
+
+        Ok(rows
+            .values()
+            .filter(|marker| matches!(&marker.data, AtomData::Row(row) if !row.deleted))
+            .count())
     }
 
     fn atoms(&self) -> db::Builder<ApplicationAtom> {

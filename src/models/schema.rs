@@ -1029,6 +1029,9 @@ impl NodeKind {
     /// The most characters a text can be let have.
     pub const MAX_TEXT_LENGTH: u32 = 100_000;
 
+    /// The most rows a repetition holds, deleted ones aside.
+    pub const MAX_ROWS: usize = 100;
+
     /// Takes the space from around the texts of the options, and the seconds from a moment.
     fn trim(&mut self) {
         if let NodeKind::DateTime { min, max, .. } = self {

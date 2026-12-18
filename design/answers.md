@@ -58,6 +58,10 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
   What it compares is what the two answers say on the field as it is now, whatever type, unit or
   labels they were written with: a switch left blank says it is off, and a list says its options
   in no order. `filled` is left out of it until phase 5.
+- A repetition holds 100 rows at most (`NodeKind::MAX_ROWS`), the deleted ones aside: adding one
+  more, or restoring one, is refused, and the form stops offering to add one. The writes are
+  throttled, 120 a minute and 10,000 a day for each user, which the client meets by sending again
+  later.
 - A boolean is false until it is switched on: never blank, unless it is hidden, and `blank?` and
   `present?` don't apply to it.
 

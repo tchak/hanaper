@@ -24,10 +24,11 @@ interface Props {
   answers: SentAnswers;
   listed: Record<string, ChoiceOption[]>;
   fewOptions: number;
+  maxRows: number;
 }
 
 /** The form of an application, a page at a time, whose answers are saved as they are given. */
-export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions }: Props) {
+export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows }: Props) {
   const state = formOf(application, sent, send);
   const { answers, saving } = useSyncExternalStore(state.subscribe, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
@@ -43,6 +44,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     refused: saving.refused,
     listed,
     fewOptions,
+    maxRows,
     // Once the server takes no more answers, what is given would be lost.
     isReadOnly: saving.state === 'stopped',
     answer: (field, row, shown, options) => state.answer(field, row, shown, options),
@@ -118,7 +120,7 @@ function Heading({ node, depth }: { node: SchemaNode; depth: number }) {
 /** The rows of a repetition, each with the fields it repeats, which the applicant adds, moves and removes. */
 function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: number }) {
   const { t } = useLingui();
-  const { answers, isReadOnly, addRow, moveRow, removeRow } = useForm();
+  const { answers, isReadOnly, maxRows, addRow, moveRow, removeRow } = useForm();
   const rows = answers.rows[repetition.id] ?? [];
   const count = rows.length;
   const id = useId();
@@ -193,11 +195,20 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
         </p>
       )}
       {!isReadOnly && (
-        <Button variant="secondary" className="self-start" onPress={() => addRow(repetition)}>
-          <Trans comment="Button under a repeated group of fields, such as children, that adds one more entry">
-            Add an entry
-          </Trans>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" isDisabled={count >= maxRows} onPress={() => addRow(repetition)}>
+            <Trans comment="Button under a repeated group of fields, such as children, that adds one more entry">
+              Add an entry
+            </Trans>
+          </Button>
+          {count >= maxRows && (
+            <p className={muted}>
+              <Trans comment="Next to the disabled button that adds an entry to a repeated group of fields, once it is full">
+                No more than {maxRows} entries can be added.
+              </Trans>
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

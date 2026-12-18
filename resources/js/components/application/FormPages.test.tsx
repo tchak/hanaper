@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 function Form() {
-  return <ApplicationForm application={app} nodes={pages} answers={empty} listed={{}} fewOptions={7} />;
+  return <ApplicationForm application={app} nodes={pages} answers={empty} listed={{}} fewOptions={7} maxRows={100} />;
 }
 
 const steps = page.getByRole('tablist', { name: 'Pages' });
