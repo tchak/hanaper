@@ -102,8 +102,8 @@ impl ApplicationChangeset {
         db::transaction(async |_| {
             let application = self.locked_application(Lock::Shared).await?;
             let schema = self.writable_schema(&application, sequence).await?;
-            let place = placed(&schema, &field.node).filter(|place| place.node.attributes.kind.is_field());
-            let Some(place) = place else {
+            // A node that is no field is refused by `Answer::sent`.
+            let Some(place) = placed(&schema, &field.node) else {
                 return Err(laravel::abort_with(404, "The form has no such field."));
             };
 
