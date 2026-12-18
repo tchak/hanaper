@@ -126,7 +126,8 @@ pub trait Invites: Sized + Sync {
     }
 
     /// Adds the person straight away when their address is confirmed, and invites them otherwise.
-    /// An invitation that expired is sent again. One that can't be sent isn't kept.
+    /// An invitation that expired is sent again. One whose email can't be written isn't kept; one
+    /// that is kept may still fail to be queued, once the transaction has committed.
     async fn welcome(&self, address: &str) -> laravel::Result<Welcome> {
         db::transaction(async |_| {
             // A confirmation of the address that is under way finishes first: it looks for the
