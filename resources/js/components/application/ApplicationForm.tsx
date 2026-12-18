@@ -24,11 +24,10 @@ interface Props {
   answers: SentAnswers;
   listed: Record<string, ChoiceOption[]>;
   fewOptions: number;
-  isReadOnly: boolean;
 }
 
 /** The form of an application, whose answers are saved as they are given. */
-export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, isReadOnly }: Props) {
+export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions }: Props) {
   const [answers, setAnswers] = useState<Answers>(() => answersOf(sent));
   const [snapshot, setSnapshot] = useState<Snapshot>({ state: 'saved', refused: {}, stopped: null });
   const [autosave] = useState(() => new Autosave({ send, application, onChange: setSnapshot }));
@@ -50,7 +49,8 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     refused: snapshot.refused,
     listed,
     fewOptions,
-    isReadOnly: isReadOnly || snapshot.state === 'stopped',
+    // Once the server takes no more answers, what is given would be lost.
+    isReadOnly: snapshot.state === 'stopped',
     answer: (field, row, shown, { isTyped = false } = {}) => {
       const key = answerKey(field.id, row);
 
@@ -81,7 +81,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
 
   return (
     <FormContext.Provider value={form}>
-      {!isReadOnly && <SaveStatus snapshot={snapshot} />}
+      <SaveStatus snapshot={snapshot} />
       {nodes
         .filter((page) => !hidden.has(page.id))
         .map((page) => (

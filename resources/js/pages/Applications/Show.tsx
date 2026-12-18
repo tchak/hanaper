@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationForm } from '../../components/application/ApplicationForm';
 import type { SentAnswers } from '../../components/application/answers';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
@@ -168,14 +169,17 @@ export default function Show({ application, repository, organization, teams, for
         </Card>
       )}
 
-      <ApplicationForm
-        application={application.id}
-        nodes={form.nodes}
-        answers={form.answers}
-        listed={form.listed}
-        fewOptions={form.few_options}
-        isReadOnly={!can.write}
-      />
+      {can.write ? (
+        <ApplicationForm
+          application={application.id}
+          nodes={form.nodes}
+          answers={form.answers}
+          listed={form.listed}
+          fewOptions={form.few_options}
+        />
+      ) : (
+        <AnswerSummary nodes={form.nodes} answers={form.answers} />
+      )}
     </AppLayout>
   );
 }

@@ -40,9 +40,7 @@ const pages = [
 const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
 
 function Form({ answers = empty }: { answers?: SentAnswers }) {
-  return (
-    <ApplicationForm application="app" nodes={pages} answers={answers} listed={{}} fewOptions={3} isReadOnly={false} />
-  );
+  return <ApplicationForm application="app" nodes={pages} answers={answers} listed={{}} fewOptions={3} />;
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

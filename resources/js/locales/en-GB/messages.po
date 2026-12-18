@@ -1128,6 +1128,8 @@ msgid "Enter your password again to add a passkey."
 msgstr "Enter your password again to add a passkey."
 
 #. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
+#. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
+#: resources/js/components/application/AnswerSummary.tsx
 #: resources/js/components/application/ApplicationForm.tsx
 msgid "Entry {number} of {count}"
 msgstr "Entry {number} of {count}"
@@ -1790,6 +1792,11 @@ msgstr "New view"
 msgid "Next"
 msgstr "Next"
 
+#. A switch of an application that was off, in the summary of its answers
+#: resources/js/components/application/summary.ts
+msgid "No"
+msgstr "No"
+
 #: resources/js/pages/Sessions/Create.tsx
 msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
@@ -1807,6 +1814,11 @@ msgstr "No changes to the form."
 #: resources/js/components/application/ApplicationForm.tsx
 msgid "No entries yet."
 msgstr "No entries yet."
+
+#. In the summary of a submitted application, under a repeated group of fields that was given no entry
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "No entries."
+msgstr "No entries."
 
 #. Choice of the field of a form that a column of an imported file fills in: it fills in none
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -1892,6 +1904,11 @@ msgstr "None"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "None of your teams has a repository yet."
 msgstr "None of your teams has a repository yet."
+
+#. In the summary of a submitted application, in place of the answer to a field left blank
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "Not answered"
+msgstr "Not answered"
 
 #. Above an application's form, when the answers couldn't be sent, as when the connection is lost
 #: resources/js/components/application/SaveStatus.tsx
@@ -3367,6 +3384,11 @@ msgstr "years"
 #: resources/js/components/schema/units.ts
 msgid "Years"
 msgstr "Years"
+
+#. A switch of an application that was on, in the summary of its answers
+#: resources/js/components/application/summary.ts
+msgid "Yes"
+msgstr "Yes"
 
 #. Badge next to the signed-in user's own entry in a list of members
 #. Badge next to the signed-in user's own entry in a list of members
