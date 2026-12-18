@@ -39,7 +39,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     // The server showed the form to someone who can write to it, as once they are signed in again.
     state.reopen();
   }, [state, sent]);
-  useSavedOnLeaving(state);
+  useFlushedOnLeaving(state);
 
   const form: FormContextValue = {
     application,
@@ -229,30 +229,21 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
 }
 
 /**
- * Sends what is still being typed when the page is left, warns before a tab is closed on answers that aren't saved,
- * and sends again at once what didn't go through when the connection is back. What is on its way when the user goes
- * to another page of the app is still saved: the form outlives its page.
+ * Sends what is still being typed when the page is left, or the tab hidden. What is on its way when the user goes to
+ * another page of the app is still saved, and the tab still warns before it is closed on it: the form outlives its
+ * page.
  */
-function useSavedOnLeaving(state: FormState) {
+function useFlushedOnLeaving(state: FormState) {
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      state.flush();
-      if (state.hasPending()) event.preventDefault();
-    };
     const hide = () => {
       if (document.visibilityState === 'hidden') state.flush();
     };
-    const resume = () => state.resume();
     const stopListening = router.on('before', () => state.flush());
 
-    window.addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', hide);
-    window.addEventListener('online', resume);
 
     return () => {
-      window.removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', hide);
-      window.removeEventListener('online', resume);
       stopListening();
     };
   }, [state]);

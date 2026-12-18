@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 
 import type { SentAnswers } from './answers';
-import type { Request } from './autosave';
+import type { Outcome, Request } from './autosave';
 import { formOf } from './formState';
 
 const sent = (sequence: number, name: string): SentAnswers => ({
@@ -61,4 +61,18 @@ test('writes rows and their changes with the sequence its answers were read at',
     '/rows/lid-2',
     '/rows/lid-1',
   ]);
+});
+
+test('has unsaved answers until they are saved, unless the form was stopped', async () => {
+  let outcome: Outcome = { status: 'paused' };
+  const form = formOf(crypto.randomUUID(), sent(0, 'Ada'), async () => outcome);
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(form.hasUnsaved()).toBe(true);
+
+  outcome = { status: 'stopped', error: 'This application is no longer a draft.' };
+  form.reopen();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(form.hasUnsaved()).toBe(false);
 });

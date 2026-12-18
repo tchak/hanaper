@@ -106,8 +106,9 @@ export class FormState {
     this.autosave.reopen();
   }
 
-  hasPending(): boolean {
-    return this.autosave.hasPending();
+  /** Whether some answers are yet to be saved, and can still be: those of a form that was stopped can't. */
+  hasUnsaved(): boolean {
+    return this.view.saving.state !== 'stopped' && this.autosave.hasPending();
   }
 
   /** Takes a row the server refused away, with what was written to it since: there is nowhere for that to go. */
@@ -145,6 +146,24 @@ export class FormState {
 }
 
 const forms = new Map<string, FormState>();
+let isWatching = false;
+
+/**
+ * Warns before the tab is closed on answers that aren't saved, and sends again at once what didn't go through when the
+ * connection is back. The forms outlive their pages, so this is done for them all, whichever page is shown.
+ */
+function watch(): void {
+  if (isWatching || typeof window === 'undefined') return;
+  isWatching = true;
+
+  window.addEventListener('beforeunload', (event) => {
+    for (const form of forms.values()) form.flush();
+    if ([...forms.values()].some((form) => form.hasUnsaved())) event.preventDefault();
+  });
+  window.addEventListener('online', () => {
+    for (const form of forms.values()) form.resume();
+  });
+}
 
 /** The form of the application, kept since the tab first showed it: with what the server sent then, the first time. */
 export function formOf(
@@ -157,6 +176,7 @@ export function formOf(
 
   const form = new FormState(application, sent, send);
   forms.set(application, form);
+  watch();
 
   return form;
 }

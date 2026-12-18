@@ -232,3 +232,18 @@ test('keeps the answers given once the session ended, which can still be changed
     .toHaveTextContent('Your session has ended. Sign in again and come back to this form to save your latest answers.');
   await expect.element(page.getByRole('textbox', { name: 'Name' })).not.toHaveAttribute('readonly');
 });
+
+test('warns before the tab is closed on answers that are still on their way, once the form is left', async () => {
+  fakeServer();
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  fakeEndpoint(`/applications/${app}/answers/member`, async () => (await held, { status: 204, data: null }));
+  const { unmount } = await renderInApp(<Form />);
+
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+  await unmount();
+
+  const closing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
+  release();
+});
