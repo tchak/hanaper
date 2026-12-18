@@ -19,7 +19,7 @@ const notices: Record<string, MessageDescriptor> = {
   repository_closed: msg`The repository has been closed.`,
   repository_deleted: msg`The repository has been deleted.`,
   application_started: msg`Your application has been started.`,
-  application_submitted: msg`Your application has been submitted.`,
+  submitted_meanwhile: msg`This application was submitted meanwhile, so your last changes weren't saved.`,
   team_assigned: msg`The team has been assigned to the repository.`,
   team_unassigned: msg`The team is no longer assigned to the repository.`,
   path_added: msg`The path has been added to the repository.`,

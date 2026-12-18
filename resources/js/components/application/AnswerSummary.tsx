@@ -36,6 +36,22 @@ export function AnswerSummary({ nodes, answers: sent }: Props) {
   );
 }
 
+/** The answers as `AnswerSummary` writes them out, every page of the form one after the other, to be read whole. */
+export function WholeSummary({ nodes, answers }: { nodes: SchemaNode[]; answers: Answers }) {
+  const shown = { answers, hidden: useMemo(() => hiddenBy(nodes, answers), [nodes, answers]) };
+
+  return (
+    <div className="flex flex-col gap-8">
+      {visiblePages(nodes, shown.hidden).map((page) => (
+        <section key={page.id} className="flex flex-col gap-4">
+          <h3 className="font-medium text-fg">{page.label}</h3>
+          <Nodes nodes={page.children} row={null} depth={1} shown={shown} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
 interface NodesProps {
   nodes: SchemaNode[];
   row: string | null;

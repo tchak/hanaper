@@ -155,11 +155,11 @@ fn ratio(unit: Option<Unit>, node: &Node) -> f64 {
 
 /// A date as it is read: `10 May 2024`. September is `Sep`, where the frontend follows the
 /// locale to `Sept`.
-const DATE: &str = "%-d %b %Y";
-const DATE_TIME: &str = "%-d %b %Y, %H:%M";
+pub(super) const DATE: &str = "%-d %b %Y";
+pub(super) const DATE_TIME: &str = "%-d %b %Y, %H:%M";
 
 /// A number counted in its unit when it has one: `12,000 km`, `3 hours`, `50%`.
-fn quantity(number: f64, unit: Option<Unit>) -> String {
+pub(super) fn quantity(number: f64, unit: Option<Unit>) -> String {
     let written = grouped(number);
     let spelled = |word: &str| match number == 1.0 {
         true => format!("{written} {word}"),

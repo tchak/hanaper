@@ -129,6 +129,7 @@ describe('the answers of a form', () => {
       state: 'saved',
       refused: { age: 'The answer has to be a whole number.' },
       stopped: null,
+      isOutdated: false,
     });
 
     autosave.write({ kind: 'answer', key: 'age', value: 3 }, 0);
@@ -142,10 +143,14 @@ describe('the answers of a form', () => {
 
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
     autosave.write({ kind: 'answer', key: 'age', value: 36 }, 0);
-    await answer({ status: 'stopped', error: 'This application has been submitted.' });
+    await answer({ status: 'stopped', error: 'This application has been submitted.', isOutdated: true });
 
     expect(requests).toHaveLength(1);
-    expect(autosave.snapshot()).toMatchObject({ state: 'stopped', stopped: 'This application has been submitted.' });
+    expect(autosave.snapshot()).toMatchObject({
+      state: 'stopped',
+      stopped: 'This application has been submitted.',
+      isOutdated: true,
+    });
     expect(autosave.hasPending()).toBe(true);
   });
 });

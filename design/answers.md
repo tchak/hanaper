@@ -12,8 +12,8 @@ own, comes with its tests, and leaves the app working.
 | 1     | Storage and projection                 | done  |
 | 2a    | Writing the draft                      | done  |
 | 2b    | The form                               | done  |
-| 3     | Submission as the first merge          | next  |
-| 4a    | Merging and conflicts                  |       |
+| 3     | Submission as the first merge          | done  |
+| 4a    | Merging and conflicts                  | next  |
 | 4b    | The kinds of changesets and their life |       |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
@@ -95,108 +95,45 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done
   - On a small screen, the steps give way to "Page 2 of 5" and the buttons. A menu to go to any page
     is left for later.
 
-## To do
-
 ### 3: Submission as the first merge
 
-The merge, as far as the draft needs it, in the transaction of `Application::submit`, with the
-application locked.
+- `Application::submit` merges the draft (`ApplicationChangeset::merge_draft`) in its transaction,
+  on the application as it is once locked, and on the revision it answers by then.
+- `src/models/answers/validation.rs` tells what the fields for everyone that the answers show don't
+  meet (`unmet`), each named by the attribute that asks it: `required`, `max_length`, `positive`,
+  `min`, `max` and `past`. It goes field by field in the order of the schema, each in the rows of
+  its repetition in their order, and gives the first a field doesn't meet. `check` refuses a form
+  once per field, by its `node`, with the message of the first. The clock is
+  `Schema::latest_now`, the time in UTC+14, which the issues of a schema already went by.
+- The client runs the same rules (`unmetIn`, `latestNow` in `pages.ts`), and both are held to the
+  vectors of `tests/fixtures/validation.json`. A page is complete once it lacks nothing
+  (`lacksOf`), an answer the server refused to save included.
+- The clearing pass deletes what the draft wrote that the result hides, by its atoms, and the rows
+  the draft deleted with what was written in them. Then the atoms take sequence 1 and lose their
+  lids, and the changeset its author, revision, `merged_at` and `user_agent`.
+- The writes authorize by `ApplicationPolicy::view`, and are refused with a 409 by the state of
+  the application, which flashes `SubmittedMeanwhile` when it was submitted meanwhile. The policy
+  `write` still tells the page whether to show the form.
+- The page shows main once the application is submitted. `GET
+  /applications/{application}/as-submitted` shows main as of sequence 1 on
+  `submitted_repository_revision_id`, linked from the summary while the two revisions differ.
+  Reviewers have no page of an application yet: the summary is the owners' only.
+- `?page=review-and-submit` is the step after the pages (`ReviewStep.tsx`): what each page lacks,
+  with a link to it, the answers whole (`WholeSummary`), then the team and Submit, or why the draft
+  can't be submitted. Submit waits for the queue (`FormState::settled`) and sends nothing while a
+  page lacks something or a write was refused. The links to the pages are visits, unlike the steps.
+- The refusals of a submission come back as the page's errors, by field, and are put on their
+  fields in the rows the client's rules tell (`refusalsByKey`). One the client no longer finds is
+  left out: the field was answered since. Their pages are marked in the steps.
+- A 409 on a write stops the queue as out of date, and the page is loaded again.
+- `GET /applications/{application}/submission` thanks the applicant once the application is
+  submitted. A draft is sent to its form.
+- The development database had 3 submitted applications rather than 2. The one submitted with an
+  open draft was put back to draft by hand, its transition deleted and its draft kept. The two with
+  no changeset at all, from before the atoms, have nothing to merge and stay submitted, with an
+  empty main.
 
-- The revision is that of the application as it is once locked (`current`), not as the request
-  read it: a publication may have moved it meanwhile. Validation, the clearing pass and the
-  changeset's revision all go by it.
-- **Validation** of the fields for everyone, on that revision, in a module of its own that every
-  merge will use:
-  - a required field is answered, a required boolean is on, and a text keeps to its `max_length`;
-  - a number keeps to its `min` and `max`, and is zero or more when it is `positive`; a date and a
-    datetime keep to their `min` and `max`, and are not after today, or now, when they are `past`.
-    The writes check none of these, leaving them to the merge (`Answer::sent`);
-  - each is checked on the answer as the revision shows it, cast to the node's type and counted in
-    its unit, which its bounds are counted in too;
-  - `past` has no time zone to go by, the dates being civil. Today is the date in UTC+14, the
-    furthest ahead, so no applicant is refused the date of their own today. The clock is given to
-    the validation, so the vectors can fix it;
-  - what the answers hide asks for nothing;
-  - a refusal is given once per field, keyed by the field's `node`, however many of its rows it
-    applies to: a required field left blank in 100 rows is one refusal, not 100. What is refused
-    is flashed with the session, so its size goes by the fields of the form and never by the rows.
-    The form tells which rows each refusal applies to by the same rules, which it runs itself.
-- The client's rules (`pages.ts`) are to agree with the server's, both for a page being complete
-  and for the rows a refusal applies to. They are held to it by vectors both run, as the
-  conditions are, in `tests/fixtures/validation.json`.
-- **The clearing pass**: what the draft wrote to a field that is hidden in the result is deleted.
-  The draft has no main under it, so nothing else is cleared.
-  - It goes through the atoms, not through what `Schema::hidden` tells: that only covers the live
-    rows.
-  - A row the draft deleted is not merged, nor anything written in it. Every row of the draft was
-    added by it, so a deleted one never was on main, and restoring it later would bring back what
-    the applicant threw away.
-- **The merge**: take sequence 1, set `since`, wipe the lids, and give the changeset its author (the
-  owner who submits), its revision, `merged_at` and `user_agent`. A draft is merged even when empty.
-- **Reading after submission**: the summary shows main now on `repository_revision_id`, to the
-  owners and to the reviewers, as it is read in every phase after this one. The application as it
-  was submitted, main as of sequence 1 on `submitted_repository_revision_id`, is a page of its own,
-  linked from the summary when it can differ from it: when the two revisions differ, and, once
-  corrections are merged (4a), when main is past sequence 1. The open draft is read only before
-  submission.
-- **The form**:
-  - Submit waits for the queue to be sent, then submits, and doesn't while a write was refused or
-    the queue was stopped.
-  - The refusals of the submission are put on their fields, in the rows the client's rules tell,
-    and the steps of their pages show them.
-  - A write refused with a 409 because the application was submitted meanwhile, from another tab
-    or by another owner, stops the queue and loads the page again. It lands on the summary, with a
-    notice that the application was submitted and that the last changes weren't saved (see "The
-    confirmation").
-- **Review and submit**: a step of its own after the pages of the form, which is where a draft is
-  submitted from. It takes the place of the Submit button at the top of the page and of its dialog.
-  - It lists the pages that are not complete, each with what it lacks and a link to it, by the
-    client's rules. It shows nothing of the kind once every page is complete.
-  - Below, the answers of the draft as a summary (`AnswerSummary`), read once whole before what
-    can't be undone.
-  - Then the team to submit to, the Submit button, and the sentence saying that a submitted
-    application can't go back to being a draft. The step is the confirmation: there is no dialog.
-  - Going to the step takes the focus from the field being typed in, which sends its write, so
-    Submit only has to wait for the queue.
-  - Submit with pages that are not complete shows them without sending anything. The server still
-    decides: a submission it refuses comes back to this step, which lists the refusals by their
-    pages, as the steps of those pages show them.
-  - It is named in the URL as the pages are, by a key no node can have: `?page=review-and-submit`,
-    ids having no dashes.
-  - It is never ticked, and "Page 2 of 5" on a small screen leaves it out: it is no page of the
-    form.
-  - The top of the page keeps a "Review and submit" link to the step, from whichever page.
-  - When the draft can't be submitted, the step says why, rather than showing a button that does
-    nothing: the repository is closed, or it has no team to submit to.
-  - Once the application is submitted, the step is gone, and the page shows the summary.
-- **The confirmation**: a submission that goes through lands on a page of its own, which thanks the
-  applicant for their application, rather than on the summary with a notice.
-  - It is the `show` of the submission, `GET /applications/{application}/submission`, next to the
-    `store` that submits, rather than a verb on `applications`. Its trail ends with it, after the
-    application's.
-  - It links back to the application, where the summary is.
-  - It is for the owners, and only once the application is submitted: a draft goes to its form.
-    It can be loaded again, and says the same, without anything being flashed.
-  - Its message is the same for every repository for now. A repository is to be able to word its
-    own later, which takes the place of it.
-  - A tab that finds the application submitted by someone else (a 409 on a write) still lands on
-    the summary with its notice: it didn't submit. The notice no longer serves a submission that
-    goes through, so it is reworded for this case, and renamed to tell it: `ApplicationSubmitted`
-    becomes `SubmittedMeanwhile`, "This application was submitted meanwhile, so your last changes
-    weren't saved." The write that is refused flashes it before its 409, which the page loaded
-    again then shows, as every notice is flashed by the server.
-- **The tests**: those that submit to a form with a required field, the `Name` of the factory's
-  `with_form()`, are refused once submission validates (in `tests/application_answers.rs`,
-  `tests/repositories.rs` and `tests/repository_publication.rs`). Those that test something other
-  than validation answer it first, through a helper shared by the tests that writes the draft as
-  the app does (`write_answer`), rather than going round it. The forms of `published()` alone have
-  no field, and are submitted as they are.
-- **The development database**: its 2 submitted applications were submitted before this phase, so
-  their drafts are still open, with their answers, and they have no sequence 1 to show. Nothing is
-  deployed, so they are put back to draft rather than migrated: their state, `submitted_at`,
-  `submitted_by_id`, `submitted_repository_revision_id` and `team_id` are reset, and the transition
-  of their submission deleted, by hand and with nothing in the code. Their drafts are kept, and
-  submitting them again goes through the merge.
+## To do
 
 ### 4a: Merging and conflicts
 
@@ -345,7 +282,7 @@ way, and what comes next is to keep it so:
   IndexedDB, and send again when the page is next opened.
 - The answers are kept apart from the page (`formState.ts`), where they would be loaded from what was
   saved rather than from what the server last sent.
-- Visibility is worked out on the client by the same rules as the server, which completion is to be
-  as well (phase 3). Fills would have to be (phase 5).
+- Visibility and completion are worked out on the client by the same rules as the server. Fills
+  would have to be (phase 5).
 - A write is not to depend on an answer of the server to a write before it, beyond the ids of rows,
   for which the lid stands in.

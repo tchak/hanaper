@@ -1119,6 +1119,22 @@ impl NodeKind {
         }
     }
 
+    /// Whether the field has to be answered, which a switch is by being on.
+    pub fn is_required(&self) -> bool {
+        match self {
+            NodeKind::Text { required, .. }
+            | NodeKind::TextLong { required, .. }
+            | NodeKind::Integer { required, .. }
+            | NodeKind::Float { required, .. }
+            | NodeKind::Date { required, .. }
+            | NodeKind::DateTime { required, .. }
+            | NodeKind::Boolean { required }
+            | NodeKind::Choice { required, .. }
+            | NodeKind::ChoiceList { required, .. } => *required,
+            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => false,
+        }
+    }
+
     pub fn is_container(&self) -> bool {
         matches!(self, NodeKind::Page | NodeKind::Section | NodeKind::Repetition)
     }

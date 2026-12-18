@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, create, model, row, update};
@@ -9,9 +9,11 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Answer, ApplicationAtom, AtomData, AtomKind, FieldKey, RowMarker, RowRef, sequence_of};
+use super::{
+    Answer, Answers, ApplicationAtom, AtomData, AtomKind, FieldKey, Form, RowMarker, RowRef, sequence_of, validation,
+};
 use crate::models::schema::{Audience, Node, NodeId, NodeKind, NodeType, Placed, condition};
-use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User};
+use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User, UserAgent};
 
 /// The flow a changeset is part of, which tells what its merge validates and what it is in the
 /// history.
@@ -87,6 +89,81 @@ impl ApplicationChangeset {
 
     pub fn is_open(&self) -> bool {
         self.sequence.is_none()
+    }
+
+    /// Merges the draft as the first sequence of the application, in the transaction that submits
+    /// it, with the application locked: `application` is as it is once locked, on the revision it
+    /// answers by then. The fields for everyone are held to what the revision asks of them, and
+    /// what the draft wrote that the result hides is not merged. The owner who submits becomes
+    /// its author. A draft is merged even when it is empty: sequence 1 is the application as it
+    /// was submitted.
+    pub async fn merge_draft(
+        &mut self,
+        application: &Application,
+        author: &User,
+        user_agent: &UserAgent,
+        merged_at: Timestamp,
+    ) -> laravel::Result<()> {
+        let schema = application.schema().await?;
+        let form = Answers::with_buffers(application, std::slice::from_ref(self))
+            .await?
+            .on(&schema);
+
+        validation::check(&schema, &form, Schema::latest_now())?;
+        self.clear_hidden(&form).await?;
+
+        let sequence = sequence_of(application).await? + 1;
+
+        self.atoms().update().since(sequence).lid(None::<Uuid>).await?;
+        update!(self {
+            author,
+            sequence,
+            repository_revision_id: application.repository_revision_id,
+            merged_at,
+            user_agent: user_agent.as_str(),
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    /// Deletes what the draft wrote that the form hides, which goes by the atoms rather than by
+    /// what the form shows of the live rows, and the rows the draft deleted with what was written
+    /// in them. Every row of the draft was added by it, so a deleted one was never on main, and
+    /// restoring it later would bring back what was thrown away.
+    async fn clear_hidden(&self, form: &Form) -> laravel::Result<()> {
+        let atoms = self.atoms().get().await?;
+        let deleted_rows: HashSet<&RowId> = atoms
+            .iter()
+            .filter_map(|atom| match (&atom.data, &atom.row_id) {
+                (AtomData::Row(marker), Some(row)) if marker.deleted => Some(row),
+                _ => None,
+            })
+            .collect();
+
+        let cleared: Vec<Uuid> = atoms
+            .iter()
+            .filter(|atom| {
+                let row = match atom.data {
+                    // A repetition is outside its own rows.
+                    AtomData::Row(_) => None,
+                    AtomData::Value(_) => atom.row_id.as_ref(),
+                };
+                let is_in_deleted_row = atom.row_id.as_ref().is_some_and(|row| deleted_rows.contains(row));
+
+                is_in_deleted_row || !form.is_shown(&atom.node_id, row)
+            })
+            .map(|atom| atom.id)
+            .collect();
+
+        if !cleared.is_empty() {
+            ApplicationAtom::query()
+                .filter(ApplicationAtom::id.is_in(cleared))
+                .delete()
+                .await?;
+        }
+
+        Ok(())
     }
 
     /// Writes what the editor sent for a field to the buffer, read as `Answer::sent` reads it.

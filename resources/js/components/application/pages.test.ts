@@ -1,8 +1,20 @@
 import { describe, expect, test } from 'vite-plus/test';
 
+import vectors from '../../../../tests/fixtures/validation.json';
 import type { SchemaNode } from '../schema/types';
-import type { Answers } from './answers';
-import { isComplete, pageIn, urlOf, visiblePages } from './pages';
+import type { Answers, Shown } from './answers';
+import {
+  isComplete,
+  lacksOf,
+  latestNow,
+  pageIn,
+  refusalsByKey,
+  type Unmet,
+  unmetIn,
+  urlOf,
+  visiblePages,
+} from './pages';
+import { hiddenBy, placed } from './visibility';
 
 function node(id: string, type: SchemaNode['type'], extra: Partial<SchemaNode> = {}): SchemaNode {
   return { id, type, label: id, description: null, audience: 'everyone', edits: 0, children: [], ...extra };
@@ -60,6 +72,22 @@ describe('a page', () => {
     expect(isComplete(page, answers({ name: done.name }), new Set(['why']))).toBe(false);
   });
 
+  test('lacks each field once, with the rows it lacks something in, and what the server refused to save', () => {
+    const rows = {
+      children: [
+        { key: 'rbbb', position: 'a0' },
+        { key: 'rccc', position: 'a1' },
+      ],
+    };
+    const lacks = lacksOf(page, answers({ consents: done.consents }, rows), new Set(['why']), { nickname: 'No.' });
+
+    expect(lacks.map(({ field, lacks: what, rows: count }) => [field.id, what, count])).toEqual([
+      ['name', 'required', 1],
+      ['nickname', 'saving', 1],
+      ['child', 'required', 2],
+    ]);
+  });
+
   test('asks nothing of what the answers hide, and asks each row of a repetition', () => {
     expect(isComplete(page, answers(done), new Set())).toBe(false);
 
@@ -69,5 +97,69 @@ describe('a page', () => {
     expect(
       isComplete(page, answers({ ...done, 'child:rbbb': { type: 'text', value: 'Byron' } }, rows), new Set(['why'])),
     ).toBe(true);
+  });
+});
+
+interface Vector {
+  name: string;
+  values: Record<string, string | number | boolean | string[]>;
+  rows: Record<string, string[]>;
+  unmet: [string, string | null, Unmet['requirement']][];
+}
+
+/** The nodes as the server sends them: with the children of every one, if only none. */
+function complete(nodes: Partial<SchemaNode>[]): SchemaNode[] {
+  return nodes.map((each) => ({ ...each, children: complete(each.children ?? []) }) as SchemaNode);
+}
+
+/** The answer to the field, written the way the vectors write its type, as the server shows it. */
+function shown(field: SchemaNode, written: Vector['values'][string]): Shown {
+  const option = (id: string) => ({ id, label: id, value: null });
+
+  switch (field.type) {
+    case 'choice':
+      return { type: 'choice', value: option(written as string) };
+    case 'choice_list':
+      return { type: 'choice_list', value: (written as string[]).map(option) };
+    case 'text_long':
+      return { type: 'text', value: written as string };
+    default:
+      return { type: field.type, value: written } as Shown;
+  }
+}
+
+describe('the answers to a form', () => {
+  const nodes = complete(vectors.schema.nodes as Partial<SchemaNode>[]);
+  const fields = new Map(placed(nodes).map(({ node: field }) => [field.id, field]));
+
+  for (const vector of vectors.cases as unknown as Vector[]) {
+    test(vector.name, () => {
+      const values = Object.fromEntries(
+        Object.entries(vector.values).map(([key, written]) => [key, shown(fields.get(key.split(':')[0])!, written)]),
+      );
+      const rows = Object.fromEntries(
+        Object.entries(vector.rows).map(([repetition, ids]) => [repetition, ids.map((key) => ({ key, position: '' }))]),
+      );
+      const given = answers(values, rows);
+
+      expect(unmetIn(nodes, given, hiddenBy(nodes, given), vectors.now).map(Object.values)).toEqual(vector.unmet);
+    });
+  }
+});
+
+describe('the time it is', () => {
+  test('is where the day is the furthest along, to the minute', () => {
+    expect(latestNow(new Date('2024-05-09T12:00:30Z'))).toBe('2024-05-10T02:00');
+  });
+});
+
+describe('the refusals of a submission', () => {
+  test('go on their fields, in the rows where the form finds what they lack', () => {
+    const unmet: Unmet[] = [
+      { field: 'child', row: 'rccc', requirement: 'required' },
+      { field: 'age', row: null, requirement: 'max' },
+    ];
+
+    expect(refusalsByKey({ child: 'Answer it.', name: 'Answer it.' }, unmet)).toEqual({ 'child:rccc': 'Answer it.' });
   });
 });

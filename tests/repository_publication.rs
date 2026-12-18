@@ -509,6 +509,7 @@ async fn application_in(repository: &Repository, state: ApplicationState) -> lar
     }
 
     let team = repository.teams().query().first_or_fail().await?;
+    support::answer_name(&application, &applicant).await?;
     application.submit(&applicant, &browser, &team).await?;
 
     if state == ApplicationState::Submitted {
@@ -632,9 +633,11 @@ async fn a_submitted_application_keeps_the_revision_it_was_submitted_on(app: App
 
     let applicant = User::factory().create().await?;
     let mut before = models::Application::start(&repository, &applicant).await?;
+    support::answer_name(&before, &applicant).await?;
     before.submit(&applicant, &UserAgent::new("Firefox"), &team).await?;
     // Read before the publication, and submitted after it.
     let mut after = models::Application::start(&repository, &applicant).await?;
+    support::answer_name(&after, &applicant).await?;
 
     repository
         .edit_schema(|schema| schema.add_node(text("Email"), support::first()))

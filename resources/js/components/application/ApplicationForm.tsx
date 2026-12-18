@@ -13,7 +13,8 @@ import { answerKey, type Row, type SentAnswers } from './answers';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
 import { FormPages } from './FormPages';
 import { type FormState, formOf } from './formState';
-import { isComplete, visiblePages } from './pages';
+import { lacksOf, latestNow, REVIEW, refusalsByKey, unmetIn, visiblePages } from './pages';
+import { ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
 import { send } from './send';
 import { hiddenBy } from './visibility';
@@ -26,15 +27,25 @@ interface Props {
   listed: Record<string, ChoiceOption[]>;
   fewOptions: number;
   maxRows: number;
+  submission: Submission;
 }
 
-/** The form of an application, a page at a time, whose answers are saved as they are given. */
-export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows }: Props) {
-  const { auth } = usePage<SharedProps>().props;
+/**
+ * The form of an application, a page at a time, whose answers are saved as they are given, then a step to review it
+ * and submit it from.
+ */
+export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows, submission }: Props) {
+  const { t } = useLingui();
+  const { auth, errors } = usePage<SharedProps>().props;
   const state = formOf(auth.user?.id ?? null, application, sent, send);
   const { answers, saving } = useSyncExternalStore(state.subscribe, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const pages = visiblePages(nodes, hidden);
+  const now = latestNow();
+  const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now));
+  const lacking = pages
+    .map((page) => ({ page, lacks: lacksOf(page, answers, hidden, saving.refused, now) }))
+    .filter(({ lacks }) => lacks.length > 0);
 
   useEffect(() => {
     state.receive(sent);
@@ -43,11 +54,29 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
   }, [state, sent]);
   useFlushedOnLeaving(state);
 
+  // What became of the form is told by the page loaded again, as once it was submitted meanwhile.
+  useEffect(() => {
+    if (saving.isOutdated) router.reload();
+  }, [saving.isOutdated]);
+
+  /** Submits the draft once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
+  async function submit(team: string) {
+    state.flush();
+    const settled = await state.settled();
+
+    if (settled.state !== 'saved' || Object.keys(settled.refused).length > 0) return;
+
+    await new Promise<void>((resolve) =>
+      router.post(`/applications/${application}/submission`, { team_id: team }, { onFinish: () => resolve() }),
+    );
+  }
+
   const form: FormContextValue = {
     application,
     answers,
     hidden,
     refused: saving.refused,
+    invalid,
     listed,
     fewOptions,
     maxRows,
@@ -66,7 +95,29 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
       <SaveStatus snapshot={saving} />
       <FormPages
         pages={pages}
-        completed={pages.filter((page) => isComplete(page, answers, hidden, saving.refused)).map((page) => page.id)}
+        completed={pages.filter((page) => !lacking.some((lack) => lack.page === page)).map((page) => page.id)}
+        invalid={pages
+          .filter((page) =>
+            unmetIn([page], answers, hidden, now).some(({ field, row }) => answerKey(field, row) in invalid),
+          )
+          .map((page) => page.id)}
+        final={{
+          id: REVIEW,
+          label: t({
+            comment: 'Title of the last step of an application form, after its pages, from which it is sent',
+            message: 'Review and submit',
+          }),
+          content: (
+            <ReviewStep
+              nodes={pages}
+              answers={answers}
+              lacking={lacking}
+              errors={errors}
+              submission={submission}
+              onSubmit={submit}
+            />
+          ),
+        }}
       >
         {(page) => <Nodes nodes={page.children} row={null} depth={0} />}
       </FormPages>

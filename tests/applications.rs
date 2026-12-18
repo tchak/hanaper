@@ -450,6 +450,7 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
 
     app.travel(1.day());
 
+    // The applicant is thanked on a page of its own, which links back to the application.
     app.post(submission(&application))
         .acting_as(&user)
         .form([("team_id", rockets.id.to_string())])
@@ -457,13 +458,21 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
+        .component("Applications/Submission")
+        .url(&submission(&application))
+        .equals("application.id", application.id.to_string())
+        .equals("repository.name", repository.name.as_str())
+        .missing_flash("notice");
+
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&user)
+        .await
+        .assert_inertia()
         .component("Applications/Show")
-        .url(&format!("/applications/{}", application.id))
         .equals("application.state", "submitted")
         .equals("application.team", "Rockets")
         .has_count("teams", 0)
-        .equals("can.submit", false)
-        .flash("notice", "application_submitted");
+        .equals("can.submit", false);
 
     let submitted = application.fresh().await?.unwrap();
 

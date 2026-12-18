@@ -16,9 +16,10 @@ const DECIMALS = 3;
 /** The field of a form, as the type of its node has it be answered, in the row it is in when it is repeated. */
 export function AnswerField({ field, row }: { field: SchemaNode; row: string | null }) {
   const { t, i18n } = useLingui();
-  const { answers, refused, isReadOnly, answer, flush } = useForm();
+  const { answers, refused, invalid, isReadOnly, answer, flush } = useForm();
   const shown = answerTo(answers, field, row);
-  const refusal = refused[answerKey(field.id, row)];
+  const key = answerKey(field.id, row);
+  const refusal = refused[key] ?? invalid[key];
   // The server may refuse an answer without saying why, as when it fails.
   const error =
     refusal === undefined

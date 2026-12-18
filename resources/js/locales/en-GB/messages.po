@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. After the title of a page of an application form, in the list of its pages, when the server refused some of its answers on submission
+#: resources/js/components/application/FormPages.tsx
+msgid "(has errors)"
+msgstr "(has errors)"
+
 #. Under a field of a form that the column of an imported file fills in: how many cells of the column have something the field doesn't take, such as a word for a number
 #. placeholder {0}: fill.unread
 #: resources/js/components/schema/FilledFields.tsx
@@ -223,6 +228,11 @@ msgstr "{label}, from the column “{header}”"
 msgid "{label}: {message}"
 msgstr "{label}: {message}"
 
+#. What a field of an application form lacks, as in: Name: has to be answered
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{label}: {reason}"
+msgstr "{label}: {reason}"
+
 #: resources/js/pages/Welcome.tsx
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 msgstr "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
@@ -247,6 +257,11 @@ msgstr "{name} will be deleted. This can't be undone."
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} will be published again, along with the changes made to its form since it was last published."
 
+#. Title of the page of an application as it was sent, before the form changed
+#: resources/js/pages/Applications/AsSubmitted.tsx
+msgid "{name}, as submitted"
+msgstr "{name}, as submitted"
+
 #. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
@@ -256,6 +271,11 @@ msgstr "{outgrows, plural, one {With more than # option, the list is no longer s
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "{removed, plural, one {# removed} other {# removed}}"
 msgstr "{removed, plural, one {# removed} other {# removed}}"
+
+#. What a field repeated in each entry of a group lacks, as in: First name: has to be answered, in 3 entries
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{rows, plural, one {{label}: {reason}, in # entry} other {{label}: {reason}, in # entries}}"
+msgstr "{rows, plural, one {{label}: {reason}, in # entry} other {{label}: {reason}, in # entries}}"
 
 #. Under a rule that shows an element of a form, when no answers meet it along with the rules that show other elements, which have to be shown too; {positions} lists the places of the rules, as in “1 and 3”, and {others} the labels of the other elements, as in “Salary and Address”
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -663,11 +683,15 @@ msgid "Application"
 msgstr "Application"
 
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Applications/AsSubmitted.tsx
 #: resources/js/pages/Applications/Index.tsx
 #: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Applications/Submission.tsx
 msgid "Applications"
 msgstr "Applications"
 
@@ -680,6 +704,11 @@ msgstr "Approved"
 #: resources/js/components/schema/units.ts
 msgid "Area"
 msgstr "Area"
+
+#. Breadcrumb of the page of an application as it was sent, before the form changed
+#: resources/js/pages/Applications/AsSubmitted.tsx
+msgid "As submitted"
+msgstr "As submitted"
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
@@ -725,6 +754,11 @@ msgstr "Build your form"
 #: resources/js/components/schema/units.ts
 msgid "Calendar duration"
 msgstr "Calendar duration"
+
+#. What is wrong with the answer to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be negative"
+msgstr "can't be negative"
 
 #. Button that closes a confirmation dialog without doing anything
 #. Button that closes the dialog that imports the options of a choice field without importing any
@@ -808,7 +842,7 @@ msgstr "Choose a new password"
 
 #. Placeholder of the field that picks the team an application is submitted to
 #. Placeholder of the field that picks the team to assign to a repository
-#: resources/js/pages/Applications/Show.tsx
+#: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Choose a team"
 msgstr "Choose a team"
@@ -817,10 +851,14 @@ msgstr "Choose a team"
 msgid "Choose the links applicants start their applications from."
 msgstr "Choose the links applicants start their applications from."
 
-#. {name} is the name of the repository the application is made to
-#: resources/js/pages/Applications/Show.tsx
-msgid "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
-msgstr "Choose the team that will review your application to {name}. Once submitted, it can't go back to being a draft."
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Choose the team that will review your application."
+msgstr "Choose the team that will review your application."
+
+#. Under the field that picks the team an application is submitted to, when none was picked
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Choose the team to submit your application to."
+msgstr "Choose the team to submit your application to."
 
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the teams whose members review the applications."
@@ -897,6 +935,11 @@ msgstr "Confirmed"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Content"
 msgstr "Content"
+
+#. What is wrong with the answer to a field of an application form, which the server refused to save
+#: resources/js/components/application/ReviewStep.tsx
+msgid "couldn't be saved"
+msgstr "couldn't be saved"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Create your account"
@@ -1228,6 +1271,11 @@ msgstr "Form of {name}"
 msgid "General"
 msgstr "General"
 
+#. Link from the page that confirms an application was sent back to the application
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Go to your application"
+msgstr "Go to your application"
+
 #. Link on the home page, shown to signed-in users, leading to the organisations they belong to
 #: resources/js/pages/Welcome.tsx
 msgid "Go to your organisations"
@@ -1241,6 +1289,16 @@ msgstr "Grams"
 #: resources/js/pages/Welcome.tsx
 msgid "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
 msgstr "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
+
+#. What a field of an application form lacks before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "has to be answered"
+msgstr "has to be answered"
+
+#. What a switch of an application form lacks before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "has to be switched on"
+msgstr "has to be switched on"
 
 #. Unit of area a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -1354,6 +1412,11 @@ msgstr "is empty"
 msgid "is filled in"
 msgstr "is filled in"
 
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is in the future"
+msgstr "is in the future"
+
 #. Operator of a rule that shows an element of a form, between a number field and a number: Age "is less than" 18
 #: resources/js/components/schema/conditionWording.tsx
 msgid "is less than"
@@ -1388,6 +1451,31 @@ msgstr "is not"
 #: resources/js/components/schema/conditionWording.tsx
 msgid "is one of"
 msgstr "is one of"
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is too early"
+msgstr "is too early"
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is too large"
+msgstr "is too large"
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is too late"
+msgstr "is too late"
+
+#. What is wrong with the answer to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is too long"
+msgstr "is too long"
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is too small"
+msgstr "is too small"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/GeneralProperties.tsx
@@ -2020,6 +2108,10 @@ msgstr "Number"
 msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 msgstr "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
 
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Once submitted, an application can't go back to being a draft."
+msgstr "Once submitted, an application can't go back to being a draft."
+
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "One option to a line."
 msgstr "One option to a line."
@@ -2511,6 +2603,13 @@ msgstr "Resend the confirmation link to {email}"
 msgid "Reset password"
 msgstr "Reset password"
 
+#. Link at the top of a draft application's page to the step from which it is sent, after its pages
+#. Title of the last step of an application form, after its pages, from which it is sent
+#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/pages/Applications/Show.tsx
+msgid "Review and submit"
+msgstr "Review and submit"
+
 #. Heading on the home page, above a description of how teams review applications
 #: resources/js/pages/Welcome.tsx
 msgid "Review as teams"
@@ -2660,6 +2759,11 @@ msgstr "since {publishedOn}"
 msgid "Some of these rules can never be met."
 msgstr "Some of these rules can never be met."
 
+#. Heading of the list of the pages of an application form that still lack answers, before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Some pages are not complete"
+msgstr "Some pages are not complete"
+
 #. Why a form can't be published; {label} is one of its elements, which is shown when any of several rules is met, some of which no answers meet, such as an age below zero
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
@@ -2723,19 +2827,15 @@ msgstr "Stop filling in {label}"
 msgid "Structure"
 msgstr "Structure"
 
-#. Button on a draft application's page that sends it, as for a job or a grant
-#: resources/js/pages/Applications/Show.tsx
+#. Breadcrumb of the page that confirms an application was sent
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Submission"
+msgstr "Submission"
+
+#. Button at the end of an application form that sends it, as for a job or a grant
+#: resources/js/components/application/ReviewStep.tsx
 msgid "Submit"
 msgstr "Submit"
-
-#. Button that confirms a draft application should be sent
-#: resources/js/pages/Applications/Show.tsx
-msgid "Submit application"
-msgstr "Submit application"
-
-#: resources/js/pages/Applications/Show.tsx
-msgid "Submit this application?"
-msgstr "Submit this application?"
 
 #. State of an application that has been sent and awaits review
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -2771,6 +2871,7 @@ msgstr "Take applications in, and review them as a team"
 #. Label next to the name of the team an application was submitted to
 #. Label of the field that picks the team an application is submitted to
 #. Label of the field that picks the team to assign to a repository
+#: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 #: resources/js/pages/Repositories/Teams.tsx
@@ -2808,6 +2909,11 @@ msgstr "Teams of {name}"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Text"
 msgstr "Text"
+
+#. Title of the page shown once an application, as for a job or a grant, has been sent
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Thank you for your application"
+msgstr "Thank you for your application"
 
 #: resources/js/components/Notice.tsx
 msgid "That confirmation link is invalid or has expired. Ask for a new one below."
@@ -2868,6 +2974,10 @@ msgstr "The answers already given will lose their decimals."
 #: resources/js/components/schema/nodeTypes.ts
 msgid "The answers already given will lose their time."
 msgstr "The answers already given will lose their time."
+
+#: resources/js/pages/Applications/AsSubmitted.tsx
+msgid "The application as it was submitted on {submittedOn}, before the form changed."
+msgstr "The application as it was submitted on {submittedOn}, before the form changed."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
@@ -2943,6 +3053,10 @@ msgstr "The entry couldn't be added."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The first row names the columns"
 msgstr "The first row names the columns"
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "The form has changed since this application was submitted. <0>See it as it was submitted</0>."
+msgstr "The form has changed since this application was submitted. <0>See it as it was submitted</0>."
 
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
@@ -3159,9 +3273,13 @@ msgstr "They are too many to be listed at once, and applicants search them. Sear
 msgid "This answer couldn't be saved."
 msgstr "This answer couldn't be saved."
 
-#: resources/js/pages/Applications/Show.tsx
+#: resources/js/components/application/ReviewStep.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
 msgstr "This application can't be submitted yet: the repository has no team to review it."
+
+#: resources/js/components/Notice.tsx
+msgid "This application was submitted meanwhile, so your last changes weren't saved."
+msgstr "This application was submitted meanwhile, so your last changes weren't saved."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This browser can't create passkeys."
@@ -3200,8 +3318,8 @@ msgstr "This repository can't be published yet: its form is empty."
 msgid "This repository can't be reopened yet:"
 msgstr "This repository can't be reopened yet:"
 
+#: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Applications/Create.tsx
-#: resources/js/pages/Applications/Show.tsx
 msgid "This repository is closed and no longer accepts applications."
 msgstr "This repository is closed and no longer accepts applications."
 
@@ -3472,9 +3590,10 @@ msgstr "Your account has been created. We've sent you a link to confirm your ema
 msgid "Your application has been started."
 msgstr "Your application has been started."
 
-#: resources/js/components/Notice.tsx
-msgid "Your application has been submitted."
-msgstr "Your application has been submitted."
+#. {name} is the name of the repository the application was sent to
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Your application to {name} has been submitted. The team you submitted it to will review it."
+msgstr "Your application to {name} has been submitted. The team you submitted it to will review it."
 
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."

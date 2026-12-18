@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Check } from 'lucide-react';
+import { Check, CircleAlert, Send } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Key, Wizard, WizardPanel, WizardPanels, WizardStep, WizardStepList } from 'react-aria-components';
 
@@ -8,15 +8,26 @@ import { Button } from '../Button';
 import { Card } from '../Card';
 import { muted } from '../styles';
 import type { SchemaNode } from '../schema/types';
-import { pageIn, urlOf } from './pages';
+import { pageIn, stepIn, urlOf } from './pages';
+
+/** A step after the pages, which is no page of the form: it is never ticked, and left out of their count. */
+export interface FinalStep {
+  /** Its key in the URL, which no node can have. */
+  id: string;
+  label: string;
+  content: ReactNode;
+}
 
 interface Props {
   /** The pages the answers don't hide. */
   pages: SchemaNode[];
   /** The ids of the pages that are filled in. */
   completed?: string[];
+  /** The ids of the pages that hold what the server refused of a submission. */
+  invalid?: string[];
   /** What a page holds, under its title. */
   children: (page: SchemaNode) => ReactNode;
+  final?: FinalStep;
 }
 
 const step = [
@@ -35,10 +46,11 @@ const marker =
  * page shown is the one the URL names, so that it is kept when the page is loaded again and the browser's history goes
  * back through them.
  */
-export function FormPages({ pages, completed = [], children }: Props) {
+export function FormPages({ pages, completed = [], invalid = [], children, final }: Props) {
   const { t } = useLingui();
   const { url } = usePage();
-  const current = pageIn(url, pages);
+  const page = pageIn(url, pages);
+  const current = final && stepIn(url) === final.id ? final.id : page?.id;
   const heading = useRef<HTMLHeadingElement>(null);
   const [hasMoved, setHasMoved] = useState(false);
 
@@ -48,12 +60,14 @@ export function FormPages({ pages, completed = [], children }: Props) {
 
     window.scrollTo({ top: 0 });
     heading.current?.focus();
-  }, [current?.id, hasMoved]);
+  }, [current, hasMoved]);
 
-  if (current === null) return null;
+  if (current === undefined) return null;
 
-  const index = pages.indexOf(current);
-  const [number, count] = [index + 1, pages.length];
+  const steps = [...pages.map(({ id }) => id), ...(final ? [final.id] : [])];
+  const index = steps.indexOf(current);
+  const [number, count] = [pages.findIndex(({ id }) => id === current) + 1, pages.length];
+  const isFinal = current === final?.id;
 
   function go(page: Key) {
     setHasMoved(true);
@@ -62,13 +76,13 @@ export function FormPages({ pages, completed = [], children }: Props) {
 
   return (
     <Wizard
-      selectedKey={current.id}
+      selectedKey={current}
       onSelectionChange={go}
       completedKeys={completed}
       allowsSelectingIncompleteSteps
       className="flex flex-col gap-6"
     >
-      {count > 1 && (
+      {count > 1 && !isFinal && (
         <p className={`${muted} sm:hidden`}>
           <Trans comment="Above a page of an application's form, on a small screen, as in Page 2 of 5">
             Page {number} of {count}
@@ -81,29 +95,66 @@ export function FormPages({ pages, completed = [], children }: Props) {
           comment: 'Accessible name of the list of the pages of an application form',
           message: 'Pages',
         })}
-        className={count > 1 ? 'hidden sm:flex' : 'hidden'}
+        className={steps.length > 1 ? 'hidden sm:flex' : 'hidden'}
       >
-        {pages.map((page) => (
-          <WizardStep key={page.id} id={page.id} className={step}>
-            {({ isSelected, isCompleted, stepNumber }) => (
+        {pages.map((page) => {
+          const isInvalid = invalid.includes(page.id);
+
+          return (
+            <WizardStep key={page.id} id={page.id} className={step}>
+              {({ isSelected, isCompleted, stepNumber }) => (
+                <>
+                  <span
+                    aria-hidden
+                    className={`${marker} ${
+                      isInvalid
+                        ? 'border-error bg-surface text-error'
+                        : isSelected || isCompleted
+                          ? 'border-primary bg-primary text-primary-fg'
+                          : 'border-field-line bg-surface'
+                    }`}
+                  >
+                    {isInvalid ? (
+                      <CircleAlert className="size-3.5" />
+                    ) : isCompleted ? (
+                      <Check className="size-3.5" />
+                    ) : (
+                      stepNumber
+                    )}
+                  </span>
+                  <span className="col-span-full row-start-2 truncate px-1 group-data-hovered:underline">
+                    {page.label}
+                    {isInvalid && (
+                      <span className="sr-only">
+                        {' '}
+                        <Trans comment="After the title of a page of an application form, in the list of its pages, when the server refused some of its answers on submission">
+                          (has errors)
+                        </Trans>
+                      </span>
+                    )}
+                  </span>
+                </>
+              )}
+            </WizardStep>
+          );
+        })}
+        {final && (
+          <WizardStep id={final.id} className={step}>
+            {({ isSelected }) => (
               <>
                 <span
                   aria-hidden
-                  className={`${marker} ${
-                    isSelected || isCompleted
-                      ? 'border-primary bg-primary text-primary-fg'
-                      : 'border-field-line bg-surface'
-                  }`}
+                  className={`${marker} ${isSelected ? 'border-primary bg-primary text-primary-fg' : 'border-field-line bg-surface'}`}
                 >
-                  {isCompleted ? <Check className="size-3.5" /> : stepNumber}
+                  <Send className="size-3.5" />
                 </span>
                 <span className="col-span-full row-start-2 truncate px-1 group-data-hovered:underline">
-                  {page.label}
+                  {final.label}
                 </span>
               </>
             )}
           </WizardStep>
-        ))}
+        )}
       </WizardStepList>
       <WizardPanels>
         {pages.map((page) => (
@@ -119,8 +170,18 @@ export function FormPages({ pages, completed = [], children }: Props) {
             </Card>
           </WizardPanel>
         ))}
+        {final && (
+          <WizardPanel id={final.id} className="outline-none">
+            <Card className="flex flex-col gap-6">
+              <h2 ref={heading} tabIndex={-1} className="text-lg font-heading outline-none">
+                {final.label}
+              </h2>
+              {final.content}
+            </Card>
+          </WizardPanel>
+        )}
       </WizardPanels>
-      {count > 1 && (
+      {steps.length > 1 && (
         <div className="flex justify-between gap-4">
           {index > 0 ? (
             <Button slot="previous" variant="secondary">
@@ -131,7 +192,7 @@ export function FormPages({ pages, completed = [], children }: Props) {
           ) : (
             <span />
           )}
-          {index < count - 1 && (
+          {index < steps.length - 1 && (
             <Button slot="next">
               <Trans comment="Button under a page of an application's form, which goes to the page after">Next</Trans>
             </Button>

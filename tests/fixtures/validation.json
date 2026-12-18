@@ -1,0 +1,539 @@
+{
+  "about": "What the answers to a form have to be once it is submitted, by example: which requirement of which field each set of answers doesn't meet, in each row of a repetition, in the order of the schema, each field in the rows of its repetition in their order. `now` is the time it is where the day is the furthest along, in UTC+14. Answers are written by the key of their field, `node` or `node:row`, the way the type of the field is; `rows` gives the live rows of each repetition, in their order. Whatever checks the answers, in any language, is held to these.",
+  "now": "2024-05-10T02:00",
+  "schema": {
+    "version": 1,
+    "next_id": 0,
+    "nodes": [
+      {
+        "id": "page",
+        "type": "page",
+        "label": "About you",
+        "children": [
+          {
+            "id": "name",
+            "type": "text",
+            "label": "Name",
+            "required": true,
+            "max_length": 5
+          },
+          {
+            "id": "story",
+            "type": "text_long",
+            "label": "Story",
+            "required": false,
+            "max_length": null
+          },
+          {
+            "id": "age",
+            "type": "integer",
+            "label": "Age",
+            "required": false,
+            "positive": true,
+            "min": null,
+            "max": 120
+          },
+          {
+            "id": "height",
+            "type": "float",
+            "label": "Height",
+            "required": false,
+            "positive": false,
+            "min": 50.5,
+            "max": null,
+            "unit": "cm"
+          },
+          {
+            "id": "member",
+            "type": "boolean",
+            "label": "Already a member",
+            "required": true
+          },
+          {
+            "id": "why",
+            "type": "text",
+            "label": "Why not",
+            "required": true,
+            "max_length": 3,
+            "condition": ["=", "node:member", false]
+          },
+          {
+            "id": "colour",
+            "type": "choice",
+            "label": "Colour",
+            "required": true,
+            "options": {
+              "source": "inline",
+              "items": [
+                {
+                  "id": "red",
+                  "label": "Red"
+                },
+                {
+                  "id": "blue",
+                  "label": "Blue"
+                }
+              ]
+            }
+          },
+          {
+            "id": "languages",
+            "type": "choice_list",
+            "label": "Languages",
+            "required": true,
+            "options": {
+              "source": "inline",
+              "items": [
+                {
+                  "id": "english",
+                  "label": "English"
+                },
+                {
+                  "id": "french",
+                  "label": "French"
+                }
+              ]
+            }
+          },
+          {
+            "id": "born",
+            "type": "date",
+            "label": "Date of birth",
+            "required": false,
+            "past": true,
+            "min": "1900-01-01",
+            "max": null
+          },
+          {
+            "id": "arrival",
+            "type": "datetime",
+            "label": "Arrival",
+            "required": false,
+            "past": true,
+            "min": null,
+            "max": "2030-01-01T00:00:00"
+          },
+          {
+            "id": "advice",
+            "type": "notice",
+            "label": "Advice",
+            "level": "info"
+          },
+          {
+            "id": "assessment",
+            "type": "section",
+            "label": "Assessment",
+            "audience": "reviewers",
+            "children": [
+              {
+                "id": "score",
+                "type": "integer",
+                "label": "Score",
+                "audience": "reviewers",
+                "required": true,
+                "positive": false,
+                "min": null,
+                "max": null
+              }
+            ]
+          },
+          {
+            "id": "children",
+            "type": "repetition",
+            "label": "Children",
+            "children": [
+              {
+                "id": "child",
+                "type": "text",
+                "label": "First name",
+                "required": true,
+                "max_length": null
+              },
+              {
+                "id": "kid_age",
+                "type": "integer",
+                "label": "Age",
+                "required": false,
+                "positive": false,
+                "min": null,
+                "max": null
+              },
+              {
+                "id": "school",
+                "type": "text",
+                "label": "School",
+                "required": true,
+                "max_length": null,
+                "condition": [">=", "node:kid_age", 3]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "more",
+        "type": "page",
+        "label": "More about you",
+        "condition": ["present?", "node:story"],
+        "children": [
+          {
+            "id": "details",
+            "type": "section",
+            "label": "Details",
+            "children": [
+              {
+                "id": "detail",
+                "type": "text",
+                "label": "Detail",
+                "required": true,
+                "max_length": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "a form that answers what it asks meets everything",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a form left blank lacks each required field it shows",
+      "values": {},
+      "rows": {},
+      "unmet": [
+        ["name", null, "required"],
+        ["member", null, "required"],
+        ["why", null, "required"],
+        ["colour", null, "required"],
+        ["languages", null, "required"]
+      ]
+    },
+    {
+      "name": "a text of spaces is no answer",
+      "values": {
+        "name": "   ",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": [["name", null, "required"]]
+    },
+    {
+      "name": "a text is no longer than its field takes",
+      "values": {
+        "name": "Adaline",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": [["name", null, "max_length"]]
+    },
+    {
+      "name": "a text is counted in characters",
+      "values": {
+        "name": "Zoë ü",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a switch that is off is no answer, and shows what it hides when on",
+      "values": {
+        "name": "Ada",
+        "member": false,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": [
+        ["member", null, "required"],
+        ["why", null, "required"]
+      ]
+    },
+    {
+      "name": "a field the answers hide asks for nothing",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "why": "Because"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a field the answers show keeps to its length",
+      "values": {
+        "name": "Ada",
+        "member": false,
+        "colour": "red",
+        "languages": ["english"],
+        "why": "Because"
+      },
+      "rows": {},
+      "unmet": [
+        ["member", null, "required"],
+        ["why", null, "max_length"]
+      ]
+    },
+    {
+      "name": "an empty list is no answer",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": []
+      },
+      "rows": {},
+      "unmet": [["languages", null, "required"]]
+    },
+    {
+      "name": "a positive number may be zero",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "age": 0
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a positive number is not negative",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "age": -1
+      },
+      "rows": {},
+      "unmet": [["age", null, "positive"]]
+    },
+    {
+      "name": "a number may be its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "age": 120
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a number is no more than its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "age": 121
+      },
+      "rows": {},
+      "unmet": [["age", null, "max"]]
+    },
+    {
+      "name": "a decimal number may be its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "height": 50.5
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a decimal number is no less than its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "height": 50.4
+      },
+      "rows": {},
+      "unmet": [["height", null, "min"]]
+    },
+    {
+      "name": "a date in the past may be today, where it is the furthest along",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "born": "2024-05-10"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a date in the past is not after today",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "born": "2024-05-11"
+      },
+      "rows": {},
+      "unmet": [["born", null, "past"]]
+    },
+    {
+      "name": "a date is no earlier than its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "born": "1899-12-31"
+      },
+      "rows": {},
+      "unmet": [["born", null, "min"]]
+    },
+    {
+      "name": "a moment in the past may be now",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "arrival": "2024-05-10T02:00"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a moment in the past is not after now",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "arrival": "2024-05-10T02:01"
+      },
+      "rows": {},
+      "unmet": [["arrival", null, "past"]]
+    },
+    {
+      "name": "a page the answers hide asks for nothing",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "story": "   "
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a page the answers show asks for what is in its sections",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "story": "Once upon a time"
+      },
+      "rows": {},
+      "unmet": [["detail", null, "required"]]
+    },
+    {
+      "name": "the fields for the reviewers ask nothing of the form",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"]
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a field in a repetition is answered in each row",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "child:r1": "Ada"
+      },
+      "rows": {
+        "children": ["r1", "r2"]
+      },
+      "unmet": [["child", "r2", "required"]]
+    },
+    {
+      "name": "a field in a repetition is shown or hidden in each row",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "child:r1": "Ada",
+        "kid_age:r1": 5,
+        "child:r2": "Byron",
+        "kid_age:r2": 2
+      },
+      "rows": {
+        "children": ["r1", "r2"]
+      },
+      "unmet": [["school", "r1", "required"]]
+    },
+    {
+      "name": "a repetition without rows asks for nothing in them",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "child:r1": ""
+      },
+      "rows": {
+        "children": []
+      },
+      "unmet": []
+    },
+    {
+      "name": "the fields of a repetition are told in the order of the schema, each in its rows in their order",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "kid_age:r1": 3,
+        "kid_age:r2": -4,
+        "school:r2": "Elm"
+      },
+      "rows": {
+        "children": ["r1", "r2"]
+      },
+      "unmet": [
+        ["child", "r1", "required"],
+        ["child", "r2", "required"],
+        ["school", "r1", "required"]
+      ]
+    }
+  ]
+}

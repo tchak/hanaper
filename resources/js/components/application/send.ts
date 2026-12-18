@@ -41,11 +41,13 @@ export function outcomeOf({ status, data }: Response): Outcome {
     case 401:
     case 419:
       return { status: 'paused' };
-    // No longer the owner, or the application was submitted.
+    // No longer the owner.
     case 403:
     case 404:
-    case 409:
       return { status: 'stopped', error: messageOf(data) };
+    // The application was submitted meanwhile: the page loaded again tells so.
+    case 409:
+      return { status: 'stopped', error: messageOf(data), isOutdated: true };
     default:
       return { status: 'refused', error: messageOf(data) };
   }

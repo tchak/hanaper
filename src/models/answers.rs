@@ -10,6 +10,7 @@ mod atom;
 mod changeset;
 mod projection;
 mod sent;
+pub mod validation;
 
 pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, RowMarker};
 pub use changeset::{ApplicationChangeset, ChangesetKind};
@@ -224,6 +225,11 @@ impl Form {
 
     pub fn is_shown(&self, node: &NodeId, row: Option<&RowId>) -> bool {
         !self.hidden.contains(node, row)
+    }
+
+    /// What the answers hide.
+    pub fn hidden(&self) -> &Hidden {
+        &self.hidden
     }
 }
 

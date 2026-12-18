@@ -32,7 +32,10 @@ export class FormState {
 
   constructor(application: string, sent: SentAnswers, send: (request: Request) => Promise<Outcome>) {
     this.sequence = sent.sequence;
-    this.view = { answers: answersOf(sent), saving: { state: 'saved', refused: {}, stopped: null } };
+    this.view = {
+      answers: answersOf(sent),
+      saving: { state: 'saved', refused: {}, stopped: null, isOutdated: false },
+    };
     this.autosave = new Autosave({
       send,
       application,
@@ -118,6 +121,26 @@ export class FormState {
   /** Sends nothing more of the answers, as once the user is signed out. */
   discard(): void {
     this.autosave.discard();
+  }
+
+  /**
+   * How the saving of the answers stands once nothing is on its way any longer: every answer saved, or what is left
+   * kept from the server, as once it was stopped or the session ended. What is still being typed is to be flushed
+   * first.
+   */
+  settled(): Promise<Snapshot> {
+    const isSettled = ({ state }: Snapshot) => state !== 'saving' && state !== 'retrying';
+
+    if (isSettled(this.view.saving)) return Promise.resolve(this.view.saving);
+
+    return new Promise((resolve) => {
+      const stop = this.subscribe(() => {
+        if (!isSettled(this.view.saving)) return;
+
+        stop();
+        resolve(this.view.saving);
+      });
+    });
   }
 
   /** Whether some answers are yet to be saved, and can still be: those of a form that was stopped can't. */

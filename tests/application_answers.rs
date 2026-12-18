@@ -12,6 +12,10 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::{Value, json};
 
+mod support;
+
+use support::write_answer;
+
 /// The fields of the form an applicant fills in.
 struct Fields {
     name: NodeId,
@@ -241,6 +245,23 @@ fn options() -> ChoiceOptions {
     ChoiceOptions::Inline {
         items: vec![option("Red"), option("Blue")],
     }
+}
+
+/// Answers what the form requires, which is text, then submits it to the repository's team.
+async fn submit(fixture: &mut Fixture) -> laravel::Result<()> {
+    for place in fixture.schema.placed() {
+        if place.node.attributes.kind.is_required() {
+            write_answer(&fixture.application, &fixture.owner, &place.node.id, json!("Ada")).await?;
+        }
+    }
+
+    let repository = fixture.application.repository().await?;
+    let team = repository.teams().query().first_or_fail().await?;
+
+    fixture
+        .application
+        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
+        .await
 }
 
 fn answer(application: &models::Application, key: &str) -> String {
@@ -502,17 +523,18 @@ async fn only_the_owners_of_a_draft_write_to_it(app: Application) -> laravel::Re
         .await
         .assert_not_found();
 
-    let repository = fixture.application.repository().await?;
-    let team = repository.teams().query().first_or_fail().await?;
-    fixture
-        .application
-        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
-        .await?;
+    submit(&mut fixture).await?;
 
-    write(&app, &fixture, name.as_str(), json!("Ada"))
+    // The page that sends it is told why, once loaded again.
+    let refused = write(&app, &fixture, name.as_str(), json!("Ada")).await;
+    refused.assert_status(409);
+    app.get(format!("/applications/{}", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .with_cookies_from(&refused)
         .await
-        .assert_forbidden();
-    add_row(&app, &fixture, str::uuid(), "a0").await.assert_forbidden();
+        .assert_inertia()
+        .flash("notice", "submitted_meanwhile");
+    add_row(&app, &fixture, str::uuid(), "a0").await.assert_status(409);
 
     Ok(())
 }
@@ -824,14 +846,10 @@ async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
         )
         .satisfies("form.answers.values", never_names_the_note);
 
-    let repository = fixture.application.repository().await?;
-    let team = repository.teams().query().first_or_fail().await?;
-    fixture
-        .application
-        .submit(&fixture.owner, &UserAgent::new("Firefox"), &team)
-        .await?;
+    let name = name.clone();
+    submit(&mut fixture).await?;
 
-    // Submitted, the draft is read as it was left until it is merged.
+    // Submitted, main is read, which the draft was merged into.
     app.get(&page)
         .acting_as(&fixture.owner)
         .await

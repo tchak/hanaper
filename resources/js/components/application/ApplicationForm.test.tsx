@@ -6,6 +6,7 @@ import type { ChoiceOption, SchemaNode } from '../schema/types';
 import type { SentAnswers } from './answers';
 import { ApplicationForm } from './ApplicationForm';
 import { forgetForms } from './formState';
+import type { Submission } from './ReviewStep';
 
 function node(id: string, type: SchemaNode['type'], extra: Partial<SchemaNode> = {}): SchemaNode {
   return { id, type, label: id, description: null, audience: 'everyone', edits: 0, children: [], ...extra };
@@ -50,9 +51,35 @@ beforeEach(() => {
 
 const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
 
-function Form({ answers = empty, maxRows = 100 }: { answers?: SentAnswers; maxRows?: number }) {
+const rockets = {
+  teams: [
+    { id: 'rockets', name: 'Rockets' },
+    { id: 'comets', name: 'Comets' },
+  ],
+  acceptsApplications: true,
+};
+
+function Form({
+  answers = empty,
+  maxRows = 100,
+  nodes = pages,
+  submission = rockets,
+}: {
+  answers?: SentAnswers;
+  maxRows?: number;
+  nodes?: SchemaNode[];
+  submission?: Submission;
+}) {
   return (
-    <ApplicationForm application={app} nodes={pages} answers={answers} listed={{}} fewOptions={3} maxRows={maxRows} />
+    <ApplicationForm
+      application={app}
+      nodes={nodes}
+      answers={answers}
+      listed={{}}
+      fewOptions={3}
+      maxRows={maxRows}
+      submission={submission}
+    />
   );
 }
 
@@ -298,4 +325,149 @@ test('saves a date typed in once the typing stops, and not each date on the way'
   await expect.poll(() => requests).toHaveLength(1);
   await pause(600);
   expect(requests.map(({ data }) => data)).toEqual([{ sequence: 3, value: '1999-05-10' }]);
+});
+
+/** A form of a single page, which asks for a name and for the first name of each child. */
+const short = [
+  node('about', 'page', {
+    label: 'About you',
+    children: [
+      node('name', 'text', { label: 'Name', required: true }),
+      node('story', 'text_long', { label: 'Story', max_length: 10 }),
+      node('children', 'repetition', {
+        label: 'Children',
+        children: [node('child', 'text', { label: 'First name', required: true })],
+      }),
+    ],
+  }),
+];
+
+const review = () => history.replaceState(history.state, '', `${location.pathname}?page=review-and-submit`);
+
+async function pickTeam() {
+  await page.getByRole('button', { name: /Team/ }).click();
+  await page.getByRole('option', { name: 'Rockets' }).click();
+}
+
+test('lists what the pages lack, and sends nothing while they do', async () => {
+  const requests = fakeServer();
+  review();
+  const answers: SentAnswers = {
+    ...empty,
+    rows: {
+      children: [
+        { id: 'rbbb', position: 'a0' },
+        { id: 'rccc', position: 'a1' },
+      ],
+    },
+  };
+  await renderInApp(<Form nodes={short} answers={answers} />);
+
+  const lacks = page.getByRole('heading', { name: 'Some pages are not complete' });
+  await expect.element(lacks).toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'About you' }))
+    .toHaveAttribute('href', expect.stringMatching(/\?page=about$/));
+  await expect.element(page.getByText('Name: has to be answered', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('First name: has to be answered, in 2 entries')).toBeVisible();
+
+  await pickTeam();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect.element(lacks).toHaveFocus();
+  expect(requests).toEqual([]);
+});
+
+test('submits once every answer is saved, to the team picked', async () => {
+  const requests = fakeServer();
+  await renderInApp(<Form nodes={short} />);
+
+  await page.getByRole('textbox', { name: 'Name' }).click();
+  await userEvent.keyboard('Ada');
+  // Going to the step leaves the field, whose answer is sent.
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect.element(page.getByRole('heading', { name: 'Some pages are not complete' })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('definition').first()).toHaveTextContent('Ada');
+
+  // The team is chosen, of the two the repository has.
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Choose the team to submit your application to.');
+  await pickTeam();
+  await page.getByRole('button', { name: 'Submit' }).click();
+
+  await expect
+    .poll(() => requests.map(({ method, url, data }) => [method, url, data]))
+    .toEqual([
+      ['put', `/applications/${app}/answers/name`, { sequence: 3, value: 'Ada' }],
+      ['post', `/applications/${app}/submission`, { team_id: 'rockets' }],
+    ]);
+});
+
+test('submits nothing while the server refuses one of the answers', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/story`, () => ({
+    status: 422,
+    data: { message: 'Too long.', errors: { value: ['The answer can be 10 characters long.'] } },
+  }));
+  await renderInApp(<Form nodes={short} answers={{ ...empty, values: { name: { type: 'text', value: 'Ada' } } }} />);
+
+  const story = page.getByRole('textbox', { name: 'Story (optional)' });
+  await story.click();
+  await userEvent.keyboard('Once upon a time');
+  await userEvent.tab();
+  await expect.element(story).toHaveAccessibleDescription(/The answer can be 10 characters long\./);
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  await expect.element(page.getByText("Story: couldn't be saved")).toBeVisible();
+  await pickTeam();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await pause(100);
+  expect(requests).toEqual([]);
+});
+
+test('puts what the server refused of a submission on its fields, in the rows the rules tell, and marks their pages', async () => {
+  fakeServer();
+  const answers: SentAnswers = {
+    ...empty,
+    values: { name: { type: 'text', value: 'Ada' }, 'child:rbbb': { type: 'text', value: 'Byron' } },
+    rows: {
+      children: [
+        { id: 'rbbb', position: 'a0' },
+        { id: 'rccc', position: 'a1' },
+      ],
+    },
+  };
+  const twoPages = [...short, node('end', 'page', { label: 'Closing' })];
+  // The submission that was refused comes back with the refusals, by field.
+  await renderInApp(<Form nodes={twoPages} answers={answers} />, {
+    errors: { child: 'This field has to be answered.' },
+  });
+
+  const [byron, other] = [0, 1].map((index) => page.getByRole('textbox', { name: 'First name' }).nth(index));
+  await expect.element(other).toHaveAccessibleDescription(/This field has to be answered\./);
+  await expect.element(byron).not.toHaveAccessibleDescription(/This field has to be answered\./);
+  await expect.element(page.getByRole('tab', { name: 'About you (has errors)' })).toBeInTheDocument();
+});
+
+test("says why a draft can't be submitted, rather than offering to", async () => {
+  fakeServer();
+  review();
+  await renderInApp(<Form nodes={short} submission={{ teams: [], acceptsApplications: true }} />);
+
+  await expect
+    .element(page.getByText("This application can't be submitted yet: the repository has no team to review it."))
+    .toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+});
+
+test('loads the page again once a write finds the application submitted meanwhile', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/member`, () => ({
+    status: 409,
+    data: { message: 'This application is no longer a draft.' },
+  }));
+  await renderInApp(<Form />);
+
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+
+  await expect.poll(() => requests.map(({ method }) => method)).toEqual(['get']);
 });

@@ -33,7 +33,17 @@ beforeEach(() => {
 });
 
 function Form() {
-  return <ApplicationForm application={app} nodes={pages} answers={empty} listed={{}} fewOptions={7} maxRows={100} />;
+  return (
+    <ApplicationForm
+      application={app}
+      nodes={pages}
+      answers={empty}
+      listed={{}}
+      fewOptions={7}
+      maxRows={100}
+      submission={{ teams: [{ id: 'rockets', name: 'Rockets' }], acceptsApplications: true }}
+    />
+  );
 }
 
 const steps = page.getByRole('tablist', { name: 'Pages' });
@@ -73,9 +83,10 @@ test('leaves out the pages the answers hide, and ticks those that are filled in'
 
   const step = (name: string) => steps.getByRole('tab', { name, exact: true });
 
-  await expect.poll(() => steps.getByRole('tab').length).toBe(3);
+  // The pages, and the step to review and submit them.
+  await expect.poll(() => steps.getByRole('tab').length).toBe(4);
   await page.getByRole('switch', { name: 'Alone' }).click({ force: true });
-  await expect.poll(() => steps.getByRole('tab').length).toBe(2);
+  await expect.poll(() => steps.getByRole('tab').length).toBe(3);
   await expect.element(steps.getByRole('tab', { name: /Household/ })).not.toBeInTheDocument();
 
   // The page asks for a name, and one that asks for nothing is filled in from the start.
@@ -86,6 +97,12 @@ test('leaves out the pages the answers hide, and ticks those that are filled in'
   await page.getByRole('button', { name: 'Next' }).click();
   await expect.element(heading('Closing')).toBeVisible();
   await expect.element(step('Completed About you')).toBeInTheDocument();
+
+  // The step after the pages is never ticked, and leaves nothing to go to next.
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect.element(heading('Review and submit')).toHaveFocus();
+  expect(new URLSearchParams(location.search).get('page')).toBe('review-and-submit');
+  await expect.element(step('Review and submit')).toBeInTheDocument();
   await expect.element(page.getByRole('button', { name: 'Next' })).not.toBeInTheDocument();
 });
 

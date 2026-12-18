@@ -27,8 +27,11 @@ export type Outcome =
   | { status: 'saved' }
   /** The server won't take it, as when it isn't what the field takes: sending it again won't change that. */
   | { status: 'refused'; error: string }
-  /** The form can't be written to any longer, as once it is submitted. */
-  | { status: 'stopped'; error: string }
+  /**
+   * The form can't be written to any longer. It is out of date when the page has to be loaded again to know what
+   * became of it, as once it was submitted meanwhile, from another tab or by another owner.
+   */
+  | { status: 'stopped'; error: string; isOutdated?: boolean }
   /** The session ended: it is sent again once the form is shown to someone signed in. */
   | { status: 'paused' }
   /** It didn't reach the server, or the server couldn't take it then: it is sent again later. */
@@ -42,6 +45,8 @@ export interface Snapshot {
   refused: Record<string, string>;
   /** Why the form can't be written to, once it can't. */
   stopped: string | null;
+  /** Whether the page has to be loaded again to know what became of the form, which stopped. */
+  isOutdated: boolean;
 }
 
 interface Entry {
@@ -74,6 +79,7 @@ export class Autosave {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private refused: Record<string, string> = {};
   private stopped: string | null = null;
+  private isOutdated = false;
   private isPaused = false;
   private isDiscarded = false;
   private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
@@ -133,6 +139,7 @@ export class Autosave {
    */
   reopen(): void {
     this.stopped = null;
+    this.isOutdated = false;
     this.isPaused = false;
     this.resume();
   }
@@ -169,7 +176,7 @@ export class Autosave {
             ? 'saving'
             : 'saved';
 
-    return { state, refused: this.refused, stopped: this.stopped };
+    return { state, refused: this.refused, stopped: this.stopped, isOutdated: this.isOutdated };
   }
 
   private async pump(): Promise<void> {
@@ -198,6 +205,7 @@ export class Autosave {
       }
       case 'stopped':
         this.stopped = outcome.error;
+        this.isOutdated = outcome.isOutdated ?? false;
         this.queue.unshift(entry);
         break;
       case 'paused':

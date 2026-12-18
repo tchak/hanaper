@@ -14,6 +14,16 @@ async fn publish(repository: &mut Repository) -> laravel::Result<()> {
     repository.publish(&manager, &UserAgent::new("Firefox")).await
 }
 
+/// An application to the repository that its form was answered for and submitted to the team.
+async fn submitted(repository: &Repository, applicant: &User, team: &Team) -> laravel::Result<Submission> {
+    let mut application = Submission::start(repository, applicant).await?;
+
+    support::answer_name(&application, applicant).await?;
+    application.submit(applicant, &UserAgent::new("Firefox"), team).await?;
+
+    Ok(application)
+}
+
 /// Where the organization's members manage the repository.
 fn manage(repository: &Repository) -> String {
     format!("/repositories/{}", repository.id)
@@ -257,15 +267,9 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     repository.teams().attach(&team).await?;
 
     // Made to the first revision, before the repository is published and gets a second one.
-    Submission::start(&repository, &applicant)
-        .await?
-        .submit(&applicant, &UserAgent::new("Firefox"), &team)
-        .await?;
+    submitted(&repository, &applicant, &team).await?;
     publish(&mut repository).await?;
-    Submission::start(&repository, &applicant)
-        .await?
-        .submit(&applicant, &UserAgent::new("Firefox"), &team)
-        .await?;
+    submitted(&repository, &applicant, &team).await?;
 
     app.get(review(&repository))
         .acting_as(&reviewer)

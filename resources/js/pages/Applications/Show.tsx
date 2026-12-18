@@ -1,14 +1,15 @@
+import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationForm } from '../../components/application/ApplicationForm';
 import type { SentAnswers } from '../../components/application/answers';
+import { REVIEW, urlOf } from '../../components/application/pages';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { Select, type SelectOption } from '../../components/Select';
+import { Link } from '../../components/Link';
+import type { SelectOption } from '../../components/Select';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -22,6 +23,8 @@ interface Props {
     submitted_at: string | null;
     /** The name of the team the application was submitted to, which reviews it. */
     team: string | null;
+    /** Whether the application as it was submitted can differ from what is shown, which it then has a page of. */
+    can_differ_from_submitted: boolean;
   };
   /** The repository the application was made to. */
   repository: {
@@ -55,7 +58,8 @@ interface Props {
 }
 
 export default function Show({ application, repository, organization, teams, form, can }: Props) {
-  const { t, i18n } = useLingui();
+  const { i18n } = useLingui();
+  const { url } = usePage();
   const { name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const startedOn = dates.format(new Date(application.created_at));
@@ -83,44 +87,12 @@ export default function Show({ application, repository, organization, teams, for
             <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
           )}
         </div>
-        {can.submit && teams.length > 0 && (
-          <ConfirmDialog
-            trigger={
-              <Button>
-                <Trans comment="Button on a draft application's page that sends it, as for a job or a grant">
-                  Submit
-                </Trans>
-              </Button>
-            }
-            title={t`Submit this application?`}
-            confirmLabel={t({
-              comment: 'Button that confirms a draft application should be sent',
-              message: 'Submit application',
-            })}
-            confirmVariant="primary"
-            action={`/applications/${application.id}/submission`}
-            method="post"
-            fields={
-              <Select
-                label={t({
-                  comment: 'Label of the field that picks the team an application is submitted to',
-                  message: 'Team',
-                })}
-                placeholder={t({
-                  comment: 'Placeholder of the field that picks the team an application is submitted to',
-                  message: 'Choose a team',
-                })}
-                name="team_id"
-                options={teams}
-                isRequired
-              />
-            }
-          >
-            <Trans comment="{name} is the name of the repository the application is made to">
-              Choose the team that will review your application to {name}. Once submitted, it can't go back to being a
-              draft.
+        {can.write && (
+          <Link variant="secondary" href={urlOf(url, REVIEW)}>
+            <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
+              Review and submit
             </Trans>
-          </ConfirmDialog>
+          </Link>
         )}
       </div>
 
@@ -155,22 +127,6 @@ export default function Show({ application, repository, organization, teams, for
         </dl>
       </Card>
 
-      {can.submit && teams.length === 0 && (
-        <Card>
-          <p className={muted}>
-            <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
-          </p>
-        </Card>
-      )}
-
-      {application.state === 'draft' && !repository.accepts_applications && (
-        <Card>
-          <p className={muted}>
-            <Trans>This repository is closed and no longer accepts applications.</Trans>
-          </p>
-        </Card>
-      )}
-
       {can.write ? (
         <ApplicationForm
           application={application.id}
@@ -179,9 +135,20 @@ export default function Show({ application, repository, organization, teams, for
           listed={form.listed}
           fewOptions={form.few_options}
           maxRows={form.max_rows}
+          submission={{ teams, acceptsApplications: repository.accepts_applications }}
         />
       ) : (
-        <AnswerSummary nodes={form.nodes} answers={form.answers} />
+        <>
+          {application.can_differ_from_submitted && (
+            <p className={muted}>
+              <Trans>
+                The form has changed since this application was submitted.{' '}
+                <Link href={`/applications/${application.id}/as-submitted`}>See it as it was submitted</Link>.
+              </Trans>
+            </p>
+          )}
+          <AnswerSummary nodes={form.nodes} answers={form.answers} />
+        </>
       )}
     </AppLayout>
   );

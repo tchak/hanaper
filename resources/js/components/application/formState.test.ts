@@ -112,3 +112,20 @@ test('writes the rows that make room for one moved between two of the same posit
   expect(form.current().answers.rows.children.map((row) => row.key)).toEqual(['rccc', 'rbbb', 'rddd']);
   expect(requests.map(({ url }) => url.replace(/^\/applications\/[^/]+/, ''))).toEqual(['/rows/rddd', '/rows/rbbb']);
 });
+
+test('settles once what is on its way is saved, or kept from the server', async () => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  let outcome: Outcome = { status: 'saved' };
+  const form = formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), async () => (await held, outcome));
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' }, { isTyped: true });
+  form.flush();
+  const settled = form.settled();
+  form.answer({ id: 'age' }, null, { type: 'integer', value: 36 });
+  release();
+  expect(await settled).toMatchObject({ state: 'saved', refused: {} });
+
+  outcome = { status: 'paused' };
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada' });
+  expect(await form.settled()).toMatchObject({ state: 'paused' });
+});

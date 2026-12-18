@@ -215,11 +215,15 @@ impl Application {
     /// The schema of the revision the application answers. Its revisions are not read whole: see
     /// `repositories_of`.
     pub async fn schema(&self) -> laravel::Result<Schema> {
-        RepositoryRevision::query()
-            .filter(RepositoryRevision::id.eq(self.repository_revision_id))
-            .value(RepositoryRevision::schema)
-            .await?
-            .or_abort(404)
+        schema_of(self.repository_revision_id).await
+    }
+
+    /// The schema of the revision the application answered when it was submitted, once it is.
+    pub async fn submitted_schema(&self) -> laravel::Result<Option<Schema>> {
+        match self.submitted_repository_revision_id {
+            Some(revision) => Ok(Some(schema_of(revision).await?)),
+            None => Ok(None),
+        }
     }
 
     pub fn can_be_submitted(&self) -> bool {
@@ -267,6 +271,12 @@ impl Application {
             // The revision is the one the application answers now: a publication may have moved
             // it since it was read.
             let submitted_at: Timestamp = laravel::now().into();
+
+            ApplicationChangeset::open_draft_of(&current)
+                .await?
+                .ok_or_else(|| laravel::abort_with(409, "This application has already been submitted."))?
+                .merge_draft(&current, user, user_agent, submitted_at)
+                .await?;
 
             update!(self {
                 state: ApplicationState::Submitted,
@@ -469,6 +479,14 @@ impl Application {
 
         Ok(())
     }
+}
+
+async fn schema_of(revision: Uuid) -> laravel::Result<Schema> {
+    RepositoryRevision::query()
+        .filter(RepositoryRevision::id.eq(revision))
+        .value(RepositoryRevision::schema)
+        .await?
+        .or_abort(404)
 }
 
 /// A change of state of an application: from which state to which, when, by whom and from

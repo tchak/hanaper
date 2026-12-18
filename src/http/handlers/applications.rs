@@ -1,4 +1,5 @@
 pub mod answers;
+pub mod as_submitted;
 pub mod fields;
 pub mod rows;
 pub mod submission;
@@ -56,12 +57,16 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
     let can_write = user.can(ApplicationPolicy::write, &application).await?;
     let schema = application.schema().await?;
-    // The owners are shown their draft until it is merged.
-    let buffers: Vec<_> = ApplicationChangeset::open_draft_of(&application)
-        .await?
-        .into_iter()
-        .collect();
-    let answers = Answers::with_buffers(&application, &buffers).await?.on(&schema);
+    // The owners are shown their draft until it is submitted, and main once it is merged.
+    let answers = match application.can_be_submitted() {
+        true => {
+            let draft = ApplicationChangeset::draft_of(&application).await?;
+
+            Answers::with_buffers(&application, &[draft]).await?
+        }
+        false => Answers::main(&application).await?,
+    }
+    .on(&schema);
 
     // The teams the application can be submitted to.
     let teams: Vec<_> = if can_submit {
@@ -88,6 +93,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "created_at": application.created_at,
                 "submitted_at": application.submitted_at,
                 "team": application.team.as_ref().map(|team| &team.name),
+                // The application as it was submitted can differ from what is shown: once a
+                // publication moved it to another revision.
+                "can_differ_from_submitted": application.submitted_repository_revision_id
+                    .is_some_and(|revision| revision != application.repository_revision_id),
             }),
             repository => json!({
                 "name": repository.name,
@@ -106,6 +115,21 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             can => json!({ "submit": can_submit, "write": can_write }),
         },
     ))
+}
+
+/// Refuses what a write to the draft was refused for, telling the page that sent it, once loaded
+/// again, when it is because the application was submitted meanwhile, from another tab or by
+/// another owner.
+async fn unless_submitted<T>(application: &Application, written: laravel::Result<T>) -> laravel::Result<T> {
+    if written.is_err() {
+        let current = application.fresh().await?.or_abort(404)?;
+
+        if !current.can_be_submitted() {
+            Notice::SubmittedMeanwhile.flash()?;
+        }
+    }
+
+    written
 }
 
 /// The answers to the fields for everyone, which their owners can see, by the field's id and, for

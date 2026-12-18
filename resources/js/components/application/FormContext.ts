@@ -10,6 +10,8 @@ export interface FormContextValue {
   hidden: Set<string>;
   /** Why the server refused the last answer to a field, by the field's key, or a row added, by its repetition. */
   refused: Record<string, string>;
+  /** Why the server refused to submit the form, by the keys of the fields, in the rows the form's own rules tell. */
+  invalid: Record<string, string>;
   /** All the options of the choices that leave few enough of them to an option set to be shown whole. */
   listed: Record<string, ChoiceOption[]>;
   /** How many options a choice has at most to be shown whole. */

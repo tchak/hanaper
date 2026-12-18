@@ -19,7 +19,8 @@ pub enum Notice {
     RepositoryClosed,
     RepositoryDeleted,
     ApplicationStarted,
-    ApplicationSubmitted,
+    /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
+    SubmittedMeanwhile,
     TeamAssigned,
     TeamUnassigned,
     PathAdded,

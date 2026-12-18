@@ -1,0 +1,411 @@
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
+use app::models::{
+    self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
+    Repository, RowId, RowRef, Shown, Team, User, UserAgent,
+};
+use laravel::str;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+mod support;
+
+use support::{labelled, write_answer};
+
+/// The fields of the form, on the page of `with_form()`, after its required `Name`.
+struct Fields {
+    name: NodeId,
+    member: NodeId,
+    /// Shown to members only.
+    number: NodeId,
+    children: NodeId,
+    /// Required, in each row.
+    child: NodeId,
+}
+
+/// A draft started by its owner, to a published repository with a team.
+struct Fixture {
+    application: models::Application,
+    owner: User,
+    repository: Repository,
+    team: Team,
+    fields: Fields,
+}
+
+async fn fixture() -> laravel::Result<Fixture> {
+    let owner = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+
+    let fields = repository
+        .edit_schema(|schema| {
+            let name = labelled(schema, "Name");
+            let on_page = |after: &NodeId| Position {
+                parent: Some(support::page()),
+                after: Some(after.clone()),
+            };
+
+            let member = schema.add_node(
+                field("Already a member", NodeKind::Boolean { required: false }),
+                on_page(&name),
+            )?;
+            let number = schema.add_node(
+                NodeAttributes {
+                    condition: Condition::parse(&json!(["=", format!("node:{member}"), true])).ok(),
+                    ..field("Member number", text(false))
+                },
+                on_page(&member),
+            )?;
+            let children = schema.add_node(field("Children", NodeKind::Repetition), on_page(&number))?;
+            let child = schema.add_node(
+                field("First name", text(true)),
+                Position {
+                    parent: Some(children.clone()),
+                    after: None,
+                },
+            )?;
+
+            Ok(Fields {
+                name,
+                member,
+                number,
+                children,
+                child,
+            })
+        })
+        .await?;
+
+    let manager = User::factory().create().await?;
+    repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    let application = models::Application::start(&repository, &owner).await?;
+    let team = repository.teams().query().first_or_fail().await?;
+
+    Ok(Fixture {
+        application,
+        owner,
+        repository,
+        team,
+        fields,
+    })
+}
+
+fn field(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
+    }
+}
+
+fn text(required: bool) -> NodeKind {
+    NodeKind::Text {
+        required,
+        max_length: None,
+    }
+}
+
+fn show(application: &models::Application) -> String {
+    format!("/applications/{}", application.id)
+}
+
+fn submission(application: &models::Application) -> String {
+    format!("/applications/{}/submission", application.id)
+}
+
+/// Submits the application from its page, as its owner would.
+async fn submit(app: &Application, fixture: &Fixture) -> TestResponse {
+    app.post(submission(&fixture.application))
+        .acting_as(&fixture.owner)
+        .from(&show(&fixture.application))
+        .header("user-agent", "Firefox")
+        .form([("team_id", fixture.team.id.to_string())])
+        .await
+}
+
+async fn write(fixture: &Fixture, field: &NodeId, value: Value) -> laravel::Result<()> {
+    write_answer(&fixture.application, &fixture.owner, field, value).await
+}
+
+/// Adds a row to the repetition of the draft, with its field answered.
+async fn add_child(fixture: &Fixture, name: &str) -> laravel::Result<RowId> {
+    let draft = ApplicationChangeset::draft_of(&fixture.application).await?;
+    let row = draft
+        .add_row(
+            &fixture.owner,
+            &fixture.fields.children,
+            str::uuid(),
+            "a0".to_owned(),
+            0,
+        )
+        .await?;
+    let key = FieldKey {
+        node: fixture.fields.child.clone(),
+        row: Some(RowRef::Id(row.clone())),
+    };
+
+    draft.write_answer(&fixture.owner, &key, Some(json!(name)), 0).await?;
+
+    Ok(row)
+}
+
+async fn draft(fixture: &Fixture) -> laravel::Result<ApplicationChangeset> {
+    ApplicationChangeset::query()
+        .filter(ApplicationChangeset::application_id.eq(fixture.application.id))
+        .filter(ApplicationChangeset::kind.eq(ChangesetKind::Draft))
+        .first_or_fail()
+        .await
+}
+
+#[laravel::test]
+async fn a_draft_is_refused_once_for_each_field_it_lacks(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields { name, child, .. } = &fixture.fields;
+
+    for _ in 0..3 {
+        let draft = ApplicationChangeset::draft_of(&fixture.application).await?;
+        draft
+            .add_row(
+                &fixture.owner,
+                &fixture.fields.children,
+                str::uuid(),
+                "a0".to_owned(),
+                0,
+            )
+            .await?;
+    }
+
+    // Left blank in its 3 rows, the name of a child is refused once.
+    submit(&app, &fixture)
+        .await
+        .assert_redirect_back_with_errors(&[name.as_str(), child.as_str()])
+        .assert_invalid_messages(&[
+            (name.as_str(), "This field has to be answered."),
+            (child.as_str(), "This field has to be answered."),
+        ]);
+    app.post(submission(&fixture.application))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({ "team_id": fixture.team.id }))
+        .await
+        .assert_unprocessable()
+        .assert_json_count_at(&format!("errors.{child}"), 1);
+
+    let application = fixture.application.fresh().await?.expect("the application");
+    assert_eq!(application.state, ApplicationState::Draft);
+    assert!(draft(&fixture).await?.is_open());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_submitted_draft_is_merged_as_the_first_sequence(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        name,
+        member,
+        number,
+        children,
+        child,
+    } = &fixture.fields;
+
+    write(&fixture, name, json!("Ada")).await?;
+    let byron = add_child(&fixture, "Byron").await?;
+
+    submit(&app, &fixture)
+        .await
+        .assert_redirect_to(submission(&fixture.application));
+
+    let application = fixture.application.fresh().await?.expect("the application");
+    let merged = draft(&fixture).await?;
+    assert_eq!(application.state, ApplicationState::Submitted);
+    assert_eq!(merged.sequence, Some(1));
+    assert_eq!(merged.author_id, Some(fixture.owner.id));
+    assert_eq!(merged.repository_revision_id, Some(application.repository_revision_id));
+    assert_eq!(merged.merged_at, application.submitted_at);
+    assert_eq!(merged.user_agent.as_deref(), Some("Firefox"));
+
+    let atoms = ApplicationAtom::query()
+        .filter(ApplicationAtom::changeset_id.eq(merged.id))
+        .get()
+        .await?;
+    assert_eq!(atoms.len(), 3);
+    assert!(atoms.iter().all(|atom| atom.since == Some(1) && atom.until.is_none()));
+    // A lid is for the retries of a request, not for the record.
+    assert!(atoms.iter().all(|atom| atom.lid.is_none()));
+
+    let schema = application.schema().await?;
+    let main = Answers::main(&application).await?.on(&schema);
+    assert_eq!(main.sequence(), 1);
+    assert_eq!(main.value(name, None), Some(&Shown::Text("Ada".to_owned())));
+    assert_eq!(main.rows(children), std::slice::from_ref(&byron));
+    assert_eq!(main.value(child, Some(&byron)), Some(&Shown::Text("Byron".to_owned())));
+    assert_eq!(main.value(member, None), Some(&Shown::Boolean(false)));
+    assert_eq!(main.value(number, None), None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_the_draft_hides_or_deleted_is_not_merged(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        name,
+        member,
+        number,
+        children,
+        ..
+    } = &fixture.fields;
+
+    write(&fixture, name, json!("Ada")).await?;
+    write(&fixture, member, json!(true)).await?;
+    write(&fixture, number, json!("A-12")).await?;
+    // No longer a member, the applicant isn't asked for their number.
+    write(&fixture, member, json!(false)).await?;
+    let byron = add_child(&fixture, "Byron").await?;
+    let thrown_away = add_child(&fixture, "Cy").await?;
+    ApplicationChangeset::draft_of(&fixture.application)
+        .await?
+        .change_row(&fixture.owner, &RowRef::Id(thrown_away.clone()), None, Some(true), 0)
+        .await?;
+
+    submit(&app, &fixture).await.assert_redirect();
+
+    let merged = ApplicationAtom::query()
+        .filter(ApplicationAtom::changeset_id.eq(draft(&fixture).await?.id))
+        .get()
+        .await?;
+    // The switch that was turned off says what no atom says, and isn't kept.
+    assert!(
+        merged
+            .iter()
+            .all(|atom| atom.node_id != *number && atom.node_id != *member)
+    );
+    // Nor the row that was deleted, with what was written in it.
+    assert!(merged.iter().all(|atom| atom.row_id.as_ref() != Some(&thrown_away)));
+    assert!(merged.iter().any(|atom| atom.row_id.as_ref() == Some(&byron)
+        && atom.node_id == *children
+        && matches!(atom.data, AtomData::Row(_))));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_left_empty_is_merged_all_the_same(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    // A form of a page that asks nothing.
+    let repository = Repository::factory().published().with_reviewers().create().await?;
+    let application = models::Application::start(&repository, &owner).await?;
+    let team = repository.teams().query().first_or_fail().await?;
+
+    app.post(submission(&application))
+        .acting_as(&owner)
+        .form([("team_id", team.id.to_string())])
+        .await
+        .assert_redirect_to(submission(&application));
+
+    let merged = ApplicationChangeset::query()
+        .filter(ApplicationChangeset::application_id.eq(application.id))
+        .first_or_fail()
+        .await?;
+    assert_eq!(merged.sequence, Some(1));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_submission_answers_to_the_revision_the_application_is_on_by_then(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    write(&fixture, &fixture.fields.name, json!("Ada")).await?;
+    add_child(&fixture, "Byron").await?;
+
+    // Published after the page was read, which moves the application to the revision.
+    let email = fixture
+        .repository
+        .edit_schema(|schema| schema.add_node(field("Email", text(true)), support::first()))
+        .await?;
+    let manager = User::factory().create().await?;
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    submit(&app, &fixture)
+        .await
+        .assert_redirect_back_with_errors(&[email.as_str()]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_owners_are_thanked_once_the_application_is_submitted(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let stranger = User::factory().create().await?;
+
+    // A draft is still to be filled in.
+    app.get(submission(&fixture.application))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_redirect_to(show(&fixture.application));
+
+    write(&fixture, &fixture.fields.name, json!("Ada")).await?;
+    submit(&app, &fixture).await.assert_redirect();
+
+    for _ in 0..2 {
+        app.get(submission(&fixture.application))
+            .acting_as(&fixture.owner)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Applications/Submission")
+            .equals("application.id", fixture.application.id.to_string())
+            .missing_flash("notice");
+    }
+
+    app.get(submission(&fixture.application))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_application_as_submitted_is_kept_apart_from_what_it_answers_now(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let name = fixture.fields.name.clone();
+    write(&fixture, &name, json!("Ada")).await?;
+    submit(&app, &fixture).await.assert_redirect();
+
+    app.get(show(&fixture.application))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals("can.write", false)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada")
+        .equals("application.can_differ_from_submitted", false);
+
+    let email = fixture
+        .repository
+        .edit_schema(|schema| schema.add_node(field("Email", text(false)), support::first()))
+        .await?;
+    let manager = User::factory().create().await?;
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    app.get(show(&fixture.application))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals("application.can_differ_from_submitted", true);
+
+    let never_names_the_email = |nodes: Value| !nodes.to_string().contains(email.as_str());
+    app.get(format!("/applications/{}/as-submitted", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/AsSubmitted")
+        .satisfies("form.nodes", never_names_the_email)
+        .equals("form.answers.sequence", 1)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+
+    Ok(())
+}

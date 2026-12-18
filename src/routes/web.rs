@@ -110,7 +110,8 @@ pub fn routes(route: &mut Router) {
                 .bucket("application-start"),
         );
         resource!(applications::{index, show});
-        resource!(applications::submission::{store}).single();
+        resource!(applications::submission::{show, store}).single();
+        resource!(applications::as_submitted::{show}).single();
         // Saved as they are typed in, a field at a time: a write a second or so while typing, which
         // the client sends again later when it is throttled.
         route

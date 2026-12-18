@@ -32,8 +32,16 @@ test('a write made once the session ended waits for the user to be signed in aga
 });
 
 test('a write the form can no longer make stops the others', () => {
+  expect(outcomeOf(answered(403, { message: 'This action is unauthorized.' }))).toEqual({
+    status: 'stopped',
+    error: 'This action is unauthorized.',
+  });
+});
+
+test('a write to an application submitted meanwhile has the page loaded again', () => {
   expect(outcomeOf(answered(409, { message: 'This application is no longer a draft.' }))).toEqual({
     status: 'stopped',
     error: 'This application is no longer a draft.',
+    isOutdated: true,
   });
 });

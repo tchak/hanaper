@@ -48,13 +48,16 @@ function pageWith(errors: Errors): Page {
   };
 }
 
-/** Renders something as the only page of the app, for what it sends to the server to go through Inertia. */
-export function renderInApp(children: ReactNode) {
+/**
+ * Renders something as the only page of the app, for what it sends to the server to go through Inertia. The page may
+ * come with what the server refused, as once it redirected back to it.
+ */
+export function renderInApp(children: ReactNode, { errors = {} }: { errors?: Errors } = {}) {
   shown = children;
 
   return render(
     <I18nProvider i18n={i18n}>
-      <App initialPage={pageWith({})} initialComponent={Test} resolveComponent={() => Test} />
+      <App initialPage={pageWith(errors)} initialComponent={Test} resolveComponent={() => Test} />
     </I18nProvider>,
   );
 }
