@@ -59,6 +59,9 @@ impl Team {
                 .get()
                 .await?;
 
+            // So does making it the default team of a repository it was assigned to since.
+            self.locked().await?;
+
             let last = !self
                 .memberships()
                 .filter(TeamMembership::id.ne(membership.id))

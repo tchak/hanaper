@@ -706,6 +706,9 @@ impl Repository {
                 ));
             }
 
+            // Removing the team's last member waits here, or is waited for.
+            team.locked().await?;
+
             if current.needs_reviewers() && !team.memberships().exists().await? {
                 return Err(laravel::abort_with(
                     409,
