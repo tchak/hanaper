@@ -8,7 +8,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-mod support;
+use crate::support;
 
 use support::{labelled, write_answer};
 

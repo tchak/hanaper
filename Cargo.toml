@@ -5,6 +5,8 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
 publish = false
+# The integration tests are one binary, `tests/main.rs`, so that each change links them once.
+autotests = false
 
 # Keep `app` as the library name when renaming the package.
 [lib]
@@ -33,6 +35,15 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[[test]]
+name = "suite"
+path = "tests/main.rs"
+
+# Alone, because it counts every allocation of its process.
+[[test]]
+name = "option_import_memory"
+path = "tests/option_import_memory.rs"
 
 [dev-dependencies]
 webauthn-authenticator-rs = { version = "0.6.3", default-features = false, features = ["softpasskey"] }

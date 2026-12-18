@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 use support::{PAGE, on_page};
 

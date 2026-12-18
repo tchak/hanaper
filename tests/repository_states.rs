@@ -3,7 +3,7 @@ use app::models::{Organization, Repository, RepositoryState, RepositoryTransitio
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-mod support;
+use crate::support;
 
 /// An organization and one of its members, who gets to manage its repositories.
 async fn organization_and_manager() -> laravel::Result<(Organization, User)> {

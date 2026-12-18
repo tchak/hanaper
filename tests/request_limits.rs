@@ -4,7 +4,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 use support::PAGE;
 

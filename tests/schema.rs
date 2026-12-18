@@ -7,7 +7,7 @@ use app::models::schema::{
 };
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 use support::{after, blank, first, on_page, page};
 

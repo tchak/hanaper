@@ -3,7 +3,7 @@ use app::models::schema::{
     AggregateSchema, Audience, Children, NodeAttributes, NodeId, NodeKind, Position, SchemaError,
 };
 
-mod support;
+use crate::support;
 
 use support::{after, blank, first};
 

@@ -14,7 +14,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 use support::{PAGE, on_page};
 

@@ -3,8 +3,6 @@ use app::models::{Repository, RepositoryView, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-mod support;
-
 /// A repository with a form that asks for a name, and a member of the team that reviews it.
 async fn repository_and_reviewer() -> laravel::Result<(Repository, User)> {
     let reviewer = User::factory().create().await?;

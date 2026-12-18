@@ -4,7 +4,7 @@ use app::models::schema::{
 use app::models::{Answer, Schema, Shown};
 use laravel::time::civil::date;
 
-mod support;
+use crate::support;
 
 use support::{blank, first};
 

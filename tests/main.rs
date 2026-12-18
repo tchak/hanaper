@@ -1,0 +1,53 @@
+//! Every integration test, as one binary: linking the application once, rather than once per file,
+//! is most of what a change to `src/` costs before the tests run.
+
+mod support;
+
+mod answers;
+mod answers_projection;
+mod answers_validation;
+mod application_answers;
+mod application_options;
+mod application_review;
+mod application_states;
+mod application_submission;
+mod applications;
+mod creation_limits;
+mod email_verifications;
+mod null_characters;
+mod option_fills;
+mod option_imports;
+mod organization_invitations;
+mod organization_memberships;
+mod organizations;
+mod passkeys;
+mod password_resets;
+mod profile;
+mod profile_emails;
+mod registrations;
+mod repositories;
+mod repository_nodes;
+mod repository_option_sets;
+mod repository_pages;
+mod repository_paths;
+mod repository_publication;
+mod repository_reviewers;
+mod repository_revisions;
+mod repository_states;
+mod repository_teams;
+mod repository_views;
+mod request_limits;
+mod scheduling;
+mod schema;
+mod schema_aggregate;
+mod schema_condition_solver;
+mod schema_conditions;
+mod schema_diff;
+mod schema_pages;
+mod schema_possible_answers;
+mod sessions;
+mod team_invitations;
+mod team_memberships;
+mod teams;
+mod themes;
+mod welcome;

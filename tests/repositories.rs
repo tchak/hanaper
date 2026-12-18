@@ -5,7 +5,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-mod support;
+use crate::support;
 
 /// Publishes the repository, as one who manages it would from their browser.
 async fn publish(repository: &mut Repository) -> laravel::Result<()> {

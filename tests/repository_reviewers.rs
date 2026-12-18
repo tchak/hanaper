@@ -236,8 +236,12 @@ async fn a_repository_past_the_draft_keeps_a_default_team_with_a_member(app: App
 async fn a_team_without_members_is_not_offered_as_the_default(app: Application) -> laravel::Result<()> {
     let (organization, manager) = organization_and_manager().await?;
     let repository = create!(Repository::factory().published() { organization: &organization }).await?;
-    repository.assign(&team_of(&organization, 0).await?).await?;
-    repository.assign(&team_of(&organization, 1).await?).await?;
+    // Named, because the page lists teams by name.
+    let empty = create!(Team::factory() { organization: &organization, name: "Anvils" }).await?;
+    let staffed = create!(Team::factory() { organization: &organization, name: "Rockets" }).await?;
+    create!(TeamMembership::factory() { team: &staffed }).await?;
+    repository.assign(&empty).await?;
+    repository.assign(&staffed).await?;
 
     app.get(teams_of(&repository))
         .acting_as(&manager)
