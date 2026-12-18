@@ -85,4 +85,4 @@ jobs:
         run: npm run i18n:check
 
       - name: Build assets
-        run: npm run build
+        run: npm run build:ssr
