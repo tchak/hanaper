@@ -89,10 +89,11 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
                     </Link>
                   )}
                   {navigation.applications && (
-                    <Link href="/applications">
+                    <Link href="/applications" className="inline-flex items-center gap-2">
                       <Trans comment="Link in the page header to what the user has applied for, such as jobs or grants; not software">
                         Applications
                       </Trans>
+                      <InvitationsBadge count={navigation.invitations.applications} />
                     </Link>
                   )}
                 </nav>
@@ -132,19 +133,28 @@ function WithInvitations({ count, children }: { count: number; children: string 
   return (
     <>
       <span className="flex-1">{children}</span>
-      {count > 0 && (
-        <Badge tone="info">
-          <span aria-hidden>{count}</span>
-          <span className="sr-only">
-            <Plural
-              value={count}
-              one="# invitation waiting"
-              other="# invitations waiting"
-              comment="Said after an item of the header menu, by assistive technology"
-            />
-          </span>
-        </Badge>
-      )}
+      <InvitationsBadge count={count} />
     </>
+  );
+}
+
+/** How many invitations wait for the user on the page a link of the header leads to. Renders nothing without any. */
+function InvitationsBadge({ count }: { count: number }) {
+  if (count === 0) {
+    return null;
+  }
+
+  return (
+    <Badge tone="info">
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">
+        <Plural
+          value={count}
+          one="# invitation waiting"
+          other="# invitations waiting"
+          comment="Said after an item of the header menu, or the Applications link of the header, by assistive technology"
+        />
+      </span>
+    </Badge>
   );
 }

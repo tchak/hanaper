@@ -12,9 +12,9 @@ export interface ReceivedInvitation {
   expires_at: string;
   /** The address of whoever sent it, if they still have an account. */
   invited_by: string | null;
-  /** What the user is invited to join. */
+  /** What the user is invited to join: an organisation, a team, or the repository of an application. */
   name: string;
-  /** The organisation of a team, said next to its name. */
+  /** The organisation of a team or a repository, said next to its name. */
   organization?: string;
   /** The invitation's own URL, which its answers are sent below. */
   url: string;
@@ -32,7 +32,7 @@ export function ReceivedInvitations({ invitations }: { invitations: ReceivedInvi
   return (
     <Section
       title={
-        <Trans comment="Heading above the invitations to join an organisation or a team that the user hasn't answered yet">
+        <Trans comment="Heading above the invitations to join an organisation, a team or an application that the user hasn't answered yet">
           Invitations waiting for you
         </Trans>
       }
@@ -71,11 +71,11 @@ export function ReceivedInvitations({ invitations }: { invitations: ReceivedInvi
                       isPending={processing}
                       aria-label={t({
                         comment:
-                          'Accessible name of the Accept button next to an invitation; {name} is the organisation or team',
+                          'Accessible name of the Accept button next to an invitation; {name} is the organisation, the team, or the repository of the application',
                         message: `Accept the invitation to join ${name}`,
                       })}
                     >
-                      <Trans comment="Button next to an invitation; makes the user a member of the organisation or team">
+                      <Trans comment="Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application">
                         Accept
                       </Trans>
                     </Button>
@@ -87,7 +87,7 @@ export function ReceivedInvitations({ invitations }: { invitations: ReceivedInvi
                       variant="secondary"
                       aria-label={t({
                         comment:
-                          'Accessible name of the Decline button next to an invitation; {name} is the organisation or team',
+                          'Accessible name of the Decline button next to an invitation; {name} is the organisation, the team, or the repository of the application',
                         message: `Decline the invitation to join ${name}`,
                       })}
                     >
@@ -102,7 +102,7 @@ export function ReceivedInvitations({ invitations }: { invitations: ReceivedInvi
                   action={`${url}/rejection`}
                   method="post"
                 >
-                  <Trans comment="{name} is the organisation or team the user was invited to join">
+                  <Trans comment="{name} is the organisation, the team, or the repository of the application the user was invited to join">
                     You won't join {name}, and won't be invited to it again until this invitation would have expired.
                   </Trans>
                 </ConfirmDialog>

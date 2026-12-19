@@ -137,6 +137,10 @@ pub fn routes(route: &mut Router) {
                     .parameters([("memberships", "team_membership")])
                     .scope_bindings()
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
+                resource!(applications::ownerships::{store, destroy})
+                    .parameters([("ownerships", "application_ownership")])
+                    .scope_bindings()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
                 resource!(organizations::repositories::{create, store})
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
                 resource!(repositories::{index, show, edit, update, destroy});
@@ -184,6 +188,19 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(teams::invitations::rejection::{store})
                 .parameters([("invitations", "team_invitation")])
+                .single()
+                .scope_bindings();
+
+            resource!(applications::owners::{index});
+            resource!(applications::invitations::{destroy})
+                .parameters([("invitations", "application_invitation")])
+                .scope_bindings();
+            resource!(applications::invitations::acceptance::{store})
+                .parameters([("invitations", "application_invitation")])
+                .single()
+                .scope_bindings();
+            resource!(applications::invitations::rejection::{store})
+                .parameters([("invitations", "application_invitation")])
                 .single()
                 .scope_bindings();
 
@@ -240,8 +257,8 @@ pub fn routes(route: &mut Router) {
     route.fallback(async || laravel::abort(404));
 }
 
-/// Adding a person writes to an address the user chooses, with a name they choose. Organizations
-/// and teams share the limit.
+/// Adding a person writes to an address the user chooses, with a name they choose. Organizations,
+/// teams and applications share the limit.
 fn throttle_invitations() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
 }

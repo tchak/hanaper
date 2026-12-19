@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
+use laravel::mail;
 use laravel::model::{BelongsTo, BelongsToMany, HasMany, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::mail::InvitedToApplication;
 use crate::models::{
-    ApplicationChangeset, ApplicationLabel, Repository, RepositoryLabel, RepositoryRevision, Schema, Team,
-    TeamMembership, User, UserAgent,
+    ApplicationChangeset, ApplicationLabel, Invitation, Invites, Organization, Repository, RepositoryLabel,
+    RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -114,6 +116,9 @@ pub struct Application {
     pub decided_by: BelongsTo<Option<User>>,
     #[has_many]
     pub ownerships: HasMany<ApplicationOwnership>,
+    /// The people its owners asked to own it with them, who haven't accepted.
+    #[has_many]
+    pub invitations: HasMany<ApplicationInvitation>,
     /// Each change of its state since it was started, as it was made.
     #[has_many]
     pub transitions: HasMany<ApplicationTransition>,
@@ -167,6 +172,22 @@ impl Application {
     pub fn submitted_to_team_of(user: &User) -> Condition {
         Application::submitted_at.is_not_null()
             & Application::team.exists_where(Team::memberships.exists_where(TeamMembership::user_id.eq(user.id)))
+    }
+
+    /// Takes the user off the application's owners, as long as somebody else still owns it.
+    pub async fn remove_owner(&self, ownership: ApplicationOwnership) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // Removals of the same application wait for each other here, so two owners leaving at
+            // once can't leave it to nobody.
+            self.locked().await?;
+
+            if self.ownerships().count().await? <= 1 {
+                return Err(laravel::abort_with(409, "An application must keep at least one owner."));
+            }
+
+            ownership.delete().await
+        })
+        .await
     }
 
     pub async fn is_owned_by(&self, user: &User) -> laravel::Result<bool> {
@@ -512,6 +533,76 @@ impl Application {
     }
 }
 
+impl Invites for Application {
+    type Invitation = ApplicationInvitation;
+
+    const NOUN: &str = "application";
+    const MEMBER: &str = "an owner";
+
+    async fn lock(&self) -> laravel::Result<()> {
+        self.locked().await?;
+
+        Ok(())
+    }
+
+    async fn has_member(&self, user: &User) -> laravel::Result<bool> {
+        self.is_owned_by(user).await
+    }
+
+    async fn enrol(&self, user: &User) -> laravel::Result<()> {
+        create!(ApplicationOwnership {
+            application: self,
+            user
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn record_invitation(&self, email: &str, inviter: &User) -> laravel::Result<()> {
+        create!(ApplicationInvitation {
+            application: self,
+            email,
+            expires_at: invitation::expiry(),
+            invited_by: inviter,
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
+        let repository = self.repository().await?;
+        let organization = Organization::find_or_fail(repository.organization_id).await?;
+
+        mail::to(email)
+            .queue(InvitedToApplication::new(
+                &repository,
+                &organization,
+                inviter,
+                registered,
+            )?)
+            .await?;
+
+        Ok(())
+    }
+
+    async fn invitations_to(&self, addresses: &[String]) -> laravel::Result<Vec<ApplicationInvitation>> {
+        self.invitations()
+            .filter(ApplicationInvitation::email.is_in(addresses.iter().cloned()))
+            .get()
+            .await
+    }
+
+    async fn count_waiting(&self) -> laravel::Result<u64> {
+        self.invitations()
+            .filter(ApplicationInvitation::expires_at.is_future())
+            .filter(ApplicationInvitation::declined_at.is_null())
+            .count()
+            .await
+    }
+}
+
 async fn schema_of(revision: Uuid) -> laravel::Result<Schema> {
     RepositoryRevision::query()
         .filter(RepositoryRevision::id.eq(revision))
@@ -560,4 +651,75 @@ pub struct ApplicationOwnership {
     pub application: BelongsTo<Application>,
     #[belongs_to]
     pub user: BelongsTo<User>,
+}
+
+/// An invitation to own an application with the people who own it already, sent to an email
+/// address.
+#[model]
+pub struct ApplicationInvitation {
+    pub id: Uuid,
+    pub application_id: Uuid,
+    pub email: String,
+    pub expires_at: Timestamp,
+    pub declined_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub invited_by_id: Option<Uuid>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub application: BelongsTo<Application>,
+    #[belongs_to]
+    pub invited_by: BelongsTo<Option<User>>,
+}
+
+impl ApplicationInvitation {
+    /// The invitations that expired long enough ago to be forgotten.
+    pub fn is_stale() -> Condition {
+        ApplicationInvitation::expires_at.lt(invitation::forgotten_before())
+    }
+
+    /// The invitations waiting for the user to answer them, sent to any of the addresses they
+    /// confirmed. Anybody can add an address to their account: until they confirm it, what was
+    /// sent to it isn't theirs to know of.
+    pub fn waiting_for(user: &User) -> db::Builder<ApplicationInvitation> {
+        ApplicationInvitation::query()
+            .filter(ApplicationInvitation::email.is_in(UserEmail::confirmed_addresses_of(user)))
+            .filter(ApplicationInvitation::expires_at.is_future())
+            .filter(ApplicationInvitation::declined_at.is_null())
+    }
+}
+
+impl Invitation for ApplicationInvitation {
+    fn email(&self) -> &str {
+        &self.email
+    }
+
+    fn expires_at(&self) -> Timestamp {
+        self.expires_at
+    }
+
+    fn declined_at(&self) -> Option<Timestamp> {
+        self.declined_at
+    }
+
+    async fn renew(mut self, inviter: &User) -> laravel::Result<()> {
+        update!(self {
+            expires_at: invitation::expiry(),
+            declined_at: None::<Timestamp>,
+            invited_by: inviter,
+        })
+        .await
+    }
+
+    async fn withdraw(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+
+    async fn decline(mut self) -> laravel::Result<()> {
+        update!(self {
+            declined_at: laravel::now()
+        })
+        .await
+    }
 }

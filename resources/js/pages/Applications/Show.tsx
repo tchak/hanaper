@@ -94,13 +94,20 @@ export default function Show({ application, repository, organization, form, deci
               <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
             )}
           </div>
-          {can.write && (
-            <Link variant="secondary" href={urlOf(url, REVIEW)}>
-              <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
-                Review and submit
+          <div className="flex shrink-0 gap-2">
+            <Link variant="secondary" href={`/applications/${application.id}/owners`}>
+              <Trans comment="Link at the top of an application's page to the people who own it with the user, and those invited to">
+                Owners
               </Trans>
             </Link>
-          )}
+            {can.write && (
+              <Link variant="secondary" href={urlOf(url, REVIEW)}>
+                <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
+                  Review and submit
+                </Trans>
+              </Link>
+            )}
+          </div>
         </div>
 
         {decision && <ApplicationDecision decision={decision} />}

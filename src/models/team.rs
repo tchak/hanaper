@@ -114,6 +114,7 @@ impl Invites for Team {
     type Invitation = TeamInvitation;
 
     const NOUN: &str = "team";
+    const MEMBER: &str = "a member";
 
     async fn lock(&self) -> laravel::Result<()> {
         self.locked().await?;

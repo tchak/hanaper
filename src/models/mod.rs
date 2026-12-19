@@ -21,7 +21,9 @@ pub use answers::{
     Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
     RowMarker, RowRef, Shown, validation,
 };
-pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
+pub use application::{
+    Application, ApplicationInvitation, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision,
+};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};

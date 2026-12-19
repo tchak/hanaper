@@ -55,6 +55,7 @@ impl Invites for Organization {
     type Invitation = OrganizationInvitation;
 
     const NOUN: &str = "organisation";
+    const MEMBER: &str = "a member";
 
     async fn lock(&self) -> laravel::Result<()> {
         self.locked().await?;

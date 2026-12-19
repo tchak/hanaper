@@ -1,6 +1,7 @@
 use app::console::{forget_abandoned_imports, forget_idle_guests, forget_stale_invitations};
 use app::models::{
-    Cells, ImportedOption, OptionSet, OrganizationInvitation, Repository, TeamInvitation, User, UserSession,
+    self, ApplicationInvitation, Cells, ImportedOption, OptionSet, OrganizationInvitation, Repository, TeamInvitation,
+    User, UserSession, invitation,
 };
 use laravel::model::create;
 use laravel::str::Uuid;
@@ -61,6 +62,17 @@ async fn imports_no_choice_took_are_forgotten_after_a_day(app: Application) -> l
 async fn invitations_are_forgotten_a_month_after_they_expire(app: Application) -> laravel::Result<()> {
     let stale = OrganizationInvitation::factory().declined().create().await?;
     let stale_team = TeamInvitation::factory().create().await?;
+    let application = models::Application::start(
+        &Repository::factory().published().create().await?,
+        &User::factory().create().await?,
+    )
+    .await?;
+    let stale_application = create!(ApplicationInvitation {
+        application: &application,
+        email: "taylor@example.com",
+        expires_at: invitation::expiry(),
+    })
+    .await?;
 
     app.travel((7 + 30).days());
 
@@ -72,6 +84,7 @@ async fn invitations_are_forgotten_a_month_after_they_expire(app: Application) -
 
     app.assert_model_missing(&stale).await;
     app.assert_model_missing(&stale_team).await;
+    app.assert_model_missing(&stale_application).await;
     app.assert_model_exists(&expired).await;
     app.assert_model_exists(&waiting).await;
 

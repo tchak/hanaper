@@ -4,6 +4,7 @@ import { type ApplicationState, ApplicationStateBadge } from '../../components/A
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type Paginated, Pagination } from '../../components/Pagination';
+import { type ReceivedInvitation, ReceivedInvitations } from '../../components/ReceivedInvitations';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Application {
@@ -15,12 +16,21 @@ interface Application {
   organization: string;
 }
 
+interface Invitation extends Omit<ReceivedInvitation, 'name' | 'url'> {
+  application_id: string;
+  /** The name of the repository the application is made to. */
+  repository: string;
+  organization: string;
+}
+
 interface Props {
   /** The user's applications, the latest first, a page at a time. */
   applications: Paginated<Application>;
+  /** The invitations to own an application with its owners waiting for the user to answer them. */
+  invitations: Invitation[];
 }
 
-export default function Index({ applications }: Props) {
+export default function Index({ applications, invitations }: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const title = t({
@@ -31,6 +41,14 @@ export default function Index({ applications }: Props) {
   return (
     <AppLayout title={title}>
       <h1 className="text-2xl font-heading">{title}</h1>
+
+      <ReceivedInvitations
+        invitations={invitations.map(({ application_id, repository, ...invitation }) => ({
+          ...invitation,
+          name: repository,
+          url: `/applications/${application_id}/invitations/${invitation.id}`,
+        }))}
+      />
 
       {applications.total === 0 ? (
         <EmptyList>

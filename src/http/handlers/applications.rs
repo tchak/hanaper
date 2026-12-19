@@ -1,6 +1,9 @@
 pub mod answers;
 pub mod as_submitted;
 pub mod fields;
+pub mod invitations;
+pub mod owners;
+pub mod ownerships;
 pub mod rows;
 pub mod submission;
 
@@ -13,8 +16,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, ApplicationTransition, Form, OptionSet, Repository, RepositoryPath,
-    Schema, User,
+    Answers, Application, ApplicationChangeset, ApplicationInvitation, ApplicationTransition, Form, OptionSet,
+    Repository, RepositoryPath, Schema, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -24,7 +27,8 @@ const PER_PAGE: u64 = 25;
 /// with more is searched as the applicant types.
 const FEW_OPTIONS: usize = 7;
 
-/// The user's applications, the latest first, a page at a time.
+/// The user's applications, the latest first, a page at a time, and the invitations to own one
+/// that wait for them.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let applications = Application::with_owner(&user)
         .order_by(Application::created_at.desc())
@@ -45,7 +49,38 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
     });
 
-    Ok(inertia::render("Applications/Index", props! { applications }))
+    let invitations = ApplicationInvitation::waiting_for(&user)
+        .with((ApplicationInvitation::application, ApplicationInvitation::invited_by))
+        .order_by(ApplicationInvitation::created_at)
+        .order_by(ApplicationInvitation::id)
+        .get()
+        .await?;
+    let invited_to: Vec<Application> = invitations
+        .iter()
+        .map(|invitation| (*invitation.application).clone())
+        .collect();
+    let repositories = Application::repositories_of(&invited_to).await?;
+
+    let invitations: Vec<_> = invitations
+        .iter()
+        .map(|invitation| {
+            let repository = &repositories[&invitation.application.repository_revision_id];
+
+            json!({
+                "id": invitation.id,
+                "application_id": invitation.application_id,
+                "expires_at": invitation.expires_at,
+                "invited_by": invitation.invited_by.as_ref().map(|inviter| &inviter.email),
+                "repository": repository.name,
+                "organization": repository.organization.name,
+            })
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Applications/Index",
+        props! { applications, invitations },
+    ))
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, mut application: Application) -> laravel::Result<Page> {

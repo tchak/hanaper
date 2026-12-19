@@ -15,6 +15,12 @@ impl ApplicationPolicy {
         })
     }
 
+    /// Owners are equals: any of them invites people to own the application with them, cancels an
+    /// invitation, or removes another owner, whatever state the application is in.
+    pub async fn manage_owners(user: &User, application: &Application) -> laravel::Result<Access> {
+        Self::view(user, application).await
+    }
+
     /// The members of the team an application was submitted to review it, once it is submitted.
     pub async fn review(user: &User, application: &Application) -> laravel::Result<Access> {
         let reviews = Application::query()

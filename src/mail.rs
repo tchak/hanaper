@@ -1,8 +1,8 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 
-use crate::http::handlers::{organizations, password_reset_links, profile, registrations, teams};
-use crate::models::{Organization, Passkey, Team, User, UserEmail, invitation};
+use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
+use crate::models::{Organization, Passkey, Repository, Team, User, UserEmail, invitation};
 
 /// Tells someone that an organization invites them to join it, which they accept or decline once
 /// they are signed in.
@@ -56,6 +56,43 @@ impl InvitedToTeam {
             registered,
             url: if registered {
                 route!(teams::index)?
+            } else {
+                route!(registrations::create)?
+            },
+            days: invitation::DAYS_VALID,
+        })
+    }
+}
+
+/// Tells someone that the owners of an application invite them to own it with them, which they
+/// accept or decline once they are signed in.
+#[derive(Mailable)]
+#[mail(subject = "You've been invited to an application to {repository}")]
+pub struct InvitedToApplication {
+    /// What the application is made to.
+    pub repository: String,
+    pub organization: String,
+    /// The address of whoever sent the invitation.
+    pub inviter: String,
+    pub registered: bool,
+    pub url: String,
+    pub days: i64,
+}
+
+impl InvitedToApplication {
+    pub fn new(
+        repository: &Repository,
+        organization: &Organization,
+        inviter: &User,
+        registered: bool,
+    ) -> laravel::Result<Self> {
+        Ok(Self {
+            repository: repository.name.clone(),
+            organization: organization.name.clone(),
+            inviter: inviter.email.clone(),
+            registered,
+            url: if registered {
+                route!(applications::index)?
             } else {
                 route!(registrations::create)?
             },

@@ -16,11 +16,11 @@ export interface Invitation {
 
 interface Props {
   invitations: Invitation[];
-  /** The invitations URL of the organization or team; an invitation is cancelled at its own URL below it. */
+  /** The invitations URL of the organization, team or application; an invitation is cancelled at its own URL below it. */
   action: string;
 }
 
-/** The people invited to an organization or a team who haven't joined, or declined. Renders nothing without any. */
+/** The people invited to an organization, a team or an application who haven't joined, or declined. Renders nothing without any. */
 export function Invitations({ invitations, action }: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -32,7 +32,7 @@ export function Invitations({ invitations, action }: Props) {
   return (
     <Section
       title={
-        <Trans comment="Heading above the list of people invited to an organisation or a team who haven't joined yet">
+        <Trans comment="Heading above the list of people invited to an organisation, a team or an application who haven't joined yet">
           Invitations
         </Trans>
       }

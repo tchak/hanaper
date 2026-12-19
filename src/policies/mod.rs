@@ -1,4 +1,5 @@
 mod application;
+mod application_invitation;
 mod organization;
 mod organization_invitation;
 mod passkey;
@@ -9,6 +10,7 @@ mod team_invitation;
 mod user_email;
 
 pub use application::ApplicationPolicy;
+pub use application_invitation::ApplicationInvitationPolicy;
 pub use organization::OrganizationPolicy;
 pub use organization_invitation::OrganizationInvitationPolicy;
 pub use passkey::PasskeyPolicy;

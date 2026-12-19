@@ -115,7 +115,7 @@ msgstr "{count, plural, one {# element moved} other {# elements moved}}"
 msgid "{count, plural, one {# element removed} other {# elements removed}}"
 msgstr "{count, plural, one {# element removed} other {# elements removed}}"
 
-#. Said after an item of the header menu, by assistive technology
+#. Said after an item of the header menu, or the Applications link of the header, by assistive technology
 #: resources/js/layouts/AppLayout.tsx
 msgid "{count, plural, one {# invitation waiting} other {# invitations waiting}}"
 msgstr "{count, plural, one {# invitation waiting} other {# invitations waiting}}"
@@ -179,6 +179,11 @@ msgstr "{dependents, plural, one {# other element is shown depending on what is 
 #: resources/js/pages/Organizations/Members.tsx
 msgid "{email} will lose access to {name}."
 msgstr "{email} will lose access to {name}."
+
+#. {email} is the owner's address
+#: resources/js/pages/Applications/Owners.tsx
+msgid "{email} will lose access to this application."
+msgstr "{email} will lose access to this application."
 
 #. {email} is the member's address, {name} the team's name
 #: resources/js/pages/Teams/Show.tsx
@@ -468,12 +473,12 @@ msgstr "A team that has applications assigned to it can't be removed."
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
 
-#. Button next to an invitation; makes the user a member of the organisation or team
+#. Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Accept"
 msgstr "Accept"
 
-#. Accessible name of the Accept button next to an invitation; {name} is the organisation or team
+#. Accessible name of the Accept button next to an invitation; {name} is the organisation, the team, or the repository of the application
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Accept the invitation to join {name}"
 msgstr "Accept the invitation to join {name}"
@@ -570,6 +575,18 @@ msgstr "Add organisation"
 msgctxt "page title"
 msgid "Add organisation"
 msgstr "Add organisation"
+
+#. Button that submits the form inviting someone to own an application
+#: resources/js/pages/Applications/Owners.tsx
+msgctxt "button"
+msgid "Add owner"
+msgstr "Add owner"
+
+#. Heading above the form that invites someone to own an application
+#: resources/js/pages/Applications/Owners.tsx
+msgctxt "heading"
+msgid "Add owner"
+msgstr "Add owner"
 
 #. Button that adds the first page of a form, once it is named
 #: resources/js/components/schema/FirstPageForm.tsx
@@ -743,11 +760,13 @@ msgstr "Application from {email}"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Applications/AsSubmitted.tsx
 #: resources/js/pages/Applications/Index.tsx
+#: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Applications/Submission.tsx
 msgid "Applications"
@@ -1101,7 +1120,7 @@ msgstr "Decline"
 msgid "Decline invitation"
 msgstr "Decline invitation"
 
-#. Accessible name of the Decline button next to an invitation; {name} is the organisation or team
+#. Accessible name of the Decline button next to an invitation; {name} is the organisation, the team, or the repository of the application
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Decline the invitation to join {name}"
 msgstr "Decline the invitation to join {name}"
@@ -1553,12 +1572,12 @@ msgstr "includes"
 msgid "Information"
 msgstr "Information"
 
-#. Heading above the list of people invited to an organisation or a team who haven't joined yet
+#. Heading above the list of people invited to an organisation, a team or an application who haven't joined yet
 #: resources/js/components/Invitations.tsx
 msgid "Invitations"
 msgstr "Invitations"
 
-#. Heading above the invitations to join an organisation or a team that the user hasn't answered yet
+#. Heading above the invitations to join an organisation, a team or an application that the user hasn't answered yet
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Invitations waiting for you"
 msgstr "Invitations waiting for you"
@@ -1797,11 +1816,18 @@ msgid "Latest: {before} → {after}"
 msgstr "Latest: {before} → {after}"
 
 #. Button next to the user's own entry in the list of a team's members; removes them from the team
+#. Button next to the user's own entry in the list of an application's owners; gives up owning it
 #. Button next to the user's own entry in the list of members; removes them from the organisation
+#: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Organizations/Members.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Leave"
 msgstr "Leave"
+
+#. Button that confirms the user no longer wants to own the application
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Leave application"
+msgstr "Leave application"
 
 #. Button that confirms the user wants to leave the organisation
 #: resources/js/pages/Organizations/Members.tsx
@@ -1812,6 +1838,10 @@ msgstr "Leave organisation"
 #: resources/js/pages/Teams/Show.tsx
 msgid "Leave team"
 msgstr "Leave team"
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Leave this application?"
+msgstr "Leave this application?"
 
 #: resources/js/pages/Organizations/Members.tsx
 msgid "Leave this organisation?"
@@ -2448,6 +2478,20 @@ msgstr "Organisation"
 msgid "Organisations"
 msgstr "Organisations"
 
+#. Breadcrumb of the page listing the people who own an application
+#. Heading above the list of people who own an application
+#. Heading of the page listing the people who own an application
+#. Link at the top of an application's page to the people who own it with the user, and those invited to
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Applications/Show.tsx
+msgid "Owners"
+msgstr "Owners"
+
+#. Browser tab title of the page listing the owners of an application; {name} is the repository the application was made to
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Owners of the application to {name}"
+msgstr "Owners of the application to {name}"
+
 #. Type of form element: one of the pages a form is filled in over
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Page"
@@ -2695,6 +2739,7 @@ msgstr "Remembered it? <0>Sign in</0>"
 #. Button next to a passkey; removes it from the user's account, so it no longer signs in
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
+#. Button next to an owner in the list of an application's owners; takes the application away from them
 #. Button that removes an entry of a repeated group of fields
 #. Tooltip of the button on an element of a form that removes it
 #. Tooltip of the button that removes an option of a choice field
@@ -2708,14 +2753,17 @@ msgstr "Remembered it? <0>Sign in</0>"
 #: resources/js/components/schema/OptionsEditor.tsx
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 #: resources/js/components/schema/SetOptionsEditor.tsx
+#: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove"
 msgstr "Remove"
 
 #. Accessible name of the Remove button in a list of members; {email} is the member's address
+#. Accessible name of the Remove button in the list of an application's owners; {email} is the owner's address
 #. Accessible name of the button that removes an email address from the user's account; {email} is that address
 #: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/pages/Applications/Owners.tsx
 msgid "Remove {email}"
 msgstr "Remove {email}"
 
@@ -2756,6 +2804,11 @@ msgstr "Remove member"
 msgid "Remove option {position}"
 msgstr "Remove option {position}"
 
+#. Button that confirms an owner should be removed from an application
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Remove owner"
+msgstr "Remove owner"
+
 #. Button that confirms a page should be removed from a form
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Remove page"
@@ -2783,6 +2836,10 @@ msgstr "Remove this element?"
 #: resources/js/components/RemoveMemberButton.tsx
 msgid "Remove this member?"
 msgstr "Remove this member?"
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Remove this owner?"
+msgstr "Remove this owner?"
 
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Remove this page?"
@@ -3492,6 +3549,14 @@ msgid "The other columns can fill in the fields that come after this one. Add th
 msgstr "The other columns can fill in the fields that come after this one. Add those fields to the form first."
 
 #: resources/js/components/Notice.tsx
+msgid "The owner has been removed."
+msgstr "The owner has been removed."
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "The owners of an application fill it in, submit it and follow its review together."
+msgstr "The owners of an application fill it in, submit it and follow its review together."
+
+#: resources/js/components/Notice.tsx
 msgid "The page has been added to the form."
 msgstr "The page has been added to the form."
 
@@ -3636,6 +3701,10 @@ msgstr "They are too many to be listed at once, and applicants search them. Sear
 #: resources/js/components/AddMemberForm.tsx
 msgid "They get an invitation by email, and join once they accept it."
 msgstr "They get an invitation by email, and join once they accept it."
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "They get an invitation by email, and own the application with you once they accept it."
+msgstr "They get an invitation by email, and own the application with you once they accept it."
 
 #. Under a field of an application form, when the server refused its answer without saying why
 #: resources/js/components/application/AnswerField.tsx
@@ -3955,6 +4024,8 @@ msgstr "Yes"
 
 #. Badge next to the signed-in user's own entry in a list of members
 #. Badge next to the signed-in user's own entry in a list of members
+#. Badge next to the signed-in user's own entry in a list of members
+#: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Organizations/Members.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "You"
@@ -3988,10 +4059,18 @@ msgstr "You have left the team."
 msgid "You have not started any application yet."
 msgstr "You have not started any application yet."
 
+#: resources/js/components/Notice.tsx
+msgid "You no longer own the application."
+msgstr "You no longer own the application."
+
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
 msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "You will lose access to this application. Another owner can invite you again."
+msgstr "You will lose access to this application. Another owner can invite you again."
 
 #. {name} is the team's name
 #: resources/js/pages/Teams/Show.tsx
@@ -4003,7 +4082,7 @@ msgstr "You will no longer be a member of the {name} team. A member of its organ
 msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 
-#. {name} is the organisation or team the user was invited to join
+#. {name} is the organisation, the team, or the repository of the application the user was invited to join
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "You won't join {name}, and won't be invited to it again until this invitation would have expired."
 msgstr "You won't join {name}, and won't be invited to it again until this invitation would have expired."

@@ -1,6 +1,6 @@
 use laravel::schedule::{self, Schedule};
 
-use crate::models::{OptionSet, OrganizationInvitation, TeamInvitation, UserSession};
+use crate::models::{ApplicationInvitation, OptionSet, OrganizationInvitation, TeamInvitation, UserSession};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -47,6 +47,10 @@ pub async fn forget_stale_invitations() -> laravel::Result<()> {
         .await?;
     TeamInvitation::query()
         .filter(TeamInvitation::is_stale())
+        .delete()
+        .await?;
+    ApplicationInvitation::query()
+        .filter(ApplicationInvitation::is_stale())
         .delete()
         .await?;
 

@@ -10,7 +10,7 @@ use crate::models::User;
 /// How long an invitation waits for the person it was sent to.
 pub const DAYS_VALID: i64 = 7;
 
-/// How many invitations to the same organization, or to the same team, can wait at once.
+/// How many invitations to the same organization, team or application can wait at once.
 pub const MAX_WAITING: u64 = 200;
 
 /// How long an invitation is kept once it has expired: those who can invite the person again see
@@ -27,7 +27,8 @@ pub fn forgotten_before() -> Timestamp {
     laravel::now().minus(DAYS_KEPT_EXPIRED.days()).timestamp()
 }
 
-/// Why a person, known by an email address, can't be invited to an organization or a team.
+/// Why a person, known by an email address, can't be invited to an organization, a team or an
+/// application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     AlreadyMember,
@@ -43,7 +44,7 @@ impl Refusal {
     /// Says it to whoever is inviting the person to a `To`.
     pub fn message<To: Invites>(self) -> String {
         match self {
-            Refusal::AlreadyMember => format!("This person is already a member of the {}.", To::NOUN),
+            Refusal::AlreadyMember => format!("This person is already {} of the {}.", To::MEMBER, To::NOUN),
             Refusal::AlreadyInvited => "This person has already been invited.".to_owned(),
             Refusal::Declined => "This person declined an invitation that hasn't expired yet.".to_owned(),
             Refusal::TooManyInvited => format!(
@@ -62,7 +63,8 @@ pub struct Prospect<I> {
     expired: Option<I>,
 }
 
-/// Checks that the person an address belongs to can be invited to the organization or the team.
+/// Checks that the person an address belongs to can be invited to the organization, the team or
+/// the application.
 pub struct Invitable<To>(pub To);
 
 impl<To: Invites + Send> ValidationRule for Invitable<To> {
@@ -78,15 +80,19 @@ impl<To: Invites + Send> ValidationRule for Invitable<To> {
     }
 }
 
-/// What an organization and a team have in common: people are invited to them by email address,
-/// and join once they accept. Each says how it keeps its members and invitations; how the two lead
-/// to one another is said here once.
+/// What an organization, a team and an application have in common: people are invited to them by
+/// email address, and join once they accept. Each says how it keeps its members and invitations;
+/// how the two lead to one another is said here once.
 #[allow(async_fn_in_trait)]
 pub trait Invites: Sized + Sync {
     type Invitation: Invitation + Send;
 
     /// What it is called in a sentence.
     const NOUN: &str;
+
+    /// What one of the people who joined it is called in a sentence, after an article: the owners
+    /// of an application aren't its members.
+    const MEMBER: &str;
 
     /// Has whoever else invites a person, or answers an invitation, wait until the transaction ends.
     async fn lock(&self) -> laravel::Result<()>;
@@ -216,7 +222,7 @@ pub trait Invites: Sized + Sync {
     }
 }
 
-/// An invitation to join an organization or a team, sent to an email address.
+/// An invitation to join an organization, a team or an application, sent to an email address.
 #[allow(async_fn_in_trait)]
 pub trait Invitation: Sized {
     fn email(&self) -> &str;
