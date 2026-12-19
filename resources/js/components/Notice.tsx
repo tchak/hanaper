@@ -46,6 +46,7 @@ const notices: Record<string, MessageDescriptor> = {
   member_invited: msg`An invitation has been sent. They will join once they confirm their email address.`,
   member_removed: msg`The member has been removed.`,
   organization_left: msg`You have left the organisation.`,
+  team_left: msg`You have left the team.`,
   invitation_cancelled: msg`The invitation has been cancelled.`,
   password_changed: msg`Your password has been changed. We've confirmed it by email and signed you out of your other sessions.`,
   session_ended: msg`That session has been signed out.`,

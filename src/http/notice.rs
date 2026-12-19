@@ -49,6 +49,7 @@ pub enum Notice {
     MemberInvited,
     MemberRemoved,
     OrganizationLeft,
+    TeamLeft,
     InvitationCancelled,
     PasswordChanged,
     SessionEnded,

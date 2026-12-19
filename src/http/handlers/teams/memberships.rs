@@ -36,10 +36,23 @@ pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Resul
     Ok(Redirect::back())
 }
 
-pub async fn destroy(user: Authenticated<User>, team: Team, membership: TeamMembership) -> laravel::Result<Redirect> {
-    user.authorize(TeamPolicy::update, &team).await?;
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    team: Team,
+    membership: TeamMembership,
+) -> laravel::Result<Redirect> {
+    user.authorize(TeamPolicy::remove_member, (&team, &membership)).await?;
+
+    let leaving = membership.user_id == user.id;
 
     team.remove_member(membership).await?;
+
+    // Unless they manage its organization, the team is no longer theirs to see.
+    if leaving {
+        Notice::TeamLeft.flash()?;
+
+        return Ok(redirect!(teams::index));
+    }
 
     Notice::MemberRemoved.flash()?;
 

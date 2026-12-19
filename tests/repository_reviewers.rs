@@ -285,6 +285,12 @@ async fn the_last_member_of_a_default_team_stays(app: Application) -> laravel::R
         .await
         .assert_conflict();
 
+    // Nor can they leave.
+    app.delete(membership(&last))
+        .acting_as(&User::find_or_fail(last.user_id).await?)
+        .await
+        .assert_conflict();
+
     app.assert_model_exists(&last).await;
 
     // Another team with members takes nothing over until it is made the default one.

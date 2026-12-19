@@ -233,6 +233,29 @@ async fn organization_members_can_remove_team_members(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn team_members_can_leave(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let team = Team::factory().create().await?;
+    let own = create!(TeamMembership::factory() { team: &team, user: &member }).await?;
+    let other = create!(TeamMembership::factory() { team: &team }).await?;
+
+    app.delete(format!("{}/{}", memberships(&team), own.id))
+        .acting_as(&member)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Teams/Index")
+        .has_count("teams", 0)
+        .flash("notice", "team_left");
+
+    app.assert_model_missing(&own).await;
+    app.assert_model_exists(&other).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn team_members_cannot_manage_members(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let member = User::factory().create().await?;
@@ -246,14 +269,13 @@ async fn team_members_cannot_manage_members(app: Application) -> laravel::Result
         .await
         .assert_forbidden();
 
-    for membership in [&own, &other] {
-        app.delete(format!("{}/{}", memberships(&team), membership.id))
-            .acting_as(&member)
-            .await
-            .assert_forbidden();
-    }
+    app.delete(format!("{}/{}", memberships(&team), other.id))
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
 
-    app.assert_database_count("team_memberships", 2).await;
+    app.assert_model_exists(&own).await;
+    app.assert_model_exists(&other).await;
     app.assert_database_count("team_invitations", 0).await;
     mail.assert_nothing_sent();
 

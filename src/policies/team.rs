@@ -1,6 +1,6 @@
 use laravel::auth::{Access, policy};
 
-use crate::models::{Invites, Team, User};
+use crate::models::{Invites, Team, TeamMembership, User};
 use crate::policies::manages;
 
 pub struct TeamPolicy;
@@ -29,6 +29,16 @@ impl TeamPolicy {
         } else {
             Access::deny_as_not_found()
         })
+    }
+
+    /// A member leaves the team of their own accord. Anyone else is removed by the organization's
+    /// members.
+    pub async fn remove_member(user: &User, team: &Team, membership: &TeamMembership) -> laravel::Result<Access> {
+        if membership.user_id == user.id {
+            return Ok(Access::allow());
+        }
+
+        Self::update(user, team).await
     }
 
     pub async fn delete(user: &User, team: &Team) -> laravel::Result<Access> {

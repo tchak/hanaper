@@ -1,9 +1,11 @@
 import { usePage } from '@inertiajs/react';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 
 import { AddMemberForm } from '../../components/AddMemberForm';
 import { Badge } from '../../components/Badge';
 import { Breadcrumb, Breadcrumbs, TeamBreadcrumbs } from '../../components/Breadcrumbs';
+import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { type Invitation, Invitations } from '../../components/Invitations';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
@@ -31,7 +33,7 @@ interface Props {
   };
   members: Member[];
   invitations: Invitation[];
-  /** Whether a repository relies on the team for its reviews, which keeps its last member from being removed. */
+  /** Whether a repository relies on the team for its reviews, which keeps its last member from leaving or being removed. */
   must_keep_a_member: boolean;
   /** Members of the organization manage the team; the team's own members only see it. */
   can: { update: boolean };
@@ -39,6 +41,7 @@ interface Props {
 
 export default function Show({ team, organization, members, invitations, must_keep_a_member, can }: Props) {
   const { auth } = usePage<SharedProps>().props;
+  const { t } = useLingui();
   const { id, name } = team;
   const keepsLastMember = must_keep_a_member && members.length === 1;
 
@@ -87,35 +90,62 @@ export default function Show({ team, organization, members, invitations, must_ke
           <List>
             {members.map((member) => {
               const { email } = member;
+              const isSelf = member.user_id === auth.user?.id;
+              const action = `/teams/${id}/memberships/${member.id}`;
 
               return (
                 <ListItem key={member.id}>
                   <span className="flex items-center gap-2 text-sm">
                     {email}
-                    {member.user_id === auth.user?.id && (
+                    {isSelf && (
                       <Badge>
                         <Trans comment="Badge next to the signed-in user's own entry in a list of members">You</Trans>
                       </Badge>
                     )}
                   </span>
 
-                  {can.update && !keepsLastMember && (
-                    <RemoveMemberButton email={email} action={`/teams/${id}/memberships/${member.id}`}>
-                      <Trans comment="{email} is the member's address, {name} the team's name">
-                        {email} will no longer be a member of the {name} team.
-                      </Trans>
-                    </RemoveMemberButton>
-                  )}
+                  {!keepsLastMember &&
+                    (isSelf ? (
+                      <ConfirmDialog
+                        trigger={
+                          <Button variant="secondary">
+                            <Trans comment="Button next to the user's own entry in the list of a team's members; removes them from the team">
+                              Leave
+                            </Trans>
+                          </Button>
+                        }
+                        title={t`Leave this team?`}
+                        confirmLabel={t({
+                          comment: 'Button that confirms the user wants to leave the team',
+                          message: 'Leave team',
+                        })}
+                        action={action}
+                        method="delete"
+                      >
+                        <Trans comment="{name} is the team's name">
+                          You will no longer be a member of the {name} team. A member of its organisation can add you
+                          again.
+                        </Trans>
+                      </ConfirmDialog>
+                    ) : (
+                      can.update && (
+                        <RemoveMemberButton email={email} action={action}>
+                          <Trans comment="{email} is the member's address, {name} the team's name">
+                            {email} will no longer be a member of the {name} team.
+                          </Trans>
+                        </RemoveMemberButton>
+                      )
+                    ))}
                 </ListItem>
               );
             })}
           </List>
         )}
-        {can.update && keepsLastMember && (
+        {keepsLastMember && (
           <p className={muted}>
             <Trans>
               A repository that is no longer a draft relies on this team to review its applications, so its last member
-              can't be removed.
+              can't leave or be removed.
             </Trans>
           </p>
         )}

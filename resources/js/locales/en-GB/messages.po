@@ -436,8 +436,8 @@ msgid "A repository that is no longer a draft needs a default team with at least
 msgstr "A repository that is no longer a draft needs a default team with at least one member, so a team without members can't be made the default."
 
 #: resources/js/pages/Teams/Show.tsx
-msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
-msgstr "A repository that is no longer a draft relies on this team to review its applications, so its last member can't be removed."
+msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't leave or be removed."
+msgstr "A repository that is no longer a draft relies on this team to review its applications, so its last member can't leave or be removed."
 
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "A team that has applications assigned to it can't be removed."
@@ -1596,8 +1596,10 @@ msgstr "Latest"
 msgid "Latest: {before} → {after}"
 msgstr "Latest: {before} → {after}"
 
+#. Button next to the user's own entry in the list of a team's members; removes them from the team
 #. Button next to the user's own entry in the list of members; removes them from the organisation
 #: resources/js/pages/Organizations/Members.tsx
+#: resources/js/pages/Teams/Show.tsx
 msgid "Leave"
 msgstr "Leave"
 
@@ -1606,9 +1608,18 @@ msgstr "Leave"
 msgid "Leave organisation"
 msgstr "Leave organisation"
 
+#. Button that confirms the user wants to leave the team
+#: resources/js/pages/Teams/Show.tsx
+msgid "Leave team"
+msgstr "Leave team"
+
 #: resources/js/pages/Organizations/Members.tsx
 msgid "Leave this organisation?"
 msgstr "Leave this organisation?"
+
+#: resources/js/pages/Teams/Show.tsx
+msgid "Leave this team?"
+msgstr "Leave this team?"
 
 #. Heading above the units of length, in the list of units of a number field
 #: resources/js/components/schema/units.ts
@@ -3601,6 +3612,10 @@ msgstr "You are not a member of any team yet."
 msgid "You have left the organisation."
 msgstr "You have left the organisation."
 
+#: resources/js/components/Notice.tsx
+msgid "You have left the team."
+msgstr "You have left the team."
+
 #: resources/js/pages/Applications/Index.tsx
 msgid "You have not started any application yet."
 msgstr "You have not started any application yet."
@@ -3609,6 +3624,11 @@ msgstr "You have not started any application yet."
 #: resources/js/pages/Organizations/Members.tsx
 msgid "You will lose access to {name}. Another member can add you again."
 msgstr "You will lose access to {name}. Another member can add you again."
+
+#. {name} is the team's name
+#: resources/js/pages/Teams/Show.tsx
+msgid "You will no longer be a member of the {name} team. A member of its organisation can add you again."
+msgstr "You will no longer be a member of the {name} team. A member of its organisation can add you again."
 
 #. {email} is the email address that is about to become the user's primary one
 #: resources/js/components/profile/EmailAddresses.tsx
