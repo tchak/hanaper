@@ -37,7 +37,7 @@ export function AddMemberForm({ action }: Props) {
                   comment: 'Label of the field for the email address of the person to add',
                   message: 'Email',
                 })}
-                description={t`People with a confirmed account join straight away. Anyone else gets an invitation by email.`}
+                description={t`They get an invitation by email, and join once they accept it.`}
               />
               <Button type="submit" isPending={processing} className="self-start">
                 <Trans

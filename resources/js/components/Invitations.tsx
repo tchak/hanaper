@@ -10,6 +10,8 @@ export interface Invitation {
   email: string;
   expires_at: string;
   expired: boolean;
+  /** When the person it was sent to declined it, which keeps them from being invited again until it expires. */
+  declined_at: string | null;
 }
 
 interface Props {
@@ -18,7 +20,7 @@ interface Props {
   action: string;
 }
 
-/** The people invited to an organization or a team who haven't joined yet. Renders nothing without any. */
+/** The people invited to an organization or a team who haven't joined, or declined. Renders nothing without any. */
 export function Invitations({ invitations, action }: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
@@ -39,13 +41,18 @@ export function Invitations({ invitations, action }: Props) {
         {invitations.map((invitation) => {
           const { email } = invitation;
           const date = dates.format(new Date(invitation.expires_at));
+          const declinedOn = invitation.declined_at && dates.format(new Date(invitation.declined_at));
 
           return (
             <ListItem key={invitation.id}>
               <span className="flex flex-col gap-0.5 text-sm">
                 {email}
                 <span className="text-fg-muted">
-                  {invitation.expired ? (
+                  {invitation.declined_at ? (
+                    <Trans comment="Status of an invitation the person refused; {declinedOn} is when they did">
+                      Declined on {declinedOn}
+                    </Trans>
+                  ) : invitation.expired ? (
                     <Trans comment="Status of an invitation that can no longer be used; {date} is when it stopped being valid">
                       Expired on {date}
                     </Trans>

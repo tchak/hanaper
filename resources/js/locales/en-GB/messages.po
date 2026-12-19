@@ -447,6 +447,16 @@ msgstr "A team that has applications assigned to it can't be removed."
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
 
+#. Button next to an invitation; makes the user a member of the organisation or team
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Accept"
+msgstr "Accept"
+
+#. Accessible name of the Accept button next to an invitation; {name} is the organisation or team
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Accept the invitation to join {name}"
+msgstr "Accept the invitation to join {name}"
+
 #. Heading above the list of browsers the user is signed in from
 #: resources/js/components/profile/Sessions.tsx
 msgid "Active sessions"
@@ -991,6 +1001,30 @@ msgstr "Days"
 msgid "Decimal number"
 msgstr "Decimal number"
 
+#. Button next to an invitation; refuses it
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline"
+msgstr "Decline"
+
+#. Button that confirms the user refuses an invitation
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline invitation"
+msgstr "Decline invitation"
+
+#. Accessible name of the Decline button next to an invitation; {name} is the organisation or team
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline the invitation to join {name}"
+msgstr "Decline the invitation to join {name}"
+
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline this invitation?"
+msgstr "Decline this invitation?"
+
+#. Status of an invitation the person refused; {declinedOn} is when they did
+#: resources/js/components/Invitations.tsx
+msgid "Declined on {declinedOn}"
+msgstr "Declined on {declinedOn}"
+
 #. Badge next to the team of a repository that submitted applications go to
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Default"
@@ -1198,6 +1232,11 @@ msgstr "Expired on {date}"
 msgid "Expires on {date}"
 msgstr "Expires on {date}"
 
+#. An invitation whose sender no longer has an account; {date} is its last day
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Expires on {date}."
+msgstr "Expires on {date}."
+
 #. Label of the field for the field of a form whose answer a rule looks at
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Field"
@@ -1383,6 +1422,16 @@ msgstr "Information"
 #: resources/js/components/Invitations.tsx
 msgid "Invitations"
 msgstr "Invitations"
+
+#. Heading above the invitations to join an organisation or a team that the user hasn't answered yet
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Invitations waiting for you"
+msgstr "Invitations waiting for you"
+
+#. Who sent an invitation the user hasn't answered; {inviter} is their email address, {date} the invitation's last day
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Invited by {inviter}. Expires on {date}."
+msgstr "Invited by {inviter}. Expires on {date}."
 
 #. Operator of a rule that shows an element of a form, between a field and a value: Country "is" France
 #: resources/js/components/schema/conditionWording.tsx
@@ -2305,10 +2354,6 @@ msgstr "Paths"
 msgid "Paths of {name}"
 msgstr "Paths of {name}"
 
-#: resources/js/components/AddMemberForm.tsx
-msgid "People with a confirmed account join straight away. Anyone else gets an invitation by email."
-msgstr "People with a confirmed account join straight away. Anyone else gets an invitation by email."
-
 #. Unit a number field of a form can be given: its answers are percentages
 #: resources/js/components/schema/units.ts
 msgid "Percent"
@@ -2717,6 +2762,11 @@ msgstr "Send a new link"
 #: resources/js/pages/PasswordResetLinks/Create.tsx
 msgid "Send reset link"
 msgstr "Send reset link"
+
+#. {email} is the user's own address, which the invitation was sent to
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Sent to {email}. <0>Confirm this address</0> to answer it."
+msgstr "Sent to {email}. <0>Confirm this address</0> to answer it."
 
 #. Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -3312,6 +3362,10 @@ msgstr "These rules can never be met: the element is never shown."
 msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
 msgstr "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
 
+#: resources/js/components/AddMemberForm.tsx
+msgid "They get an invitation by email, and join once they accept it."
+msgstr "They get an invitation by email, and join once they accept it."
+
 #. Under a field of an application form, when the server refused its answer without saying why
 #: resources/js/components/application/AnswerField.tsx
 msgid "This answer couldn't be saved."
@@ -3638,6 +3692,11 @@ msgstr "You will no longer be a member of the {name} team. A member of its organ
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
 msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
+
+#. {name} is the organisation or team the user was invited to join
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "You won't join {name}, and won't be invited to it again until this invitation would have expired."
+msgstr "You won't join {name}, and won't be invited to it again until this invitation would have expired."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Your account has as many passkeys as it can hold. Remove one first."

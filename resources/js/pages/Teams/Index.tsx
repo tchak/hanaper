@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
+import { type ReceivedInvitation, ReceivedInvitations } from '../../components/ReceivedInvitations';
 import { TeamCounts } from '../../components/TeamCounts';
 import { AppLayout } from '../../layouts/AppLayout';
 
@@ -17,17 +18,32 @@ interface Team {
   applications_count: number;
 }
 
-interface Props {
-  teams: Team[];
+interface Invitation extends Omit<ReceivedInvitation, 'name' | 'url'> {
+  team: { id: string; name: string };
+  organization: string;
 }
 
-export default function Index({ teams }: Props) {
+interface Props {
+  teams: Team[];
+  /** The invitations to join a team waiting for the user to answer them. */
+  invitations: Invitation[];
+}
+
+export default function Index({ teams, invitations }: Props) {
   const { t } = useLingui();
   const title = t({ comment: 'Title of the page listing the teams the user belongs to', message: 'Teams' });
 
   return (
     <AppLayout title={title}>
       <h1 className="text-2xl font-heading">{title}</h1>
+
+      <ReceivedInvitations
+        invitations={invitations.map(({ team, ...invitation }) => ({
+          ...invitation,
+          name: team.name,
+          url: `/teams/${team.id}/invitations/${invitation.id}`,
+        }))}
+      />
 
       {teams.length === 0 ? (
         <EmptyList>

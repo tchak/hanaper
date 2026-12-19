@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList } from '../../components/List';
+import { type ReceivedInvitation, ReceivedInvitations } from '../../components/ReceivedInvitations';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Organization {
@@ -10,11 +11,17 @@ interface Organization {
   description: string | null;
 }
 
-interface Props {
-  organizations: Organization[];
+interface Invitation extends Omit<ReceivedInvitation, 'name' | 'organization' | 'url'> {
+  organization: { id: string; name: string };
 }
 
-export default function Index({ organizations }: Props) {
+interface Props {
+  organizations: Organization[];
+  /** The invitations to join an organisation waiting for the user to answer them. */
+  invitations: Invitation[];
+}
+
+export default function Index({ organizations, invitations }: Props) {
   const { t } = useLingui();
   const title = t({
     comment: 'Title of the page listing the organisations the user belongs to',
@@ -31,6 +38,14 @@ export default function Index({ organizations }: Props) {
           </Trans>
         </Link>
       </div>
+
+      <ReceivedInvitations
+        invitations={invitations.map(({ organization, ...invitation }) => ({
+          ...invitation,
+          name: organization.name,
+          url: `/organizations/${organization.id}/invitations/${invitation.id}`,
+        }))}
+      />
 
       {organizations.length === 0 ? (
         <EmptyList>
