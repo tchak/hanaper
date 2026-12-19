@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::condition::{Column, Scope, Value, Values};
-use super::{NodeId, Schema};
+use super::{AggregateSchema, NodeId, Placed, Schema};
 use crate::models::RowId;
 
 /// The answers the conditions of a schema are held to.
@@ -24,14 +24,19 @@ impl Hidden {
     }
 }
 
-impl Schema {
+/// What answers are read against: the nodes of a schema, or of the aggregate of a form's
+/// schemas, in their order.
+pub trait Layout {
+    /// Every node, in its order, with where it is.
+    fn placed(&self) -> Vec<Placed<'_>>;
+
     /// What the answers hide: the nodes whose condition doesn't hold of the answers that are
     /// shown, and what such a node holds. A node in a repetition is hidden or shown in each row
     /// of its own, by the answers of that row. A condition only looks at the fields ahead of its
     /// node, so a single pass in the order of the schema settles each field before anything
     /// that depends on it. A condition that can't be resolved hides nothing: a published schema
-    /// has none.
-    pub fn hidden(&self, answers: &impl Answered) -> Hidden {
+    /// has none, but an aggregate may: a removed node whose source a later schema moved below it.
+    fn hidden(&self, answers: &impl Answered) -> Hidden {
         let placed = self.placed();
         let repetitions: HashMap<&NodeId, Option<&NodeId>> =
             placed.iter().map(|place| (&place.node.id, place.repetition)).collect();
@@ -72,6 +77,18 @@ impl Schema {
         }
 
         hidden
+    }
+}
+
+impl Layout for Schema {
+    fn placed(&self) -> Vec<Placed<'_>> {
+        Schema::placed(self)
+    }
+}
+
+impl Layout for AggregateSchema {
+    fn placed(&self) -> Vec<Placed<'_>> {
+        AggregateSchema::placed(self)
     }
 }
 

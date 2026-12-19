@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::mem;
 
 use serde::Serialize;
 
+use super::condition::Column;
 use super::{Fillable, Node, NodeId, Placed, Schema, node_mut};
 
 /// The schemas a form went through as one, for what spans them, such as a table of applications
@@ -47,6 +48,39 @@ impl AggregateSchema {
                 fillable,
             })
             .collect()
+    }
+
+    /// Every node, in the order of the aggregate, with where it is.
+    pub fn placed(&self) -> Vec<Placed<'_>> {
+        Placed::all(&self.nodes)
+    }
+
+    /// The nodes whose answers tell what the nodes show: the nodes, those that hold them, a
+    /// repetition holding its rows, and the sources of their conditions, then those of these, until
+    /// none is added. A condition only looks at the fields ahead of its node and a hidden source
+    /// has no answer, so the answers of the others only tell whether the others are hidden.
+    pub fn needed_for<'a>(&self, nodes: impl IntoIterator<Item = &'a NodeId>) -> HashSet<NodeId> {
+        let placed = self.placed();
+        let places: HashMap<&NodeId, &Placed> = placed.iter().map(|place| (&place.node.id, place)).collect();
+        let mut needed = HashSet::new();
+        let mut next: Vec<&NodeId> = nodes.into_iter().collect();
+
+        while let Some(id) = next.pop() {
+            let Some(place) = places.get(id) else {
+                continue;
+            };
+
+            if !needed.insert(id.clone()) {
+                continue;
+            }
+
+            next.extend(place.parent);
+            if let Some(condition) = &place.node.attributes.condition {
+                next.extend(condition.sources().into_iter().map(|Column::Node(source)| source));
+            }
+        }
+
+        needed
     }
 
     fn advance_to(&mut self, schema: &Schema) {

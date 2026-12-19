@@ -2,9 +2,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use laravel::db::{self, col};
+use laravel::str::Uuid;
+
 use crate::models::schema::condition::Value;
-use crate::models::schema::{Answered, Hidden, NodeId, NodeKind, NodeType};
-use crate::models::{Application, ItemId, RowId, Schema};
+use crate::models::schema::{Answered, Hidden, Layout, NodeId, NodeKind, NodeType};
+use crate::models::{Application, ItemId, RowId};
 
 mod atom;
 mod changeset;
@@ -54,6 +57,42 @@ impl Answers {
         Ok(Answers::of(sequence, atoms))
     }
 
+    /// Main as it is now for each of the applications, by their ids, with the atoms of the nodes
+    /// only: their `Form` is right for what `AggregateSchema::needed_for` gave the nodes for, and
+    /// for nothing else.
+    pub async fn main_of_each(
+        applications: &[Application],
+        nodes: &HashSet<NodeId>,
+    ) -> laravel::Result<HashMap<Uuid, Answers>> {
+        let ids: Vec<Uuid> = applications.iter().map(|application| application.id).collect();
+        let sequences: HashMap<Uuid, i32> = db::table("application_changesets")
+            .select(("application_id", col("sequence").max().alias("sequence")))
+            .filter(col("application_id").is_in(&ids))
+            .filter(col("sequence").is_not_null())
+            .group_by(["application_id"])
+            .get::<(Uuid, i32)>()
+            .await?
+            .into_iter()
+            .collect();
+        let atoms = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.is_in(&ids))
+            .filter(ApplicationAtom::node_id.is_in(nodes.iter()))
+            .filter(ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null())
+            .get()
+            .await?;
+
+        let mut of_each: HashMap<Uuid, Vec<ApplicationAtom>> = ids.iter().map(|id| (*id, Vec::new())).collect();
+
+        for atom in atoms {
+            of_each.entry(atom.application_id).or_default().push(atom);
+        }
+
+        Ok(of_each
+            .into_iter()
+            .map(|(id, atoms)| (id, Answers::of(sequences.get(&id).copied().unwrap_or(0), atoms)))
+            .collect())
+    }
+
     /// Main as it was once the changeset of the sequence was merged.
     pub async fn as_of(application: &Application, sequence: i32) -> laravel::Result<Answers> {
         let atoms = ApplicationAtom::query()
@@ -91,10 +130,10 @@ impl Answers {
         self.sequence
     }
 
-    /// The answers as the schema shows them. An atom whose node the schema doesn't have is left
-    /// out, and so are the values of a row that is deleted or that its repetition doesn't have. A
-    /// boolean that was never answered, or was cleared, is false.
-    pub fn on(&self, schema: &Schema) -> Form {
+    /// The answers as the schema shows them, or the aggregate of a form's schemas. An atom whose
+    /// node it doesn't have is left out, and so are the values of a row that is deleted or that
+    /// its repetition doesn't have. A boolean that was never answered, or was cleared, is false.
+    pub fn on(&self, schema: &impl Layout) -> Form {
         let placed: HashMap<_, _> = schema
             .placed()
             .into_iter()

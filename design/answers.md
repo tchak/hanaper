@@ -17,7 +17,7 @@ own, comes with its tests, and leaves the app working.
 | 4b    | The kinds of changesets and their life |       |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
-| 7a    | Answers in the reviewers' table        |       |
+| 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
@@ -135,6 +135,42 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7a needs only main, so it can be don
   open draft was put back to draft by hand, its transition deleted and its draft kept. The two with
   no changeset at all, from before the atoms, have nothing to merge and stay submitted, with an
   empty main.
+
+### 7a: Answers in the reviewers' table
+
+- The node columns of a view show what main answers, read from the live atoms and projected on the
+  aggregate of the repository's schemas, which the columns come from. One schema serves the page,
+  and a column has one type and one unit. A decided application on an earlier revision is shown
+  otherwise than on its page: its values cast to the latest type and unit (5 km is 5000 m), hidden
+  by the latest conditions, and with the answers to removed nodes. A removed node is put back
+  after the nearest node ahead of it that is still there, so a condition whose source a later
+  revision moved below it can't be resolved, and hides nothing.
+- `Layout` is what answers are read against, a `Schema` or an `AggregateSchema`: `Answers::on` and
+  `Layout::hidden` take either.
+- `AggregateSchema::needed_for` gives the nodes of the columns, those that hold them, a repetition
+  holding its rows, and the sources of their conditions, then those of these, until none is
+  added. `Answers::main_of_each` reads the live atoms of those nodes for a page of applications in
+  one query, and the sequence of each in another. Their `Form` is right for the columns only.
+- The table is paged, 50 applications at a time, still by `submitted_at` then id, both descending.
+  The pages keep the view (`?view=`).
+- `ApplicationTable` (`src/models/application_table.rs`) turns a page and the columns of a view
+  into lines, the application's own first, which an export will flatten.
+  - The application's line holds the fields outside any repetition. Under it, a line for each live
+    row of each repetition a shown field column is in, the repetitions in the order of the schema
+    and the rows in theirs, holding the columns of that repetition.
+  - A row's line is named by its repetition and the id of the row.
+  - A column a condition hides, or that has nothing to show, is left out of a line, and shown as an
+    empty cell. A hidden repetition has no lines.
+  - The column of a repetition shows, on the application's line, how many rows it has. It gives
+    its rows no lines of their own: only a field of the repetition does.
+- The page receives each application with the values of its line and the lines of its rows, and
+  shows the rows folded under it, with RAC's expandable rows: `treeColumn` on the ID column, the
+  chevron in the cells of `Table.tsx`, and `expandedKeys` empty at first. `views/lines.ts` turns
+  the applications into the items of the tree (`tableItems`) and writes a value as the summary
+  does (`cellText`).
+- The browser tests give React Stately's virtualizer an empty `process.env`
+  (`testing/setup.ts`), which it reads to tell Node from a browser.
+- The fields for reviewers only get their columns with 4b, which sends them.
 
 ## To do
 
@@ -256,51 +292,6 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - An owner's leaves out the fields for reviewers only, and the atoms a fill across audiences added
   to their changesets.
 - Small enough to be folded into 4b.
-
-### 7a: Answers in the reviewers' table
-
-- The node columns of a view show what main answers. They are read from projected atoms, as
-  `design/atoms.md` has it, and need no `application_values`.
-- **Projected on the aggregate**, the schema the columns come from, rather than on the revision
-  each application answers. One schema serves the page, and a column has one type and one unit,
-  which an export needs as well. A publication moves the pending applications to its revision, so
-  only a decided application can be on an earlier one, and its line differs from its page in three
-  ways:
-  - its values are cast to the latest type and unit, what a type can become never growing: 5 km on
-    its page is 5000 m in the table;
-  - the conditions are the latest ones, so one a later revision added can hide what its page shows.
-    What its own revision hid was cleared by its merge, and can't come back;
-  - the column of a removed node shows what it was answered, which the page of an application on
-    the latest revision leaves out.
-
-  A node never moves into or out of a repetition, so the rows are the same on any revision. A
-  removed node is put back after the nearest node ahead of it that is still there: a condition
-  whose source a later revision moved below it can't be resolved, and hides nothing.
-- **Only what the shown columns need is loaded.** `needed_for` gives the nodes of the columns,
-  the nodes that hold them, a repetition's markers being its rows, and the sources of their
-  conditions, then those of the sources, until none is added. A condition only looks at the fields
-  ahead of its node and a hidden source has no answer, so what is left out only decides what else
-  is left out. `Answers::on` and `hidden` take the aggregate as well as a schema, and the `Form`
-  they give is right for the columns asked for only. The live atoms of those nodes are one query
-  for a page of applications.
-- **Pages**: the table is paged, still by `submitted_at` then id, both descending. 7b sorts the
-  same pages.
-- **Lines**: `ApplicationTable` turns a page and the columns of a view into lines, the shape a
-  spreadsheet export will be flattened from.
-  - An application's line holds the fixed columns and the fields outside any repetition, and leaves
-    the columns of a repetition empty.
-  - Under it comes a line for each live row of a repetition that a shown column is in, holding the
-    columns of that repetition, the others empty. The repetitions follow each other in the order of
-    the schema, each row in its order: joining them would give a line for each pair of rows. A
-    repetition can't hold another, so there is one level.
-  - A row's line is named by the label of its repetition and the id of the row, which stays the
-    same when rows are moved or deleted, unlike its place.
-  - A value its conditions hide is an empty cell. A hidden repetition has no lines.
-- The rows are shown under their application, folded, with RAC's expandable rows: `treeColumn` on
-  the ID column, a `chevron` button in it, and `expandedKeys` empty at first. An application with
-  no row in the shown repetitions has nothing to unfold. Turning lines into the items of the tree,
-  and showing a value as the summary does, are plain modules.
-- The fields for reviewers only get their columns with 4b, which sends them.
 
 ### 7b: Filtering
 

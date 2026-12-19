@@ -1,23 +1,26 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import type { Key } from 'react-aria-components';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Badge } from '../../components/Badge';
 import { type Label, LabelList } from '../../components/LabelBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
+import { type Paginated, Pagination } from '../../components/Pagination';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import type { AggregateFillable } from '../../components/schema/types';
 import { Section } from '../../components/Section';
 import { muted } from '../../components/styles';
-import { Cell, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
+import { Cell, Collection, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
+import { cellText, type Lines, type TableItem, tableItems } from '../../components/views/lines';
 import type { View } from '../../components/views/types';
 import { ViewTabs } from '../../components/views/ViewTabs';
 import { type ColumnChoice, ViewToolbar } from '../../components/views/ViewToolbar';
 import { AppLayout } from '../../layouts/AppLayout';
 
-interface Application {
-  id: string;
+/** An application, with its lines: its own, which holds the fields outside any repetition, and those of its rows. */
+interface Application extends Lines {
   state: ApplicationState;
   submitted_at: string;
   /** The email address of the owner who submitted the application. */
@@ -39,8 +42,8 @@ interface Props {
     id: string;
     name: string;
   };
-  /** The applications submitted to the user's teams, the latest first. Drafts are left out. */
-  applications: Application[];
+  /** The applications submitted to the user's teams, the latest first, a page at a time. Drafts are left out. */
+  applications: Paginated<Application>;
   /**
    * What the form asks to be filled in, which the table has a column for. The applications answer the form as it
    * was when they were started, so what it no longer asks for keeps its column.
@@ -61,12 +64,12 @@ interface Props {
   };
 }
 
-/** A column of the table: how wide it is, and what it holds of an application. */
+/** A column of the table: how wide it is, and what it holds of a line. */
 interface TableColumn extends ColumnChoice {
   isRowHeader?: boolean;
   width?: number;
   minWidth?: number;
-  cell: (application: Application) => ReactNode;
+  cell: (item: TableItem<Application>) => ReactNode;
 }
 
 export default function Applications({
@@ -83,6 +86,11 @@ export default function Applications({
   const { id, name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
 
+  const labels = new Map(columns.map((column) => [column.id, column.label]));
+  const items = tableItems(applications.data);
+  // The rows of the applications are folded under them at first.
+  const [expanded, setExpanded] = useState<Set<Key>>(new Set());
+
   const fixedColumns: TableColumn[] = [
     {
       id: 'id',
@@ -94,11 +102,14 @@ export default function Applications({
       isAlwaysShown: true,
       isRowHeader: true,
       minWidth: 300,
-      cell: (application) => (
-        <Link href={`/repositories/${id}/applications/${application.id}`} className="font-mono text-xs">
-          {application.id}
-        </Link>
-      ),
+      cell: ({ application, row }) =>
+        row === null ? (
+          <Link href={`/repositories/${id}/applications/${application.id}`} className="font-mono text-xs">
+            {application.id}
+          </Link>
+        ) : (
+          <RowName label={labels.get(row.repetition) ?? ''} id={row.id} />
+        ),
     },
     {
       id: 'state',
@@ -108,7 +119,7 @@ export default function Applications({
         message: 'State',
       }),
       width: 140,
-      cell: (application) => <ApplicationStateBadge state={application.state} />,
+      cell: ofApplication((application) => <ApplicationStateBadge state={application.state} />),
     },
     {
       id: 'submitted_at',
@@ -117,7 +128,7 @@ export default function Applications({
         message: 'Submitted at',
       }),
       minWidth: 220,
-      cell: (application) => dates.format(new Date(application.submitted_at)),
+      cell: ofApplication((application) => dates.format(new Date(application.submitted_at))),
     },
     {
       id: 'submitted_by',
@@ -127,7 +138,7 @@ export default function Applications({
         message: 'Submitted by',
       }),
       minWidth: 220,
-      cell: (application) => application.submitted_by,
+      cell: ofApplication((application) => application.submitted_by),
     },
     {
       id: 'team',
@@ -136,7 +147,7 @@ export default function Applications({
         message: 'Team',
       }),
       minWidth: 140,
-      cell: (application) => application.team,
+      cell: ofApplication((application) => application.team),
     },
     {
       id: 'labels',
@@ -145,7 +156,7 @@ export default function Applications({
         message: 'Labels',
       }),
       minWidth: 200,
-      cell: (application) => <LabelList labels={application.labels} />,
+      cell: ofApplication((application) => <LabelList labels={application.labels} />),
     },
   ];
 
@@ -154,8 +165,8 @@ export default function Applications({
     name: column.label,
     label: <FillableHeading column={column} />,
     minWidth: column.removed ? 280 : 200,
-    // The applications don't hold what they were filled in with yet.
-    cell: () => null,
+    // A line holds the columns outside any repetition, or those of its row's.
+    cell: ({ application, row }) => cellText(i18n, column, (row ?? application).values),
   }));
 
   const shownColumns = [...fixedColumns, ...formColumns].filter((column) => view.columns.includes(column.id));
@@ -216,7 +227,12 @@ export default function Applications({
           formColumns={formColumns}
           canDelete={views.length > 1}
         />
-        <Table aria-label={t`Submitted applications`}>
+        <Table
+          aria-label={t`Submitted applications`}
+          treeColumn="id"
+          expandedKeys={expanded}
+          onExpandedChange={setExpanded}
+        >
           <TableHeader columns={shownColumns}>
             {(column) => (
               <Column isRowHeader={column.isRowHeader} width={column.width} minWidth={column.minWidth}>
@@ -225,15 +241,42 @@ export default function Applications({
             )}
           </TableHeader>
           <TableBody
-            items={applications}
+            items={items}
             dependencies={[shownColumns]}
             renderEmptyState={() => t`No application has been submitted to your teams yet.`}
           >
-            {(application) => <Row columns={shownColumns}>{(column) => <Cell>{column.cell(application)}</Cell>}</Row>}
+            {function line(item: TableItem<Application>) {
+              return (
+                <Row>
+                  <Collection items={shownColumns} dependencies={[item]}>
+                    {(column) => <Cell>{column.cell(item)}</Cell>}
+                  </Collection>
+                  <Collection items={item.children} dependencies={[shownColumns]}>
+                    {line}
+                  </Collection>
+                </Row>
+              );
+            }}
           </TableBody>
         </Table>
+        <Pagination page={applications} />
       </Section>
     </AppLayout>
+  );
+}
+
+/** What a column of the application holds, which the lines of its rows leave empty. */
+function ofApplication(cell: (application: Application) => ReactNode) {
+  return ({ application, row }: TableItem<Application>) => (row === null ? cell(application) : null);
+}
+
+/** What names the line of a row: the repetition it is of, and its id, which it keeps wherever it is moved. */
+function RowName({ label, id }: { label: string; id: string }) {
+  return (
+    <span className="flex items-baseline gap-2">
+      <span className="truncate">{label}</span>
+      <span className={`font-mono ${muted}`}>{id}</span>
+    </span>
   );
 }
 

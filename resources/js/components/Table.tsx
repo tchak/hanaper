@@ -1,5 +1,7 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
+  Button,
   Cell as AriaCell,
   Column as AriaColumn,
   Row as AriaRow,
@@ -7,6 +9,7 @@ import {
   TableBody as AriaTableBody,
   TableHeader as AriaTableHeader,
   type CellProps,
+  Collection,
   type ColumnProps,
   type RowProps,
   type TableBodyProps,
@@ -15,6 +18,9 @@ import {
   type TableProps,
   Virtualizer,
 } from 'react-aria-components';
+
+/** Lists rows, the cells of a row or the rows under it, from items. */
+export { Collection };
 
 const focusRing = '-outline-offset-2 outline-focus data-focus-visible:outline-2';
 
@@ -32,6 +38,9 @@ const layoutOptions = { rowHeight: 48, headingHeight: 44 };
  * Columns that come from data are given to the header and to each row as their `columns`, which
  * then take a function of a column for children. The body is told of them in its `dependencies`,
  * so its rows follow when they change.
+ *
+ * Rows can hold rows, which are folded under them: name the column that unfolds them `treeColumn`,
+ * which gives its cells a chevron, and keep the unfolded rows in `expandedKeys`.
  */
 export function Table(props: Omit<TableProps, 'className' | 'style'>) {
   return (
@@ -76,10 +85,31 @@ export function Row<T extends object>(props: Omit<RowProps<T>, 'className' | 'st
   return <AriaRow {...props} className={`size-[inherit] border-b border-line ${focusRing}`} />;
 }
 
+/** The width, in pixels, that a chevron takes with the gap after it: a row of a tree is set in by it under the row that holds it. */
+const indent = 28;
+
 export function Cell({ children, ...props }: Omit<CellProps, 'className' | 'style' | 'children'> & Content) {
   return (
-    <AriaCell {...props} className={`flex h-full items-center px-4 ${focusRing}`}>
-      <span className="truncate">{children}</span>
+    <AriaCell
+      {...props}
+      className={`flex h-full items-center gap-1 px-4 ${focusRing}`}
+      style={({ isTreeColumn, hasChildItems, level }) =>
+        isTreeColumn ? { paddingInlineStart: 16 + (hasChildItems ? 0 : indent) + (level - 1) * indent } : {}
+      }
+    >
+      {({ isTreeColumn, hasChildItems, isExpanded }) => (
+        <>
+          {isTreeColumn && hasChildItems && (
+            <Button
+              slot="chevron"
+              className={`flex size-6 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors data-hovered:bg-subtle data-hovered:text-fg ${focusRing}`}
+            >
+              <ChevronRight aria-hidden className={`size-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+            </Button>
+          )}
+          <span className="truncate">{children}</span>
+        </>
+      )}
     </AriaCell>
   );
 }

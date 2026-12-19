@@ -238,13 +238,13 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .equals("organization.name", "Acme")
         .equals("can.update", false)
         // The latest submission comes first.
-        .has_count("applications", 2)
-        .equals("applications.0.id", second.id)
-        .equals("applications.0.state", "submitted")
-        .equals("applications.0.submitted_by", "jordan@example.com")
-        .equals("applications.0.team", "Rockets")
-        .equals("applications.1.id", first.id)
-        .equals("applications.1.submitted_by", "taylor@example.com");
+        .has_count("applications.data", 2)
+        .equals("applications.data.0.id", second.id)
+        .equals("applications.data.0.state", "submitted")
+        .equals("applications.data.0.submitted_by", "jordan@example.com")
+        .equals("applications.data.0.team", "Rockets")
+        .equals("applications.data.1.id", first.id)
+        .equals("applications.data.1.submitted_by", "taylor@example.com");
 
     // The list of repositories counts the applications the reviewer finds there.
     app.get("/repositories")
@@ -275,7 +275,7 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("applications", 2);
+        .has_count("applications.data", 2);
 
     Ok(())
 }

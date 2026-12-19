@@ -1,5 +1,6 @@
 mod answers;
 mod application;
+mod application_table;
 mod ids;
 pub mod invitation;
 mod option_set;
@@ -21,6 +22,7 @@ pub use answers::{
     RowMarker, RowRef, Shown, validation,
 };
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
+pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};
 pub use option_set::{

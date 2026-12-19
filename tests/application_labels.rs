@@ -101,10 +101,10 @@ async fn reviewers_put_labels_on_an_application_and_take_them_off(app: Applicati
         .acting_as(&reviewer)
         .await
         .assert_inertia()
-        .has_count("applications.0.labels", 2)
-        .equals("applications.0.labels.0.name", "Archive")
-        .equals("applications.0.labels.1.name", "Urgent")
-        .equals("applications.0.labels.1.color", "teal");
+        .has_count("applications.data.0.labels", 2)
+        .equals("applications.data.0.labels.0.name", "Archive")
+        .equals("applications.data.0.labels.1.name", "Urgent")
+        .equals("applications.data.0.labels.1.color", "teal");
 
     app.travel(1.minute());
 

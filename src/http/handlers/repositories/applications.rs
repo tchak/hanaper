@@ -5,17 +5,22 @@ pub mod review;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::http::Notice;
 use crate::http::handlers::applications::answers_for_everyone;
 use crate::models::{
-    Answers, Application, ApplicationTransition, Organization, Repository, RepositoryLabel, RepositoryView, User,
-    ViewColumn,
+    Answers, Application, ApplicationTable, ApplicationTransition, Organization, Repository, RepositoryLabel,
+    RepositoryView, User, ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
+/// How many applications the table shows at a time.
+const PER_PAGE: u64 = 50;
+
 #[laravel::query]
+#[derive(Serialize)]
 pub struct Shown {
     /// The view to show the applications in: the reviewer's first one when it is left out, or
     /// isn't one of theirs.
@@ -23,8 +28,8 @@ pub struct Shown {
 }
 
 /// Where the members of a repository's teams review the applications submitted to their own
-/// teams, in the views each of them keeps of the table. The organization's members manage the
-/// repository from `repositories::show`.
+/// teams, in the views each of them keeps of the table, a page at a time. The organization's
+/// members manage the repository from `repositories::show`.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     repository: Repository,
@@ -43,8 +48,9 @@ pub async fn index(
         .find(|view| Some(view.id) == shown.view)
         .or(views.first())
         .or_abort(404)?;
+    let columns = view.columns.shown(&available);
 
-    let applications: Vec<_> = repository
+    let applications = repository
         .applications()
         .filter(Application::submitted_to_team_of(&user))
         .with((
@@ -54,20 +60,28 @@ pub async fn index(
         ))
         .order_by(Application::submitted_at.desc())
         .order_by(Application::id.desc())
-        .get()
+        .paginate(PER_PAGE)
         .await?
-        .iter()
-        .map(|application| {
-            json!({
-                "id": application.id,
-                "state": application.state,
-                "submitted_at": application.submitted_at,
-                "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
-                "team": application.team.as_ref().map(|team| &team.name),
-                "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
-            })
+        .appends(&shown);
+    let mut lines = ApplicationTable::new(&schema, &columns)
+        .lines(applications.items())
+        .await?;
+    let applications = applications.map(|application| {
+        // The application's own line, then those of its rows.
+        let mut lines = lines.remove(&application.id).unwrap_or_default().into_iter();
+        let own = lines.next().map(|own| own.values).unwrap_or_default();
+
+        json!({
+            "id": application.id,
+            "state": application.state,
+            "submitted_at": application.submitted_at,
+            "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
+            "team": application.team.as_ref().map(|team| &team.name),
+            "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
+            "values": own,
+            "rows": lines.collect::<Vec<_>>(),
         })
-        .collect();
+    });
 
     Ok(inertia::render(
         "Repositories/Applications",
@@ -86,7 +100,7 @@ pub async fn index(
             view => json!({
                 "id": view.id,
                 "name": view.name,
-                "columns": view.columns.shown(&available),
+                "columns": columns,
             }),
             has_history => repository.has_history(),
             can => json!({ "update": user.can(RepositoryPolicy::update, &repository).await? }),

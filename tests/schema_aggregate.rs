@@ -1,7 +1,10 @@
+use std::collections::HashSet;
+
 use app::models::Schema;
 use app::models::schema::{
-    AggregateSchema, Audience, Children, NodeAttributes, NodeId, NodeKind, Position, SchemaError,
+    AggregateSchema, Audience, Children, Condition, NodeAttributes, NodeId, NodeKind, Position, SchemaError,
 };
+use serde_json::json;
 
 use crate::support;
 
@@ -211,4 +214,55 @@ fn a_node_is_as_the_latest_schema_that_has_it() -> Result<(), SchemaError> {
     );
 
     Ok(())
+}
+
+#[test]
+fn the_nodes_a_column_needs_are_those_that_tell_whether_it_is_shown() -> Result<(), SchemaError> {
+    let mut schema = blank();
+    let name = schema.add_node(text("Name"), first())?;
+    let member = schema.add_node(text("Member"), after(&name))?;
+    let details = schema.add_node(
+        NodeAttributes {
+            condition: Some(present(&member)),
+            ..section("Details")
+        },
+        after(&member),
+    )?;
+    let number = schema.add_node(
+        NodeAttributes {
+            condition: Some(present(&name)),
+            ..text("Number")
+        },
+        first_in(&details),
+    )?;
+    let jobs = schema.add_node(repetition("Jobs"), after(&details))?;
+    let title = schema.add_node(text("Title"), first_in(&jobs))?;
+    let salary = schema.add_node(
+        NodeAttributes {
+            condition: Some(present(&title)),
+            ..text("Salary")
+        },
+        after_in(&jobs, &title),
+    )?;
+    let notes = schema.add_node(text("Notes"), after(&jobs))?;
+    let aggregate = AggregateSchema::of([&schema]);
+
+    // What holds the field, what hides it, and what hides what holds it: the page included.
+    assert_eq!(
+        aggregate.needed_for([&number]),
+        HashSet::from([support::page(), details, member, number, name])
+    );
+    // The repetition holds the rows the field is answered in.
+    assert_eq!(
+        aggregate.needed_for([&salary]),
+        HashSet::from([support::page(), jobs.clone(), title, salary])
+    );
+    assert_eq!(aggregate.needed_for([&notes]), HashSet::from([support::page(), notes]));
+    assert_eq!(aggregate.needed_for([&jobs]), HashSet::from([support::page(), jobs]));
+
+    Ok(())
+}
+
+fn present(source: &NodeId) -> Condition {
+    Condition::parse(&json!(["present?", format!("node:{source}")])).expect("the rule is written right")
 }

@@ -31,7 +31,7 @@ pub use diff::{
 };
 pub use fill::Fill;
 pub use unit::{Dimension, Unit};
-pub use visibility::{Answered, Hidden};
+pub use visibility::{Answered, Hidden, Layout};
 
 /// The form a revision of a repository asks for: pages, which hold a tree of sections, repetitions,
 /// notices and fields. A schema is only changed through its mutations, each of which either leaves it valid

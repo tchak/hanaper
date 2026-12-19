@@ -13,6 +13,7 @@ mod application_options;
 mod application_review;
 mod application_states;
 mod application_submission;
+mod application_table;
 mod applications;
 mod creation_limits;
 mod email_verifications;

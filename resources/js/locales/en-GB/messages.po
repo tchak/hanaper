@@ -150,6 +150,11 @@ msgstr "{count, plural, one {# other option renamed} other {# other options rena
 msgid "{count, plural, one {# other option that fills in something else} other {# other options that fill in something else}}"
 msgstr "{count, plural, one {# other option that fills in something else} other {# other options that fill in something else}}"
 
+#. In the applications table, how many rows an application filled in for something the form repeats
+#: resources/js/components/views/lines.ts
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# row} other {# rows}}"
+
 #. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, other {# changed}}"
