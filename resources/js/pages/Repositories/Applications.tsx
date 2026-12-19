@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Badge } from '../../components/Badge';
+import { type Label, LabelList } from '../../components/LabelBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
@@ -23,6 +24,8 @@ interface Application {
   submitted_by: string;
   /** The name of the team the application was submitted to. */
   team: string;
+  /** What reviewers marked the application with, in the order they put the labels on it. */
+  labels: Label[];
 }
 
 interface Props {
@@ -46,7 +49,7 @@ interface Props {
   /** The views the user keeps of the table, in the order they added them: there is always one. */
   views: View[];
   /**
-   * The view being shown, and the columns it shows: `id`, `state`, `submitted_at`, `submitted_by` and `team` for
+   * The view being shown, and the columns it shows: `id`, `state`, `submitted_at`, `submitted_by`, `team` and `labels` for
    * what every application has, and `node:` followed by its id for what the form asks.
    */
   view: View & { columns: string[] };
@@ -134,6 +137,15 @@ export default function Applications({
       }),
       minWidth: 140,
       cell: (application) => application.team,
+    },
+    {
+      id: 'labels',
+      name: t({
+        comment: 'Column of the applications table holding the labels reviewers marked each application with',
+        message: 'Labels',
+      }),
+      minWidth: 200,
+      cell: (application) => <LabelList labels={application.labels} />,
     },
   ];
 

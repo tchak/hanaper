@@ -17,8 +17,8 @@ use crate::models::schema::{
     SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, ApplicationState, FormOptions, OptionSet, Organization, RepositoryPath, RepositoryPathState,
-    RepositoryView, Schema, Team, TeamMembership, User, UserAgent,
+    Application, ApplicationState, FormOptions, OptionSet, Organization, RepositoryLabel, RepositoryPath,
+    RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -83,6 +83,9 @@ pub struct Repository {
     /// alternatives.
     #[has_many]
     pub paths: HasMany<RepositoryPath>,
+    /// What its reviewers mark its applications with.
+    #[has_many]
+    pub labels: HasMany<RepositoryLabel>,
     /// How each of its reviewers set up the table of its applications.
     #[has_many]
     pub views: HasMany<RepositoryView>,

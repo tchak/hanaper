@@ -116,16 +116,18 @@ pub enum ViewColumn {
     SubmittedAt,
     SubmittedBy,
     Team,
+    Labels,
     Node(NodeId),
 }
 
 impl ViewColumn {
-    const FIXED: [ViewColumn; 5] = [
+    const FIXED: [ViewColumn; 6] = [
         ViewColumn::Id,
         ViewColumn::State,
         ViewColumn::SubmittedAt,
         ViewColumn::SubmittedBy,
         ViewColumn::Team,
+        ViewColumn::Labels,
     ];
 
     /// The columns the table of a repository's applications has, in its order: the fixed ones,
@@ -153,6 +155,7 @@ impl fmt::Display for ViewColumn {
             ViewColumn::SubmittedAt => formatter.write_str("submitted_at"),
             ViewColumn::SubmittedBy => formatter.write_str("submitted_by"),
             ViewColumn::Team => formatter.write_str("team"),
+            ViewColumn::Labels => formatter.write_str("labels"),
             ViewColumn::Node(id) => write!(formatter, "node:{id}"),
         }
     }
@@ -174,6 +177,7 @@ impl TryFrom<String> for ViewColumn {
             "submitted_at" => ViewColumn::SubmittedAt,
             "submitted_by" => ViewColumn::SubmittedBy,
             "team" => ViewColumn::Team,
+            "labels" => ViewColumn::Labels,
             _ => match name.strip_prefix("node:") {
                 Some(id) => ViewColumn::Node(NodeId::from(id.to_owned())),
                 None => return Err(format!("`{name}` names no column of the applications table.")),
@@ -226,6 +230,7 @@ impl Default for ViewColumns {
             ViewColumn::State,
             ViewColumn::SubmittedAt,
             ViewColumn::SubmittedBy,
+            ViewColumn::Labels,
         ])
     }
 }

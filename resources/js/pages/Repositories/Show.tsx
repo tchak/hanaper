@@ -165,6 +165,16 @@ export default function Show({ repository, organization, has_reviewers, has_chan
         >
           <Trans>Choose the links applicants start their applications from.</Trans>
         </CardLink>
+        <CardLink
+          href={`/repositories/${id}/labels`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the labels reviewers mark its applications with">
+              Labels
+            </Trans>
+          }
+        >
+          <Trans>Choose the labels reviewers mark the applications with.</Trans>
+        </CardLink>
       </div>
     </AppLayout>
   );

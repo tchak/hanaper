@@ -1,14 +1,15 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
-use laravel::model::{BelongsTo, HasMany, create, model, update};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ApplicationChangeset, Repository, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent,
+    ApplicationChangeset, ApplicationLabel, Repository, RepositoryLabel, RepositoryRevision, Schema, Team,
+    TeamMembership, User, UserAgent,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -115,6 +116,9 @@ pub struct Application {
     /// Each change of its state since it was started, as it was made.
     #[has_many]
     pub transitions: HasMany<ApplicationTransition>,
+    /// What its reviewers marked it with, among its repository's labels. Its owners don't see them.
+    #[belongs_to_many]
+    pub labels: BelongsToMany<RepositoryLabel, ApplicationLabel>,
 }
 
 impl Application {

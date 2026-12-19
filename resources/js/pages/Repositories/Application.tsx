@@ -1,10 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 
+import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import type { SentAnswers } from '../../components/application/answers';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
+import { type Label, LabelList } from '../../components/LabelBadge';
 import type { SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -20,7 +22,11 @@ interface Props {
     submitted_by: string;
     /** The name of the team the application was submitted to, which the reviewer is a member of. */
     team: string;
+    /** What reviewers marked the application with, in the order they put the labels on it. */
+    labels: Label[];
   };
+  /** The labels of the repository, which the application can be marked with. */
+  labels: Label[];
   /** The form the application answers now, and its answers. */
   form: {
     /** Its pages, without the nodes for the reviewers. */
@@ -30,7 +36,7 @@ interface Props {
 }
 
 /** An application submitted to one of the reviewer's teams, with its answers as they are now. */
-export default function Application({ repository, organization, application, form }: Props) {
+export default function Application({ repository, organization, application, labels, form }: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
@@ -52,16 +58,23 @@ export default function Application({ repository, organization, application, for
         </Breadcrumbs>
       }
     >
-      <div className="flex flex-col gap-2">
-        <span className={muted}>
-          {organization.name} › {repository.name}
-        </span>
-        <h1 className="flex items-center gap-3 text-2xl font-heading">
-          <Trans comment="Heading of the page of an application a reviewer reads; {email} is the applicant's address">
-            Application from {email}
-          </Trans>
-          <ApplicationStateBadge state={application.state} />
-        </h1>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <span className={muted}>
+            {organization.name} › {repository.name}
+          </span>
+          <h1 className="flex items-center gap-3 text-2xl font-heading">
+            <Trans comment="Heading of the page of an application a reviewer reads; {email} is the applicant's address">
+              Application from {email}
+            </Trans>
+            <ApplicationStateBadge state={application.state} />
+          </h1>
+        </div>
+        <ApplicationLabelsMenu
+          action={`/repositories/${repository.id}/applications/${application.id}/labels`}
+          labels={labels}
+          chosen={application.labels}
+        />
       </div>
 
       <Card>
@@ -78,6 +91,18 @@ export default function Application({ repository, organization, application, for
             <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
           </dt>
           <dd>{application.team}</dd>
+          <dt className={muted}>
+            <Trans comment="Label next to the labels reviewers marked an application with">Labels</Trans>
+          </dt>
+          <dd>
+            {application.labels.length > 0 ? (
+              <LabelList labels={application.labels} />
+            ) : (
+              <span className={muted}>
+                <Trans comment="In place of the labels of an application that has none">None</Trans>
+              </span>
+            )}
+          </dd>
         </dl>
       </Card>
 

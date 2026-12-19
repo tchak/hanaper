@@ -62,7 +62,10 @@ async fn a_reviewer_starts_from_one_view_of_a_repository(app: Application) -> la
         .has_count("views", 1)
         .equals("views.0.name", "Submitted")
         .equals("view.name", "Submitted")
-        .equals("view.columns", json!(["id", "state", "submitted_at", "submitted_by"]));
+        .equals(
+            "view.columns",
+            json!(["id", "state", "submitted_at", "submitted_by", "labels"]),
+        );
 
     // They are given it once.
     app.get(review(&repository))
@@ -94,7 +97,10 @@ async fn reviewers_add_views_of_a_repository(app: Application) -> laravel::Resul
         .equals("views.0.name", "Submitted")
         .equals("views.1.name", "To approve")
         .equals("view.name", "To approve")
-        .equals("view.columns", json!(["id", "state", "submitted_at", "submitted_by"]))
+        .equals(
+            "view.columns",
+            json!(["id", "state", "submitted_at", "submitted_by", "labels"]),
+        )
         .flash("notice", "view_added");
 
     let added = RepositoryView::query()
@@ -260,7 +266,10 @@ async fn reviewers_rename_their_views(app: Application) -> laravel::Result<()> {
         .equals("view.id", view.id)
         .equals("view.name", "To approve")
         // Its columns stay as they were.
-        .equals("view.columns", json!(["id", "state", "submitted_at", "submitted_by"]))
+        .equals(
+            "view.columns",
+            json!(["id", "state", "submitted_at", "submitted_by", "labels"]),
+        )
         .flash("notice", "view_renamed");
 
     app.put(self::view(&view))

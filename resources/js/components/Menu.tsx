@@ -1,6 +1,7 @@
 import { Link as InertiaLink, type InertiaLinkProps } from '@inertiajs/react';
+import { useLingui } from '@lingui/react/macro';
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -8,10 +9,14 @@ import {
   type MenuProps as AriaMenuProps,
   MenuSection as AriaMenuSection,
   Button,
+  Autocomplete,
   Header,
+  Input,
   MenuTrigger,
   Popover,
+  SearchField,
   Separator,
+  useFilter,
 } from 'react-aria-components';
 
 /** What makes the items of a menu ones to pick, each by its `id`, rather than things to do. */
@@ -21,6 +26,13 @@ type MenuProps = {
   children: ReactNode;
   /** What the menu says when it has no items. */
   empty?: ReactNode;
+  /** Puts a field above the items that keeps those whose text has what is typed in it. */
+  search?: {
+    /** Names the field for assistive technology. */
+    label: string;
+    /** What the menu says when no item has what is typed. */
+    notFound: ReactNode;
+  };
 } & Selection &
   (
     | {
@@ -39,9 +51,28 @@ type MenuProps = {
   );
 
 /** A button that opens a list of links and actions, or of items to pick. */
-export function Menu({ label, attention = false, trigger, children, empty, ...selection }: MenuProps) {
+export function Menu({ label, attention = false, trigger, children, empty, search, ...selection }: MenuProps) {
+  const { t } = useLingui();
+  const { contains } = useFilter({ sensitivity: 'base' });
+  const [searched, setSearched] = useState('');
+
+  const menu = (
+    // Picking several items takes several clicks, so the menu stays open for them.
+    <AriaMenu
+      {...selection}
+      shouldCloseOnSelect={selection.selectionMode === 'multiple' ? false : undefined}
+      renderEmptyState={() => (
+        <div className="px-3 py-1.5 text-sm text-fg-muted">{searched === '' ? empty : search?.notFound}</div>
+      )}
+      className="min-h-0 overflow-auto outline-none"
+    >
+      {children}
+    </AriaMenu>
+  );
+
   return (
-    <MenuTrigger>
+    // It opens again on all its items.
+    <MenuTrigger onOpenChange={(isOpen) => isOpen || setSearched('')}>
       {trigger ?? (
         <Button
           aria-label={label}
@@ -60,17 +91,24 @@ export function Menu({ label, attention = false, trigger, children, empty, ...se
       )}
       <Popover
         placement="bottom start"
-        className="min-w-48 overflow-auto rounded-control border border-line bg-surface p-1 shadow-lg"
+        className="flex min-w-48 flex-col rounded-control border border-line bg-surface p-1 shadow-lg"
       >
-        {/* Picking several items takes several clicks, so the menu stays open for them. */}
-        <AriaMenu
-          {...selection}
-          shouldCloseOnSelect={selection.selectionMode === 'multiple' ? false : undefined}
-          renderEmptyState={() => <div className="px-3 py-1.5 text-sm text-fg-muted">{empty}</div>}
-          className="outline-none"
-        >
-          {children}
-        </AriaMenu>
+        {search ? (
+          <Autocomplete filter={contains} inputValue={searched} onInputChange={setSearched}>
+            <SearchField autoFocus aria-label={search.label} className="p-1">
+              <Input
+                placeholder={t({
+                  comment: 'Placeholder of the field that searches the items of a menu',
+                  message: 'Search…',
+                })}
+                className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
+              />
+            </SearchField>
+            {menu}
+          </Autocomplete>
+        ) : (
+          menu
+        )}
       </Popover>
     </MenuTrigger>
   );

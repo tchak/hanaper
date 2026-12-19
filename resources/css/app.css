@@ -76,6 +76,26 @@
   --color-danger-soft-fg: var(--color-red-800);
   --color-danger-line: var(--color-red-200);
 
+  /* The palette of the labels reviewers mark applications with: a soft fill, and the text on it. */
+  --color-label-gray: var(--color-zinc-100);
+  --color-label-gray-fg: var(--color-zinc-800);
+  --color-label-red: var(--color-red-100);
+  --color-label-red-fg: var(--color-red-800);
+  --color-label-orange: var(--color-orange-100);
+  --color-label-orange-fg: var(--color-orange-800);
+  --color-label-yellow: var(--color-yellow-100);
+  --color-label-yellow-fg: var(--color-yellow-800);
+  --color-label-green: var(--color-green-100);
+  --color-label-green-fg: var(--color-green-800);
+  --color-label-teal: var(--color-teal-100);
+  --color-label-teal-fg: var(--color-teal-800);
+  --color-label-blue: var(--color-blue-100);
+  --color-label-blue-fg: var(--color-blue-800);
+  --color-label-purple: var(--color-purple-100);
+  --color-label-purple-fg: var(--color-purple-800);
+  --color-label-pink: var(--color-pink-100);
+  --color-label-pink-fg: var(--color-pink-800);
+
   /* Corners of boxes (cards, lists, tables, dialogs), of controls (buttons, menus), of fields, of the items in a menu
    * or a list box, and of badges. */
   --radius-box: var(--radius-lg);
@@ -136,5 +156,24 @@
     --color-danger-soft: var(--color-red-950);
     --color-danger-soft-fg: var(--color-red-200);
     --color-danger-line: var(--color-red-900);
+
+    --color-label-gray: var(--color-zinc-950);
+    --color-label-gray-fg: var(--color-zinc-200);
+    --color-label-red: var(--color-red-950);
+    --color-label-red-fg: var(--color-red-200);
+    --color-label-orange: var(--color-orange-950);
+    --color-label-orange-fg: var(--color-orange-200);
+    --color-label-yellow: var(--color-yellow-950);
+    --color-label-yellow-fg: var(--color-yellow-200);
+    --color-label-green: var(--color-green-950);
+    --color-label-green-fg: var(--color-green-200);
+    --color-label-teal: var(--color-teal-950);
+    --color-label-teal-fg: var(--color-teal-200);
+    --color-label-blue: var(--color-blue-950);
+    --color-label-blue-fg: var(--color-blue-200);
+    --color-label-purple: var(--color-purple-950);
+    --color-label-purple-fg: var(--color-purple-200);
+    --color-label-pink: var(--color-pink-950);
+    --color-label-pink-fg: var(--color-pink-200);
   }
 }

@@ -6,6 +6,7 @@ mod option_set;
 mod organization;
 mod passkey;
 mod repository;
+mod repository_label;
 mod repository_path;
 mod repository_view;
 pub mod schema;
@@ -35,6 +36,7 @@ pub use repository::{
     Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
     RepositoryState, RepositoryTransition,
 };
+pub use repository_label::{ApplicationLabel, LabelColor, RepositoryLabel, RepositoryLabelFactory};
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug, Untaken};
 pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
 pub use schema::Schema;

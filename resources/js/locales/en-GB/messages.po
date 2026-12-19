@@ -12,6 +12,12 @@ msgstr ""
 msgid "(has errors)"
 msgstr "(has errors)"
 
+#. What deleting a label of a repository does; {labelName} is the label's name
+#. placeholder {0}: label.applications_count
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
+msgstr "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
+
 #. Under a field of a form that the column of an imported file fills in: how many cells of the column have something the field doesn't take, such as a word for a number
 #. placeholder {0}: fill.unread
 #: resources/js/components/schema/FilledFields.tsx
@@ -74,7 +80,7 @@ msgstr "{conditionsNeverMet, plural, one {# element has a condition that can nev
 msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
 msgstr "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
 
-#. Next to a name in a list: how many applications, as for a job or a grant, a repository holds for its reviewer, or were submitted to a team
+#. Next to a name in a list: how many applications, as for a job or a grant, a repository holds for its reviewer, were submitted to a team, or are marked with a label
 #: resources/js/components/ApplicationsCount.tsx
 msgid "{count, plural, =0 {No applications} one {# application} other {# applications}}"
 msgstr "{count, plural, =0 {No applications} one {# application} other {# applications}}"
@@ -517,6 +523,18 @@ msgstr "Add an entry"
 msgid "Add element"
 msgstr "Add element"
 
+#. Button that adds a label to a repository
+#: resources/js/pages/Repositories/Labels.tsx
+msgctxt "button"
+msgid "Add label"
+msgstr "Add label"
+
+#. Heading above the form that adds a label to a repository
+#: resources/js/pages/Repositories/Labels.tsx
+msgctxt "heading"
+msgid "Add label"
+msgstr "Add label"
+
 #. Button that submits the form adding a member to an organisation or a team
 #: resources/js/components/AddMemberForm.tsx
 msgctxt "button"
@@ -767,6 +785,11 @@ msgstr "At least 8 characters. You'll be signed in here, and signed out everywhe
 msgid "At the start of {label}"
 msgstr "At the start of {label}"
 
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Blue"
+msgstr "Blue"
+
 #. Accessible name of the trail of links, above the title of a page, from the main lists to that page
 #: resources/js/components/Breadcrumbs.tsx
 msgid "Breadcrumbs"
@@ -792,6 +815,7 @@ msgid "can't be negative"
 msgstr "can't be negative"
 
 #. Button that closes a confirmation dialog without doing anything
+#. Button that closes the dialog editing a label without saving it
 #. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
@@ -800,6 +824,7 @@ msgstr "can't be negative"
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Labels.tsx
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -877,6 +902,10 @@ msgid "Choose a team"
 msgstr "Choose a team"
 
 #: resources/js/pages/Repositories/Show.tsx
+msgid "Choose the labels reviewers mark the applications with."
+msgstr "Choose the labels reviewers mark the applications with."
+
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Choose the links applicants start their applications from."
 msgstr "Choose the links applicants start their applications from."
 
@@ -912,6 +941,11 @@ msgstr "Closed"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Closed on {on}"
 msgstr "Closed on {on}"
+
+#. Label of the choice of the colour of a label applications are marked with
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Colour"
+msgstr "Colour"
 
 #. What a column of an imported file is called when the file doesn't name it; {number} is its place
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -1040,6 +1074,16 @@ msgstr "Declined on {declinedOn}"
 msgid "Default"
 msgstr "Default"
 
+#. Accessible name of the button that deletes a repository's label; {labelName} is its name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete {labelName}"
+msgstr "Delete {labelName}"
+
+#. Button that confirms a repository's label should be deleted
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete label"
+msgstr "Delete label"
+
 #. Button that confirms a repository should be deleted
 #. Button that opens the confirmation before a repository is deleted
 #: resources/js/pages/Repositories/Edit.tsx
@@ -1065,6 +1109,10 @@ msgstr "Delete team"
 msgctxt "heading"
 msgid "Delete team"
 msgstr "Delete team"
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete this label?"
+msgstr "Delete this label?"
 
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "Delete this repository?"
@@ -1172,6 +1220,15 @@ msgstr "Earliest: {before} → {after}"
 #: resources/js/pages/Teams/Show.tsx
 msgid "Edit"
 msgstr "Edit"
+
+#. Accessible name of the button that edits a repository's label; {labelName} is its name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Edit {labelName}"
+msgstr "Edit {labelName}"
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Edit label"
+msgstr "Edit label"
 
 #. Title of the page where an organisation is renamed and described
 #: resources/js/pages/Organizations/Edit.tsx
@@ -1339,6 +1396,16 @@ msgstr "Go to your organisations"
 #: resources/js/components/schema/units.ts
 msgid "Grams"
 msgstr "Grams"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Green"
+msgstr "Green"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Grey"
+msgstr "Grey"
 
 #: resources/js/pages/Welcome.tsx
 msgid "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
@@ -1635,10 +1702,26 @@ msgstr "Label"
 msgid "Label: {before} → {after}"
 msgstr "Label: {before} → {after}"
 
+#. Breadcrumb of the page listing the labels reviewers mark a repository's applications with
+#. Button on the page of an application a reviewer reads, that opens the list of the labels to mark it with
+#. Column of the applications table holding the labels reviewers marked each application with
+#. Label next to the labels reviewers marked an application with
 #. Label of the field for the column of an imported file that has the labels of the options
+#. Title of a card on the page where a repository is managed; leads to the labels reviewers mark its applications with
+#. Title of the page listing the labels reviewers mark a repository's applications with
+#: resources/js/components/ApplicationLabelsMenu.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+#: resources/js/pages/Repositories/Labels.tsx
+#: resources/js/pages/Repositories/Show.tsx
 msgid "Labels"
 msgstr "Labels"
+
+#. Browser tab title of the page listing the labels of a repository; {name} is the repository's name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Labels of {name}"
+msgstr "Labels of {name}"
 
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/components/profile/Sessions.tsx
@@ -1933,10 +2016,12 @@ msgstr "Moved"
 msgid "Multiple choice"
 msgstr "Multiple choice"
 
+#. Label of the field for the name of a label applications are marked with
 #. Label of the field for the name of an organisation, a team or a repository
 #. Label of the field for what a reviewer calls one of their views of a repository's applications table
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/views/ViewNamePopover.tsx
+#: resources/js/pages/Repositories/Labels.tsx
 msgid "Name"
 msgstr "Name"
 
@@ -2012,6 +2097,11 @@ msgstr "No entries."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "No field"
 msgstr "No field"
+
+#. In the list of the labels to mark an application with, when none has what was searched for
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "No label found."
+msgstr "No label found."
 
 #. A change to a notice of a form: it explains rather than warns from now on
 #: resources/js/components/schema/ChangeList.tsx
@@ -2090,7 +2180,9 @@ msgid "none"
 msgstr "none"
 
 #. Choice of the column that has the values of imported options: the file has none
+#. In place of the labels of an application that has none
 #: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Application.tsx
 msgid "None"
 msgstr "None"
 
@@ -2274,6 +2366,11 @@ msgstr "Options taken from another list"
 msgid "or"
 msgstr "or"
 
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Orange"
+msgstr "Orange"
+
 #. Accessible name of the tabs that lead to an organisation's repositories, teams and members
 #: resources/js/layouts/OrganizationLayout.tsx
 msgid "Organisation"
@@ -2373,6 +2470,11 @@ msgstr "Percent"
 msgid "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
 msgstr "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
 
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Pink"
+msgstr "Pink"
+
 #. Button under a long list, that shows the page of it that comes before the one shown
 #. Button under a page of an application's form, which goes to the page before
 #. Link under a long list, to the page of it that comes before the one shown
@@ -2462,6 +2564,16 @@ msgstr "Published"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Published on {publishedOn}"
 msgstr "Published on {publishedOn}"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Purple"
+msgstr "Purple"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Red"
+msgstr "Red"
 
 #. State of an application that was examined and refused
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -2703,6 +2815,11 @@ msgstr "Review and submit"
 msgid "Review as teams"
 msgstr "Review as teams"
 
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
+msgstr "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
+
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
 #: resources/js/components/schema/NodeBadges.tsx
 msgid "Reviewers only"
@@ -2725,10 +2842,12 @@ msgstr "Rule never met"
 msgid "Rules"
 msgstr "Rules"
 
+#. Button that saves the new name and colour of a label
 #. Button that saves the new name and description of an organisation, a team or a repository
 #. Button that saves the properties of an element of a form
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/pages/Repositories/Labels.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -2748,12 +2867,19 @@ msgstr "Search"
 msgid "Search for an option to change or remove it, or import a list to change many."
 msgstr "Search for an option to change or remove it, or import a list to change many."
 
+#. Accessible name of the field that searches the labels to mark an application with
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "Search labels"
+msgstr "Search labels"
+
 #. Label of the field that searches the many options of a choice field, to change or remove one
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Search the options"
 msgstr "Search the options"
 
 #. Placeholder of the field that searches a long list of options to pick from
+#. Placeholder of the field that searches the items of a menu
+#: resources/js/components/Menu.tsx
 #: resources/js/components/SearchSelect.tsx
 msgid "Search…"
 msgstr "Search…"
@@ -2964,6 +3090,11 @@ msgstr "Submitted on"
 #: resources/js/pages/Welcome.tsx
 msgid "Take applications in, and review them as a team"
 msgstr "Take applications in, and review them as a team"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Teal"
+msgstr "Teal"
 
 #. Column of the applications table holding the name of the team each application was submitted to
 #. Label next to the name of the team an application was submitted to
@@ -3185,6 +3316,18 @@ msgstr "The form is empty. Start with its first page: you can add others later."
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
 msgstr "The invitation has been cancelled."
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been added."
+msgstr "The label has been added."
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been deleted."
+msgstr "The label has been deleted."
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been updated."
+msgstr "The label has been updated."
 
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
@@ -3421,6 +3564,19 @@ msgstr "This repository can't be published yet: its form is empty."
 msgid "This repository can't be reopened yet:"
 msgstr "This repository can't be reopened yet:"
 
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "This repository has as many labels as it can have. Delete one to add another."
+msgstr "This repository has as many labels as it can have. Delete one to add another."
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "This repository has no labels yet."
+msgstr "This repository has no labels yet."
+
+#. In the list of the labels to mark an application with, when its repository has none
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "This repository has no labels."
+msgstr "This repository has no labels."
+
 #: resources/js/components/application/ReviewStep.tsx
 #: resources/js/pages/Applications/Create.tsx
 msgid "This repository is closed and no longer accepts applications."
@@ -3642,6 +3798,11 @@ msgstr "years"
 #: resources/js/components/schema/units.ts
 msgid "Years"
 msgstr "Years"
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Yellow"
+msgstr "Yellow"
 
 #. A switch of an application that was on, in the summary of its answers
 #: resources/js/components/application/summary.ts

@@ -1,10 +1,14 @@
+pub mod labels;
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::http::handlers::applications::answers_for_everyone;
-use crate::models::{Answers, Application, Organization, Repository, RepositoryView, User, ViewColumn};
+use crate::models::{
+    Answers, Application, Organization, Repository, RepositoryLabel, RepositoryView, User, ViewColumn,
+};
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
 #[laravel::query]
@@ -39,7 +43,11 @@ pub async fn index(
     let applications: Vec<_> = repository
         .applications()
         .filter(Application::submitted_to_team_of(&user))
-        .with((Application::submitted_by, Application::team))
+        .with((
+            Application::submitted_by,
+            Application::team,
+            Application::labels.query(RepositoryLabel::in_order_put_on),
+        ))
         .order_by(Application::submitted_at.desc())
         .order_by(Application::id.desc())
         .get()
@@ -52,6 +60,7 @@ pub async fn index(
                 "submitted_at": application.submitted_at,
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
                 "team": application.team.as_ref().map(|team| &team.name),
+                "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -94,7 +103,13 @@ pub async fn show(
         return Err(laravel::abort(404));
     }
 
-    application.load((Application::submitted_by, Application::team)).await?;
+    application
+        .load((
+            Application::submitted_by,
+            Application::team,
+            Application::labels.query(RepositoryLabel::in_order_put_on),
+        ))
+        .await?;
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
@@ -111,11 +126,23 @@ pub async fn show(
                 "submitted_at": application.submitted_at,
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
                 "team": application.team.as_ref().map(|team| &team.name),
+                "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
             }),
+            // What the reviewer can mark the application with.
+            labels => RepositoryLabel::in_order(repository.labels())
+                .get()
+                .await?
+                .iter()
+                .map(label)
+                .collect::<Vec<_>>(),
             form => json!({
                 "nodes": schema.for_everyone(),
                 "answers": answers_for_everyone(&answers, &schema),
             }),
         },
     ))
+}
+
+fn label(label: &RepositoryLabel) -> Value {
+    json!({ "id": label.id, "name": label.name, "color": label.color })
 }

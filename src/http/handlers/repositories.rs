@@ -1,6 +1,7 @@
 pub mod applications;
 pub mod closure;
 pub mod default_team;
+pub mod labels;
 pub mod nodes;
 pub mod option_import_preview;
 pub mod option_imports;

@@ -144,6 +144,10 @@ pub fn routes(route: &mut Router) {
                     .parameters([("paths", "repository_path")])
                     .scope_bindings()
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                resource!(repositories::labels::{index, store, update, destroy})
+                    .parameters([("labels", "repository_label")])
+                    .scope_bindings()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
             });
 
             resource!(organizations::{index, create, store, show, edit, update})
@@ -190,6 +194,9 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .middleware_for([Action::Store], throttle_publications());
             resource!(repositories::applications::{index, show});
+            // One label at a time, so that a reviewer never takes off one they didn't see put on.
+            resource!(repositories::applications::labels::{store, destroy})
+                .parameters([("labels", "repository_label")]);
             resource!(repositories::views::{store, update, destroy})
                 .parameters([("views", "repository_view")])
                 .scope_bindings();
@@ -239,7 +246,7 @@ fn throttle_publications() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(200)).bucket("publications")
 }
 
-/// Organizations, teams, repositories and their paths share the limit. A path is taken from every
+/// Organizations, teams, repositories, their paths and their labels share the limit. A path is taken from every
 /// other organization, and stays with its own once it is published.
 fn throttle_creations() -> Throttle {
     Throttle::per_minute(20).and(Limit::per_day(200)).bucket("creations")
