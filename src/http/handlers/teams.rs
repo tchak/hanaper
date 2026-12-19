@@ -103,7 +103,7 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
                     "email": invitation.email,
                     "expires_at": invitation.expires_at,
                     "expired": invitation.is_expired(),
-                "declined_at": invitation.declined_at,
+                    "declined_at": invitation.declined_at,
                 })
             })
             .collect()
