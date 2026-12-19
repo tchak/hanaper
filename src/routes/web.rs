@@ -112,6 +112,9 @@ pub fn routes(route: &mut Router) {
         resource!(applications::{index, show});
         resource!(applications::submission::{show, store}).single();
         resource!(applications::as_submitted::{show}).single();
+        resource!(applications::pdf::{show})
+            .single()
+            .middleware(throttle_pdfs());
         // Saved as they are typed in, a field at a time: a write a second or so while typing, which
         // the client sends again later when it is throttled.
         route
@@ -217,6 +220,9 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::applications::decision::{store, destroy})
                 .single()
                 .middleware(throttle_reviews());
+            resource!(repositories::applications::pdf::{show})
+                .single()
+                .middleware(throttle_pdfs());
             // One label at a time, so that a reviewer never takes off one they didn't see put on.
             resource!(repositories::applications::labels::{store, destroy})
                 .parameters([("labels", "repository_label")]);
@@ -273,6 +279,12 @@ fn throttle_publications() -> Throttle {
 /// added to the log of the application's transitions.
 fn throttle_reviews() -> Throttle {
     Throttle::per_minute(30).and(Limit::per_day(1000)).bucket("reviews")
+}
+
+/// Each PDF is typeset as it is asked for, which takes a thread for a moment. Applicants and
+/// reviewers share the limit.
+fn throttle_pdfs() -> Throttle {
+    Throttle::per_minute(10).and(Limit::per_day(300)).bucket("pdfs")
 }
 
 /// Organizations, teams, repositories, their paths and their labels share the limit. A path is taken from every

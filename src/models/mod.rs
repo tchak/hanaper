@@ -1,5 +1,6 @@
 mod answers;
 mod application;
+mod application_document;
 mod application_table;
 mod ids;
 pub mod invitation;
@@ -24,6 +25,7 @@ pub use answers::{
 pub use application::{
     Application, ApplicationInvitation, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision,
 };
+pub use application_document::{ApplicationDocument, Reader};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};

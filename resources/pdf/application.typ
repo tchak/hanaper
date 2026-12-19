@@ -1,0 +1,169 @@
+// The PDF of an application, from what `ApplicationDocument` gives it in `data.json`. Every text
+// that comes from the data is laid out as text, never read as markup. The wording is in en-GB,
+// as the pages' source locale.
+
+#let data = json("/data.json")
+
+#let fg = rgb("#18181b")
+#let muted = rgb("#52525b")
+#let subtle = rgb("#a1a1aa")
+#let line = rgb("#e4e4e7")
+
+#let states = (
+  draft: "Draft",
+  submitted: "Submitted",
+  under_review: "Under review",
+  approved: "Approved",
+  rejected: "Rejected",
+  dismissed: "Dismissed",
+)
+
+#set document(title: data.repository + " — " + data.organization)
+#set text(font: data.font, size: 10pt, fill: fg, lang: "en", region: "GB")
+#set par(leading: 0.6em)
+#set page(
+  paper: "a4",
+  margin: (x: 2cm, top: 2cm, bottom: 2.4cm),
+  footer: context {
+    set text(size: 8pt, fill: muted)
+    [Made on #data.made_at]
+    h(1fr)
+    counter(page).display((page, total) => [Page #page of #total], both: true)
+  },
+)
+#show heading: set text(weight: "semibold")
+#show heading.where(level: 1): set text(size: 18pt)
+#show heading.where(level: 2): set text(size: 13pt)
+#show heading.where(level: 3): set text(size: 11pt)
+#show heading.where(level: 4): set text(size: 10pt)
+#show heading: set block(above: 1.4em, below: 0.8em)
+
+// A text with its line breaks kept, as a text that runs over many lines was typed.
+#let written(value) = value.split("\n").map(part => [#part]).join(linebreak())
+
+// A label in the left column and what it says in the right one, as the page's summary has them.
+#let pair(label, value) = block(
+  breakable: false,
+  below: 0.75em,
+  grid(
+    columns: (1fr, 2fr),
+    column-gutter: 1.5em,
+    text(fill: muted, label), value,
+  ),
+)
+
+#let answer(field) = pair(
+  field.label,
+  if field.answer == none { text(fill: subtle)[Not answered] } else { written(field.answer) },
+)
+
+#let blocks(items, depth) = for item in items {
+  if item.type == "field" {
+    answer(item)
+  } else if item.type == "section" {
+    block(
+      breakable: true,
+      stroke: (left: 1.5pt + line),
+      inset: (left: 10pt),
+      above: 1.2em,
+      below: 1.2em,
+      {
+        heading(level: calc.min(depth, 4), outlined: false, item.label)
+        blocks(item.blocks, depth + 1)
+      },
+    )
+  } else if item.type == "repetition" {
+    heading(level: calc.min(depth, 4), outlined: false, item.label)
+    let count = item.entries.len()
+    if count == 0 {
+      text(fill: muted)[No entries.]
+    }
+    for (index, entry) in item.entries.enumerate() {
+      block(
+        breakable: true,
+        width: 100%,
+        stroke: 0.75pt + line,
+        radius: 4pt,
+        inset: 10pt,
+        below: 0.8em,
+        {
+          text(size: 9pt, weight: "medium", fill: muted)[Entry #(index + 1) of #count]
+          v(0.4em)
+          blocks(entry, depth + 1)
+        },
+      )
+    }
+  }
+}
+
+// The heading.
+
+#text(fill: muted, data.organization)
+#v(-0.6em)
+#heading(level: 1, outlined: false, data.repository)
+
+#{
+  let details = (
+    ("ID", data.id),
+    ("State", states.at(data.state)),
+    ("Submitted on", data.submitted_at),
+    ("Submitted by", data.submitted_by),
+    ("Team", data.team),
+    ("Labels", if data.labels.len() > 0 { data.labels.join(", ") }),
+  )
+
+  for (label, value) in details {
+    if value != none {
+      pair(label, written(value))
+    }
+  }
+}
+
+#if data.decision != none {
+  let decision = data.decision
+
+  block(
+    width: 100%,
+    fill: rgb("#f4f4f5"),
+    radius: 4pt,
+    inset: 12pt,
+    above: 1.2em,
+    {
+      text(weight: "semibold")[#states.at(decision.state) on #decision.decided_at]
+      if decision.reason != none {
+        parbreak()
+        written(decision.reason)
+      }
+    },
+  )
+}
+
+// The answers, every page of the form one after the other.
+
+#for page in data.pages {
+  heading(level: 2, page.label)
+  blocks(page.blocks, 3)
+}
+
+#if data.pages.len() == 0 {
+  text(fill: muted)[The form has nothing to answer.]
+}
+
+// Each change of its state, the first first.
+
+#heading(level: 2)[History]
+
+#for transition in data.history {
+  block(breakable: false, below: 0.9em, {
+    text(weight: "medium")[#states.at(transition.from_state) → #states.at(transition.to_state)]
+    linebreak()
+    text(size: 9pt, fill: muted, {
+      if transition.by != none [#transition.by, ]
+      transition.at
+    })
+    if transition.reason != none {
+      linebreak()
+      written(transition.reason)
+    }
+  })
+}

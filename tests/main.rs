@@ -12,6 +12,7 @@ mod application_invitations;
 mod application_labels;
 mod application_options;
 mod application_ownerships;
+mod application_pdfs;
 mod application_review;
 mod application_states;
 mod application_submission;

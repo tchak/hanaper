@@ -1253,6 +1253,13 @@ msgstr "Dismissed"
 msgid "doesn't include"
 msgstr "doesn't include"
 
+#. Link at the top of a submitted application's page to a PDF of it, which the browser saves
+#. Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Application.tsx
+msgid "Download PDF"
+msgstr "Download PDF"
+
 #. Marks the path of a draft repository, which can still be changed
 #. State of a repository that has never been published
 #. State of an application its owner has started but not sent yet

@@ -1,5 +1,6 @@
 pub mod decision;
 pub mod labels;
+pub mod pdf;
 pub mod review;
 
 use laravel::inertia::{self, Page, props};

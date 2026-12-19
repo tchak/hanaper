@@ -41,6 +41,9 @@ export function Link({ variant = 'text', className = '', ...props }: LinkProps) 
         // React Aria expects a span of a disabled link, and hands it the `href` all the same...
         href === undefined || props.isDisabled ? (
           <span {...domProps} />
+        ) : props.download ? (
+          // A file is no page: Inertia would visit it and find no page in the response...
+          <a {...(domProps as AnchorHTMLAttributes<HTMLAnchorElement>)} href={href} />
         ) : (
           // Inertia types its handlers for any element, where React Aria's are specific to the anchor...
           <InertiaLink {...(domProps as Omit<InertiaLinkProps, 'href'>)} href={href} />

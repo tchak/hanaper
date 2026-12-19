@@ -100,6 +100,13 @@ export default function Show({ application, repository, organization, form, deci
                 Owners
               </Trans>
             </Link>
+            {application.submitted_at && (
+              <Link variant="secondary" href={`/applications/${application.id}/pdf`} download>
+                <Trans comment="Link at the top of a submitted application's page to a PDF of it, which the browser saves">
+                  Download PDF
+                </Trans>
+              </Link>
+            )}
             {can.write && (
               <Link variant="secondary" href={urlOf(url, REVIEW)}>
                 <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">

@@ -9,6 +9,7 @@ import { type ApplicationState, ApplicationStateBadge } from '../../components/A
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
 import { type Label, LabelList } from '../../components/LabelBadge';
+import { Link } from '../../components/Link';
 import type { SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
@@ -79,6 +80,11 @@ export default function Application({ repository, organization, application, lab
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ReviewActions path={path} email={email} can={can} />
           <ApplicationLabelsMenu action={`${path}/labels`} labels={labels} chosen={application.labels} />
+          <Link variant="secondary" href={`${path}/pdf`} download>
+            <Trans comment="Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves">
+              Download PDF
+            </Trans>
+          </Link>
         </div>
       </div>
 

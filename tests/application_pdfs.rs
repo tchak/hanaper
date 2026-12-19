@@ -1,0 +1,370 @@
+use app::models::schema::{Audience, NodeAttributes, NodeId, NodeKind, NoticeLevel, Position};
+use app::models::{
+    Application as Submission, ApplicationChangeset, ApplicationDocument, Decision, FieldKey, LabelColor, Reader,
+    Repository, RepositoryLabel, RowRef, Team, User, UserAgent,
+};
+use laravel::model::create;
+use laravel::process;
+use laravel::str;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::support;
+
+/// A repository with an application submitted to the team the reviewer is a member of.
+async fn submitted_application() -> laravel::Result<(Repository, Submission, User, User)> {
+    let reviewer = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
+    repository.assign(&team).await?;
+
+    let applicant = User::factory().create().await?;
+    let mut application = Submission::start(&repository, &applicant).await?;
+    support::answer_name(&application, &applicant).await?;
+    application.submit(&applicant, &UserAgent::new("Firefox")).await?;
+
+    Ok((repository, application, applicant, reviewer))
+}
+
+fn applicants_pdf(application: &Submission) -> String {
+    format!("/applications/{}/pdf", application.id)
+}
+
+fn reviewers_pdf(repository: &Repository, application: &Submission) -> String {
+    format!("/repositories/{}/applications/{}/pdf", repository.id, application.id)
+}
+
+fn file_name(repository: &Repository, application: &Submission) -> String {
+    format!("{} {}.pdf", repository.name, &application.id.to_string()[..8])
+}
+
+#[laravel::test]
+async fn owners_download_their_submitted_application(app: Application) -> laravel::Result<()> {
+    let (repository, application, applicant, _) = submitted_application().await?;
+
+    let response = app.get(applicants_pdf(&application)).acting_as(&applicant).await;
+
+    response
+        .assert_ok()
+        .assert_header("content-type", "application/pdf")
+        .assert_download(&file_name(&repository, &application));
+    assert!(response.bytes().starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reviewers_download_the_applications_submitted_to_their_team(app: Application) -> laravel::Result<()> {
+    let (repository, application, _, reviewer) = submitted_application().await?;
+
+    let response = app
+        .get(reviewers_pdf(&repository, &application))
+        .acting_as(&reviewer)
+        .await;
+
+    response
+        .assert_ok()
+        .assert_header("content-type", "application/pdf")
+        .assert_download(&file_name(&repository, &application));
+    assert!(response.bytes().starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_has_no_pdf(app: Application) -> laravel::Result<()> {
+    let applicant = User::factory().create().await?;
+    let repository = Repository::factory().with_reviewers().with_form().create().await?;
+    let draft = Submission::start(&repository, &applicant).await?;
+
+    app.get(applicants_pdf(&draft))
+        .acting_as(&applicant)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_pdf_is_for_its_readers_only(app: Application) -> laravel::Result<()> {
+    let (repository, application, applicant, reviewer) = submitted_application().await?;
+    let stranger = User::factory().create().await?;
+    let elsewhere = Repository::factory().create().await?;
+
+    for user in [&stranger, &reviewer] {
+        app.get(applicants_pdf(&application))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+    }
+    for user in [&stranger, &applicant] {
+        app.get(reviewers_pdf(&repository, &application))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+    }
+    app.get(reviewers_pdf(&elsewhere, &application))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+/// The fields of the form the document is made of.
+struct Fields {
+    name: NodeId,
+    inside: NodeId,
+    children: NodeId,
+    child: NodeId,
+}
+
+/// A form with a section, a notice, a repetition and a field for the reviewers only, besides the
+/// `Name` of `with_form()`, published.
+async fn repository_with_a_whole_form(team: &Team) -> laravel::Result<(Repository, Fields)> {
+    let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
+    repository.assign(team).await?;
+
+    let fields = repository
+        .edit_schema(|schema| {
+            let page = schema.nodes()[0].id.clone();
+            let name = support::labelled(schema, "Name");
+            let after = |sibling: &NodeId| Position {
+                parent: Some(page.clone()),
+                after: Some(sibling.clone()),
+            };
+            let within = |parent: &NodeId| Position {
+                parent: Some(parent.clone()),
+                after: None,
+            };
+
+            let notice = schema.add_node(
+                NodeAttributes {
+                    description: Some("Answer truthfully.".to_owned()),
+                    ..attributes(
+                        "Read this",
+                        NodeKind::Notice {
+                            level: NoticeLevel::Info,
+                        },
+                    )
+                },
+                after(&name),
+            )?;
+            let section = schema.add_node(attributes("Address", NodeKind::Section), after(&notice))?;
+            let street = NodeKind::TextLong {
+                required: false,
+                max_length: None,
+            };
+            let inside = schema.add_node(attributes("Street", street), within(&section))?;
+            schema.add_node(text("City"), after_in(&section, &inside))?;
+            let children = schema.add_node(attributes("Children", NodeKind::Repetition), after(&section))?;
+            let child = schema.add_node(text("Child"), within(&children))?;
+            schema.add_node(
+                NodeAttributes {
+                    audience: Audience::Reviewers,
+                    ..text("Note")
+                },
+                after(&children),
+            )?;
+
+            Ok::<_, app::models::schema::SchemaError>(Fields {
+                name,
+                inside,
+                children,
+                child,
+            })
+        })
+        .await?;
+
+    repository
+        .publish(&User::factory().create().await?, &UserAgent::new("Firefox"))
+        .await?;
+
+    Ok((repository, fields))
+}
+
+fn after_in(parent: &NodeId, sibling: &NodeId) -> Position {
+    Position {
+        parent: Some(parent.clone()),
+        after: Some(sibling.clone()),
+    }
+}
+
+fn attributes(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
+    }
+}
+
+fn text(label: &str) -> NodeAttributes {
+    attributes(
+        label,
+        NodeKind::Text {
+            required: false,
+            max_length: None,
+        },
+    )
+}
+
+/// An application to the whole form, with two children, submitted and rejected for a reason.
+async fn decided_application() -> laravel::Result<(Submission, User)> {
+    let reviewer = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let (repository, fields) = repository_with_a_whole_form(&team).await?;
+
+    let applicant = User::factory().create().await?;
+    let mut application = Submission::start(&repository, &applicant).await?;
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    for (field, value) in [(&fields.name, "Ada"), (&fields.inside, "1 Analytical Row\nLondon")] {
+        draft
+            .write_answer(&applicant, &key(field, None), Some(json!(value)), 0)
+            .await?;
+    }
+    for (position, child) in [("a0", "Byron"), ("a1", "Anne")] {
+        let row = draft
+            .add_row(&applicant, &fields.children, str::uuid(), position.to_owned(), 0)
+            .await?;
+        let key = key(&fields.child, Some(RowRef::Id(row)));
+
+        draft.write_answer(&applicant, &key, Some(json!(child)), 0).await?;
+    }
+
+    application.submit(&applicant, &UserAgent::new("Firefox")).await?;
+
+    let label =
+        create!(RepositoryLabel::factory() { repository: &repository, name: "Shortlisted", color: LabelColor::Teal })
+            .await?;
+    application.labels().attach(&label).await?;
+
+    application.start_review(&reviewer, &UserAgent::new("Safari")).await?;
+    application
+        .decide(
+            Decision::Rejected,
+            Some("The budget is spent."),
+            &reviewer,
+            &UserAgent::new("Safari"),
+        )
+        .await?;
+
+    Ok((application, reviewer))
+}
+
+fn key(field: &NodeId, row: Option<RowRef>) -> FieldKey {
+    FieldKey {
+        node: field.clone(),
+        row,
+    }
+}
+
+#[laravel::test]
+async fn the_document_writes_the_answers_out_under_their_questions(_app: Application) -> laravel::Result<()> {
+    let (application, _) = decided_application().await?;
+
+    let document = ApplicationDocument::of(&application, Reader::Applicant).await?;
+    let data = serde_json::to_value(&document)?;
+
+    // The notice was said to whoever filled the form in, and the note is for the reviewers.
+    assert_eq!(
+        data["pages"][0]["blocks"],
+        json!([
+            { "type": "field", "label": "Name", "answer": "Ada" },
+            { "type": "section", "label": "Address", "blocks": [
+                { "type": "field", "label": "Street", "answer": "1 Analytical Row\nLondon" },
+                { "type": "field", "label": "City", "answer": null },
+            ] },
+            { "type": "repetition", "label": "Children", "entries": [
+                [{ "type": "field", "label": "Child", "answer": "Byron" }],
+                [{ "type": "field", "label": "Child", "answer": "Anne" }],
+            ] },
+        ])
+    );
+    assert_eq!(data["state"], "rejected");
+    assert_eq!(data["decision"]["reason"], "The budget is spent.");
+    assert!(document.render().await?.starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_applicant_is_not_told_who_reviewed_the_application(_app: Application) -> laravel::Result<()> {
+    let (application, reviewer) = decided_application().await?;
+
+    let for_applicant = serde_json::to_value(ApplicationDocument::of(&application, Reader::Applicant).await?)?;
+    let for_reviewer = serde_json::to_value(ApplicationDocument::of(&application, Reader::Reviewer).await?)?;
+
+    let by = |data: &Value| -> Vec<Value> {
+        data["history"]
+            .as_array()
+            .expect("a history")
+            .iter()
+            .map(|transition| transition["by"].clone())
+            .collect()
+    };
+    let submitted_by = application.submitted_by().first_or_fail().await?.email;
+
+    assert_eq!(for_applicant["submitted_by"], Value::Null);
+    assert_eq!(for_applicant["labels"], json!([]));
+    assert_eq!(by(&for_applicant), vec![Value::Null; 3]);
+    // Every reason is told to the applicant all the same.
+    assert_eq!(for_applicant["history"][2]["reason"], "The budget is spent.");
+
+    assert_eq!(for_reviewer["submitted_by"], submitted_by.as_str());
+    assert_eq!(for_reviewer["labels"], json!(["Shortlisted"]));
+    assert_eq!(
+        by(&for_reviewer),
+        vec![json!(submitted_by), json!(reviewer.email), json!(reviewer.email)]
+    );
+    assert!(
+        ApplicationDocument::of(&application, Reader::Reviewer)
+            .await?
+            .render()
+            .await?
+            .starts_with(b"%PDF-")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn both_pdfs_are_accessible(_app: Application) -> laravel::Result<()> {
+    // Typst refuses to export what breaks PDF/UA-1 wherever the tests run: veraPDF checks what
+    // it exported, where it is installed...
+    if process::run(["verapdf", "--version"]).await.is_err() {
+        eprintln!("veraPDF is not installed: the PDFs were not checked against PDF/UA-1.");
+
+        return Ok(());
+    }
+
+    let (application, _) = decided_application().await?;
+
+    for reader in [Reader::Applicant, Reader::Reviewer] {
+        let pdf = ApplicationDocument::of(&application, reader).await?.render().await?;
+        let path = std::env::temp_dir().join(format!("{}.pdf", str::uuid()));
+        std::fs::write(&path, pdf)?;
+
+        let checked = process::run([
+            "verapdf",
+            "--flavour",
+            "ua1",
+            "--format",
+            "text",
+            "--verbose",
+            &path.to_string_lossy(),
+        ])
+        .await;
+        std::fs::remove_file(&path)?;
+        let checked = checked?;
+
+        assert!(
+            checked.successful(),
+            "the PDF for the {reader:?} breaks PDF/UA-1:\n{}",
+            checked.output()
+        );
+    }
+
+    Ok(())
+}

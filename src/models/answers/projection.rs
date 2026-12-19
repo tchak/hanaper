@@ -103,6 +103,33 @@ impl Answer {
     }
 }
 
+impl Shown {
+    /// The answer as it is read once the application is submitted, as `writtenAnswer` in
+    /// components/application/summary.ts writes it: a number in the unit of its field, a date as
+    /// it was written, the labels of the options in their order. None for a blank text, and for
+    /// a list with no option.
+    pub fn written(&self, unit: Option<Unit>) -> Option<String> {
+        match self {
+            Shown::Text(text) => (!text.trim().is_empty()).then(|| text.clone()),
+            Shown::Integer(number) => Some(quantity(*number as f64, unit)),
+            Shown::Float(number) => Some(quantity(*number, unit)),
+            Shown::Date(date) => Some(date.strftime(DATE).to_string()),
+            Shown::DateTime(moment) => Some(moment.strftime(DATE_TIME).to_string()),
+            Shown::Boolean(boolean) => Some(if *boolean { "Yes" } else { "No" }.to_owned()),
+            Shown::Choice(option) => Some(option.label.clone()),
+            Shown::ChoiceList(options) => {
+                let labels: Vec<&str> = options.iter().map(|option| option.label.as_str()).collect();
+
+                match labels.split_last() {
+                    None => None,
+                    Some((last, [])) => Some((*last).to_owned()),
+                    Some((last, others)) => Some(format!("{} and {last}", others.join(", "))),
+                }
+            }
+        }
+    }
+}
+
 impl From<&Shown> for Value {
     fn from(shown: &Shown) -> Self {
         match shown {
