@@ -2,7 +2,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
 import { AnswerSummary } from '../../components/application/AnswerSummary';
+import { ApplicationHistory, type Transition } from '../../components/application/ApplicationHistory';
 import type { SentAnswers } from '../../components/application/answers';
+import { ReviewActions, type ReviewMoves } from '../../components/application/ReviewActions';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
@@ -33,13 +35,17 @@ interface Props {
     nodes: SchemaNode[];
     answers: SentAnswers;
   };
+  /** Each change of the application's state, the first first. */
+  history: Transition[];
+  can: ReviewMoves;
 }
 
 /** An application submitted to one of the reviewer's teams, with its answers as they are now. */
-export default function Application({ repository, organization, application, labels, form }: Props) {
+export default function Application({ repository, organization, application, labels, form, history, can }: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
+  const path = `/repositories/${repository.id}/applications/${application.id}`;
 
   return (
     <AppLayout
@@ -70,11 +76,10 @@ export default function Application({ repository, organization, application, lab
             <ApplicationStateBadge state={application.state} />
           </h1>
         </div>
-        <ApplicationLabelsMenu
-          action={`/repositories/${repository.id}/applications/${application.id}/labels`}
-          labels={labels}
-          chosen={application.labels}
-        />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ReviewActions path={path} email={email} can={can} />
+          <ApplicationLabelsMenu action={`${path}/labels`} labels={labels} chosen={application.labels} />
+        </div>
       </div>
 
       <Card>
@@ -105,6 +110,8 @@ export default function Application({ repository, organization, application, lab
           </dd>
         </dl>
       </Card>
+
+      <ApplicationHistory transitions={history} />
 
       <AnswerSummary nodes={form.nodes} answers={form.answers} />
     </AppLayout>

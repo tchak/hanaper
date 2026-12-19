@@ -165,7 +165,12 @@ async fn an_application_is_labelled_whatever_its_state(app: Application) -> lara
 
     application.start_review(&reviewer, &UserAgent::new("Firefox")).await?;
     application
-        .decide(Decision::Rejected, &reviewer, &UserAgent::new("Firefox"))
+        .decide(
+            Decision::Rejected,
+            Some("Incomplete."),
+            &reviewer,
+            &UserAgent::new("Firefox"),
+        )
         .await?;
 
     app.post(labelling(&repository, &application))

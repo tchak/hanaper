@@ -21,6 +21,12 @@ pub enum Notice {
     ApplicationStarted,
     /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
     SubmittedMeanwhile,
+    ReviewStarted,
+    ReviewCancelled,
+    ApplicationDecided,
+    ReviewReopened,
+    /// A change to the state of an application was refused: another reviewer changed it meanwhile.
+    ApplicationChangedMeanwhile,
     TeamAssigned,
     TeamUnassigned,
     DefaultTeamChanged,

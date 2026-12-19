@@ -47,7 +47,8 @@ impl ApplicationState {
 }
 
 /// How the review of an application ends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
 pub enum Decision {
     Approved,
     Rejected,
@@ -292,7 +293,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, user, user_agent, submitted_at)
+            self.record_transition(current.state, None, user, user_agent, submitted_at)
                 .await
         })
         .await
@@ -324,7 +325,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, user, user_agent, review_started_at)
+            self.record_transition(current.state, None, user, user_agent, review_started_at)
                 .await
         })
         .await
@@ -355,7 +356,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, user, user_agent, laravel::now().into())
+            self.record_transition(current.state, None, user, user_agent, laravel::now().into())
                 .await
         })
         .await
@@ -365,9 +366,16 @@ impl Application {
         self.state == ApplicationState::UnderReview
     }
 
-    /// Ends the review of the application with the decision, in the name of the user. A decision
-    /// is only made on an application under review.
-    pub async fn decide(&mut self, decision: Decision, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+    /// Ends the review of the application with the decision, in the name of the user, for the
+    /// reason given. A decision is only made on an application under review, and only an approval
+    /// goes without a reason.
+    pub async fn decide(
+        &mut self,
+        decision: Decision,
+        reason: Option<&str>,
+        user: &User,
+        user_agent: &UserAgent,
+    ) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = self.locked().await?;
 
@@ -388,7 +396,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, user, user_agent, decided_at)
+            self.record_transition(current.state, reason, user, user_agent, decided_at)
                 .await
         })
         .await
@@ -401,10 +409,11 @@ impl Application {
         )
     }
 
-    /// Takes back the decision made on an application, in the name of the user, and puts it under
-    /// review again. The review is the one that was started before the decision. The application
-    /// is pending again, so it moves to the revision that is published by now.
-    pub async fn reopen_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+    /// Takes back the decision made on an application, in the name of the user and for the reason
+    /// given, and puts it under review again. The review is the one that was started before the
+    /// decision. The application is pending again, so it moves to the revision that is published
+    /// by now.
+    pub async fn reopen_review(&mut self, reason: &str, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
             // A publication waits here, and is waited for: it would miss an application that
             // becomes pending meanwhile. The repository is locked before the application, as a
@@ -435,7 +444,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, user, user_agent, laravel::now().into())
+            self.record_transition(current.state, Some(reason), user, user_agent, laravel::now().into())
                 .await
         })
         .await
@@ -459,6 +468,7 @@ impl Application {
     async fn record_transition(
         &self,
         from_state: ApplicationState,
+        reason: Option<&str>,
         user: &User,
         user_agent: &UserAgent,
         at: Timestamp,
@@ -474,6 +484,7 @@ impl Application {
             application: self,
             from_state,
             to_state: self.state,
+            reason,
             user,
             repository_revision_id: self.repository_revision_id,
             user_agent: user_agent.as_str(),
@@ -508,6 +519,9 @@ pub struct ApplicationTransition {
     /// What the transition was made from: the browser of the user, or the name the application
     /// gives itself when it makes one on its own.
     pub user_agent: String,
+    /// Why the reviewer made the transition: always given to reject, to dismiss and to take a
+    /// decision back.
+    pub reason: Option<String>,
     pub created_at: Timestamp,
 
     #[belongs_to]

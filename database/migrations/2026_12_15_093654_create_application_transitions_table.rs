@@ -13,6 +13,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // No cascade, like the revision the application answers.
             table.foreign_uuid("repository_revision_id").constrained();
             table.text("user_agent");
+            table.text("reason").nullable();
             // A transition is never changed, so it is dated once.
             table.timestamp("created_at");
 
@@ -25,6 +26,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE application_transitions ADD CONSTRAINT application_transitions_change_the_state \
          CHECK (from_state <> to_state)",
+    )
+    .statement()
+    .await?;
+
+    // Rejecting, dismissing and taking a decision back are explained to whoever reads the log.
+    tx.query(
+        "ALTER TABLE application_transitions ADD CONSTRAINT application_transitions_explain_decisions \
+         CHECK (reason IS NOT NULL OR (to_state NOT IN ('rejected', 'dismissed') \
+         AND from_state NOT IN ('approved', 'rejected', 'dismissed')))",
     )
     .statement()
     .await?;

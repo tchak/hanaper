@@ -76,7 +76,12 @@ async fn a_review_ends_with_a_decision(app: Application) -> laravel::Result<()> 
         application.start_review(&reviewer, &browser()).await?;
         app.travel(1.day());
         application
-            .decide(decision, &another, &UserAgent::new("Safari"))
+            .decide(
+                decision,
+                Some("The budget is spent."),
+                &another,
+                &UserAgent::new("Safari"),
+            )
             .await?;
 
         let decided = fresh(&application).await?;
@@ -100,6 +105,7 @@ async fn a_review_ends_with_a_decision(app: Application) -> laravel::Result<()> 
         assert_eq!(transitions[2].user_id, Some(another.id));
         assert_eq!(transitions[2].repository_revision_id, decided.repository_revision_id);
         assert_eq!(transitions[2].user_agent, "Safari");
+        assert_eq!(transitions[2].reason.as_deref(), Some("The budget is spent."));
         assert_eq!(Some(transitions[2].created_at), decided.decided_at);
     }
 
@@ -115,10 +121,15 @@ async fn a_review_follows_the_states_in_order(_app: Application) -> laravel::Res
 
     // A draft is not reviewed, and a decision is not made before the review has started.
     assert!(draft.start_review(&reviewer, &browser()).await.is_err());
-    assert!(draft.decide(Decision::Approved, &reviewer, &browser()).await.is_err());
+    assert!(
+        draft
+            .decide(Decision::Approved, None, &reviewer, &browser())
+            .await
+            .is_err()
+    );
     assert!(
         application
-            .decide(Decision::Approved, &reviewer, &browser())
+            .decide(Decision::Approved, None, &reviewer, &browser())
             .await
             .is_err()
     );
@@ -136,11 +147,13 @@ async fn a_review_follows_the_states_in_order(_app: Application) -> laravel::Res
     assert_eq!(fresh(&application).await?.review_started_by_id, Some(reviewer.id));
     assert_eq!(fresh(&application).await?.review_started_at, started.review_started_at);
 
-    application.decide(Decision::Rejected, &reviewer, &browser()).await?;
+    application
+        .decide(Decision::Rejected, Some("Incomplete."), &reviewer, &browser())
+        .await?;
 
     assert!(
         application
-            .decide(Decision::Approved, &reviewer, &browser())
+            .decide(Decision::Approved, None, &reviewer, &browser())
             .await
             .is_err()
     );
@@ -200,9 +213,13 @@ async fn a_decision_is_taken_back(app: Application) -> laravel::Result<()> {
         application.start_review(&reviewer, &browser()).await?;
         let started = fresh(&application).await?;
         app.travel(1.day());
-        application.decide(decision, &reviewer, &browser()).await?;
+        application
+            .decide(decision, Some("Too late."), &reviewer, &browser())
+            .await?;
         app.travel(1.day());
-        application.reopen_review(&another, &UserAgent::new("Safari")).await?;
+        application
+            .reopen_review("It arrived on time.", &another, &UserAgent::new("Safari"))
+            .await?;
 
         let reopened = fresh(&application).await?;
 
@@ -225,9 +242,12 @@ async fn a_decision_is_taken_back(app: Application) -> laravel::Result<()> {
         assert_eq!(transition.to_state, ApplicationState::UnderReview);
         assert_eq!(transition.user_id, Some(another.id));
         assert_eq!(transition.user_agent, "Safari");
+        assert_eq!(transition.reason.as_deref(), Some("It arrived on time."));
 
         // Another decision can be made.
-        application.decide(Decision::Approved, &another, &browser()).await?;
+        application
+            .decide(Decision::Approved, None, &another, &browser())
+            .await?;
         assert_eq!(fresh(&application).await?.decided_by_id, Some(another.id));
     }
 
@@ -239,19 +259,59 @@ async fn only_the_last_step_of_a_review_is_taken_back(_app: Application) -> lara
     let (mut application, reviewer) = submitted_application().await?;
 
     assert!(application.cancel_review(&reviewer, &browser()).await.is_err());
-    assert!(application.reopen_review(&reviewer, &browser()).await.is_err());
+    assert!(
+        application
+            .reopen_review("Too soon.", &reviewer, &browser())
+            .await
+            .is_err()
+    );
     assert_eq!(fresh(&application).await?.state, ApplicationState::Submitted);
 
     application.start_review(&reviewer, &browser()).await?;
 
-    assert!(application.reopen_review(&reviewer, &browser()).await.is_err());
+    assert!(
+        application
+            .reopen_review("Too soon.", &reviewer, &browser())
+            .await
+            .is_err()
+    );
     assert_eq!(fresh(&application).await?.state, ApplicationState::UnderReview);
 
-    application.decide(Decision::Approved, &reviewer, &browser()).await?;
+    application
+        .decide(Decision::Approved, None, &reviewer, &browser())
+        .await?;
 
     assert!(application.cancel_review(&reviewer, &browser()).await.is_err());
     assert_eq!(fresh(&application).await?.state, ApplicationState::Approved);
     assert_eq!(application.transitions().count().await?, 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_an_approval_goes_without_a_reason(_app: Application) -> laravel::Result<()> {
+    for decision in [Decision::Rejected, Decision::Dismissed] {
+        let (mut application, reviewer) = submitted_application().await?;
+        application.start_review(&reviewer, &browser()).await?;
+
+        assert!(application.decide(decision, None, &reviewer, &browser()).await.is_err());
+        assert_eq!(fresh(&application).await?.state, ApplicationState::UnderReview);
+    }
+
+    let (mut application, reviewer) = submitted_application().await?;
+    application.start_review(&reviewer, &browser()).await?;
+    application
+        .decide(Decision::Approved, None, &reviewer, &browser())
+        .await?;
+
+    let transition = application
+        .transitions()
+        .order_by(ApplicationTransition::created_at.desc())
+        .first_or_fail()
+        .await?;
+
+    assert_eq!(transition.to_state, ApplicationState::Approved);
+    assert_eq!(transition.reason, None);
 
     Ok(())
 }

@@ -194,6 +194,12 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .middleware_for([Action::Store], throttle_publications());
             resource!(repositories::applications::{index, show});
+            resource!(repositories::applications::review::{store, destroy})
+                .single()
+                .middleware(throttle_reviews());
+            resource!(repositories::applications::decision::{store, destroy})
+                .single()
+                .middleware(throttle_reviews());
             // One label at a time, so that a reviewer never takes off one they didn't see put on.
             resource!(repositories::applications::labels::{store, destroy})
                 .parameters([("labels", "repository_label")]);
@@ -244,6 +250,12 @@ fn throttle_invitations() -> Throttle {
 /// transitions, and a publication keeps a copy of its whole form.
 fn throttle_publications() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(200)).bucket("publications")
+}
+
+/// Starting a review, cancelling it, deciding and taking a decision back share the limit. Each is
+/// added to the log of the application's transitions.
+fn throttle_reviews() -> Throttle {
+    Throttle::per_minute(30).and(Limit::per_day(1000)).bucket("reviews")
 }
 
 /// Organizations, teams, repositories, their paths and their labels share the limit. A path is taken from every

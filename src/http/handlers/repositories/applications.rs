@@ -1,13 +1,17 @@
+pub mod decision;
 pub mod labels;
+pub mod review;
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use serde_json::{Value, json};
 
+use crate::http::Notice;
 use crate::http::handlers::applications::answers_for_everyone;
 use crate::models::{
-    Answers, Application, Organization, Repository, RepositoryLabel, RepositoryView, User, ViewColumn,
+    Answers, Application, ApplicationTransition, Organization, Repository, RepositoryLabel, RepositoryView, User,
+    ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -98,10 +102,7 @@ pub async fn show(
     mut application: Application,
 ) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-
-    if application.repository().await?.id != repository.id {
-        return Err(laravel::abort(404));
-    }
+    ensure_of(&repository, &application).await?;
 
     application
         .load((
@@ -114,6 +115,24 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
     let answers = Answers::main(&application).await?.on(&schema);
+    let history: Vec<_> = application
+        .transitions()
+        .with(ApplicationTransition::user)
+        .order_by(ApplicationTransition::created_at)
+        .get()
+        .await?
+        .iter()
+        .map(|transition| {
+            json!({
+                "id": transition.id,
+                "from_state": transition.from_state,
+                "to_state": transition.to_state,
+                "user": transition.user.as_ref().map(|user| &user.email),
+                "reason": transition.reason,
+                "created_at": transition.created_at,
+            })
+        })
+        .collect();
 
     Ok(inertia::render(
         "Repositories/Application",
@@ -139,8 +158,34 @@ pub async fn show(
                 "nodes": schema.for_everyone(),
                 "answers": answers_for_everyone(&answers, &schema),
             }),
+            // Each change of its state, the first first, with why the reviewer made it.
+            history,
+            // Where the reviewer can take the application from the state it is in.
+            can => json!({
+                "start_review": application.can_be_put_under_review(),
+                "cancel_review": application.can_have_its_review_cancelled(),
+                "decide": application.can_be_decided_on(),
+                "reopen_review": application.can_be_reopened(),
+            }),
         },
     ))
+}
+
+/// The application is reached through the repository it was submitted to, and no other.
+async fn ensure_of(repository: &Repository, application: &Application) -> laravel::Result<()> {
+    if application.repository().await?.id != repository.id {
+        return Err(laravel::abort(404));
+    }
+
+    Ok(())
+}
+
+/// Leaves the application as it is when another reviewer took it out of the state the page
+/// showed, and says so on the page, loaded again.
+fn changed_meanwhile() -> laravel::Result<Redirect> {
+    Notice::ApplicationChangedMeanwhile.flash()?;
+
+    Ok(Redirect::back())
 }
 
 fn label(label: &RepositoryLabel) -> Value {

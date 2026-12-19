@@ -1,6 +1,7 @@
 use laravel::prelude::*;
 use laravel::str::Uuid;
 
+use super::ensure_of;
 use crate::models::{Application, Repository, RepositoryLabel, User};
 use crate::policies::ApplicationPolicy;
 
@@ -50,13 +51,4 @@ pub async fn destroy(
     application.labels().detach(&repository_label).await?;
 
     Ok(Redirect::back())
-}
-
-/// The application is reached through the repository it was submitted to, and no other.
-async fn ensure_of(repository: &Repository, application: &Application) -> laravel::Result<()> {
-    if application.repository().await?.id != repository.id {
-        return Err(laravel::abort(404));
-    }
-
-    Ok(())
 }

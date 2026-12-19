@@ -696,6 +696,10 @@ msgstr "An invitation has been sent. They will join once they confirm their emai
 msgid "and"
 msgstr "and"
 
+#: resources/js/components/Notice.tsx
+msgid "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
+msgstr "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
+
 #. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "Answer"
@@ -744,6 +748,16 @@ msgstr "Application from {email}"
 msgid "Applications"
 msgstr "Applications"
 
+#. Choice that approves an application under review, as for a job or a grant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Approve"
+msgstr "Approve"
+
+#. Title of the dialog that approves an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Approve the application from {email}"
+msgstr "Approve the application from {email}"
+
 #. State of an application that was examined and accepted
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Approved"
@@ -785,6 +799,11 @@ msgstr "At least 8 characters. You'll be signed in here, and signed out everywhe
 msgid "At the start of {label}"
 msgstr "At the start of {label}"
 
+#. Button that goes back to the choice between approving, rejecting and dismissing an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Back"
+msgstr "Back"
+
 #. Colour of a label
 #: resources/js/components/LabelBadge.tsx
 msgid "Blue"
@@ -804,6 +823,11 @@ msgstr "Build the form applicants fill in."
 msgid "Build your form"
 msgstr "Build your form"
 
+#. After a change of an application's state: {user} made it, on {date}
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "by {user} on {date}"
+msgstr "by {user} on {date}"
+
 #. Heading above months and years, in the list of units of a number field: they are apart from the shorter units of time, as a month has no set number of days
 #: resources/js/components/schema/units.ts
 msgid "Calendar duration"
@@ -816,10 +840,12 @@ msgstr "can't be negative"
 
 #. Button that closes a confirmation dialog without doing anything
 #. Button that closes the dialog editing a label without saving it
+#. Button that closes the dialog of a decision on an application without making one
 #. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
 #. Link that leaves the page where a publication is confirmed without publishing anything
+#: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -833,6 +859,11 @@ msgstr "Cancel"
 #: resources/js/components/Invitations.tsx
 msgid "Cancel invitation"
 msgstr "Cancel invitation"
+
+#. Button that takes an application under review back to submitted
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Cancel review"
+msgstr "Cancel review"
 
 #. Accessible name of the Cancel button in the list of invitations; {email} is the invited address
 #: resources/js/components/Invitations.tsx
@@ -972,6 +1003,11 @@ msgstr "Condition"
 msgid "Condition to complete"
 msgstr "Condition to complete"
 
+#. Button that sends a reviewer's decision on an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Confirm decision"
+msgstr "Confirm decision"
+
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
@@ -1039,6 +1075,11 @@ msgstr "days"
 #: resources/js/components/schema/units.ts
 msgid "Days"
 msgstr "Days"
+
+#. Title of the dialog where a reviewer decides on an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Decide on the application from {email}"
+msgstr "Decide on the application from {email}"
 
 #. Type of form element: a field that takes a number that can have decimals
 #: resources/js/components/schema/nodeTypes.ts
@@ -1167,6 +1208,16 @@ msgstr "Discard the changes"
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Discard the list"
 msgstr "Discard the list"
+
+#. Choice that closes an application under review without approving or rejecting it
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#. Title of the dialog that dismisses an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Dismiss the application from {email}"
+msgstr "Dismiss the application from {email}"
 
 #. State of an application that was closed without being approved or rejected
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -1427,8 +1478,10 @@ msgid "Hectares"
 msgstr "Hectares"
 
 #. Breadcrumb of the page listing what each publication changed of the form of a repository
+#. Heading of the list of the changes of an application's state
 #. Link from the page where a form is built to the list of what each of its publications changed of it
 #. Title of the page listing what each publication changed of the form of a repository
+#: resources/js/components/application/ApplicationHistory.tsx
 #: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "History"
@@ -1812,6 +1865,11 @@ msgstr "Make {slug} canonical"
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Make {teamName} the default team"
 msgstr "Make {teamName} the default team"
+
+#. Button that opens the dialog where a reviewer approves, rejects or dismisses an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Make a decision"
+msgstr "Make a decision"
 
 #. Button next to an alternative path of a repository; makes it the path the others redirect to
 #. Button that confirms an alternative path should become the repository's canonical path
@@ -2570,10 +2628,27 @@ msgstr "Published on {publishedOn}"
 msgid "Purple"
 msgstr "Purple"
 
+#. Label of the field where a reviewer explains their decision
+#. Label of the field where a reviewer explains their decision
+#: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reason"
+msgstr "Reason"
+
 #. Colour of a label
 #: resources/js/components/LabelBadge.tsx
 msgid "Red"
 msgstr "Red"
+
+#. Choice that rejects an application under review
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Reject"
+msgstr "Reject"
+
+#. Title of the dialog that rejects an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Reject the application from {email}"
+msgstr "Reject the application from {email}"
 
 #. State of an application that was examined and refused
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -2750,6 +2825,16 @@ msgstr "Reopen {name}"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen repository"
 msgstr "Reopen repository"
+
+#. Button that confirms the decision on an application should be taken back
+#. Button that takes back the decision made on an application, to review it again
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reopen review"
+msgstr "Reopen review"
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reopen the review?"
+msgstr "Reopen the review?"
 
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen this repository?"
@@ -3007,6 +3092,11 @@ msgstr "Square metres"
 msgid "Start a new application"
 msgstr "Start a new application"
 
+#. Button that puts a submitted application under review
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Start review"
+msgstr "Start review"
+
 #. Label next to the day the user started an application
 #: resources/js/pages/Applications/Show.tsx
 msgid "Started on"
@@ -3208,6 +3298,22 @@ msgstr "The answers already given will lose their time."
 msgid "The application as it was submitted on {submittedOn}, before the form changed."
 msgstr "The application as it was submitted on {submittedOn}, before the form changed."
 
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is accepted."
+msgstr "The application is accepted."
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is closed without being approved or rejected, such as one sent twice."
+msgstr "The application is closed without being approved or rejected, such as one sent twice."
+
+#: resources/js/components/Notice.tsx
+msgid "The application is now under review."
+msgstr "The application is now under review."
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is refused."
+msgstr "The application is refused."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
@@ -3240,6 +3346,14 @@ msgstr "The condition of {label} is not complete: complete it, or remove it. <0>
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "The date has to be in the past"
 msgstr "The date has to be in the past"
+
+#: resources/js/components/Notice.tsx
+msgid "The decision has been taken back. The application is under review again."
+msgstr "The decision has been taken back. The application is under review again."
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "The decision will be taken back, and the application will be under review again."
+msgstr "The decision will be taken back, and the application will be under review again."
 
 #. Under what is wrong with the options a choice field already has, while a list that was imported for it is shown in their place
 #: resources/js/components/schema/ChoiceOptions.tsx
@@ -3454,6 +3568,10 @@ msgid "The repository will belong to {name}. You can assign teams to it once it 
 msgstr "The repository will belong to {name}. You can assign teams to it once it exists."
 
 #: resources/js/components/Notice.tsx
+msgid "The review has been cancelled. The application is submitted again."
+msgstr "The review has been cancelled. The application is submitted again."
+
+#: resources/js/components/Notice.tsx
 msgid "The team has been assigned to the repository."
 msgstr "The team has been assigned to the repository."
 
@@ -3599,6 +3717,11 @@ msgstr "This team has no members yet."
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "ticked"
 msgstr "ticked"
+
+#. Between the state an application left and the one it went to
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "to"
+msgstr "to"
 
 #. On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -3784,6 +3907,22 @@ msgstr "When"
 msgid "Whole number"
 msgstr "Whole number"
 
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is approved, if there is anything to say."
+msgstr "Why the application is approved, if there is anything to say."
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is dismissed."
+msgstr "Why the application is dismissed."
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is rejected."
+msgstr "Why the application is rejected."
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Why the decision is taken back."
+msgstr "Why the decision is taken back."
+
 #. Under the switch that gives an element of a form a condition
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Without one, it is always shown."
@@ -3880,6 +4019,10 @@ msgstr "Your application has been started."
 #: resources/js/pages/Applications/Submission.tsx
 msgid "Your application to {name} has been submitted. The team you submitted it to will review it."
 msgstr "Your application to {name} has been submitted. The team you submitted it to will review it."
+
+#: resources/js/components/Notice.tsx
+msgid "Your decision has been recorded."
+msgstr "Your decision has been recorded."
 
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."

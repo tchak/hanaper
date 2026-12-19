@@ -524,7 +524,9 @@ async fn application_in(repository: &Repository, state: ApplicationState) -> lar
         _ => return Ok(application),
     };
 
-    application.decide(decision, &reviewer, &browser).await?;
+    application
+        .decide(decision, Some("Decided."), &reviewer, &browser)
+        .await?;
 
     Ok(application)
 }
@@ -607,7 +609,9 @@ async fn a_reopened_application_moves_to_the_revision_published_since_its_decisi
     assert_eq!(revision_of(&application).await?, first);
 
     app.travel(1.day());
-    application.reopen_review(&manager, &UserAgent::new("Firefox")).await?;
+    application
+        .reopen_review("Decided too soon.", &manager, &UserAgent::new("Firefox"))
+        .await?;
 
     let reopened = application.fresh().await?.expect("the application exists");
     assert_eq!(reopened.repository_revision_id, second);

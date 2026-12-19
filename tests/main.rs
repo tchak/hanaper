@@ -7,6 +7,7 @@ mod answers;
 mod answers_projection;
 mod answers_validation;
 mod application_answers;
+mod application_decisions;
 mod application_labels;
 mod application_options;
 mod application_review;
