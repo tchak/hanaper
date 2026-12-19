@@ -1,0 +1,33 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ headline }}</h1>
+
+    {% if from_state == "draft" %}
+        <p>{{ submitted_by }} submitted your application to {{ repository }} of {{ organization }} on {{ app_name }}. It can no longer be changed, and waits for its reviewers to look at it.</p>
+    {% elif from_state == "submitted" %}
+        <p>The reviewers of {{ repository }} of {{ organization }} started to review your application. You will hear from them once they have decided on it.</p>
+    {% elif to_state == "submitted" %}
+        <p>The reviewers of {{ repository }} of {{ organization }} stopped reviewing your application for now. It is back among the submitted applications and waits for its review to start again.</p>
+    {% elif to_state == "approved" %}
+        <p>The reviewers of {{ repository }} of {{ organization }} approved your application.</p>
+    {% elif to_state == "rejected" %}
+        <p>The reviewers of {{ repository }} of {{ organization }} rejected your application.</p>
+    {% elif to_state == "dismissed" %}
+        <p>The reviewers of {{ repository }} of {{ organization }} dismissed your application.</p>
+    {% else %}
+        <p>The reviewers of {{ repository }} of {{ organization }} took back their decision on your application, and are reviewing it again.</p>
+    {% endif %}
+
+    {% if reason %}
+        <p>The reviewers gave this reason:</p>
+        {% call mail.panel() %}{{ reason }}{% endcall %}
+    {% endif %}
+
+    {{ mail.button("See your application", url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

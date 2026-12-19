@@ -10,6 +10,7 @@ mod application_answers;
 mod application_decisions;
 mod application_invitations;
 mod application_labels;
+mod application_notifications;
 mod application_options;
 mod application_ownerships;
 mod application_pdfs;

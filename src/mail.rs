@@ -2,7 +2,10 @@ use laravel::mail::Mailable;
 use laravel::prelude::*;
 
 use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
-use crate::models::{Organization, Passkey, Repository, Team, User, UserEmail, invitation};
+use crate::models::{
+    Application, ApplicationState, ApplicationTransition, Organization, Passkey, Repository, Team, User, UserEmail,
+    invitation,
+};
 
 /// Tells someone that an organization invites them to join it, which they accept or decline once
 /// they are signed in.
@@ -175,6 +178,57 @@ impl PasskeyAdded {
             name: passkey.name.clone(),
             added_at: passkey.created_at.format("%-d %B %Y at %H:%M UTC"),
             url: route!(profile::show)?,
+        })
+    }
+}
+
+/// Tells an owner of an application that it went from one state to another, and why when the
+/// reviewer said so. It never says which reviewer: the owners only know that the team did.
+#[derive(Mailable)]
+#[mail(subject = "{headline}")]
+pub struct ApplicationTransitioned {
+    pub headline: String,
+    /// What the application is made to.
+    pub repository: String,
+    pub organization: String,
+    pub from_state: ApplicationState,
+    pub to_state: ApplicationState,
+    /// The owner who submitted it, when that is the transition.
+    pub submitted_by: Option<String>,
+    pub reason: Option<String>,
+    pub url: String,
+}
+
+impl ApplicationTransitioned {
+    pub fn new(
+        transition: &ApplicationTransition,
+        application: &Application,
+        repository: &Repository,
+        organization: &Organization,
+        submitted_by: Option<&User>,
+    ) -> laravel::Result<Self> {
+        use ApplicationState::{Approved, Dismissed, Draft, Rejected, Submitted, UnderReview};
+
+        let repository = repository.name.clone();
+        let headline = match (transition.from_state, transition.to_state) {
+            (Draft, _) => format!("Your application to {repository} was submitted"),
+            (Submitted, _) => format!("Your application to {repository} is under review"),
+            (UnderReview, Submitted) => format!("The review of your application to {repository} was cancelled"),
+            (UnderReview, Approved) => format!("Your application to {repository} was approved"),
+            (UnderReview, Rejected) => format!("Your application to {repository} was rejected"),
+            (UnderReview, Dismissed) => format!("Your application to {repository} was dismissed"),
+            _ => format!("Your application to {repository} is under review again"),
+        };
+
+        Ok(Self {
+            headline,
+            repository,
+            organization: organization.name.clone(),
+            from_state: transition.from_state,
+            to_state: transition.to_state,
+            submitted_by: submitted_by.map(|user| user.email.clone()),
+            reason: transition.reason.clone(),
+            url: route!(applications::show, application)?,
         })
     }
 }
