@@ -32,11 +32,12 @@ impl UserEmail {
         self.user_id == user.id && self.email == user.email
     }
 
-    /// The addresses of the user, confirmed or not, as a query to filter others by.
-    pub fn addresses_of(user: &User) -> db::Builder {
+    /// The addresses the user confirmed, as a query to filter others by.
+    pub fn confirmed_addresses_of(user: &User) -> db::Builder {
         db::table("user_emails")
             .select(["email"])
             .filter(db::col("user_id").eq(user.id))
+            .filter(db::col("verified_at").is_not_null())
     }
 
     /// Records that the user reads the mail sent to this address, which lets them answer the

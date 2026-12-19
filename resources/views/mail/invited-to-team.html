@@ -6,7 +6,7 @@
     <p>{{ inviter }} invited you to join the {{ team }} team of {{ organization }} on {{ app_name }}.</p>
 
     {% if registered %}
-        <p>Sign in to accept or decline the invitation.</p>
+        <p>Sign in to accept or decline the invitation. If you haven't confirmed this address on your account yet, confirm it from your profile first.</p>
 
         {{ mail.button("See the invitation", url) }}
     {% else %}

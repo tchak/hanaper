@@ -205,11 +205,12 @@ pub struct TeamInvitation {
 }
 
 impl TeamInvitation {
-    /// The invitations waiting for the user to answer them, sent to any of their addresses,
-    /// confirmed or not.
+    /// The invitations waiting for the user to answer them, sent to any of the addresses they
+    /// confirmed. Anybody can add an address to their account: until they confirm it, what was
+    /// sent to it isn't theirs to know of.
     pub fn waiting_for(user: &User) -> db::Builder<TeamInvitation> {
         TeamInvitation::query()
-            .filter(TeamInvitation::email.is_in(UserEmail::addresses_of(user)))
+            .filter(TeamInvitation::email.is_in(UserEmail::confirmed_addresses_of(user)))
             .filter(TeamInvitation::expires_at.is_future())
             .filter(TeamInvitation::declined_at.is_null())
     }

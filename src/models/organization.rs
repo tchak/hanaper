@@ -148,11 +148,12 @@ pub struct OrganizationInvitation {
 }
 
 impl OrganizationInvitation {
-    /// The invitations waiting for the user to answer them, sent to any of their addresses,
-    /// confirmed or not.
+    /// The invitations waiting for the user to answer them, sent to any of the addresses they
+    /// confirmed. Anybody can add an address to their account: until they confirm it, what was
+    /// sent to it isn't theirs to know of.
     pub fn waiting_for(user: &User) -> db::Builder<OrganizationInvitation> {
         OrganizationInvitation::query()
-            .filter(OrganizationInvitation::email.is_in(UserEmail::addresses_of(user)))
+            .filter(OrganizationInvitation::email.is_in(UserEmail::confirmed_addresses_of(user)))
             .filter(OrganizationInvitation::expires_at.is_future())
             .filter(OrganizationInvitation::declined_at.is_null())
     }

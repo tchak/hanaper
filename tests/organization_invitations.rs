@@ -90,7 +90,8 @@ async fn invited_people_see_the_invitations_waiting_for_them(app: Application) -
     create!(OrganizationInvitation::factory().declined() { email: "taylor@example.com" }).await?;
     create!(OrganizationInvitation::factory() { email: "abigail@example.com" }).await?;
 
-    app.travel(1.minute());
+    // Anybody can add an address to their account: until they confirm it, what was sent to it
+    // isn't theirs to see.
     create!(OrganizationInvitation::factory() { organization: &globex, email: "taylor@work.example" }).await?;
 
     app.get("/organizations")
@@ -99,14 +100,9 @@ async fn invited_people_see_the_invitations_waiting_for_them(app: Application) -
         .assert_ok()
         .assert_inertia()
         .has_count("organizations", 0)
-        .has_count("invitations", 2)
+        .has_count("invitations", 1)
         .equals("invitations.0.organization.name", "Acme")
-        .equals("invitations.0.invited_by", "abigail@example.com")
-        .equals("invitations.0.confirmed", true)
-        // Answered once the address is confirmed.
-        .equals("invitations.1.organization.name", "Globex")
-        .equals("invitations.1.email", "taylor@work.example")
-        .equals("invitations.1.confirmed", false);
+        .equals("invitations.0.invited_by", "abigail@example.com");
 
     Ok(())
 }
@@ -227,11 +223,11 @@ async fn only_the_person_invited_answers_an_invitation(app: Application) -> lara
     app.post(acceptance(&organization, &unconfirmed))
         .acting_as(&taylor)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post(rejection(&organization, &unconfirmed))
         .acting_as(&taylor)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     // Nor is an invitation answered through another organization.
     let elsewhere = Organization::factory().create().await?;
@@ -292,7 +288,8 @@ async fn the_header_counts_the_invitations_waiting_for_an_answer(app: Applicatio
     let invitation =
         create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
     create!(OrganizationInvitation::factory().declined() { email: "taylor@example.com" }).await?;
-    // Still to be answered, once the address is confirmed.
+    create!(TeamInvitation::factory() { email: "taylor@example.com" }).await?;
+    // Not counted until the address is confirmed.
     create!(TeamInvitation::factory() { email: "taylor@work.example" }).await?;
 
     let counted = |organizations: u64, teams: u64| {

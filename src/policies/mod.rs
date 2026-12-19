@@ -35,21 +35,19 @@ async fn manages(user_id: Uuid, organization_id: Uuid) -> laravel::Result<bool> 
         .await
 }
 
-/// Whether the user can answer the invitation: it has to be sent to one of their addresses, which
-/// they confirmed, and still wait for an answer. To anyone else it isn't there.
+/// Whether the user can answer the invitation: it has to be sent to one of the addresses they
+/// confirmed, and still wait for an answer. To anyone else, an owner of the address who hasn't
+/// confirmed it included, it isn't there.
 async fn invitee(user: &User, invitation: &impl Invitation) -> laravel::Result<Access> {
-    let address = user
+    let sent_to_them = user
         .emails()
         .filter(UserEmail::email.eq(invitation.email()))
-        .first()
+        .filter(UserEmail::verified_at.is_not_null())
+        .exists()
         .await?;
 
-    let Some(address) = address else {
-        return Ok(Access::deny_as_not_found());
-    };
-
-    Ok(if !address.is_confirmed() {
-        Access::deny("Confirm this email address to answer the invitation sent to it.")
+    Ok(if !sent_to_them {
+        Access::deny_as_not_found()
     } else if !invitation.is_waiting() {
         Access::deny("This invitation is no longer waiting for an answer.")
     } else {

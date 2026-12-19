@@ -81,8 +81,7 @@ async fn invited_people_see_their_team_invitations(app: Application) -> laravel:
         .has_count("invitations", 1)
         .equals("invitations.0.team.name", "Rockets")
         .equals("invitations.0.organization", "Acme")
-        .equals("invitations.0.invited_by", "abigail@example.com")
-        .equals("invitations.0.confirmed", true);
+        .equals("invitations.0.invited_by", "abigail@example.com");
 
     Ok(())
 }

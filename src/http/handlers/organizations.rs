@@ -42,8 +42,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .get()
         .await?;
 
-    let confirmed = user.confirmed_addresses().await?;
-
     let invitations: Vec<_> = OrganizationInvitation::waiting_for(&user)
         .with((OrganizationInvitation::organization, OrganizationInvitation::invited_by))
         .order_by(OrganizationInvitation::created_at)
@@ -54,9 +52,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .map(|invitation| {
             json!({
                 "id": invitation.id,
-                "email": invitation.email,
-                // Only a confirmed address's invitations can be answered.
-                "confirmed": confirmed.contains(&invitation.email),
                 "expires_at": invitation.expires_at,
                 "invited_by": invitation.invited_by.as_ref().map(|inviter| &inviter.email),
                 "organization": { "id": invitation.organization_id, "name": invitation.organization.name },

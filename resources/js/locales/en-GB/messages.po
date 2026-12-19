@@ -2773,11 +2773,6 @@ msgstr "Send a new link"
 msgid "Send reset link"
 msgstr "Send reset link"
 
-#. {email} is the user's own address, which the invitation was sent to
-#: resources/js/components/ReceivedInvitations.tsx
-msgid "Sent to {email}. <0>Confirm this address</0> to answer it."
-msgstr "Sent to {email}. <0>Confirm this address</0> to answer it."
-
 #. Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Show it only under a condition"
