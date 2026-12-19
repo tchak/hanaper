@@ -53,6 +53,7 @@ mod schema_conditions;
 mod schema_diff;
 mod schema_pages;
 mod schema_possible_answers;
+mod seeders;
 mod sessions;
 mod team_invitations;
 mod team_memberships;

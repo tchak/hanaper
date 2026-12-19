@@ -635,7 +635,7 @@ async fn a_seeded_user_has_their_primary_address(app: Application) -> laravel::R
 
     check_constraints_now().await?;
 
-    let (user, email) = User::with_address("test@example.com")
+    let (user, email) = User::with_address("applicant@example.com")
         .await?
         .expect("the seeder creates this user");
 
