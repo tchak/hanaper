@@ -61,7 +61,7 @@ export function ReviewActions({ path, email, can }: Props) {
             <TextField
               name="reason"
               label={t({ comment: 'Label of the field where a reviewer explains their decision', message: 'Reason' })}
-              description={t`Why the decision is taken back.`}
+              description={t`Why the decision is taken back. The applicant will read it.`}
               multiline
               isRequired
             />

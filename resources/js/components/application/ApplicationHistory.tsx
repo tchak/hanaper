@@ -10,9 +10,9 @@ export interface Transition {
   id: string;
   from_state: ApplicationState;
   to_state: ApplicationState;
-  /** The email address of who made it, if anyone did. */
-  user: string | null;
-  /** Why the reviewer made it. */
+  /** The email address of who made it, if anyone did. The applicant isn't told. */
+  user?: string | null;
+  /** Why the reviewer made it, which is addressed to the applicant. */
   reason: string | null;
   created_at: string;
 }

@@ -2,6 +2,8 @@ import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { AnswerSummary } from '../../components/application/AnswerSummary';
+import { ApplicationDecision, type Decision } from '../../components/application/ApplicationDecision';
+import { ApplicationHistory, type Transition } from '../../components/application/ApplicationHistory';
 import { ApplicationForm } from '../../components/application/ApplicationForm';
 import type { SentAnswers } from '../../components/application/answers';
 import { REVIEW, urlOf } from '../../components/application/pages';
@@ -49,6 +51,10 @@ interface Props {
     /** How many entries a repetition holds at most. */
     max_rows: number;
   };
+  /** How the review of the application ended, and why, once it did. */
+  decision: Decision | null;
+  /** Each change of the application's state, the first first, with why the reviewers made it. */
+  history: Transition[];
   can: {
     submit: boolean;
     /** Whether the user can change the answers: an owner can, until the application is submitted. */
@@ -56,7 +62,7 @@ interface Props {
   };
 }
 
-export default function Show({ application, repository, organization, form, can }: Props) {
+export default function Show({ application, repository, organization, form, decision, history, can }: Props) {
   const { i18n } = useLingui();
   const { url } = usePage();
   const { name } = repository;
@@ -97,6 +103,8 @@ export default function Show({ application, repository, organization, form, can 
           )}
         </div>
 
+        {decision && <ApplicationDecision decision={decision} />}
+
         <Card>
           <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">
             <dt className={muted}>
@@ -127,6 +135,8 @@ export default function Show({ application, repository, organization, form, can 
             )}
           </dl>
         </Card>
+
+        {history.length > 0 && <ApplicationHistory transitions={history} />}
 
         {can.write ? (
           <ApplicationForm

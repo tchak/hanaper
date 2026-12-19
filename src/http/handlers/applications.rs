@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, Form, OptionSet, Repository, RepositoryPath, Schema, User,
+    Answers, Application, ApplicationChangeset, ApplicationTransition, Form, OptionSet, Repository, RepositoryPath,
+    Schema, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -67,6 +68,25 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
         false => Answers::main(&application).await?,
     }
     .on(&schema);
+    let reason = application.decision_reason().await?;
+    // Every reason is given to the applicant, but not who gave it: the reviewers stay behind
+    // their team.
+    let history: Vec<_> = application
+        .transitions()
+        .order_by(ApplicationTransition::created_at)
+        .get()
+        .await?
+        .iter()
+        .map(|transition| {
+            json!({
+                "id": transition.id,
+                "from_state": transition.from_state,
+                "to_state": transition.to_state,
+                "reason": transition.reason,
+                "created_at": transition.created_at,
+            })
+        })
+        .collect();
 
     Ok(inertia::render(
         "Applications/Show",
@@ -97,6 +117,14 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "few_options": FEW_OPTIONS,
                 "max_rows": NodeKind::MAX_ROWS,
             }),
+            // How its review ended.
+            decision => application.decided_at.map(|decided_at| json!({
+                "state": application.state,
+                "decided_at": decided_at,
+                "reason": reason,
+            })),
+            // Each change of its state, the first first.
+            history,
             can => json!({ "submit": can_submit, "write": can_write }),
         },
     ))

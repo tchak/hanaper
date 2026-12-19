@@ -3908,20 +3908,20 @@ msgid "Whole number"
 msgstr "Whole number"
 
 #: resources/js/components/application/DecisionDialog.tsx
-msgid "Why the application is approved, if there is anything to say."
-msgstr "Why the application is approved, if there is anything to say."
+msgid "Why the application is approved, if there is anything to say. The applicant will read it."
+msgstr "Why the application is approved, if there is anything to say. The applicant will read it."
 
 #: resources/js/components/application/DecisionDialog.tsx
-msgid "Why the application is dismissed."
-msgstr "Why the application is dismissed."
+msgid "Why the application is dismissed. The applicant will read it."
+msgstr "Why the application is dismissed. The applicant will read it."
 
 #: resources/js/components/application/DecisionDialog.tsx
-msgid "Why the application is rejected."
-msgstr "Why the application is rejected."
+msgid "Why the application is rejected. The applicant will read it."
+msgstr "Why the application is rejected. The applicant will read it."
 
 #: resources/js/components/application/ReviewActions.tsx
-msgid "Why the decision is taken back."
-msgstr "Why the decision is taken back."
+msgid "Why the decision is taken back. The applicant will read it."
+msgstr "Why the decision is taken back. The applicant will read it."
 
 #. Under the switch that gives an element of a form a condition
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -4019,6 +4019,21 @@ msgstr "Your application has been started."
 #: resources/js/pages/Applications/Submission.tsx
 msgid "Your application to {name} has been submitted. The team you submitted it to will review it."
 msgstr "Your application to {name} has been submitted. The team you submitted it to will review it."
+
+#. Heading above the reason of a decision on the user's application; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was approved on {date}"
+msgstr "Your application was approved on {date}"
+
+#. Heading above the reason of a decision on the user's application, closed without being approved or rejected; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was dismissed on {date}"
+msgstr "Your application was dismissed on {date}"
+
+#. Heading above the reason of a decision on the user's application; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was rejected on {date}"
+msgstr "Your application was rejected on {date}"
 
 #: resources/js/components/Notice.tsx
 msgid "Your decision has been recorded."

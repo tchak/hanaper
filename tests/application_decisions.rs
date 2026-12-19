@@ -304,3 +304,81 @@ async fn only_the_reviewers_move_an_application(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn applicants_see_the_decision_and_its_reason(app: Application) -> laravel::Result<()> {
+    let (repository, mut application, reviewer) = submitted_application().await?;
+    let owner = application.ownerships().first_or_fail().await?.user_id;
+    let owner = User::find_or_fail(owner).await?;
+    let page = format!("/applications/{}", application.id);
+    let browser = UserAgent::new("Firefox");
+
+    app.get(&page)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("decision", Value::Null);
+
+    application.start_review(&reviewer, &browser).await?;
+
+    app.get(&page)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("decision", Value::Null);
+
+    app.post(decision(&repository, &application))
+        .acting_as(&reviewer)
+        .json(json!({ "decision": "rejected", "reason": "The budget is spent." }))
+        .await
+        .assert_redirect();
+
+    let rejected = application.fresh().await?.expect("the application exists");
+
+    app.get(&page)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("decision.state", "rejected")
+        .equals("decision.decided_at", json!(rejected.decided_at))
+        .equals("decision.reason", "The budget is spent.");
+
+    app.delete(decision(&repository, &application))
+        .acting_as(&reviewer)
+        .json(json!({ "reason": "Some was left over." }))
+        .await
+        .assert_redirect();
+
+    // Taking the decision back is explained to them too.
+    app.get(&page)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("decision", Value::Null)
+        .has_count("history", 4)
+        .equals("history.2.to_state", "rejected")
+        .equals("history.2.reason", "The budget is spent.")
+        .equals("history.3.from_state", "rejected")
+        .equals("history.3.to_state", "under_review")
+        .equals("history.3.reason", "Some was left over.");
+
+    app.post(decision(&repository, &application))
+        .acting_as(&reviewer)
+        .json(json!({ "decision": "approved" }))
+        .await
+        .assert_redirect();
+
+    app.get(&page)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        // But not who the reviewers are.
+        .assert_dont_see(&reviewer.email)
+        .assert_inertia()
+        .missing("history.4.user")
+        .equals("decision.state", "approved")
+        .equals("decision.reason", Value::Null);
+
+    Ok(())
+}

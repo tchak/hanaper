@@ -33,7 +33,7 @@ const choices: Choice[] = [
       message: 'Approve',
     }),
     description: msg`The application is accepted.`,
-    reason: msg`Why the application is approved, if there is anything to say.`,
+    reason: msg`Why the application is approved, if there is anything to say. The applicant will read it.`,
   },
   {
     decision: 'rejected',
@@ -41,7 +41,7 @@ const choices: Choice[] = [
     tone: 'text-danger-soft-fg',
     title: msg({ comment: 'Choice that rejects an application under review', message: 'Reject' }),
     description: msg`The application is refused.`,
-    reason: msg`Why the application is rejected.`,
+    reason: msg`Why the application is rejected. The applicant will read it.`,
   },
   {
     decision: 'dismissed',
@@ -52,7 +52,7 @@ const choices: Choice[] = [
       message: 'Dismiss',
     }),
     description: msg`The application is closed without being approved or rejected, such as one sent twice.`,
-    reason: msg`Why the application is dismissed.`,
+    reason: msg`Why the application is dismissed. The applicant will read it.`,
   },
 ];
 

@@ -450,6 +450,22 @@ impl Application {
         .await
     }
 
+    /// Why the application is in the state it is in, once it was decided on: the reason given
+    /// with the decision.
+    pub async fn decision_reason(&self) -> laravel::Result<Option<String>> {
+        if self.decided_at.is_none() {
+            return Ok(None);
+        }
+
+        Ok(self
+            .transitions()
+            .filter(ApplicationTransition::to_state.eq(self.state))
+            .order_by(ApplicationTransition::created_at.desc())
+            .first()
+            .await?
+            .and_then(|transition| transition.reason))
+    }
+
     /// The application as it is now, locked until the transaction ends. What changes its state
     /// waits here for whatever else is changing it, a publication that moves it to another
     /// revision included.
