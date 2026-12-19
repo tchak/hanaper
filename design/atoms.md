@@ -534,10 +534,13 @@ application_values        one row per value on main that a filter can match
   answers once sorts the table: a field outside any repetition that is neither a choice list
   nor multi-valued. Any other would list an application once per row, option or item.
 - **Columns**: the node columns of a `RepositoryView` are not read from it. The live atoms of
-  the columns that are shown are loaded for the page of applications, with the markers of their
-  rows, and projected as the page of an application projects them. It is one query, as large as
-  the page is long and the columns are many, and the table shows what the application does.
-  `application_values` is for filtering and sorting only, and needs no projection of its own.
+  the columns that are shown are loaded for the page of applications, with those their
+  conditions read and the markers of their rows, and projected on the aggregate of the
+  repository's schemas, which the columns come from. It is one query, as large as the page is
+  long and the columns are many. A column has the latest type and unit and the latest
+  conditions, so a decided application on an earlier revision can show in the table otherwise
+  than on its page. `application_values` is for filtering and sorting only, and needs no
+  projection of its own.
 - **Upkeep**: the merge deletes and inserts the rows of the keys its changeset touched. A row
   that is deleted takes its values out, and one that is restored puts them back from the atoms.
 - It has no history and no buffers, and can be dropped and rebuilt from the atoms and the first

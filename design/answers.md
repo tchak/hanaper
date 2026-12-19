@@ -17,11 +17,12 @@ own, comes with its tests, and leaves the app working.
 | 4b    | The kinds of changesets and their life |       |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
-| 7     | Filtering                              |       |
+| 7a    | Answers in the reviewers' table        |       |
+| 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 3, then 4a, 4b, 5 and 6. Phase 7 needs only main, so it can be done at any point after
-3. Phase 8 comes last.
+The order is 3, then 4a, 4b, 5 and 6. Phase 7a needs only main, so it can be done at any point after
+3, and 7b after it. Phase 8 comes last.
 
 ## Done
 
@@ -168,7 +169,7 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   the merge go by the same function, `said` as it is now with this added.
 - **The merge locks** the repository (`FOR SHARE`), then the application (`FOR UPDATE`), and only
   then reads the revision it validates against. 4a could do without the repository, a publication
-  waiting for the application anyway, but phase 7 needs it, and taking it from the first merge
+  waiting for the application anyway, but phase 7b needs it, and taking it from the first merge
   keeps the order of the locks from changing once merging is shipped. See "Locks" in
   `design/atoms.md`.
 - The whole merge of "Merging", in order: the atoms that say what main says, the conflicts by key and
@@ -256,15 +257,59 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   to their changesets.
 - Small enough to be folded into 4b.
 
-### 7: Filtering
+### 7a: Answers in the reviewers' table
+
+- The node columns of a view show what main answers. They are read from projected atoms, as
+  `design/atoms.md` has it, and need no `application_values`.
+- **Projected on the aggregate**, the schema the columns come from, rather than on the revision
+  each application answers. One schema serves the page, and a column has one type and one unit,
+  which an export needs as well. A publication moves the pending applications to its revision, so
+  only a decided application can be on an earlier one, and its line differs from its page in three
+  ways:
+  - its values are cast to the latest type and unit, what a type can become never growing: 5 km on
+    its page is 5000 m in the table;
+  - the conditions are the latest ones, so one a later revision added can hide what its page shows.
+    What its own revision hid was cleared by its merge, and can't come back;
+  - the column of a removed node shows what it was answered, which the page of an application on
+    the latest revision leaves out.
+
+  A node never moves into or out of a repetition, so the rows are the same on any revision. A
+  removed node is put back after the nearest node ahead of it that is still there: a condition
+  whose source a later revision moved below it can't be resolved, and hides nothing.
+- **Only what the shown columns need is loaded.** `needed_for` gives the nodes of the columns,
+  the nodes that hold them, a repetition's markers being its rows, and the sources of their
+  conditions, then those of the sources, until none is added. A condition only looks at the fields
+  ahead of its node and a hidden source has no answer, so what is left out only decides what else
+  is left out. `Answers::on` and `hidden` take the aggregate as well as a schema, and the `Form`
+  they give is right for the columns asked for only. The live atoms of those nodes are one query
+  for a page of applications.
+- **Pages**: the table is paged, still by `submitted_at` then id, both descending. 7b sorts the
+  same pages.
+- **Lines**: `ApplicationTable` turns a page and the columns of a view into lines, the shape a
+  spreadsheet export will be flattened from.
+  - An application's line holds the fixed columns and the fields outside any repetition, and leaves
+    the columns of a repetition empty.
+  - Under it comes a line for each live row of a repetition that a shown column is in, holding the
+    columns of that repetition, the others empty. The repetitions follow each other in the order of
+    the schema, each row in its order: joining them would give a line for each pair of rows. A
+    repetition can't hold another, so there is one level.
+  - A row's line is named by the label of its repetition and the id of the row, which stays the
+    same when rows are moved or deleted, unlike its place.
+  - A value its conditions hide is an empty cell. A hidden repetition has no lines.
+- The rows are shown under their application, folded, with RAC's expandable rows: `treeColumn` on
+  the ID column, a `chevron` button in it, and `expandedKeys` empty at first. An application with
+  no row in the shown repetitions has nothing to unfold. Turning lines into the items of the tree,
+  and showing a value as the summary does, are plain modules.
+- The fields for reviewers only get their columns with 4b, which sends them.
+
+### 7b: Filtering
 
 - `application_values` and its indexes. A function turns an atom into its rows, its value held in
   every form its type can be read as, a number counted in the smallest unit of its dimension.
 - Brought up to date by every merge (step 7), under the shared lock of the repository that merges
   take from 4a on. A `laravel` command rebuilds it.
 - The publication that gives a number its first unit rescales that node's rows in one statement.
-- Filters and sorting on the applications of a repository. The columns of a `RepositoryView` are
-  read from projected atoms, as the page of an application reads them, not from this table.
+- Filters and sorting on the applications of a repository, on the pages of 7a.
 
 ### 8: Items and files
 
