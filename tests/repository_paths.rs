@@ -240,6 +240,23 @@ async fn a_path_is_suggested_from_the_name(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
+async fn path_suggestions_are_throttled(app: Application) -> laravel::Result<()> {
+    let Fixture { manager, organization } = fixture().await?;
+    let suggestion = format!("/organizations/{}/path-suggestion?name=Grant", organization.id);
+
+    for _ in 0..60 {
+        app.get(&suggestion).acting_as(&manager).await.assert_ok();
+    }
+
+    app.get(&suggestion)
+        .acting_as(&manager)
+        .await
+        .assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_suggestion_is_the_first_path_the_organization_can_take(app: Application) -> laravel::Result<()> {
     let Fixture { manager, organization } = fixture().await?;
     let suggestion = format!("/organizations/{}/path-suggestion?name=Grant", organization.id);

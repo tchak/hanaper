@@ -163,7 +163,12 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(organizations::teams::{index, create, store})
                 .middleware_for([Action::Store], throttle_creations());
-            resource!(organizations::path_suggestion::{show}).single();
+            // Asked as the name of a repository is typed, like the checks of a form.
+            resource!(organizations::path_suggestion::{show}).single().middleware(
+                Throttle::per_minute(60)
+                    .and(Limit::per_hour(1000))
+                    .bucket("path-suggestions"),
+            );
 
             resource!(teams::{index, show, edit, update, destroy});
             resource!(teams::invitations::{destroy})
