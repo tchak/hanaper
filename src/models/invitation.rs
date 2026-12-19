@@ -45,6 +45,14 @@ impl Refusal {
     }
 }
 
+/// What is known of a person who can be invited, by an email address.
+pub struct Prospect<I> {
+    /// Whether the address is an account's.
+    registered: bool,
+    /// The invitation they were sent before, which has expired.
+    expired: Option<I>,
+}
+
 /// Checks that the person an address belongs to can be invited to the organization or the team.
 pub struct Invitable<To>(pub To);
 
@@ -97,24 +105,39 @@ pub trait Invites: Sized + Sync {
 
     /// What stands in the way of inviting the person, if anything does.
     fn refusal(&self, address: &str) -> impl Future<Output = laravel::Result<Option<Refusal>>> + Send {
+        async move { Ok(self.prospect(address).await?.err()) }
+    }
+
+    /// What is known of the person before they are invited, unless something stands in the way.
+    fn prospect(
+        &self,
+        address: &str,
+    ) -> impl Future<Output = laravel::Result<Result<Prospect<Self::Invitation>, Refusal>>> + Send {
         async move {
-            if let Some((user, _)) = User::with_address(address).await?
-                && self.has_member(&user).await?
+            let user = User::with_address(address).await?.map(|(user, _)| user);
+
+            if let Some(user) = &user
+                && self.has_member(user).await?
             {
-                return Ok(Some(Refusal::AlreadyMember));
+                return Ok(Err(Refusal::AlreadyMember));
             }
 
-            if let Some(invitation) = self.invitations_to(&[address.to_owned()]).await?.pop()
-                && !invitation.is_expired()
-            {
-                return Ok(Some(if invitation.is_declined() {
-                    Refusal::Declined
-                } else {
-                    Refusal::AlreadyInvited
-                }));
+            let expired = match self.invitations_to(&[address.to_owned()]).await?.pop() {
+                Some(invitation) if invitation.is_declined() && !invitation.is_expired() => {
+                    return Ok(Err(Refusal::Declined));
+                }
+                Some(invitation) if !invitation.is_expired() => return Ok(Err(Refusal::AlreadyInvited)),
+                expired => expired,
+            };
+
+            if self.count_waiting().await? >= MAX_WAITING {
+                return Ok(Err(Refusal::TooManyInvited));
             }
 
-            Ok((self.count_waiting().await? >= MAX_WAITING).then_some(Refusal::TooManyInvited))
+            Ok(Ok(Prospect {
+                registered: user.is_some(),
+                expired,
+            }))
         }
     }
 
@@ -125,18 +148,17 @@ pub trait Invites: Sized + Sync {
         db::transaction(async |_| {
             self.lock().await?;
 
-            if let Some(refusal) = self.refusal(address).await? {
-                return Ok(Err(refusal));
-            }
+            let prospect = match self.prospect(address).await? {
+                Ok(prospect) => prospect,
+                Err(refusal) => return Ok(Err(refusal)),
+            };
 
-            match self.invitations_to(&[address.to_owned()]).await?.pop() {
+            match prospect.expired {
                 Some(expired) => expired.renew(inviter).await?,
                 None => self.record_invitation(address, inviter).await?,
             }
 
-            let registered = User::with_address(address).await?.is_some();
-
-            self.send_invitation(address, inviter, registered).await?;
+            self.send_invitation(address, inviter, prospect.registered).await?;
 
             Ok(Ok(()))
         })
