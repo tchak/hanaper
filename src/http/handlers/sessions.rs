@@ -7,8 +7,8 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
-use crate::http::handlers::{applications, organizations, repositories};
-use crate::models::{Organization, Repository, User};
+use crate::http::handlers::{applications, organizations, repositories, teams};
+use crate::models::{Organization, OrganizationInvitation, Repository, TeamInvitation, User};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -57,13 +57,17 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> larave
 }
 
 /// Sends a user who has just come in to the page they were after. Without one they start on their
-/// organizations if they have any, else on their repositories if they have any, else on their
-/// applications.
+/// organizations if they have any, else on their repositories if they have any, else on the
+/// invitations waiting for them if there are any, else on their applications.
 pub async fn start(user: &User) -> laravel::Result<Redirect> {
     Ok(if Organization::with_member(user).exists().await? {
         Redirect::intended(organizations::index, ())
     } else if Repository::with_member(user).exists().await? {
         Redirect::intended(repositories::index, ())
+    } else if OrganizationInvitation::waiting_for(user).exists().await? {
+        Redirect::intended(organizations::index, ())
+    } else if TeamInvitation::waiting_for(user).exists().await? {
+        Redirect::intended(teams::index, ())
     } else {
         Redirect::intended(applications::index, ())
     })

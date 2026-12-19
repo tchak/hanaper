@@ -43,7 +43,33 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render("Teams/Index", props! { teams }))
+    let confirmed = user.confirmed_addresses().await?;
+
+    let invitations: Vec<_> = TeamInvitation::waiting_for(&user)
+        .with((
+            TeamInvitation::team.with(Team::organization),
+            TeamInvitation::invited_by,
+        ))
+        .order_by(TeamInvitation::created_at)
+        .order_by(TeamInvitation::id)
+        .get()
+        .await?
+        .iter()
+        .map(|invitation| {
+            json!({
+                "id": invitation.id,
+                "email": invitation.email,
+                // Only a confirmed address's invitations can be answered.
+                "confirmed": confirmed.contains(&invitation.email),
+                "expires_at": invitation.expires_at,
+                "invited_by": invitation.invited_by.as_ref().map(|inviter| &inviter.email),
+                "team": { "id": invitation.team_id, "name": invitation.team.name },
+                "organization": invitation.team.organization.name,
+            })
+        })
+        .collect();
+
+    Ok(inertia::render("Teams/Index", props! { teams, invitations }))
 }
 
 pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
@@ -82,6 +108,7 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
                     "email": invitation.email,
                     "expires_at": invitation.expires_at,
                     "expired": invitation.is_expired(),
+                "declined_at": invitation.declined_at,
                 })
             })
             .collect()

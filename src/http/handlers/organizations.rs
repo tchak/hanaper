@@ -10,9 +10,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde_json::json;
 
 use crate::http::{Notice, SingleLine};
-use crate::models::{Organization, OrganizationMembership, Repository, User};
+use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
@@ -41,7 +42,32 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .get()
         .await?;
 
-    Ok(inertia::render("Organizations/Index", props! { organizations }))
+    let confirmed = user.confirmed_addresses().await?;
+
+    let invitations: Vec<_> = OrganizationInvitation::waiting_for(&user)
+        .with((OrganizationInvitation::organization, OrganizationInvitation::invited_by))
+        .order_by(OrganizationInvitation::created_at)
+        .order_by(OrganizationInvitation::id)
+        .get()
+        .await?
+        .iter()
+        .map(|invitation| {
+            json!({
+                "id": invitation.id,
+                "email": invitation.email,
+                // Only a confirmed address's invitations can be answered.
+                "confirmed": confirmed.contains(&invitation.email),
+                "expires_at": invitation.expires_at,
+                "invited_by": invitation.invited_by.as_ref().map(|inviter| &inviter.email),
+                "organization": { "id": invitation.organization_id, "name": invitation.organization.name },
+            })
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Organizations/Index",
+        props! { organizations, invitations },
+    ))
 }
 
 pub async fn create() -> Page {

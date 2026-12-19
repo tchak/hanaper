@@ -667,7 +667,7 @@ async fn only_organization_members_manage_paths(app: Application) -> laravel::Re
     // Reviewing a repository's applications isn't managing it.
     let reviewer = User::factory().create().await?;
     let team = repository.teams().query().first_or_fail().await?;
-    team.add_member(&reviewer).await?;
+    team.enrol(&reviewer).await?;
 
     app.get(paths(&repository))
         .acting_as(&reviewer)
@@ -690,7 +690,7 @@ async fn only_organization_members_manage_paths(app: Application) -> laravel::Re
     // Nor does a path of another repository answer under this one.
     let other = create!(Repository::factory().published() { organization: &organization }).await?;
     let manager = User::factory().create().await?;
-    organization.add_member(&manager).await?;
+    organization.enrol(&manager).await?;
 
     app.delete(format!("{}/{}", paths(&other), alternative.id))
         .acting_as(&manager)

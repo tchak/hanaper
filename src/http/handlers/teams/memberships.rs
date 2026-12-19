@@ -3,7 +3,7 @@ use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::Notice;
 use crate::http::handlers::teams;
-use crate::models::{Addable, Invites, Team, TeamMembership, User, Welcome};
+use crate::models::{Invitable, Invites, Team, TeamMembership, User};
 use crate::policies::TeamPolicy;
 
 #[laravel::input]
@@ -18,20 +18,22 @@ impl NewMember {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let team: Team = request.bound().await?;
 
-        Ok(rules.field("email", [Rule::custom(Addable(team))]))
+        Ok(rules.field("email", [Rule::custom(Invitable(team))]))
     }
 }
 
-/// Adds the person straight away when their address is confirmed, and invites them otherwise.
-pub async fn store(team: Team, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
-    match team.welcome(&input.email).await? {
-        // The rule already looked, but somebody else may have added them meanwhile.
-        Welcome::Refused(refusal) => {
-            invalid!(email => refusal.message::<Team>());
-        }
-        Welcome::Added => Notice::MemberAdded.flash()?,
-        Welcome::Invited => Notice::MemberInvited.flash()?,
+/// Invites the person, who joins once they accept.
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    team: Team,
+    Valid(input): Valid<NewMember>,
+) -> laravel::Result<Redirect> {
+    // The rule already looked, but somebody else may have invited them meanwhile.
+    if let Err(refusal) = team.invite(&input.email, &user).await? {
+        invalid!(email => refusal.message::<Team>());
     }
+
+    Notice::MemberInvited.flash()?;
 
     Ok(Redirect::back())
 }

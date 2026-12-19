@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
-use crate::mail::{AddedToOrganization, InvitedToOrganization};
-use crate::models::{Invitation, Invites, Repository, RepositoryPath, Team, User, invitation};
+use crate::mail::InvitedToOrganization;
+use crate::models::{Invitation, Invites, Repository, RepositoryPath, Team, User, UserEmail, invitation};
 
 #[model]
 pub struct Organization {
@@ -76,25 +76,24 @@ impl Invites for Organization {
         })
         .await?;
 
-        mail::to(user).queue(AddedToOrganization::new(self)?).await?;
-
         Ok(())
     }
 
-    async fn invite(&self, email: &str) -> laravel::Result<()> {
+    async fn record_invitation(&self, email: &str, inviter: &User) -> laravel::Result<()> {
         create!(OrganizationInvitation {
             organization: self,
             email,
             expires_at: invitation::expiry(),
+            invited_by: inviter,
         })
         .await?;
 
         Ok(())
     }
 
-    async fn send_invitation(&self, email: &str, registered: bool) -> laravel::Result<()> {
+    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
         mail::to(email)
-            .queue(InvitedToOrganization::new(self, registered)?)
+            .queue(InvitedToOrganization::new(self, inviter, registered)?)
             .await?;
 
         Ok(())
@@ -110,6 +109,7 @@ impl Invites for Organization {
     async fn count_waiting(&self) -> laravel::Result<u64> {
         self.invitations()
             .filter(OrganizationInvitation::expires_at.is_future())
+            .filter(OrganizationInvitation::declined_at.is_null())
             .count()
             .await
     }
@@ -135,27 +135,47 @@ pub struct OrganizationInvitation {
     pub organization_id: Uuid,
     pub email: String,
     pub expires_at: Timestamp,
+    pub declined_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub invited_by_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to]
     pub organization: BelongsTo<Organization>,
+    #[belongs_to]
+    pub invited_by: BelongsTo<Option<User>>,
+}
+
+impl OrganizationInvitation {
+    /// The invitations waiting for the user to answer them, sent to any of their addresses,
+    /// confirmed or not.
+    pub fn waiting_for(user: &User) -> db::Builder<OrganizationInvitation> {
+        OrganizationInvitation::query()
+            .filter(OrganizationInvitation::email.is_in(UserEmail::addresses_of(user)))
+            .filter(OrganizationInvitation::expires_at.is_future())
+            .filter(OrganizationInvitation::declined_at.is_null())
+    }
 }
 
 impl Invitation for OrganizationInvitation {
-    type To = Organization;
-
-    fn to(&self) -> &Organization {
-        &self.organization
+    fn email(&self) -> &str {
+        &self.email
     }
 
     fn expires_at(&self) -> Timestamp {
         self.expires_at
     }
 
-    async fn renew(mut self) -> laravel::Result<()> {
+    fn declined_at(&self) -> Option<Timestamp> {
+        self.declined_at
+    }
+
+    async fn renew(mut self, inviter: &User) -> laravel::Result<()> {
         update!(self {
-            expires_at: invitation::expiry()
+            expires_at: invitation::expiry(),
+            declined_at: None::<Timestamp>,
+            invited_by: inviter,
         })
         .await
     }
@@ -164,14 +184,11 @@ impl Invitation for OrganizationInvitation {
         self.delete().await
     }
 
-    async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>> {
-        OrganizationInvitation::query()
-            .with(OrganizationInvitation::organization)
-            .filter(OrganizationInvitation::email.is_in(addresses))
-            .filter(OrganizationInvitation::expires_at.is_future())
-            .order_by(OrganizationInvitation::organization_id)
-            .get()
-            .await
+    async fn decline(mut self) -> laravel::Result<()> {
+        update!(self {
+            declined_at: laravel::now()
+        })
+        .await
     }
 }
 
@@ -220,5 +237,9 @@ impl OrganizationInvitationFactory {
 
     pub fn expired(self) -> Self {
         self.state(|invitation, _| invitation.expires_at(laravel::now().minus(1.day()).timestamp()))
+    }
+
+    pub fn declined(self) -> Self {
+        self.state(|invitation, _| invitation.declined_at(laravel::now().timestamp()))
     }
 }

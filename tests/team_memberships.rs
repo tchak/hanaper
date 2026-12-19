@@ -1,5 +1,5 @@
 use app::http::handlers::teams;
-use app::mail::{AddedToTeam, InvitedToTeam};
+use app::mail::InvitedToTeam;
 use app::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use laravel::mail;
 use laravel::model::create;
@@ -17,11 +17,12 @@ fn memberships(team: &Team) -> String {
 }
 
 #[laravel::test]
-async fn verified_users_are_added_straight_away(app: Application) -> laravel::Result<()> {
+async fn people_with_an_account_are_invited_too(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let manager = User::factory().create().await?;
+    let manager = create!(User::factory() { email: "abigail@example.com" }).await?;
     let team = team_managed_by(&manager).await?;
-    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    create!(User::factory() { email: "taylor@example.com" }).await?;
 
     app.post(memberships(&team))
         .acting_as(&manager)
@@ -32,22 +33,24 @@ async fn verified_users_are_added_straight_away(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("Teams/Show")
-        .has_count("members", 1)
-        .has_count("invitations", 0)
-        .flash("notice", "member_added");
+        .has_count("members", 0)
+        .has_count("invitations", 1)
+        .flash("notice", "member_invited");
 
-    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
-        .await;
-    // Joining a team doesn't make someone a member of its organization.
-    app.assert_database_count("organization_memberships", 1).await;
+    app.assert_database_has(
+        "team_invitations",
+        json!({ "team_id": team.id, "email": "taylor@example.com", "invited_by_id": manager.id }),
+    )
+    .await;
 
-    mail.assert_queued_where::<AddedToTeam>(|queued| {
+    // They answer it once they are signed in.
+    mail.assert_queued_where::<InvitedToTeam>(|queued| {
         queued.has_to("taylor@example.com")
-            && queued.subject() == "You've been added to the Rockets team"
+            && queued.subject() == "You've been invited to join the Rockets team"
             && queued.mailable().organization == "Acme"
-            && queued.mailable().url == route!(teams::show, &team).unwrap()
+            && queued.mailable().url == route!(teams::index).unwrap()
+            && queued.html().is_some_and(|html| html.contains("abigail@example.com"))
     });
-    mail.assert_not_sent::<InvitedToTeam>();
 
     Ok(())
 }
@@ -88,13 +91,12 @@ async fn people_without_an_account_are_invited(app: Application) -> laravel::Res
                 .html()
                 .is_some_and(|html| html.contains("/signup") && html.contains("Acme"))
     });
-    mail.assert_not_sent::<AddedToTeam>();
 
     Ok(())
 }
 
 #[laravel::test]
-async fn unverified_users_are_invited_to_sign_in(app: Application) -> laravel::Result<()> {
+async fn unverified_users_are_sent_to_their_invitations(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let manager = User::factory().create().await?;
     let team = team_managed_by(&manager).await?;
@@ -115,7 +117,7 @@ async fn unverified_users_are_invited_to_sign_in(app: Application) -> laravel::R
     .await;
 
     mail.assert_queued_where::<InvitedToTeam>(|queued| {
-        queued.has_to("taylor@example.com") && queued.html().is_some_and(|html| html.contains("/signin"))
+        queued.has_to("taylor@example.com") && queued.mailable().url == route!(teams::index).unwrap()
     });
 
     Ok(())

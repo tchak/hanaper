@@ -4,7 +4,7 @@ use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::Notice;
 use crate::http::handlers::organizations;
-use crate::models::{Addable, Invites, Organization, OrganizationMembership, User, Welcome};
+use crate::models::{Invitable, Invites, Organization, OrganizationMembership, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input]
@@ -19,20 +19,22 @@ impl NewMember {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let organization: Organization = request.bound().await?;
 
-        Ok(rules.field("email", [Rule::custom(Addable(organization))]))
+        Ok(rules.field("email", [Rule::custom(Invitable(organization))]))
     }
 }
 
-/// Adds the person straight away when their address is confirmed, and invites them otherwise.
-pub async fn store(organization: Organization, Valid(input): Valid<NewMember>) -> laravel::Result<Redirect> {
-    match organization.welcome(&input.email).await? {
-        // The rule already looked, but somebody else may have added them meanwhile.
-        Welcome::Refused(refusal) => {
-            invalid!(email => refusal.message::<Organization>());
-        }
-        Welcome::Added => Notice::MemberAdded.flash()?,
-        Welcome::Invited => Notice::MemberInvited.flash()?,
+/// Invites the person, who joins once they accept.
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    organization: Organization,
+    Valid(input): Valid<NewMember>,
+) -> laravel::Result<Redirect> {
+    // The rule already looked, but somebody else may have invited them meanwhile.
+    if let Err(refusal) = organization.invite(&input.email, &user).await? {
+        invalid!(email => refusal.message::<Organization>());
     }
+
+    Notice::MemberInvited.flash()?;
 
     Ok(Redirect::back())
 }

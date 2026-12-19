@@ -1,5 +1,5 @@
 use app::http::handlers::organizations;
-use app::mail::{AddedToOrganization, InvitedToOrganization};
+use app::mail::InvitedToOrganization;
 use app::models::invitation::MAX_WAITING;
 use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, Team, User};
 use laravel::mail;
@@ -15,11 +15,12 @@ fn memberships(organization: &Organization) -> String {
 }
 
 #[laravel::test]
-async fn verified_users_are_added_straight_away(app: Application) -> laravel::Result<()> {
+async fn people_with_an_account_are_invited_too(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let member = User::factory().create().await?;
+    let member = create!(User::factory() { email: "abigail@example.com" }).await?;
     let organization = create!(Organization::factory().with_member(&member) { name: "Acme" }).await?;
-    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    create!(User::factory() { email: "taylor@example.com" }).await?;
 
     app.post(memberships(&organization))
         .acting_as(&member)
@@ -30,44 +31,59 @@ async fn verified_users_are_added_straight_away(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("Organizations/Members")
-        .has_count("members", 2)
-        .has_count("invitations", 0)
-        .flash("notice", "member_added");
+        .has_count("members", 1)
+        .has_count("invitations", 1)
+        .flash("notice", "member_invited");
 
     app.assert_database_has(
-        "organization_memberships",
-        json!({ "organization_id": organization.id, "user_id": taylor.id }),
+        "organization_invitations",
+        json!({ "organization_id": organization.id, "email": "taylor@example.com", "invited_by_id": member.id }),
     )
     .await;
 
-    mail.assert_queued_where::<AddedToOrganization>(|queued| {
+    // They answer it once they are signed in.
+    mail.assert_queued_where::<InvitedToOrganization>(|queued| {
         queued.has_to("taylor@example.com")
-            && queued.subject() == "You've been added to Acme"
-            && queued.mailable().url == route!(organizations::show, &organization).unwrap()
+            && queued.subject() == "You've been invited to join Acme"
+            && queued.mailable().url == route!(organizations::index).unwrap()
+            && queued.html().is_some_and(|html| html.contains("abigail@example.com"))
     });
-    mail.assert_not_sent::<InvitedToOrganization>();
 
     Ok(())
 }
 
 #[laravel::test]
-async fn adding_an_invited_user_who_has_since_verified_drops_the_invitation(app: Application) -> laravel::Result<()> {
-    let _mail = mail::fake();
+async fn a_declined_invitation_is_not_sent_again_until_it_expires(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let member = User::factory().create().await?;
-    let organization = Organization::factory().with_member(&member).create().await?;
-
-    create!(User::factory() { email: "taylor@example.com" }).await?;
-    create!(OrganizationInvitation::factory().expired() { organization: &organization, email: "taylor@example.com" })
+    let other = User::factory().create().await?;
+    let organization = Organization::factory()
+        .with_member(&member)
+        .with_member(&other)
+        .create()
         .await?;
+    let invitation =
+        create!(OrganizationInvitation::factory().declined() { organization: &organization, email: "taylor@example.com" })
+            .await?;
 
-    app.post(memberships(&organization))
-        .acting_as(&member)
-        .form([("email", "taylor@example.com")])
-        .await
-        .assert_redirect();
+    let invite = |user: &User| {
+        app.post(memberships(&organization))
+            .acting_as(user)
+            .form([("email", "taylor@example.com")])
+    };
 
-    app.assert_database_count("organization_memberships", 2).await;
-    app.assert_database_count("organization_invitations", 0).await;
+    invite(&member).await.assert_invalid(&["email"]);
+    mail.assert_nothing_sent();
+
+    app.travel(8.days());
+
+    invite(&other).await.assert_valid(&["email"]);
+
+    let renewed = invitation.fresh().await?.expect("the invitation is kept");
+
+    assert!(renewed.is_waiting());
+    assert_eq!(renewed.invited_by_id, Some(other.id));
+    mail.assert_queued_times::<InvitedToOrganization>(1);
 
     Ok(())
 }
@@ -107,13 +123,12 @@ async fn people_without_an_account_are_invited(app: Application) -> laravel::Res
             && queued.subject() == "You've been invited to join Acme"
             && queued.html().is_some_and(|html| html.contains("/signup"))
     });
-    mail.assert_not_sent::<AddedToOrganization>();
 
     Ok(())
 }
 
 #[laravel::test]
-async fn unverified_users_are_invited_to_sign_in(app: Application) -> laravel::Result<()> {
+async fn unverified_users_are_sent_to_their_invitations(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let member = User::factory().create().await?;
     let organization = Organization::factory().with_member(&member).create().await?;
@@ -134,7 +149,7 @@ async fn unverified_users_are_invited_to_sign_in(app: Application) -> laravel::R
     .await;
 
     mail.assert_queued_where::<InvitedToOrganization>(|queued| {
-        queued.has_to("taylor@example.com") && queued.html().is_some_and(|html| html.contains("/signin"))
+        queued.has_to("taylor@example.com") && queued.mailable().url == route!(organizations::index).unwrap()
     });
 
     Ok(())
@@ -410,6 +425,7 @@ async fn only_so_many_invitations_wait_at_once(app: Application) -> laravel::Res
         .create()
         .await?;
     create!(OrganizationInvitation::factory().expired() { organization: &organization }).await?;
+    create!(OrganizationInvitation::factory().declined() { organization: &organization }).await?;
 
     let invite = |email: &str| {
         app.post(memberships(&organization))
@@ -417,15 +433,15 @@ async fn only_so_many_invitations_wait_at_once(app: Application) -> laravel::Res
             .form([("email", email)])
     };
 
-    // One that expired waits no more.
+    // Neither one that expired nor one that was declined waits any more.
     invite("taylor@example.com").await.assert_valid(&["email"]);
     invite("jess@example.com").await.assert_invalid(&["email"]);
 
-    mail.assert_queued_times::<InvitedToOrganization>(1);
-
-    // Someone who has an account to add isn't invited.
+    // Nor is someone who has an account an exception.
     let confirmed = User::factory().create().await?;
-    invite(&confirmed.email).await.assert_valid(&["email"]);
+    invite(&confirmed.email).await.assert_invalid(&["email"]);
+
+    mail.assert_queued_times::<InvitedToOrganization>(1);
 
     Ok(())
 }

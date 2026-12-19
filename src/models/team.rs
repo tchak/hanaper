@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
-use crate::mail::{AddedToTeam, InvitedToTeam};
-use crate::models::{Application, Invitation, Invites, Organization, Repository, User, invitation};
+use crate::mail::InvitedToTeam;
+use crate::models::{Application, Invitation, Invites, Organization, Repository, User, UserEmail, invitation};
 
 #[model]
 pub struct Team {
@@ -131,29 +131,26 @@ impl Invites for Team {
     async fn enrol(&self, user: &User) -> laravel::Result<()> {
         create!(TeamMembership { team: self, user }).await?;
 
-        let organization = Organization::find_or_fail(self.organization_id).await?;
-
-        mail::to(user).queue(AddedToTeam::new(self, &organization)?).await?;
-
         Ok(())
     }
 
-    async fn invite(&self, email: &str) -> laravel::Result<()> {
+    async fn record_invitation(&self, email: &str, inviter: &User) -> laravel::Result<()> {
         create!(TeamInvitation {
             team: self,
             email,
             expires_at: invitation::expiry(),
+            invited_by: inviter,
         })
         .await?;
 
         Ok(())
     }
 
-    async fn send_invitation(&self, email: &str, registered: bool) -> laravel::Result<()> {
+    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
         let organization = Organization::find_or_fail(self.organization_id).await?;
 
         mail::to(email)
-            .queue(InvitedToTeam::new(self, &organization, registered)?)
+            .queue(InvitedToTeam::new(self, &organization, inviter, registered)?)
             .await?;
 
         Ok(())
@@ -169,6 +166,7 @@ impl Invites for Team {
     async fn count_waiting(&self) -> laravel::Result<u64> {
         self.invitations()
             .filter(TeamInvitation::expires_at.is_future())
+            .filter(TeamInvitation::declined_at.is_null())
             .count()
             .await
     }
@@ -194,27 +192,47 @@ pub struct TeamInvitation {
     pub team_id: Uuid,
     pub email: String,
     pub expires_at: Timestamp,
+    pub declined_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub invited_by_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to]
     pub team: BelongsTo<Team>,
+    #[belongs_to]
+    pub invited_by: BelongsTo<Option<User>>,
+}
+
+impl TeamInvitation {
+    /// The invitations waiting for the user to answer them, sent to any of their addresses,
+    /// confirmed or not.
+    pub fn waiting_for(user: &User) -> db::Builder<TeamInvitation> {
+        TeamInvitation::query()
+            .filter(TeamInvitation::email.is_in(UserEmail::addresses_of(user)))
+            .filter(TeamInvitation::expires_at.is_future())
+            .filter(TeamInvitation::declined_at.is_null())
+    }
 }
 
 impl Invitation for TeamInvitation {
-    type To = Team;
-
-    fn to(&self) -> &Team {
-        &self.team
+    fn email(&self) -> &str {
+        &self.email
     }
 
     fn expires_at(&self) -> Timestamp {
         self.expires_at
     }
 
-    async fn renew(mut self) -> laravel::Result<()> {
+    fn declined_at(&self) -> Option<Timestamp> {
+        self.declined_at
+    }
+
+    async fn renew(mut self, inviter: &User) -> laravel::Result<()> {
         update!(self {
-            expires_at: invitation::expiry()
+            expires_at: invitation::expiry(),
+            declined_at: None::<Timestamp>,
+            invited_by: inviter,
         })
         .await
     }
@@ -223,14 +241,11 @@ impl Invitation for TeamInvitation {
         self.delete().await
     }
 
-    async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>> {
-        TeamInvitation::query()
-            .with(TeamInvitation::team)
-            .filter(TeamInvitation::email.is_in(addresses))
-            .filter(TeamInvitation::expires_at.is_future())
-            .order_by(TeamInvitation::team_id)
-            .get()
-            .await
+    async fn decline(mut self) -> laravel::Result<()> {
+        update!(self {
+            declined_at: laravel::now()
+        })
+        .await
     }
 }
 
@@ -280,5 +295,9 @@ impl TeamInvitationFactory {
 
     pub fn expired(self) -> Self {
         self.state(|invitation, _| invitation.expires_at(laravel::now().minus(1.day()).timestamp()))
+    }
+
+    pub fn declined(self) -> Self {
+        self.state(|invitation, _| invitation.declined_at(laravel::now().timestamp()))
     }
 }

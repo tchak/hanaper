@@ -230,7 +230,7 @@ async fn resetting_a_password_confirms_the_address_the_link_was_sent_to(app: App
     let link = reset_link(&app, &user.email).await;
     let _mail = mail::fake();
 
-    // Now a member of the organization that invited them, they start on their organizations.
+    // An organization's invitation waits for them, which they start on.
     app.post("/reset-password")
         .form([
             ("token", link.token.as_str()),
@@ -242,11 +242,10 @@ async fn resetting_a_password_confirms_the_address_the_link_was_sent_to(app: App
 
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
 
-    app.assert_database_has(
-        "organization_memberships",
-        json!({ "organization_id": acme.id, "user_id": user.id }),
-    )
-    .await;
+    // Which they can answer now, but haven't yet.
+    app.assert_database_count("organization_memberships", 0).await;
+    app.assert_database_has("organization_invitations", json!({ "organization_id": acme.id }))
+        .await;
 
     Ok(())
 }

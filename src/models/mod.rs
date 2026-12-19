@@ -21,7 +21,7 @@ pub use answers::{
 };
 pub use application::{Application, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision};
 pub use ids::{ItemId, RowId};
-pub use invitation::{Addable, Invitation, Invites, Refusal, Welcome};
+pub use invitation::{Invitable, Invitation, Invites, Refusal};
 pub use option_set::{
     Cells, ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,
     LineProblem, OptionPage, OptionSet, READERS, ReadError, SetEdits, Table, listed, read_apart,

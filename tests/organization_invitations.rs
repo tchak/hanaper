@@ -1,5 +1,5 @@
 use app::http::handlers::organizations;
-use app::models::{Organization, OrganizationInvitation, User};
+use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User, UserEmail};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -51,6 +51,231 @@ async fn members_cannot_cancel_an_invitation_to_another_organization(app: Applic
         .assert_not_found();
 
     app.assert_model_exists(&invitation).await;
+
+    Ok(())
+}
+
+fn acceptance(organization: &Organization, invitation: &OrganizationInvitation) -> String {
+    format!("{}/acceptance", path(organization, invitation))
+}
+
+fn rejection(organization: &Organization, invitation: &OrganizationInvitation) -> String {
+    format!("{}/rejection", path(organization, invitation))
+}
+
+async fn address(user: &User, email: &str, confirmed: bool) -> laravel::Result<UserEmail> {
+    create!(UserEmail {
+        user,
+        email,
+        verified_at: confirmed.then(|| laravel::now().timestamp()),
+    })
+    .await
+}
+
+#[laravel::test]
+async fn invited_people_see_the_invitations_waiting_for_them(app: Application) -> laravel::Result<()> {
+    let inviter = create!(User::factory() { email: "abigail@example.com" }).await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let acme = create!(Organization::factory() { name: "Acme" }).await?;
+    let globex = create!(Organization::factory() { name: "Globex" }).await?;
+
+    address(&taylor, "taylor@work.example", false).await?;
+
+    create!(OrganizationInvitation::factory() { organization: &acme, email: "taylor@example.com", invited_by: &inviter })
+        .await?;
+    // Not to be answered any more, or not by Taylor.
+    create!(OrganizationInvitation::factory().expired() { email: "taylor@example.com" }).await?;
+    create!(OrganizationInvitation::factory().declined() { email: "taylor@example.com" }).await?;
+    create!(OrganizationInvitation::factory() { email: "abigail@example.com" }).await?;
+
+    app.travel(1.minute());
+    create!(OrganizationInvitation::factory() { organization: &globex, email: "taylor@work.example" }).await?;
+
+    app.get("/organizations")
+        .acting_as(&taylor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("organizations", 0)
+        .has_count("invitations", 2)
+        .equals("invitations.0.organization.name", "Acme")
+        .equals("invitations.0.invited_by", "abigail@example.com")
+        .equals("invitations.0.confirmed", true)
+        // Answered once the address is confirmed.
+        .equals("invitations.1.organization.name", "Globex")
+        .equals("invitations.1.email", "taylor@work.example")
+        .equals("invitations.1.confirmed", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invited_people_join_by_accepting(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().create().await?;
+
+    address(&taylor, "taylor@work.example", true).await?;
+
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+    // Sent to another of their addresses, which joining makes no longer needed.
+    let other =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@work.example" })
+            .await?;
+
+    app.post(acceptance(&organization, &invitation))
+        .acting_as(&taylor)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Show")
+        .flash("notice", "invitation_accepted");
+
+    app.assert_database_has(
+        "organization_memberships",
+        json!({ "organization_id": organization.id, "user_id": taylor.id }),
+    )
+    .await;
+    app.assert_model_missing(&invitation).await;
+    app.assert_model_missing(&other).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn accepting_as_a_member_already_drops_the_invitation(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().with_member(&taylor).create().await?;
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+
+    app.post(acceptance(&organization, &invitation))
+        .acting_as(&taylor)
+        .await
+        .assert_redirect_to_route(organizations::show, &organization);
+
+    app.assert_database_count("organization_memberships", 1).await;
+    app.assert_model_missing(&invitation).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invited_people_can_decline(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+
+    app.post(rejection(&organization, &invitation))
+        .acting_as(&taylor)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Organizations/Index")
+        .has_count("invitations", 0)
+        .flash("notice", "invitation_declined");
+
+    let declined = invitation.fresh().await?.expect("the invitation is kept");
+
+    assert!(declined.is_declined());
+    app.assert_database_count("organization_memberships", 1).await;
+
+    // Its members see that it was.
+    app.get(format!("/organizations/{}/members", organization.id))
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .has_count("invitations", 1)
+        .has("invitations.0.declined_at");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_person_invited_answers_an_invitation(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+
+    address(&taylor, "taylor@work.example", false).await?;
+
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+    let unconfirmed =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@work.example" })
+            .await?;
+
+    for user in [&member, &stranger] {
+        app.post(acceptance(&organization, &invitation))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+        app.post(rejection(&organization, &invitation))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+    }
+
+    // Owning the address isn't known until it is confirmed.
+    app.post(acceptance(&organization, &unconfirmed))
+        .acting_as(&taylor)
+        .await
+        .assert_forbidden();
+    app.post(rejection(&organization, &unconfirmed))
+        .acting_as(&taylor)
+        .await
+        .assert_forbidden();
+
+    // Nor is an invitation answered through another organization.
+    let elsewhere = Organization::factory().create().await?;
+
+    app.post(acceptance(&elsewhere, &invitation))
+        .acting_as(&taylor)
+        .await
+        .assert_not_found();
+
+    app.assert_database_count("organization_memberships", 1).await;
+    assert!(invitation.fresh().await?.expect("the invitation is kept").is_waiting());
+    assert!(unconfirmed.fresh().await?.expect("the invitation is kept").is_waiting());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_that_no_longer_waits_cannot_be_answered(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let acme = Organization::factory().create().await?;
+    let globex = Organization::factory().create().await?;
+    let expired =
+        create!(OrganizationInvitation::factory().expired() { organization: &acme, email: "taylor@example.com" })
+            .await?;
+    let declined =
+        create!(OrganizationInvitation::factory().declined() { organization: &globex, email: "taylor@example.com" })
+            .await?;
+
+    for (organization, invitation) in [(&acme, &expired), (&globex, &declined)] {
+        app.post(acceptance(organization, invitation))
+            .acting_as(&taylor)
+            .await
+            .assert_forbidden();
+        app.post(rejection(organization, invitation))
+            .acting_as(&taylor)
+            .await
+            .assert_forbidden();
+    }
+
+    assert_eq!(
+        OrganizationMembership::query()
+            .filter(OrganizationMembership::user_id.eq(taylor.id))
+            .count()
+            .await?,
+        0
+    );
 
     Ok(())
 }

@@ -1,92 +1,65 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 
-use crate::http::handlers::{organizations, password_reset_links, profile, registrations, sessions, teams};
-use crate::models::{Organization, Passkey, Team, UserEmail, invitation};
+use crate::http::handlers::{organizations, password_reset_links, profile, registrations, teams};
+use crate::models::{Organization, Passkey, Team, User, UserEmail, invitation};
 
-/// Tells someone that an organization is waiting for them to confirm their email address.
+/// Tells someone that an organization invites them to join it, which they accept or decline once
+/// they are signed in.
 #[derive(Mailable)]
 #[mail(subject = "You've been invited to join {organization}")]
 pub struct InvitedToOrganization {
     pub organization: String,
+    /// The address of whoever sent the invitation.
+    pub inviter: String,
     pub registered: bool,
     pub url: String,
     pub days: i64,
 }
 
 impl InvitedToOrganization {
-    pub fn new(organization: &Organization, registered: bool) -> laravel::Result<Self> {
+    pub fn new(organization: &Organization, inviter: &User, registered: bool) -> laravel::Result<Self> {
         Ok(Self {
             organization: organization.name.clone(),
+            inviter: inviter.email.clone(),
             registered,
-            url: account_url(registered)?,
+            url: if registered {
+                route!(organizations::index)?
+            } else {
+                route!(registrations::create)?
+            },
             days: invitation::DAYS_VALID,
         })
     }
 }
 
-/// Where an invited person goes to get, or get back into, the account their invitation waits for.
-fn account_url(registered: bool) -> laravel::Result<String> {
-    if registered {
-        route!(sessions::create)
-    } else {
-        route!(registrations::create)
-    }
-}
-
-#[derive(Mailable)]
-#[mail(subject = "You've been added to {organization}")]
-pub struct AddedToOrganization {
-    pub organization: String,
-    pub url: String,
-}
-
-impl AddedToOrganization {
-    pub fn new(organization: &Organization) -> laravel::Result<Self> {
-        Ok(Self {
-            organization: organization.name.clone(),
-            url: route!(organizations::show, organization)?,
-        })
-    }
-}
-
-/// Tells someone that a team is waiting for them to confirm their email address.
+/// Tells someone that a team invites them to join it, which they accept or decline once they are
+/// signed in.
 #[derive(Mailable)]
 #[mail(subject = "You've been invited to join the {team} team")]
 pub struct InvitedToTeam {
     pub team: String,
     pub organization: String,
+    /// The address of whoever sent the invitation.
+    pub inviter: String,
     pub registered: bool,
     pub url: String,
     pub days: i64,
 }
 
 impl InvitedToTeam {
-    pub fn new(team: &Team, organization: &Organization, registered: bool) -> laravel::Result<Self> {
+    pub fn new(team: &Team, organization: &Organization, inviter: &User, registered: bool) -> laravel::Result<Self> {
         Ok(Self {
             team: team.name.clone(),
             organization: organization.name.clone(),
+            inviter: inviter.email.clone(),
             registered,
-            url: account_url(registered)?,
+            url: if registered {
+                route!(teams::index)?
+            } else {
+                route!(registrations::create)?
+            },
             days: invitation::DAYS_VALID,
-        })
-    }
-}
-
-#[derive(Mailable)]
-#[mail(subject = "You've been added to the {team} team")]
-pub struct AddedToTeam {
-    pub team: String,
-    pub organization: String,
-    pub url: String,
-}
-
-impl AddedToTeam {
-    pub fn new(team: &Team, organization: &Organization) -> laravel::Result<Self> {
-        Ok(Self {
-            team: team.name.clone(),
-            organization: organization.name.clone(),
-            url: route!(teams::show, team)?,
         })
     }
 }

@@ -152,6 +152,15 @@ pub fn routes(route: &mut Router) {
             resource!(organizations::invitations::{destroy})
                 .parameters([("invitations", "organization_invitation")])
                 .scope_bindings();
+            // Answered by the person each was sent to, who isn't a member yet.
+            resource!(organizations::invitations::acceptance::{store})
+                .parameters([("invitations", "organization_invitation")])
+                .single()
+                .scope_bindings();
+            resource!(organizations::invitations::rejection::{store})
+                .parameters([("invitations", "organization_invitation")])
+                .single()
+                .scope_bindings();
             resource!(organizations::teams::{index, create, store})
                 .middleware_for([Action::Store], throttle_creations());
             resource!(organizations::path_suggestion::{show}).single();
@@ -159,6 +168,14 @@ pub fn routes(route: &mut Router) {
             resource!(teams::{index, show, edit, update, destroy});
             resource!(teams::invitations::{destroy})
                 .parameters([("invitations", "team_invitation")])
+                .scope_bindings();
+            resource!(teams::invitations::acceptance::{store})
+                .parameters([("invitations", "team_invitation")])
+                .single()
+                .scope_bindings();
+            resource!(teams::invitations::rejection::{store})
+                .parameters([("invitations", "team_invitation")])
+                .single()
                 .scope_bindings();
 
             resource!(repositories::publication::{create, store})

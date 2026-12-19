@@ -1,22 +1,27 @@
 mod application;
 mod organization;
+mod organization_invitation;
 mod passkey;
 mod repository;
 mod repository_view;
 mod team;
+mod team_invitation;
 mod user_email;
 
 pub use application::ApplicationPolicy;
 pub use organization::OrganizationPolicy;
+pub use organization_invitation::OrganizationInvitationPolicy;
 pub use passkey::PasskeyPolicy;
 pub use repository::RepositoryPolicy;
 pub use repository_view::RepositoryViewPolicy;
 pub use team::TeamPolicy;
+pub use team_invitation::TeamInvitationPolicy;
 pub use user_email::UserEmailPolicy;
 
+use laravel::auth::Access;
 use laravel::str::Uuid;
 
-use crate::models::OrganizationMembership;
+use crate::models::{Invitation, OrganizationMembership, User, UserEmail};
 
 /// Whether the user belongs to the organization, which is what lets them manage it, its teams and
 /// its repositories. The abilities a page checks mostly come down to this, so it is asked once per
@@ -28,4 +33,26 @@ async fn manages(user_id: Uuid, organization_id: Uuid) -> laravel::Result<bool> 
         .filter(OrganizationMembership::user_id.eq(user_id))
         .exists()
         .await
+}
+
+/// Whether the user can answer the invitation: it has to be sent to one of their addresses, which
+/// they confirmed, and still wait for an answer. To anyone else it isn't there.
+async fn invitee(user: &User, invitation: &impl Invitation) -> laravel::Result<Access> {
+    let address = user
+        .emails()
+        .filter(UserEmail::email.eq(invitation.email()))
+        .first()
+        .await?;
+
+    let Some(address) = address else {
+        return Ok(Access::deny_as_not_found());
+    };
+
+    Ok(if !address.is_confirmed() {
+        Access::deny("Confirm this email address to answer the invitation sent to it.")
+    } else if !invitation.is_waiting() {
+        Access::deny("This invitation is no longer waiting for an answer.")
+    } else {
+        Access::allow()
+    })
 }

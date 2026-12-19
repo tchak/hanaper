@@ -3140,10 +3140,6 @@ msgid "The list couldn't be read. Check that the file isn't too large, then try 
 msgstr "The list couldn't be read. Check that the file isn't too large, then try again."
 
 #: resources/js/components/Notice.tsx
-msgid "The member has been added and told by email."
-msgstr "The member has been added and told by email."
-
-#: resources/js/components/Notice.tsx
 msgid "The member has been removed."
 msgstr "The member has been removed."
 
@@ -3607,6 +3603,14 @@ msgstr "You are not a member of any organisation yet."
 #: resources/js/pages/Teams/Index.tsx
 msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
+
+#: resources/js/components/Notice.tsx
+msgid "You have accepted the invitation."
+msgstr "You have accepted the invitation."
+
+#: resources/js/components/Notice.tsx
+msgid "You have declined the invitation."
+msgstr "You have declined the invitation."
 
 #: resources/js/components/Notice.tsx
 msgid "You have left the organisation."

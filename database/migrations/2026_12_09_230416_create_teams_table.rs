@@ -31,10 +31,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_uuid("team_id").constrained().cascade_on_delete();
             table.string("email");
             table.timestamp("expires_at");
+            // When the person it was sent to said no. It keeps them from being asked again until it
+            // expires.
+            table.timestamp("declined_at").nullable();
+            // Who sent it, which the person it was sent to sees before they answer.
+            table
+                .foreign_uuid("invited_by_id")
+                .nullable()
+                .references("users")
+                .null_on_delete();
             table.timestamps();
 
             table.unique(["team_id", "email"]);
             table.index(["email"]);
+            table.index(["invited_by_id"]);
         })
         .await
 }

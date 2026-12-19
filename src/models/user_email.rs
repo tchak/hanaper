@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, model, update};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{Invitation, OrganizationInvitation, TeamInvitation, User};
+use crate::models::User;
 
 /// One of the addresses a user can be reached at. The primary one is the address copied to
 /// `users.email`, which signing in and the mail sent to the user go by: see `User::promote`.
@@ -32,8 +32,15 @@ impl UserEmail {
         self.user_id == user.id && self.email == user.email
     }
 
-    /// Records that the user reads the mail sent to this address, and makes them a member of
-    /// whatever invited them through it. Confirming twice changes nothing.
+    /// The addresses of the user, confirmed or not, as a query to filter others by.
+    pub fn addresses_of(user: &User) -> db::Builder {
+        db::table("user_emails")
+            .select(["email"])
+            .filter(db::col("user_id").eq(user.id))
+    }
+
+    /// Records that the user reads the mail sent to this address, which lets them answer the
+    /// invitations sent to it. Confirming twice changes nothing.
     pub async fn confirm(&mut self, user: &mut User) -> laravel::Result<()> {
         db::transaction(async |_| {
             if !self.is_confirmed() {
@@ -49,9 +56,6 @@ impl UserEmail {
                 })
                 .await?;
             }
-
-            OrganizationInvitation::accept_all(user).await?;
-            TeamInvitation::accept_all(user).await?;
 
             Ok(())
         })

@@ -1,5 +1,5 @@
 use app::http::handlers::profile;
-use app::mail::{AddedToOrganization, AddedToTeam, ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
+use app::mail::{ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User, UserEmail};
 use app::seeders;
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
@@ -523,11 +523,10 @@ async fn confirming_the_signup_address_confirms_the_primary_address(app: Applica
 }
 
 #[laravel::test]
-async fn people_are_added_by_any_address_they_have_confirmed(app: Application) -> laravel::Result<()> {
+async fn people_accept_an_invitation_sent_to_any_address_they_have_confirmed(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let member = User::factory().create().await?;
     let organization = create!(Organization::factory().with_member(&member) { name: "Acme" }).await?;
-    let team = create!(Team::factory() { organization: &organization, name: "Reviewers" }).await?;
     let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
 
     address(&taylor, "taylor@work.example", true).await?;
@@ -538,23 +537,25 @@ async fn people_are_added_by_any_address_they_have_confirmed(app: Application) -
         .form([("email", "taylor@work.example")])
         .await
         .assert_redirect();
-    app.post(format!("/teams/{}/memberships", team.id))
-        .acting_as(&member)
-        .form([("email", "taylor@work.example")])
-        .await
-        .assert_redirect();
+
+    // Written to at the address it was sent to.
+    mail.assert_queued_to::<InvitedToOrganization>("taylor@work.example");
+
+    let invitation = organization.invitations().first_or_fail().await?;
+
+    app.post(format!(
+        "/organizations/{}/invitations/{}/acceptance",
+        organization.id, invitation.id
+    ))
+    .acting_as(&taylor)
+    .await
+    .assert_redirect();
 
     app.assert_database_has(
         "organization_memberships",
         json!({ "organization_id": organization.id, "user_id": taylor.id }),
     )
     .await;
-    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
-        .await;
-
-    // They are told at the address their account goes by.
-    mail.assert_queued_to::<AddedToOrganization>("taylor@example.com");
-    mail.assert_queued_to::<AddedToTeam>("taylor@example.com");
 
     // By whichever address they are looked up, they are a member already.
     for known in ["taylor@example.com", "taylor@work.example", "taylor@club.example"] {
@@ -565,57 +566,30 @@ async fn people_are_added_by_any_address_they_have_confirmed(app: Application) -
             .assert_invalid(&["email"]);
     }
 
-    mail.assert_not_sent::<InvitedToOrganization>();
+    mail.assert_queued_times::<InvitedToOrganization>(1);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn confirming_an_address_accepts_the_invitations_sent_to_it(app: Application) -> laravel::Result<()> {
-    let member = User::factory().create().await?;
-    let acme = create!(Organization::factory().with_member(&member) { name: "Acme" }).await?;
-    let other = Organization::factory().create().await?;
-    let team = create!(Team::factory() { organization: &acme, name: "Reviewers" }).await?;
+async fn confirming_an_address_joins_nothing_by_itself(app: Application) -> laravel::Result<()> {
+    let acme = Organization::factory().create().await?;
+    let team = create!(Team::factory() { organization: &acme }).await?;
     let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
     let work = address(&taylor, "taylor@work.example", false).await?;
 
-    address(&taylor, "taylor@club.example", false).await?;
-
-    // An address that isn't confirmed is invited, like one nobody has.
-    app.post(format!("/organizations/{}/memberships", acme.id))
-        .acting_as(&member)
-        .form([("email", "taylor@work.example")])
-        .await
-        .assert_redirect();
-
+    create!(OrganizationInvitation::factory() { organization: &acme, email: "taylor@work.example" }).await?;
     create!(TeamInvitation::factory() { team: &team, email: "taylor@work.example" }).await?;
-    create!(OrganizationInvitation::factory() { organization: &other, email: "taylor@club.example" }).await?;
-
-    app.assert_database_count("organization_invitations", 2).await;
-    app.assert_database_missing("organization_memberships", json!({ "user_id": taylor.id }))
-        .await;
 
     let link = confirmation_link(&app, &taylor, &work).await;
-    let mail = mail::fake();
 
     app.get(&link).acting_as(&taylor).await.assert_redirect();
 
-    app.assert_database_has(
-        "organization_memberships",
-        json!({ "organization_id": acme.id, "user_id": taylor.id }),
-    )
-    .await;
-    app.assert_database_has("team_memberships", json!({ "team_id": team.id, "user_id": taylor.id }))
-        .await;
-
-    // The invitation sent to the address that isn't confirmed keeps waiting.
-    app.assert_database_missing("organization_memberships", json!({ "organization_id": other.id }))
-        .await;
+    // The invitations wait for an answer, which the address now lets them give.
+    app.assert_database_count("organization_memberships", 0).await;
+    app.assert_database_count("team_memberships", 0).await;
     app.assert_database_count("organization_invitations", 1).await;
-    app.assert_database_count("team_invitations", 0).await;
-
-    mail.assert_queued_to::<AddedToOrganization>("taylor@example.com");
-    mail.assert_queued_to::<AddedToTeam>("taylor@example.com");
+    app.assert_database_count("team_invitations", 1).await;
 
     Ok(())
 }

@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::{Field, RuleError, ValidationRule};
 
-use crate::models::{User, UserEmail};
+use crate::models::User;
 
 /// How long an invitation waits for the person it was sent to.
 pub const DAYS_VALID: i64 = 7;
@@ -18,32 +18,25 @@ pub fn expiry() -> Timestamp {
     laravel::now().plus(DAYS_VALID.days()).timestamp()
 }
 
-/// What came of adding a person, known by an email address, to an organization or a team.
-pub enum Welcome {
-    /// Their address is confirmed, so they are a member from now on.
-    Added,
-    /// They were sent an invitation, which waits for them to confirm their address.
-    Invited,
-    /// Nothing came of it.
-    Refused(Refusal),
-}
-
-/// Why a person, known by an email address, can't be added to an organization or a team.
+/// Why a person, known by an email address, can't be invited to an organization or a team.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     AlreadyMember,
     /// An invitation that hasn't expired is waiting for them already.
     AlreadyInvited,
+    /// They declined an invitation that hasn't expired: they aren't asked again until it does.
+    Declined,
     /// As many invitations are waiting as can: see `MAX_WAITING`.
     TooManyInvited,
 }
 
 impl Refusal {
-    /// Says it to whoever is adding the person to a `To`.
+    /// Says it to whoever is inviting the person to a `To`.
     pub fn message<To: Invites>(self) -> String {
         match self {
             Refusal::AlreadyMember => format!("This person is already a member of the {}.", To::NOUN),
             Refusal::AlreadyInvited => "This person has already been invited.".to_owned(),
+            Refusal::Declined => "This person declined an invitation that hasn't expired yet.".to_owned(),
             Refusal::TooManyInvited => format!(
                 "Too many invitations to the {} are waiting for an answer. Cancel some, or wait for them to expire.",
                 To::NOUN
@@ -52,10 +45,10 @@ impl Refusal {
     }
 }
 
-/// Checks that the person an address belongs to can be added to the organization or the team.
-pub struct Addable<To>(pub To);
+/// Checks that the person an address belongs to can be invited to the organization or the team.
+pub struct Invitable<To>(pub To);
 
-impl<To: Invites + Send> ValidationRule for Addable<To> {
+impl<To: Invites + Send> ValidationRule for Invitable<To> {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         let Some(address) = field.value.and_then(|value| value.as_str()) else {
             return Ok(());
@@ -68,107 +61,99 @@ impl<To: Invites + Send> ValidationRule for Addable<To> {
     }
 }
 
-/// What an organization and a team have in common: people join them by email address. Each says
-/// how it keeps its members and invitations; how the two lead to one another is said here once.
+/// What an organization and a team have in common: people are invited to them by email address,
+/// and join once they accept. Each says how it keeps its members and invitations; how the two lead
+/// to one another is said here once.
 #[allow(async_fn_in_trait)]
 pub trait Invites: Sized + Sync {
-    type Invitation: Invitation<To = Self> + Send;
+    type Invitation: Invitation + Send;
 
     /// What it is called in a sentence.
     const NOUN: &str;
 
-    /// Has whoever else adds a person wait until the transaction ends.
+    /// Has whoever else invites a person, or answers an invitation, wait until the transaction ends.
     async fn lock(&self) -> laravel::Result<()>;
 
     fn has_member(&self, user: &User) -> impl Future<Output = laravel::Result<bool>> + Send;
 
-    /// Records the user as a member, and tells them by email.
+    /// Records the user as a member.
     async fn enrol(&self, user: &User) -> laravel::Result<()>;
 
     /// Records an invitation for the address.
-    async fn invite(&self, email: &str) -> laravel::Result<()>;
+    async fn record_invitation(&self, email: &str, inviter: &User) -> laravel::Result<()>;
 
-    /// Tells the address that an invitation waits for it, and where to go: to sign in if it is an
-    /// account's, to sign up otherwise.
-    async fn send_invitation(&self, email: &str, registered: bool) -> laravel::Result<()>;
+    /// Tells the address that an invitation waits for it, and where to go to answer it: to sign in
+    /// if it is an account's, to sign up otherwise.
+    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()>;
 
-    /// The invitations sent to any of the addresses, expired or not.
+    /// The invitations sent to any of the addresses, whatever became of them.
     fn invitations_to(
         &self,
         addresses: &[String],
     ) -> impl Future<Output = laravel::Result<Vec<Self::Invitation>>> + Send;
 
-    /// How many invitations haven't expired.
+    /// How many invitations are waiting for an answer.
     fn count_waiting(&self) -> impl Future<Output = laravel::Result<u64>> + Send;
 
-    /// What stands in the way of adding the person, if anything does.
+    /// What stands in the way of inviting the person, if anything does.
     fn refusal(&self, address: &str) -> impl Future<Output = laravel::Result<Option<Refusal>>> + Send {
         async move {
-            if let Some((user, email)) = User::with_address(address).await? {
-                if self.has_member(&user).await? {
-                    return Ok(Some(Refusal::AlreadyMember));
-                }
-
-                // They join straight away: no invitation counts.
-                if email.is_confirmed() {
-                    return Ok(None);
-                }
+            if let Some((user, _)) = User::with_address(address).await?
+                && self.has_member(&user).await?
+            {
+                return Ok(Some(Refusal::AlreadyMember));
             }
 
-            let invitations = self.invitations_to(&[address.to_owned()]).await?;
-
-            if invitations.iter().any(|invitation| !invitation.is_expired()) {
-                return Ok(Some(Refusal::AlreadyInvited));
+            if let Some(invitation) = self.invitations_to(&[address.to_owned()]).await?.pop()
+                && !invitation.is_expired()
+            {
+                return Ok(Some(if invitation.is_declined() {
+                    Refusal::Declined
+                } else {
+                    Refusal::AlreadyInvited
+                }));
             }
 
             Ok((self.count_waiting().await? >= MAX_WAITING).then_some(Refusal::TooManyInvited))
         }
     }
 
-    /// Adds the person straight away when their address is confirmed, and invites them otherwise.
-    /// An invitation that expired is sent again. One whose email can't be written isn't kept; one
-    /// that is kept may still fail to be queued, once the transaction has committed.
-    async fn welcome(&self, address: &str) -> laravel::Result<Welcome> {
+    /// Invites the person, who joins once they accept. An invitation that expired is sent again.
+    /// One whose email can't be written isn't kept; one that is kept may still fail to be queued,
+    /// once the transaction has committed.
+    async fn invite(&self, address: &str, inviter: &User) -> laravel::Result<Result<(), Refusal>> {
         db::transaction(async |_| {
-            // A confirmation of the address that is under way finishes first: it looks for the
-            // invitations to accept before this one would be made, so the person is added instead.
-            UserEmail::query()
-                .filter(UserEmail::email.eq(address))
-                .shared_lock()
-                .first()
-                .await?;
             self.lock().await?;
 
             if let Some(refusal) = self.refusal(address).await? {
-                return Ok(Welcome::Refused(refusal));
-            }
-
-            let user = User::with_address(address).await?;
-
-            if let Some((user, email)) = &user
-                && email.is_confirmed()
-            {
-                self.add_member(user).await?;
-
-                return Ok(Welcome::Added);
+                return Ok(Err(refusal));
             }
 
             match self.invitations_to(&[address.to_owned()]).await?.pop() {
-                Some(expired) => expired.renew().await?,
-                None => self.invite(address).await?,
+                Some(expired) => expired.renew(inviter).await?,
+                None => self.record_invitation(address, inviter).await?,
             }
 
-            self.send_invitation(address, user.is_some()).await?;
+            let registered = User::with_address(address).await?.is_some();
 
-            Ok(Welcome::Invited)
+            self.send_invitation(address, inviter, registered).await?;
+
+            Ok(Ok(()))
         })
         .await
     }
 
-    /// Makes the user a member, tells them by email, and drops the invitations that led here, if any.
-    async fn add_member(&self, user: &User) -> laravel::Result<()> {
+    /// Makes the user a member, as the invitation asks, and drops the other invitations that were
+    /// sent to them, to any of their addresses.
+    async fn accept(&self, invitation: &Self::Invitation, user: &User) -> laravel::Result<()> {
         db::transaction(async |_| {
-            self.enrol(user).await?;
+            self.lock().await?;
+            self.waiting(invitation).await?;
+
+            // Somebody may have been let in by another of their addresses.
+            if !self.has_member(user).await? {
+                self.enrol(user).await?;
+            }
 
             for invitation in self.invitations_to(&user.addresses().await?).await? {
                 invitation.withdraw().await?;
@@ -178,50 +163,55 @@ pub trait Invites: Sized + Sync {
         })
         .await
     }
+
+    /// Records that the person said no, which keeps them from being invited again until the
+    /// invitation expires.
+    async fn decline(&self, invitation: &Self::Invitation) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.lock().await?;
+            self.waiting(invitation).await?.decline().await
+        })
+        .await
+    }
+
+    /// The invitation as it is now, as long as it still waits for an answer: it may have been
+    /// cancelled or answered since it was loaded.
+    async fn waiting(&self, invitation: &Self::Invitation) -> laravel::Result<Self::Invitation> {
+        self.invitations_to(&[invitation.email().to_owned()])
+            .await?
+            .pop()
+            .filter(Invitation::is_waiting)
+            .ok_or_else(|| laravel::abort_with(409, "This invitation is no longer waiting for an answer."))
+    }
 }
 
 /// An invitation to join an organization or a team, sent to an email address.
 #[allow(async_fn_in_trait)]
 pub trait Invitation: Sized {
-    type To: Invites<Invitation = Self>;
-
-    /// What the invitation is to. It has to be loaded: `pending_for` does.
-    fn to(&self) -> &Self::To;
+    fn email(&self) -> &str;
 
     fn expires_at(&self) -> Timestamp;
 
-    /// Has the invitation wait again, for as long as a new one would.
-    async fn renew(self) -> laravel::Result<()>;
+    fn declined_at(&self) -> Option<Timestamp>;
+
+    /// Has the invitation wait again, for as long as a new one would, as if the inviter had just
+    /// sent it.
+    async fn renew(self, inviter: &User) -> laravel::Result<()>;
 
     async fn withdraw(self) -> laravel::Result<()>;
 
-    /// The invitations sent to any of the addresses that haven't expired, with what they are to,
-    /// in the order of what they are to: what accepts them locks it in that order.
-    async fn pending_for(addresses: Vec<String>) -> laravel::Result<Vec<Self>>;
+    async fn decline(self) -> laravel::Result<()>;
 
     fn is_expired(&self) -> bool {
         self.expires_at().is_past()
     }
 
-    /// Turns every invitation that hasn't expired, and was sent to an address the user has
-    /// confirmed, into a membership.
-    async fn accept_all(user: &User) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            for invitation in Self::pending_for(user.confirmed_addresses().await?).await? {
-                // Whatever else adds the user meanwhile, such as confirming another of their
-                // addresses, goes first.
-                invitation.to().lock().await?;
+    fn is_declined(&self) -> bool {
+        self.declined_at().is_some()
+    }
 
-                if invitation.to().has_member(user).await? {
-                    invitation.withdraw().await?;
-                } else {
-                    // Which drops the invitation, and any other that was sent to the user.
-                    invitation.to().add_member(user).await?;
-                }
-            }
-
-            Ok(())
-        })
-        .await
+    /// Whether the person it was sent to can still answer it.
+    fn is_waiting(&self) -> bool {
+        !self.is_expired() && !self.is_declined()
     }
 }
