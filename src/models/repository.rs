@@ -675,6 +675,18 @@ impl Repository {
         db::transaction(async |_| {
             let mut current = self.locked().await?;
 
+            // Deleting the team waits here, or is waited for and may have left nothing to assign.
+            let team_exists = Team::query()
+                .filter(Team::id.eq(team.id))
+                .shared_lock()
+                .first()
+                .await?
+                .is_some();
+
+            if !team_exists {
+                return Err(laravel::abort_with(409, "This team no longer exists."));
+            }
+
             if current.has_team(team).await? {
                 return Err(laravel::abort_with(
                     409,
