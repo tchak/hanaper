@@ -13,9 +13,18 @@ pub const DAYS_VALID: i64 = 7;
 /// How many invitations to the same organization, or to the same team, can wait at once.
 pub const MAX_WAITING: u64 = 200;
 
+/// How long an invitation is kept once it has expired: those who can invite the person again see
+/// it until then.
+pub const DAYS_KEPT_EXPIRED: i64 = 30;
+
 /// When an invitation sent now stops waiting.
 pub fn expiry() -> Timestamp {
     laravel::now().plus(DAYS_VALID.days()).timestamp()
+}
+
+/// The invitations that expired before it are no longer kept.
+pub fn forgotten_before() -> Timestamp {
+    laravel::now().minus(DAYS_KEPT_EXPIRED.days()).timestamp()
 }
 
 /// Why a person, known by an email address, can't be invited to an organization or a team.

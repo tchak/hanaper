@@ -21,6 +21,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["organization_id", "email"]);
             table.index(["email"]);
             table.index(["invited_by_id"]);
+            table.index(["expires_at"]);
         })
         .await
 }

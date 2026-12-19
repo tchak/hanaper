@@ -1,4 +1,4 @@
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::mail;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
@@ -148,6 +148,11 @@ pub struct OrganizationInvitation {
 }
 
 impl OrganizationInvitation {
+    /// The invitations that expired long enough ago to be forgotten.
+    pub fn is_stale() -> Condition {
+        OrganizationInvitation::expires_at.lt(invitation::forgotten_before())
+    }
+
     /// The invitations waiting for the user to answer them, sent to any of the addresses they
     /// confirmed. Anybody can add an address to their account: until they confirm it, what was
     /// sent to it isn't theirs to know of.

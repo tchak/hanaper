@@ -1,6 +1,6 @@
 use laravel::schedule::{self, Schedule};
 
-use crate::models::{OptionSet, UserSession};
+use crate::models::{OptionSet, OrganizationInvitation, TeamInvitation, UserSession};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -13,6 +13,11 @@ fn schedule(schedule: &mut Schedule) {
         .call(forget_abandoned_imports)
         .name("forget-abandoned-imports")
         .hourly();
+
+    schedule
+        .call(forget_stale_invitations)
+        .name("forget-stale-invitations")
+        .daily();
 }
 
 /// Deletes the sessions guests have left. Anyone can start one and leave what they typed in it, so
@@ -29,6 +34,21 @@ pub async fn forget_idle_guests() -> laravel::Result<()> {
 /// Deletes the lists of options that were imported for a choice that never took them.
 pub async fn forget_abandoned_imports() -> laravel::Result<()> {
     OptionSet::query().filter(OptionSet::is_abandoned()).delete().await?;
+
+    Ok(())
+}
+
+/// Deletes the invitations that expired long ago, which nobody answers any more and which would
+/// otherwise be listed for good.
+pub async fn forget_stale_invitations() -> laravel::Result<()> {
+    OrganizationInvitation::query()
+        .filter(OrganizationInvitation::is_stale())
+        .delete()
+        .await?;
+    TeamInvitation::query()
+        .filter(TeamInvitation::is_stale())
+        .delete()
+        .await?;
 
     Ok(())
 }
