@@ -1,5 +1,7 @@
 use app::http::handlers::organizations;
-use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User, UserEmail};
+use app::models::{
+    Invitation, Organization, OrganizationInvitation, OrganizationMembership, TeamInvitation, User, UserEmail,
+};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -276,6 +278,45 @@ async fn an_invitation_that_no_longer_waits_cannot_be_answered(app: Application)
             .await?,
         0
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_header_counts_the_invitations_waiting_for_an_answer(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().create().await?;
+
+    address(&taylor, "taylor@work.example", false).await?;
+
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+    create!(OrganizationInvitation::factory().declined() { email: "taylor@example.com" }).await?;
+    // Still to be answered, once the address is confirmed.
+    create!(TeamInvitation::factory() { email: "taylor@work.example" }).await?;
+
+    let counted = |organizations: u64, teams: u64| {
+        let app = &app;
+        let taylor = &taylor;
+
+        async move {
+            app.get("/profile")
+                .acting_as(taylor)
+                .await
+                .assert_inertia()
+                .equals("navigation.invitations.organizations", organizations)
+                .equals("navigation.invitations.teams", teams);
+        }
+    };
+
+    counted(1, 1).await;
+
+    app.post(acceptance(&organization, &invitation))
+        .acting_as(&taylor)
+        .await
+        .assert_redirect();
+
+    counted(0, 1).await;
 
     Ok(())
 }

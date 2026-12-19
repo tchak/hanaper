@@ -1,8 +1,10 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
 import { forgetForms } from '../components/application/formState';
+import { Badge } from '../components/Badge';
 import { Link } from '../components/Link';
 import { Menu, MenuItem, MenuSection, MenuSeparator } from '../components/Menu';
 import { Notice } from '../components/Notice';
@@ -18,6 +20,12 @@ interface Props {
 export function AppLayout({ title, breadcrumbs, children }: Props) {
   const { t } = useLingui();
   const { name, auth, navigation } = usePage<SharedProps>().props;
+  const invitations = navigation.invitations.organizations + navigation.invitations.teams;
+  const organizations = t({
+    comment: 'Item of the header menu leading to the organisations the user belongs to',
+    message: 'Organisations',
+  });
+  const teams = t({ comment: 'Item of the header menu leading to the teams the user belongs to', message: 'Teams' });
 
   return (
     <>
@@ -28,20 +36,29 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 lg:px-8">
             {auth.user && (
               <Menu
-                label={t({
-                  comment:
-                    'Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out',
-                  message: 'Menu',
-                })}
+                label={
+                  invitations > 0
+                    ? t({
+                        comment:
+                          'Accessible name of the button in the page header that opens the menu, while invitations to join an organisation or a team wait for the user',
+                        message: plural(invitations, {
+                          one: 'Menu, # invitation waiting for you',
+                          other: 'Menu, # invitations waiting for you',
+                        }),
+                      })
+                    : t({
+                        comment:
+                          'Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out',
+                        message: 'Menu',
+                      })
+                }
+                attention={invitations > 0}
               >
-                <MenuItem href="/organizations">
-                  {t({
-                    comment: 'Item of the header menu leading to the organisations the user belongs to',
-                    message: 'Organisations',
-                  })}
+                <MenuItem href="/organizations" textValue={organizations}>
+                  <WithInvitations count={navigation.invitations.organizations}>{organizations}</WithInvitations>
                 </MenuItem>
-                <MenuItem href="/teams">
-                  {t({ comment: 'Item of the header menu leading to the teams the user belongs to', message: 'Teams' })}
+                <MenuItem href="/teams" textValue={teams}>
+                  <WithInvitations count={navigation.invitations.teams}>{teams}</WithInvitations>
                 </MenuItem>
                 <MenuSeparator />
                 <MenuSection title={auth.user.email}>
@@ -106,6 +123,28 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
           {children}
         </main>
       </div>
+    </>
+  );
+}
+
+/** An item of the header menu, with how many invitations wait for the user on the page it leads to. */
+function WithInvitations({ count, children }: { count: number; children: string }) {
+  return (
+    <>
+      <span className="flex-1">{children}</span>
+      {count > 0 && (
+        <Badge tone="info">
+          <span aria-hidden>{count}</span>
+          <span className="sr-only">
+            <Plural
+              value={count}
+              one="# invitation waiting"
+              other="# invitations waiting"
+              comment="Said after an item of the header menu, by assistive technology"
+            />
+          </span>
+        </Badge>
+      )}
     </>
   );
 }

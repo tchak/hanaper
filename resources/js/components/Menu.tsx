@@ -26,27 +26,36 @@ type MenuProps = {
     | {
         /** Names the button for assistive technology: it only shows the three lines of a menu. */
         label: string;
+        /** Marks the button with a dot, for something in the menu that waits for the user. Say what in `label`. */
+        attention?: boolean;
         trigger?: undefined;
       }
     | {
         /** The button that opens the menu, in place of the one with three lines. */
         trigger: ReactNode;
         label?: undefined;
+        attention?: undefined;
       }
   );
 
 /** A button that opens a list of links and actions, or of items to pick. */
-export function Menu({ label, trigger, children, empty, ...selection }: MenuProps) {
+export function Menu({ label, attention = false, trigger, children, empty, ...selection }: MenuProps) {
   return (
     <MenuTrigger>
       {trigger ?? (
         <Button
           aria-label={label}
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-secondary-line text-secondary-fg outline-offset-2 outline-focus transition-colors data-focus-visible:outline-2 data-hovered:bg-subtle data-pressed:bg-subtle-strong"
+          className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-secondary-line text-secondary-fg outline-offset-2 outline-focus transition-colors data-focus-visible:outline-2 data-hovered:bg-subtle data-pressed:bg-subtle-strong"
         >
           <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current stroke-2">
             <path d="M2 4h12M2 8h12M2 12h12" strokeLinecap="round" />
           </svg>
+          {attention && (
+            <span
+              aria-hidden
+              className="absolute -top-1 -right-1 size-2.5 rounded-full bg-primary ring-2 ring-surface"
+            />
+          )}
         </Button>
       )}
       <Popover

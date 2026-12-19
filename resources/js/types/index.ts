@@ -13,5 +13,7 @@ export interface SharedProps {
   navigation: {
     repositories: boolean;
     applications: boolean;
+    /** How many invitations wait for the user to answer them, which the header points out. */
+    invitations: { organizations: number; teams: number };
   };
 }

@@ -109,6 +109,11 @@ msgstr "{count, plural, one {# element moved} other {# elements moved}}"
 msgid "{count, plural, one {# element removed} other {# elements removed}}"
 msgstr "{count, plural, one {# element removed} other {# elements removed}}"
 
+#. Said after an item of the header menu, by assistive technology
+#: resources/js/layouts/AppLayout.tsx
+msgid "{count, plural, one {# invitation waiting} other {# invitations waiting}}"
+msgstr "{count, plural, one {# invitation waiting} other {# invitations waiting}}"
+
 #. How many options a list has; followed by a colon and the first of them
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "{count, plural, one {# option} other {# options}}"
@@ -193,6 +198,11 @@ msgstr "{held, plural, one {{label} holds # element.} other {{label} holds # ele
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
 msgstr "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
+
+#. Accessible name of the button in the page header that opens the menu, while invitations to join an organisation or a team wait for the user
+#: resources/js/layouts/AppLayout.tsx
+msgid "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
+msgstr "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
 
 #. Form field label, followed by a marker saying the field may be left empty
 #. Form field label, followed by a marker saying the field may be left empty

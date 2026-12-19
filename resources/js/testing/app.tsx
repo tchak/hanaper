@@ -38,7 +38,7 @@ function pageWith(errors: Errors): Page {
       errors: errors as Page['props']['errors'],
       name: 'Test',
       auth: { user: null },
-      navigation: { repositories: false, applications: false },
+      navigation: { repositories: false, applications: false, invitations: { organizations: 0, teams: 0 } },
     },
     url: location.pathname + location.search,
     version: null,
