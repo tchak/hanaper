@@ -443,7 +443,7 @@ async fn what_isnt_an_answer_of_its_field_is_refused(app: Application) -> larave
 
     for (field, value) in [
         (name, json!("Ada Lovelace, Countess")),
-        (name, json!("Ada\nLovelace")),
+        (name, json!("Ada\nL")),
         (name, json!(12)),
         (age, json!("36")),
         (age, json!(36.5)),
