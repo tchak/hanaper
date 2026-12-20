@@ -35,9 +35,13 @@ export function RadioGroup({ label, description, errorMessage, children, ...prop
   );
 }
 
-export function Radio({ value, children }: { value: string; children: ReactNode }) {
+export function Radio({ value, isDisabled, children }: { value: string; isDisabled?: boolean; children: ReactNode }) {
   return (
-    <AriaRadio value={value} className="group flex items-center gap-2 text-sm text-fg data-disabled:text-fg-muted">
+    <AriaRadio
+      value={value}
+      isDisabled={isDisabled}
+      className="group flex items-center gap-2 text-sm text-fg data-disabled:text-fg-muted"
+    >
       <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-field-line bg-field outline-offset-2 outline-focus group-data-focus-visible:outline-2 group-data-selected:border-primary">
         <span className="hidden size-2 rounded-full bg-primary group-data-selected:block" />
       </span>

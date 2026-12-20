@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::http::{Notice, SingleLine};
 use crate::mail::AccessTokenCreated;
-use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Team, User};
+use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, Team, User};
 use crate::policies::AccessGrantPolicy;
 
 /// How long a token lasts. None lasts for good: a token that leaks keeps working until it expires.
@@ -26,6 +26,10 @@ pub enum Lifetime {
 }
 
 impl Lifetime {
+    /// The longest a token that reaches all of a kind lasts: it reaches what the user gets later
+    /// too, so it shouldn't outlive their memory of making it.
+    const MAX_DAYS_REACHING_ALL: i64 = 30;
+
     fn days(self) -> i64 {
         match self {
             Lifetime::Week => 7,
@@ -51,22 +55,34 @@ pub struct NewAccessToken {
     applications: Scope,
 }
 
-/// What a token may do with one kind of resource.
+/// What a token may do with one kind of resource, and to which of the user's.
 #[laravel::input]
 pub struct Scope {
     permission: Option<Permission>,
-    /// Every one of the user's, those that come later included, rather than those in `ids`.
-    #[serde(default)]
-    all: bool,
+    #[validate(required)]
+    reach: Reach,
+    /// The resources picked, when it reaches those picked.
     #[validate(distinct, max_items(200))]
     ids: Vec<Uuid>,
+    /// The repositories picked, when it reaches what is on them only.
+    #[validate(distinct, max_items(200))]
+    repository_ids: Vec<Uuid>,
 }
 
 impl Scope {
-    /// The resources picked, when the token is given some of them only.
+    /// The resources picked, when the token is given those it picks.
     fn picked(&self) -> &[Uuid] {
-        if self.permission.is_some() && !self.all {
+        if self.permission.is_some() && self.reach == Reach::Picked {
             &self.ids
+        } else {
+            &[]
+        }
+    }
+
+    /// The repositories picked, when the token is given only what is on them.
+    fn repositories(&self) -> &[Uuid] {
+        if self.permission.is_some() && self.reach == Reach::Repositories {
+            &self.repository_ids
         } else {
             &[]
         }
@@ -82,6 +98,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             AccessGrant::organizations,
             AccessGrant::teams,
             AccessGrant::applications,
+            AccessGrant::managed_repositories,
+            AccessGrant::reviewed_repositories,
+            AccessGrant::applied_repositories,
         ))
         .order_by(AccessGrant::created_at.desc())
         .order_by(AccessGrant::id.desc())
@@ -108,22 +127,25 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "last_used_at": token.and_then(|token| token.last_used_at),
                 "organizations": scope(
                     grant.organization_permission,
-                    grant.all_organizations,
+                    grant.organization_reach,
                     grant.organizations.iter().map(|organization| organization.name.clone()),
+                    grant.managed_repositories.iter().map(|repository| repository.name.clone()),
                 ),
                 "teams": scope(
                     grant.team_permission,
-                    grant.all_teams,
+                    grant.team_reach,
                     grant.teams.iter().map(|team| team.name.clone()),
+                    grant.reviewed_repositories.iter().map(|repository| repository.name.clone()),
                 ),
                 "applications": scope(
                     grant.application_permission,
-                    grant.all_applications,
+                    grant.application_reach,
                     grant.applications.iter().filter_map(|application| {
                         repositories
                             .get(&application.repository_revision_id)
                             .map(|repository| repository.name.clone())
                     }),
+                    grant.applied_repositories.iter().map(|repository| repository.name.clone()),
                 ),
             })
         })
@@ -132,11 +154,22 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render("Profile/Tokens/Index", props! { tokens }))
 }
 
-fn scope(permission: Option<Permission>, all: bool, picked: impl Iterator<Item = String>) -> Value {
-    let mut picked: Vec<String> = picked.collect();
+/// What a grant gives of one kind: the names of what it picked, resources or repositories,
+/// depending on what it reaches.
+fn scope(
+    permission: Option<Permission>,
+    reach: Reach,
+    resources: impl Iterator<Item = String>,
+    repositories: impl Iterator<Item = String>,
+) -> Value {
+    let mut picked: Vec<String> = match reach {
+        Reach::All => Vec::new(),
+        Reach::Picked => resources.collect(),
+        Reach::Repositories => repositories.collect(),
+    };
     picked.sort();
 
-    json!({ "permission": permission, "all": all, "picked": picked })
+    json!({ "permission": permission, "reach": reach, "picked": picked })
 }
 
 /// The form for a new token, with what the user can give it access to.
@@ -178,10 +211,34 @@ pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result
         })
         .collect();
 
+    let repositories = json!({
+        "organizations": repository_choices(Repository::managed_by(&user)).await?,
+        "teams": repository_choices(Repository::with_member(&user)).await?,
+        "applications": repository_choices(Repository::applied_to_by(&user)).await?,
+    });
+
     Ok(inertia::render(
         "Profile/Tokens/Create",
-        props! { organizations, teams, applications },
+        props! { organizations, teams, applications, repositories },
     ))
+}
+
+async fn repository_choices(repositories: db::Builder<Repository>) -> laravel::Result<Vec<Value>> {
+    Ok(repositories
+        .with(Repository::organization)
+        .order_by(Repository::name)
+        .order_by(Repository::id)
+        .get()
+        .await?
+        .iter()
+        .map(|repository| {
+            json!({
+                "id": repository.id,
+                "name": repository.name,
+                "organization": repository.organization.name,
+            })
+        })
+        .collect())
 }
 
 /// Creates a token, and answers with it: this is the only time it can be read. It isn't put in
@@ -202,17 +259,26 @@ pub async fn store(
             user: &user,
             name: &input.name,
             organization_permission: input.organizations.permission,
-            all_organizations: input.organizations.all,
+            organization_reach: input.organizations.reach,
             team_permission: input.teams.permission,
-            all_teams: input.teams.all,
+            team_reach: input.teams.reach,
             application_permission: input.applications.permission,
-            all_applications: input.applications.all,
+            application_reach: input.applications.reach,
         })
         .await?;
 
         grant.organizations().attach(input.organizations.picked()).await?;
         grant.teams().attach(input.teams.picked()).await?;
         grant.applications().attach(input.applications.picked()).await?;
+        grant
+            .managed_repositories()
+            .attach(input.organizations.repositories())
+            .await?;
+        grant.reviewed_repositories().attach(input.teams.repositories()).await?;
+        grant
+            .applied_repositories()
+            .attach(input.applications.repositories())
+            .await?;
 
         let token = AccessToken::issue(&grant, expires_at).await?;
 
@@ -243,13 +309,61 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
         );
     }
 
+    let reaches_all = [&input.organizations, &input.teams, &input.applications]
+        .iter()
+        .any(|scope| scope.permission.is_some() && scope.reach == Reach::All);
+    if reaches_all && input.lifetime.days() > Lifetime::MAX_DAYS_REACHING_ALL {
+        errors.add(
+            "lifetime",
+            "A token that reaches all of your organisations, teams or applications lasts 30 days at most.",
+        );
+    }
+
     for (kind, scope) in [
         ("organizations", &input.organizations),
         ("teams", &input.teams),
         ("applications", &input.applications),
     ] {
-        if scope.permission.is_some() && !scope.all && scope.ids.is_empty() {
+        if scope.permission.is_some() && scope.reach == Reach::Picked && scope.ids.is_empty() {
             errors.add(format!("{kind}.ids"), "Pick at least one, or give access to all.");
+        }
+        if scope.permission.is_some() && scope.reach == Reach::Repositories && scope.repository_ids.is_empty() {
+            errors.add(
+                format!("{kind}.repository_ids"),
+                "Pick at least one repository, or give access to all.",
+            );
+        }
+    }
+
+    for (kind, scope, theirs, refusal) in [
+        (
+            "organizations",
+            &input.organizations,
+            Repository::managed_by(user),
+            "Pick only repositories of organisations you belong to.",
+        ),
+        (
+            "teams",
+            &input.teams,
+            Repository::with_member(user),
+            "Pick only repositories your teams review.",
+        ),
+        (
+            "applications",
+            &input.applications,
+            Repository::applied_to_by(user),
+            "Pick only repositories you have applications on.",
+        ),
+    ] {
+        let picked = scope.repositories();
+        if !picked.is_empty()
+            && theirs
+                .filter(Repository::id.is_in(picked.iter().copied()))
+                .count()
+                .await?
+                != picked.len() as u64
+        {
+            errors.add(format!("{kind}.repository_ids"), refusal);
         }
     }
 

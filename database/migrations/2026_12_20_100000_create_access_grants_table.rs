@@ -7,13 +7,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_uuid("user_id").constrained().cascade_on_delete();
             table.string("name");
             // For each kind of resource, what the grant lets its tokens do (`read` or `write`, none
-            // when null), and whether to all of the user's or only to those it selects.
+            // when null), and to which: all of the user's (`all`), those it selects (`picked`), or
+            // only what is on the repositories it selects for that kind (`repositories`).
             table.string("organization_permission").nullable();
-            table.boolean("all_organizations").default(false);
+            table.string("organization_reach").default("picked");
             table.string("team_permission").nullable();
-            table.boolean("all_teams").default(false);
+            table.string("team_reach").default("picked");
             table.string("application_permission").nullable();
-            table.boolean("all_applications").default(false);
+            table.string("application_reach").default("picked");
             table.timestamps();
 
             table.index(["user_id"]);
@@ -36,6 +37,21 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             })
             .await?;
     }
+
+    // The repositories a grant selects, for each kind of resource it narrows to them: the same
+    // repository may be managed by one token and reviewed by another.
+    tx.schema()
+        .create("access_grant_repository", |table| {
+            table.foreign_uuid("access_grant_id").constrained().cascade_on_delete();
+            table.foreign_uuid("repository_id").constrained().cascade_on_delete();
+            table.string("kind");
+
+            table
+                .unique(["access_grant_id", "repository_id", "kind"])
+                .name("access_grant_repository_unique");
+            table.index(["repository_id"]);
+        })
+        .await?;
 
     tx.schema()
         .create("access_tokens", |table| {

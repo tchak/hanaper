@@ -1,8 +1,29 @@
 use app::mail::AccessTokenCreated;
-use app::models::{self, AccessGrant, AccessToken, Organization, Permission, Repository, Team, User};
+use app::models::{self, AccessGrant, AccessToken, Granted, Organization, Permission, Reach, Repository, Team, User};
 use laravel::mail;
+use laravel::model::create;
+use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use serde_json::Value;
+
+fn no_access() -> Value {
+    json!({ "permission": null, "reach": "picked", "ids": [], "repository_ids": [] })
+}
+
+fn picking(permission: &str, ids: &[Uuid]) -> Value {
+    json!({ "permission": permission, "reach": "picked", "ids": ids, "repository_ids": [] })
+}
+
+fn picking_repositories(permission: &str, repository_ids: &[Uuid]) -> Value {
+    json!({ "permission": permission, "reach": "repositories", "ids": [], "repository_ids": repository_ids })
+}
+
+fn managing(organization: Uuid) -> Granted {
+    Granted::Organization {
+        organization,
+        repository: None,
+    }
+}
 
 fn new_token(organizations: Value) -> Value {
     json!({
@@ -10,8 +31,8 @@ fn new_token(organizations: Value) -> Value {
         "current_password": "password",
         "lifetime": "month",
         "organizations": organizations,
-        "teams": { "permission": null, "all": false, "ids": [] },
-        "applications": { "permission": null, "all": false, "ids": [] },
+        "teams": no_access(),
+        "applications": no_access(),
     })
 }
 
@@ -25,9 +46,7 @@ async fn users_create_a_token_for_the_organizations_they_pick(app: Application) 
     let response = app
         .post("/profile/tokens")
         .acting_as(&user)
-        .json(new_token(
-            json!({ "permission": "read", "all": false, "ids": [picked.id] }),
-        ))
+        .json(new_token(picking("read", &[picked.id])))
         .await;
 
     response.assert_ok();
@@ -41,18 +60,10 @@ async fn users_create_a_token_for_the_organizations_they_pick(app: Application) 
     assert_eq!(grant.user_id, user.id);
     assert_eq!(grant.name, "Back office export");
     assert_eq!(grant.organization_permission, Some(Permission::Read));
-    assert!(!grant.all_organizations);
+    assert_eq!(grant.organization_reach, Reach::Picked);
     assert_eq!(grant.team_permission, None);
-    assert!(
-        grant
-            .permits(models::Granted::Organization(picked.id), Permission::Read)
-            .await?
-    );
-    assert!(
-        !grant
-            .permits(models::Granted::Organization(other.id), Permission::Read)
-            .await?
-    );
+    assert!(grant.permits(managing(picked.id), Permission::Read).await?);
+    assert!(!grant.permits(managing(other.id), Permission::Read).await?);
 
     let stored = grant.tokens().first_or_fail().await?;
     assert_eq!(
@@ -80,14 +91,63 @@ async fn a_token_for_all_ignores_what_is_picked(app: Application) -> laravel::Re
     app.post("/profile/tokens")
         .acting_as(&user)
         .json(new_token(
-            json!({ "permission": "write", "all": true, "ids": [organization.id] }),
+            json!({ "permission": "write", "reach": "all", "ids": [organization.id], "repository_ids": [] }),
         ))
         .await
         .assert_ok();
 
     let grant = AccessGrant::query().first_or_fail().await?;
-    assert!(grant.all_organizations);
+    assert_eq!(grant.organization_reach, Reach::All);
     assert_eq!(grant.organizations().query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_reaches_all_of_what_the_user_has_none_of_yet(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().create().await?;
+    let mut token = new_token(no_access());
+    token["teams"] = json!({ "permission": "read", "reach": "all", "ids": [], "repository_ids": [] });
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(token)
+        .await
+        .assert_ok();
+
+    let grant = AccessGrant::query().first_or_fail().await?;
+    assert_eq!(grant.team_permission, Some(Permission::Read));
+    assert_eq!(grant.team_reach, Reach::All);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_that_reaches_all_of_a_kind_lasts_a_month_at_most(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
+
+    let mut token = new_token(picking("read", &[organization.id]));
+    token["applications"] = json!({ "permission": "write", "reach": "all", "ids": [], "repository_ids": [] });
+    token["lifetime"] = json!("quarter");
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(token)
+        .await
+        .assert_invalid(&["lifetime"]);
+
+    // Picking keeps the longer lifetimes open.
+    let mut token = new_token(picking("read", &[organization.id]));
+    token["lifetime"] = json!("year");
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(token)
+        .await
+        .assert_ok();
 
     Ok(())
 }
@@ -95,7 +155,7 @@ async fn a_token_for_all_ignores_what_is_picked(app: Application) -> laravel::Re
 #[laravel::test]
 async fn a_token_needs_the_password_and_access_to_something_picked(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let mut wrong_password = new_token(json!({ "permission": "read", "all": true, "ids": [] }));
+    let mut wrong_password = new_token(picking("read", &[]));
     wrong_password["current_password"] = json!("not the password");
 
     app.post("/profile/tokens")
@@ -106,15 +166,21 @@ async fn a_token_needs_the_password_and_access_to_something_picked(app: Applicat
 
     app.post("/profile/tokens")
         .acting_as(&user)
-        .json(new_token(json!({ "permission": null, "all": false, "ids": [] })))
+        .json(new_token(no_access()))
         .await
         .assert_invalid(&["organizations.permission"]);
 
     app.post("/profile/tokens")
         .acting_as(&user)
-        .json(new_token(json!({ "permission": "read", "all": false, "ids": [] })))
+        .json(new_token(picking("read", &[])))
         .await
         .assert_invalid(&["organizations.ids"]);
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(new_token(picking_repositories("read", &[])))
+        .await
+        .assert_invalid(&["organizations.repository_ids"]);
 
     app.assert_database_count("access_grants", 0).await;
 
@@ -133,15 +199,99 @@ async fn a_token_only_reaches_what_is_the_users(app: Application) -> laravel::Re
     )
     .await?;
 
-    let mut token = new_token(json!({ "permission": "read", "all": false, "ids": [theirs.id, not_theirs.id] }));
-    token["teams"] = json!({ "permission": "read", "all": false, "ids": [team.id] });
-    token["applications"] = json!({ "permission": "write", "all": false, "ids": [application.id] });
+    let mut token = new_token(picking("read", &[theirs.id, not_theirs.id]));
+    token["teams"] = picking("read", &[team.id]);
+    token["applications"] = picking("write", &[application.id]);
 
     app.post("/profile/tokens")
         .acting_as(&user)
         .json(token)
         .await
         .assert_invalid(&["organizations.ids", "teams.ids", "applications.ids"]);
+
+    app.assert_database_count("access_grants", 0).await;
+
+    Ok(())
+}
+
+/// A repository of an organization the user belongs to, another assigned to one of their teams,
+/// and a third they have an application on: one for each kind a token reaches repositories of.
+async fn repositories_of(user: &User) -> laravel::Result<(Repository, Repository, Repository)> {
+    let organization = Organization::factory().with_member(user).create().await?;
+    let managed = create!(Repository::factory() { organization: &organization }).await?;
+
+    let team = Team::factory().with_member(user).create().await?;
+    let reviewed = create!(Repository::factory() { organization_id: team.organization_id }).await?;
+    reviewed.assign(&team).await?;
+
+    let applied = Repository::factory().published().create().await?;
+    models::Application::start(&applied, user).await?;
+
+    Ok((managed, reviewed, applied))
+}
+
+#[laravel::test]
+async fn users_create_a_token_for_the_repositories_they_pick(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().create().await?;
+    let (managed, reviewed, applied) = repositories_of(&user).await?;
+
+    let mut token = new_token(picking_repositories("write", &[managed.id]));
+    token["teams"] = picking_repositories("read", &[reviewed.id]);
+    token["applications"] = picking_repositories("write", &[applied.id]);
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(token)
+        .await
+        .assert_ok();
+
+    let grant = AccessGrant::query().first_or_fail().await?;
+    assert_eq!(grant.organization_reach, Reach::Repositories);
+    assert_eq!(grant.team_reach, Reach::Repositories);
+    assert_eq!(grant.application_reach, Reach::Repositories);
+    assert_eq!(ids(grant.managed_repositories().get().await?), [managed.id]);
+    assert_eq!(ids(grant.reviewed_repositories().get().await?), [reviewed.id]);
+    assert_eq!(ids(grant.applied_repositories().get().await?), [applied.id]);
+    assert!(
+        grant
+            .permits(
+                Granted::Application {
+                    application: None,
+                    repository: applied.id
+                },
+                Permission::Write
+            )
+            .await?
+    );
+
+    Ok(())
+}
+
+fn ids(repositories: Vec<Repository>) -> Vec<Uuid> {
+    repositories.iter().map(|repository| repository.id).collect()
+}
+
+#[laravel::test]
+async fn a_token_only_reaches_repositories_the_user_reaches_that_way(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let (managed, reviewed, applied) = repositories_of(&user).await?;
+    let elsewhere = Repository::factory().published().create().await?;
+
+    // Each kind reaches its own repositories: one the user manages isn't one they review.
+    let mut token = new_token(picking_repositories("read", &[elsewhere.id]));
+    token["teams"] = picking_repositories("read", &[managed.id]);
+    token["applications"] = picking_repositories("write", &[reviewed.id, applied.id]);
+
+    app.post("/profile/tokens")
+        .acting_as(&user)
+        .json(token)
+        .await
+        .assert_invalid(&[
+            "organizations.repository_ids",
+            "teams.repository_ids",
+            "applications.repository_ids",
+        ]);
 
     app.assert_database_count("access_grants", 0).await;
 
@@ -159,7 +309,9 @@ async fn an_account_holds_so_many_tokens(app: Application) -> laravel::Result<()
 
     app.post("/profile/tokens")
         .acting_as(&user)
-        .json(new_token(json!({ "permission": "read", "all": true, "ids": [] })))
+        .json(new_token(
+            json!({ "permission": "read", "reach": "all", "ids": [], "repository_ids": [] }),
+        ))
         .await
         .assert_conflict();
 
@@ -196,6 +348,29 @@ async fn users_see_their_own_tokens(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn users_see_the_repositories_their_tokens_reach(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().create().await?;
+    AccessGrant::factory()
+        .for_(AccessGrant::user, &user)
+        .managed_repositories(Permission::Write)
+        .has(AccessGrant::managed_repositories, &repository)
+        .create()
+        .await?;
+
+    app.get("/profile/tokens")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("tokens.0.organizations.reach", "repositories")
+        .has_count("tokens.0.organizations.picked", 1)
+        .equals("tokens.0.organizations.picked.0", repository.name.as_str());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_form_lists_only_what_is_the_users(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
@@ -203,6 +378,7 @@ async fn the_form_lists_only_what_is_the_users(app: Application) -> laravel::Res
     let application = models::Application::start(&Repository::factory().published().create().await?, &user).await?;
     Organization::factory().create().await?;
     Team::factory().create().await?;
+    Repository::factory().published().create().await?;
 
     app.get("/profile/tokens/create")
         .acting_as(&user)
@@ -215,7 +391,31 @@ async fn the_form_lists_only_what_is_the_users(app: Application) -> laravel::Res
         .has_count("teams", 1)
         .equals("teams.0.id", team.id)
         .has_count("applications", 1)
-        .equals("applications.0.id", application.id);
+        .equals("applications.0.id", application.id)
+        .has_count("repositories.organizations", 0)
+        .has_count("repositories.teams", 0)
+        .has_count("repositories.applications", 1)
+        .equals("repositories.applications.0.id", application.repository().await?.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_lists_the_repositories_the_user_reaches_each_way(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let (managed, reviewed, applied) = repositories_of(&user).await?;
+
+    app.get("/profile/tokens/create")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("repositories.organizations", 1)
+        .equals("repositories.organizations.0.id", managed.id)
+        .has_count("repositories.teams", 1)
+        .equals("repositories.teams.0.id", reviewed.id)
+        .has_count("repositories.applications", 1)
+        .equals("repositories.applications.0.id", applied.id);
 
     Ok(())
 }

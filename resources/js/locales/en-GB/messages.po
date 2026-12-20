@@ -29,19 +29,19 @@ msgid "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be de
 msgstr "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
 
 #. The applications an access token reaches: the first few by name, then how many others
-#. placeholder {0}: reach.more
+#. placeholder {0}: reached.more
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "{0, plural, one {{names} and # other application} other {{names} and # other applications}}"
 msgstr "{0, plural, one {{names} and # other application} other {{names} and # other applications}}"
 
 #. The organisations an access token reaches: the first few by name, then how many others
-#. placeholder {0}: reach.more
+#. placeholder {0}: reached.more
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "{0, plural, one {{names} and # other organisation} other {{names} and # other organisations}}"
 msgstr "{0, plural, one {{names} and # other organisation} other {{names} and # other organisations}}"
 
 #. The teams an access token reaches: the first few by name, then how many others
-#. placeholder {0}: reach.more
+#. placeholder {0}: reached.more
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "{0, plural, one {{names} and # other team} other {{names} and # other teams}}"
 msgstr "{0, plural, one {{names} and # other team} other {{names} and # other teams}}"
@@ -292,6 +292,21 @@ msgstr "{label}: {message}"
 msgid "{label}: {reason}"
 msgstr "{label}: {reason}"
 
+#. The repositories an access token applies to with the user's applications: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it applies to: {names} and # other} other {Repositories it applies to: {names} and # others}}"
+msgstr "{more, plural, one {Repositories it applies to: {names} and # other} other {Repositories it applies to: {names} and # others}}"
+
+#. The repositories an access token manages: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it manages: {names} and # other} other {Repositories it manages: {names} and # others}}"
+msgstr "{more, plural, one {Repositories it manages: {names} and # other} other {Repositories it manages: {names} and # others}}"
+
+#. The repositories an access token reviews: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it reviews: {names} and # other} other {Repositories it reviews: {names} and # others}}"
+msgstr "{more, plural, one {Repositories it reviews: {names} and # other} other {Repositories it reviews: {names} and # others}}"
+
 #: resources/js/pages/Welcome.tsx
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 msgstr "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
@@ -529,6 +544,10 @@ msgstr "A team that has members or repositories can't be deleted."
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "A token acts as you, so we check it is you creating it."
 msgstr "A token acts as you, so we check it is you creating it."
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "A token that reaches all of your organisations, teams or applications lasts 30 days at most."
+msgstr "A token that reaches all of your organisations, teams or applications lasts 30 days at most."
 
 #. Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application
 #: resources/js/components/ReceivedInvitations.tsx
@@ -2592,10 +2611,22 @@ msgstr "One option to a line."
 msgid "Only a choice of a single option fills in other fields: this one no longer will once it is saved."
 msgstr "Only a choice of a single option fills in other fields: this one no longer will once it is saved."
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only my applications on the repositories I pick, including those I start later"
+msgstr "Only my applications on the repositories I pick, including those I start later"
+
 #. Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Only reviewers see this field, so what applicants see can't depend on it."
 msgstr "Only reviewers see this field, so what applicants see can't depend on it."
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only some of their repositories"
+msgstr "Only some of their repositories"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only the repositories I pick to review"
+msgstr "Only the repositories I pick to review"
 
 #. Gives a new access token only the organisations, teams or applications picked below
 #: resources/js/components/profile/NewAccessTokenForm.tsx
@@ -3156,6 +3187,33 @@ msgstr "Replace the options"
 #: resources/js/pages/Repositories/Index.tsx
 msgid "Repositories"
 msgstr "Repositories"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it applies to"
+msgstr "Repositories it applies to"
+
+#. The repositories an access token applies to with the user's applications, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it applies to: {names}"
+msgstr "Repositories it applies to: {names}"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it manages"
+msgstr "Repositories it manages"
+
+#. The repositories an access token manages, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it manages: {names}"
+msgstr "Repositories it manages: {names}"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it reviews"
+msgstr "Repositories it reviews"
+
+#. The repositories an access token reviews, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it reviews: {names}"
+msgstr "Repositories it reviews: {names}"
 
 #. Marks a field of a form that applicants have to fill in
 #: resources/js/components/schema/NodeBadges.tsx
@@ -4334,16 +4392,16 @@ msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
-msgid "You don't belong to any organisation."
-msgstr "You don't belong to any organisation."
+msgid "You don't belong to any organisation yet. The access you give here reaches the organisations you join later."
+msgstr "You don't belong to any organisation yet. The access you give here reaches the organisations you join later."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
-msgid "You don't belong to any team."
-msgstr "You don't belong to any team."
+msgid "You don't belong to any team yet. The access you give here reaches the teams you join later."
+msgstr "You don't belong to any team yet. The access you give here reaches the teams you join later."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
-msgid "You don't own any application."
-msgstr "You don't own any application."
+msgid "You don't own any application yet. The access you give here reaches the applications you start later."
+msgstr "You don't own any application yet. The access you give here reaches the applications you start later."
 
 #: resources/js/components/Notice.tsx
 msgid "You have accepted the invitation."

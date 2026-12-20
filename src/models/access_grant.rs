@@ -1,12 +1,12 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::models::{Application, Organization, Team, User};
+use crate::models::{Application, Organization, Repository, Team, User};
 
 /// What a grant lets its tokens do with a kind of resource. Writing includes reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Enum)]
@@ -16,13 +16,55 @@ pub enum Permission {
     Write,
 }
 
+/// Which of the user's resources of a kind a grant reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    /// Every one of the user's, those that come later included.
+    All,
+    /// Those the grant selects.
+    Picked,
+    /// Only what is on the repositories the grant selects for the kind: managing them, reviewing
+    /// them, or applying to them, with applications started later included.
+    Repositories,
+}
+
+/// The kinds of resource a grant gives access to, which its repositories are selected for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum GrantKind {
+    Organizations,
+    Teams,
+    Applications,
+}
+
 /// A resource a token may be refused, by the kind of access it stands for: managing an
-/// organization, reviewing for a team, or applying with an application.
+/// organization, reviewing for a team, or applying with an application. Each says the repository
+/// it is about, when it is about one, for the grants that only reach some repositories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Granted {
-    Organization(Uuid),
-    Team(Uuid),
-    Application(Uuid),
+    /// Managing the organization: one of its repositories, or, with none, the organization itself.
+    Organization {
+        organization: Uuid,
+        repository: Option<Uuid>,
+    },
+    /// Reviewing for the team: the applications of one of its repositories, or, with none, the
+    /// team itself.
+    Team { team: Uuid, repository: Option<Uuid> },
+    /// Applying to the repository: with an application, or, with none, by starting one.
+    Application {
+        application: Option<Uuid>,
+        repository: Uuid,
+    },
+}
+
+impl Granted {
+    fn repository(self) -> Option<Uuid> {
+        match self {
+            Granted::Organization { repository, .. } | Granted::Team { repository, .. } => repository,
+            Granted::Application { repository, .. } => Some(repository),
+        }
+    }
 }
 
 /// What a user let the tokens of a grant do on their behalf. It only narrows what the user can
@@ -34,15 +76,14 @@ pub struct AccessGrant {
     pub user_id: Uuid,
     pub name: String,
     pub organization_permission: Option<Permission>,
-    /// Every organization of the user, those they join later included, rather than those selected.
     #[default]
-    pub all_organizations: bool,
+    pub organization_reach: Reach,
     pub team_permission: Option<Permission>,
     #[default]
-    pub all_teams: bool,
+    pub team_reach: Reach,
     pub application_permission: Option<Permission>,
     #[default]
-    pub all_applications: bool,
+    pub application_reach: Reach,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -56,6 +97,21 @@ pub struct AccessGrant {
     pub teams: BelongsToMany<Team>,
     #[belongs_to_many]
     pub applications: BelongsToMany<Application>,
+    /// The repositories the tokens manage, when they reach no more of the organizations.
+    #[belongs_to_many(filter = AccessGrantRepository::kind.eq(GrantKind::Organizations))]
+    pub managed_repositories: BelongsToMany<Repository, AccessGrantRepository>,
+    /// The repositories the tokens review, when they reach no more of the teams.
+    #[belongs_to_many(filter = AccessGrantRepository::kind.eq(GrantKind::Teams))]
+    pub reviewed_repositories: BelongsToMany<Repository, AccessGrantRepository>,
+    /// The repositories the tokens apply to, when they reach no more of the applications.
+    #[belongs_to_many(filter = AccessGrantRepository::kind.eq(GrantKind::Applications))]
+    pub applied_repositories: BelongsToMany<Repository, AccessGrantRepository>,
+}
+
+/// A repository a grant selects, and for which kind of resource.
+#[join_row(table = "access_grant_repository")]
+pub struct AccessGrantRepository {
+    pub kind: GrantKind,
 }
 
 impl AccessGrant {
@@ -87,37 +143,63 @@ impl AccessGrant {
 
     /// Whether the grant lets its tokens do what is `needed` with the resource.
     pub async fn permits(&self, resource: Granted, needed: Permission) -> laravel::Result<bool> {
-        let (given, all) = match resource {
-            Granted::Organization(_) => (self.organization_permission, self.all_organizations),
-            Granted::Team(_) => (self.team_permission, self.all_teams),
-            Granted::Application(_) => (self.application_permission, self.all_applications),
+        let (given, reach) = match resource {
+            Granted::Organization { .. } => (self.organization_permission, self.organization_reach),
+            Granted::Team { .. } => (self.team_permission, self.team_reach),
+            Granted::Application { .. } => (self.application_permission, self.application_reach),
         };
 
         if !given.is_some_and(|given| given >= needed) {
             return Ok(false);
         }
 
-        if all {
-            return Ok(true);
+        match reach {
+            Reach::All => Ok(true),
+            Reach::Picked => self.picks(resource).await,
+            Reach::Repositories => match resource.repository() {
+                Some(repository) => self.picks_repository(resource, repository).await,
+                None => Ok(false),
+            },
         }
+    }
 
+    async fn picks(&self, resource: Granted) -> laravel::Result<bool> {
         match resource {
-            Granted::Organization(id) => {
+            Granted::Organization { organization, .. } => {
                 self.organizations()
                     .query()
-                    .filter(Organization::id.eq(id))
+                    .filter(Organization::id.eq(organization))
                     .exists()
                     .await
             }
-            Granted::Team(id) => self.teams().query().filter(Team::id.eq(id)).exists().await,
-            Granted::Application(id) => {
+            Granted::Team { team, .. } => self.teams().query().filter(Team::id.eq(team)).exists().await,
+            Granted::Application {
+                application: Some(application),
+                ..
+            } => {
                 self.applications()
                     .query()
-                    .filter(Application::id.eq(id))
+                    .filter(Application::id.eq(application))
                     .exists()
                     .await
             }
+            // The applications picked are the ones there were: a new one isn't among them.
+            Granted::Application { application: None, .. } => Ok(false),
         }
+    }
+
+    async fn picks_repository(&self, resource: Granted, repository: Uuid) -> laravel::Result<bool> {
+        let repositories = match resource {
+            Granted::Organization { .. } => self.managed_repositories(),
+            Granted::Team { .. } => self.reviewed_repositories(),
+            Granted::Application { .. } => self.applied_repositories(),
+        };
+
+        repositories
+            .query()
+            .filter(Repository::id.eq(repository))
+            .exists()
+            .await
     }
 }
 
@@ -196,6 +278,34 @@ impl AccessGrantFactory {
 
     /// Lets the tokens do this much with every organization of the user.
     pub fn all_organizations(self, permission: Permission) -> Self {
-        self.state(move |grant, _| grant.organization_permission(permission).all_organizations(true))
+        self.state(move |grant, _| grant.organization_permission(permission).organization_reach(Reach::All))
+    }
+
+    /// Lets the tokens manage, this much, the repositories the grant selects for organizations.
+    pub fn managed_repositories(self, permission: Permission) -> Self {
+        self.state(move |grant, _| {
+            grant
+                .organization_permission(permission)
+                .organization_reach(Reach::Repositories)
+        })
+    }
+
+    /// Lets the tokens review, this much, the repositories the grant selects for teams.
+    pub fn reviewed_repositories(self, permission: Permission) -> Self {
+        self.state(move |grant, _| grant.team_permission(permission).team_reach(Reach::Repositories))
+    }
+
+    /// Lets the tokens do this much with the applications the grant selects.
+    pub fn applications(self, permission: Permission) -> Self {
+        self.state(move |grant, _| grant.application_permission(permission))
+    }
+
+    /// Lets the tokens apply, this much, to the repositories the grant selects for applications.
+    pub fn applied_repositories(self, permission: Permission) -> Self {
+        self.state(move |grant, _| {
+            grant
+                .application_permission(permission)
+                .application_reach(Reach::Repositories)
+        })
     }
 }

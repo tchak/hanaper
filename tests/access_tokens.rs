@@ -1,11 +1,23 @@
 use app::http::handlers::sessions;
-use app::models::{AccessGrant, AccessToken, Granted, Organization, Permission, Team, User};
+use app::models::{
+    AccessGrant, AccessToken, Application as Submission, Granted, Organization, Permission, Repository, Team, User,
+};
 use app::policies::granted;
+use laravel::model::create;
+use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
 fn in_a_month() -> Timestamp {
     laravel::now().plus(30.days()).timestamp()
+}
+
+/// Managing the organization itself, rather than one of its repositories.
+fn managing(organization: Uuid) -> Granted {
+    Granted::Organization {
+        organization,
+        repository: None,
+    }
 }
 
 async fn token_for(user: &User) -> laravel::Result<String> {
@@ -119,19 +131,21 @@ async fn a_grant_permits_what_it_selects_up_to_its_permission(_app: Application)
         .create()
         .await?;
 
-    assert!(
-        grant
-            .permits(Granted::Organization(selected.id), Permission::Read)
-            .await?
-    );
+    assert!(grant.permits(managing(selected.id), Permission::Read).await?);
+    assert!(!grant.permits(managing(selected.id), Permission::Write).await?);
+    assert!(!grant.permits(managing(other.id), Permission::Read).await?);
+    // Selected, but without a permission for teams.
     assert!(
         !grant
-            .permits(Granted::Organization(selected.id), Permission::Write)
+            .permits(
+                Granted::Team {
+                    team: team.id,
+                    repository: None
+                },
+                Permission::Read
+            )
             .await?
     );
-    assert!(!grant.permits(Granted::Organization(other.id), Permission::Read).await?);
-    // Selected, but without a permission for teams.
-    assert!(!grant.permits(Granted::Team(team.id), Permission::Read).await?);
 
     selected.delete().await?;
 
@@ -148,11 +162,7 @@ async fn a_grant_to_all_organizations_permits_any(_app: Application) -> laravel:
         .create()
         .await?;
 
-    assert!(
-        grant
-            .permits(Granted::Organization(organization.id), Permission::Write)
-            .await?
-    );
+    assert!(grant.permits(managing(organization.id), Permission::Write).await?);
 
     Ok(())
 }
@@ -161,7 +171,7 @@ async fn a_grant_to_all_organizations_permits_any(_app: Application) -> laravel:
 async fn without_a_grant_nothing_more_is_refused(_app: Application) -> laravel::Result<()> {
     let organization = Organization::factory().create().await?;
 
-    assert!(granted(Granted::Organization(organization.id), Permission::Write).await?);
+    assert!(granted(managing(organization.id), Permission::Write).await?);
 
     Ok(())
 }
@@ -173,7 +183,137 @@ async fn with_a_grant_what_it_does_not_permit_is_refused(_app: Application) -> l
 
     laravel::context::add_hidden(AccessGrant::CONTEXT_KEY, grant.id);
 
-    assert!(!granted(Granted::Organization(organization.id), Permission::Read).await?);
+    assert!(!granted(managing(organization.id), Permission::Read).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_grant_to_some_repositories_manages_only_them(_app: Application) -> laravel::Result<()> {
+    let organization = Organization::factory().create().await?;
+    let picked = create!(Repository::factory() { organization: &organization }).await?;
+    let other = create!(Repository::factory() { organization: &organization }).await?;
+    let team = Team::factory().create().await?;
+    let grant = AccessGrant::factory()
+        .managed_repositories(Permission::Write)
+        .reviewed_repositories(Permission::Write)
+        .has(AccessGrant::managed_repositories, &picked)
+        .create()
+        .await?;
+    let managing_one = |repository: &Repository| Granted::Organization {
+        organization: organization.id,
+        repository: Some(repository.id),
+    };
+
+    assert!(grant.permits(managing_one(&picked), Permission::Write).await?);
+    assert!(!grant.permits(managing_one(&other), Permission::Read).await?);
+    // The organization itself is more than the repositories it picked.
+    assert!(!grant.permits(managing(organization.id), Permission::Read).await?);
+    // Picked to be managed, not reviewed.
+    assert!(
+        !grant
+            .permits(
+                Granted::Team {
+                    team: team.id,
+                    repository: Some(picked.id)
+                },
+                Permission::Read
+            )
+            .await?
+    );
+
+    picked.delete_and_release_paths().await?;
+
+    assert_eq!(grant.managed_repositories().query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_grant_to_some_repositories_reviews_only_them(_app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let picked = Repository::factory().create().await?;
+    let other = Repository::factory().create().await?;
+    let grant = AccessGrant::factory()
+        .reviewed_repositories(Permission::Read)
+        .has(AccessGrant::reviewed_repositories, &picked)
+        .create()
+        .await?;
+    let reviewing = |repository: Option<Uuid>| Granted::Team {
+        team: team.id,
+        repository,
+    };
+
+    assert!(grant.permits(reviewing(Some(picked.id)), Permission::Read).await?);
+    assert!(!grant.permits(reviewing(Some(picked.id)), Permission::Write).await?);
+    assert!(!grant.permits(reviewing(Some(other.id)), Permission::Read).await?);
+    assert!(!grant.permits(reviewing(None), Permission::Read).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_grant_to_some_repositories_applies_to_them_with_any_application(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let picked = Repository::factory().published().create().await?;
+    let other = Repository::factory().published().create().await?;
+    let grant = AccessGrant::factory()
+        .for_(AccessGrant::user, &user)
+        .applied_repositories(Permission::Write)
+        .has(AccessGrant::applied_repositories, &picked)
+        .create()
+        .await?;
+    let started_since = Submission::start(&picked, &user).await?;
+    let applying = |application: Option<Uuid>, repository: &Repository| Granted::Application {
+        application,
+        repository: repository.id,
+    };
+
+    assert!(
+        grant
+            .permits(applying(Some(started_since.id), &picked), Permission::Write)
+            .await?
+    );
+    assert!(grant.permits(applying(None, &picked), Permission::Write).await?);
+    assert!(!grant.permits(applying(None, &other), Permission::Write).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_grant_to_some_applications_starts_none(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let application = Submission::start(&repository, &user).await?;
+    let grant = AccessGrant::factory()
+        .for_(AccessGrant::user, &user)
+        .applications(Permission::Write)
+        .has(AccessGrant::applications, &application)
+        .create()
+        .await?;
+
+    assert!(
+        grant
+            .permits(
+                Granted::Application {
+                    application: Some(application.id),
+                    repository: repository.id
+                },
+                Permission::Write
+            )
+            .await?
+    );
+    assert!(
+        !grant
+            .permits(
+                Granted::Application {
+                    application: None,
+                    repository: repository.id
+                },
+                Permission::Write
+            )
+            .await?
+    );
 
     Ok(())
 }

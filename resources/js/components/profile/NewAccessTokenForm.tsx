@@ -10,7 +10,18 @@ import { Link } from '../Link';
 import { Radio, RadioGroup } from '../RadioGroup';
 import { muted } from '../styles';
 import { TextField } from '../TextField';
-import { type Kind, type Lifetime, noAccess, type Permission, requestOf, type TokenChoices } from './tokenScopes';
+import {
+  allowsLifetime,
+  type Kind,
+  type Lifetime,
+  noAccess,
+  type Permission,
+  type Reach,
+  reachesAll,
+  requestOf,
+  type TokenChoices,
+  withinLimits,
+} from './tokenScopes';
 
 /** Something of the user's a token can be given access to. */
 export interface Choice {
@@ -19,9 +30,15 @@ export interface Choice {
   label: string;
 }
 
+/** What the user can give a token access to of one kind: the resources themselves, or only some of their repositories. */
+export interface KindChoices {
+  picked: Choice[];
+  repositories: Choice[];
+}
+
 interface Props {
   /** What the user can give access to, by kind. */
-  choices: Record<Kind, Choice[]>;
+  choices: Record<Kind, KindChoices>;
 }
 
 const initialChoices: TokenChoices = {
@@ -44,7 +61,9 @@ export function NewAccessTokenForm({ choices }: Props) {
 
   const scope = (kind: Kind) => state.scopes[kind];
   const setScope = (kind: Kind, change: Partial<TokenChoices['scopes'][Kind]>) =>
-    setState((state) => ({ ...state, scopes: { ...state.scopes, [kind]: { ...state.scopes[kind], ...change } } }));
+    setState((state) =>
+      withinLimits({ ...state, scopes: { ...state.scopes, [kind]: { ...state.scopes[kind], ...change } } }),
+    );
 
   async function submit() {
     setFailed(false);
@@ -70,6 +89,8 @@ export function NewAccessTokenForm({ choices }: Props) {
     which: string;
     pick: string;
     all: string;
+    onRepositories: string;
+    pickRepositories: string;
     none: string;
   }[] = [
     {
@@ -79,7 +100,9 @@ export function NewAccessTokenForm({ choices }: Props) {
       which: t`Which organisations`,
       pick: t`Organisations it reaches`,
       all: t`All my organisations, including those I join later`,
-      none: t`You don't belong to any organisation.`,
+      onRepositories: t`Only some of their repositories`,
+      pickRepositories: t`Repositories it manages`,
+      none: t`You don't belong to any organisation yet. The access you give here reaches the organisations you join later.`,
     },
     {
       kind: 'teams',
@@ -88,7 +111,9 @@ export function NewAccessTokenForm({ choices }: Props) {
       which: t`Which teams`,
       pick: t`Teams it reaches`,
       all: t`All my teams, including those I join later`,
-      none: t`You don't belong to any team.`,
+      onRepositories: t`Only the repositories I pick to review`,
+      pickRepositories: t`Repositories it reviews`,
+      none: t`You don't belong to any team yet. The access you give here reaches the teams you join later.`,
     },
     {
       kind: 'applications',
@@ -97,7 +122,9 @@ export function NewAccessTokenForm({ choices }: Props) {
       which: t`Which applications`,
       pick: t`Applications it reaches`,
       all: t`All my applications, including those I start later`,
-      none: t`You don't own any application.`,
+      onRepositories: t`Only my applications on the repositories I pick, including those I start later`,
+      pickRepositories: t`Repositories it applies to`,
+      none: t`You don't own any application yet. The access you give here reaches the applications you start later.`,
     },
   ];
 
@@ -129,6 +156,11 @@ export function NewAccessTokenForm({ choices }: Props) {
         <RadioGroup
           name="lifetime"
           label={t({ comment: 'Label of the choice of how long a new access token works', message: 'Expires after' })}
+          description={
+            reachesAll(state.scopes)
+              ? t`A token that reaches all of your organisations, teams or applications lasts 30 days at most.`
+              : undefined
+          }
           value={state.lifetime}
           onChange={(lifetime) => setState((state) => ({ ...state, lifetime: lifetime as Lifetime }))}
         >
@@ -138,78 +170,98 @@ export function NewAccessTokenForm({ choices }: Props) {
           <Radio value="month">
             <Trans comment="How long a new access token works">30 days</Trans>
           </Radio>
-          <Radio value="quarter">
+          <Radio value="quarter" isDisabled={!allowsLifetime(state.scopes, 'quarter')}>
             <Trans comment="How long a new access token works">90 days</Trans>
           </Radio>
-          <Radio value="year">
+          <Radio value="year" isDisabled={!allowsLifetime(state.scopes, 'year')}>
             <Trans comment="How long a new access token works">1 year</Trans>
           </Radio>
         </RadioGroup>
 
-        {kinds.map(({ kind, legend, access, which, pick, all, none }) => (
-          <fieldset key={kind} className="flex flex-col gap-4 border-t border-line pt-4">
-            <legend className="float-left mb-3 w-full font-heading">{legend}</legend>
+        {kinds.map(({ kind, legend, access, which, pick, all, onRepositories, pickRepositories, none }) => {
+          // With nothing to pick yet, a token can only be given all of the kind: those that come later.
+          const hasNone = choices[kind].picked.length === 0;
 
-            {choices[kind].length === 0 ? (
-              <p className={muted}>{none}</p>
-            ) : (
-              <>
+          return (
+            <fieldset key={kind} className="flex flex-col gap-4 border-t border-line pt-4">
+              <legend className="float-left mb-3 w-full font-heading">{legend}</legend>
+
+              {hasNone && <p className={muted}>{none}</p>}
+
+              <RadioGroup
+                name={`${kind}.permission`}
+                label={access}
+                value={scope(kind).permission ?? 'none'}
+                onChange={(value) =>
+                  setScope(kind, {
+                    permission: value === 'none' ? null : (value as Permission),
+                    ...(hasNone && { reach: 'all' }),
+                  })
+                }
+              >
+                <Radio value="none">
+                  <Trans comment="What a new access token may do with organisations, teams or applications">
+                    No access
+                  </Trans>
+                </Radio>
+                <Radio value="read">
+                  <Trans comment="What a new access token may do with organisations, teams or applications">Read</Trans>
+                </Radio>
+                <Radio value="write">
+                  <Trans comment="What a new access token may do with organisations, teams or applications">
+                    Read and write
+                  </Trans>
+                </Radio>
+              </RadioGroup>
+
+              {scope(kind).permission !== null && !hasNone && (
                 <RadioGroup
-                  name={`${kind}.permission`}
-                  label={access}
-                  value={scope(kind).permission ?? 'none'}
-                  onChange={(value) => setScope(kind, { permission: value === 'none' ? null : (value as Permission) })}
+                  label={which}
+                  value={scope(kind).reach}
+                  onChange={(reach) => setScope(kind, { reach: reach as Reach })}
                 >
-                  <Radio value="none">
-                    <Trans comment="What a new access token may do with organisations, teams or applications">
-                      No access
+                  <Radio value="all">{all}</Radio>
+                  <Radio value="picked">
+                    <Trans comment="Gives a new access token only the organisations, teams or applications picked below">
+                      Only those I pick
                     </Trans>
                   </Radio>
-                  <Radio value="read">
-                    <Trans comment="What a new access token may do with organisations, teams or applications">
-                      Read
-                    </Trans>
-                  </Radio>
-                  <Radio value="write">
-                    <Trans comment="What a new access token may do with organisations, teams or applications">
-                      Read and write
-                    </Trans>
-                  </Radio>
+                  {choices[kind].repositories.length > 0 && <Radio value="repositories">{onRepositories}</Radio>}
                 </RadioGroup>
+              )}
 
-                {scope(kind).permission !== null && (
-                  <RadioGroup
-                    label={which}
-                    value={scope(kind).all ? 'all' : 'picked'}
-                    onChange={(value) => setScope(kind, { all: value === 'all' })}
-                  >
-                    <Radio value="all">{all}</Radio>
-                    <Radio value="picked">
-                      <Trans comment="Gives a new access token only the organisations, teams or applications picked below">
-                        Only those I pick
-                      </Trans>
-                    </Radio>
-                  </RadioGroup>
-                )}
+              {scope(kind).permission !== null && scope(kind).reach === 'picked' && (
+                <CheckboxGroup
+                  name={`${kind}.ids`}
+                  label={pick}
+                  value={scope(kind).ids}
+                  onChange={(ids) => setScope(kind, { ids })}
+                >
+                  {choices[kind].picked.map(({ id, label }) => (
+                    <Checkbox key={id} value={id}>
+                      {label}
+                    </Checkbox>
+                  ))}
+                </CheckboxGroup>
+              )}
 
-                {scope(kind).permission !== null && !scope(kind).all && (
-                  <CheckboxGroup
-                    name={`${kind}.ids`}
-                    label={pick}
-                    value={scope(kind).ids}
-                    onChange={(ids) => setScope(kind, { ids })}
-                  >
-                    {choices[kind].map(({ id, label }) => (
-                      <Checkbox key={id} value={id}>
-                        {label}
-                      </Checkbox>
-                    ))}
-                  </CheckboxGroup>
-                )}
-              </>
-            )}
-          </fieldset>
-        ))}
+              {scope(kind).permission !== null && scope(kind).reach === 'repositories' && (
+                <CheckboxGroup
+                  name={`${kind}.repository_ids`}
+                  label={pickRepositories}
+                  value={scope(kind).repositoryIds}
+                  onChange={(repositoryIds) => setScope(kind, { repositoryIds })}
+                >
+                  {choices[kind].repositories.map(({ id, label }) => (
+                    <Checkbox key={id} value={id}>
+                      {label}
+                    </Checkbox>
+                  ))}
+                </CheckboxGroup>
+              )}
+            </fieldset>
+          );
+        })}
 
         <TextField
           name="current_password"

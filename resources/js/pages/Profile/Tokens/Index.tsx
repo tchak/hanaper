@@ -136,7 +136,7 @@ export default function Index({ tokens }: Props) {
 }
 
 /** What a token gives of one kind. */
-function Granted({ kind, permission, reach }: Summary) {
+function Granted({ kind, permission, reached }: Summary) {
   return (
     <span className="text-fg-muted">
       {permission === 'write' ? (
@@ -147,22 +147,24 @@ function Granted({ kind, permission, reach }: Summary) {
         <Trans comment="What an access token may do with some organisations, teams or applications">Read</Trans>
       )}
       {' · '}
-      <Reached kind={kind} reach={reach} />
+      <Reached kind={kind} reached={reached} />
     </span>
   );
 }
 
-/** Which of a kind a token reaches: all of them, or those it names. */
-function Reached({ kind, reach }: Pick<Summary, 'kind' | 'reach'>) {
-  if (reach.all) {
+/** Which of a kind a token reaches: all of them, or those it names, resources or repositories. */
+function Reached({ kind, reached }: Pick<Summary, 'kind' | 'reached'>) {
+  if (reached.of === 'all') {
     if (kind === 'organizations') return <Trans>All organisations</Trans>;
     if (kind === 'teams') return <Trans>All teams</Trans>;
     return <Trans>All applications</Trans>;
   }
 
-  const names = reach.names.join(', ');
+  if (reached.of === 'repositories') return <RepositoriesReached kind={kind} {...reached} />;
 
-  if (reach.more === 0) {
+  const names = reached.names.join(', ');
+
+  if (reached.more === 0) {
     if (kind === 'organizations') {
       return <Trans comment="The organisations an access token reaches, by name">Organisations: {names}</Trans>;
     }
@@ -173,7 +175,7 @@ function Reached({ kind, reach }: Pick<Summary, 'kind' | 'reach'>) {
   if (kind === 'organizations') {
     return (
       <Plural
-        value={reach.more}
+        value={reached.more}
         one={`${names} and # other organisation`}
         other={`${names} and # other organisations`}
         comment="The organisations an access token reaches: the first few by name, then how many others"
@@ -184,7 +186,7 @@ function Reached({ kind, reach }: Pick<Summary, 'kind' | 'reach'>) {
   if (kind === 'teams') {
     return (
       <Plural
-        value={reach.more}
+        value={reached.more}
         one={`${names} and # other team`}
         other={`${names} and # other teams`}
         comment="The teams an access token reaches: the first few by name, then how many others"
@@ -194,10 +196,64 @@ function Reached({ kind, reach }: Pick<Summary, 'kind' | 'reach'>) {
 
   return (
     <Plural
-      value={reach.more}
+      value={reached.more}
       one={`${names} and # other application`}
       other={`${names} and # other applications`}
       comment="The applications an access token reaches: the first few by name, then how many others"
+    />
+  );
+}
+
+/** The repositories a token reaches of a kind: those it manages, reviews or applies to. */
+function RepositoriesReached({ kind, names: picked, more }: { kind: Summary['kind']; names: string[]; more: number }) {
+  const names = picked.join(', ');
+
+  if (more === 0) {
+    if (kind === 'organizations') {
+      return (
+        <Trans comment="The repositories an access token manages, by name">Repositories it manages: {names}</Trans>
+      );
+    }
+    if (kind === 'teams') {
+      return (
+        <Trans comment="The repositories an access token reviews, by name">Repositories it reviews: {names}</Trans>
+      );
+    }
+    return (
+      <Trans comment="The repositories an access token applies to with the user's applications, by name">
+        Repositories it applies to: {names}
+      </Trans>
+    );
+  }
+
+  if (kind === 'organizations') {
+    return (
+      <Plural
+        value={more}
+        one={`Repositories it manages: ${names} and # other`}
+        other={`Repositories it manages: ${names} and # others`}
+        comment="The repositories an access token manages: the first few by name, then how many others"
+      />
+    );
+  }
+
+  if (kind === 'teams') {
+    return (
+      <Plural
+        value={more}
+        one={`Repositories it reviews: ${names} and # other`}
+        other={`Repositories it reviews: ${names} and # others`}
+        comment="The repositories an access token reviews: the first few by name, then how many others"
+      />
+    );
+  }
+
+  return (
+    <Plural
+      value={more}
+      one={`Repositories it applies to: ${names} and # other`}
+      other={`Repositories it applies to: ${names} and # others`}
+      comment="The repositories an access token applies to with the user's applications: the first few by name, then how many others"
     />
   );
 }

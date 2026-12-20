@@ -17,8 +17,9 @@ use crate::models::schema::{
     SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, ApplicationState, FormOptions, OptionSet, Organization, RepositoryLabel, RepositoryPath,
-    RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User, UserAgent,
+    Application, ApplicationOwnership, ApplicationState, FormOptions, OptionSet, Organization, OrganizationMembership,
+    RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User,
+    UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -106,6 +107,22 @@ impl Repository {
         Repository::query().has_where(
             Repository::teams,
             Team::memberships.exists_where(TeamMembership::user_id.eq(user.id)),
+        )
+    }
+
+    /// The repositories of the organizations the user belongs to, which they manage.
+    pub fn managed_by(user: &User) -> db::Builder<Repository> {
+        Repository::query().has_where(
+            Repository::organization,
+            Organization::memberships.exists_where(OrganizationMembership::user_id.eq(user.id)),
+        )
+    }
+
+    /// The repositories the user owns an application of.
+    pub fn applied_to_by(user: &User) -> db::Builder<Repository> {
+        Repository::query().has_where(
+            Repository::applications,
+            Application::ownerships.exists_where(ApplicationOwnership::user_id.eq(user.id)),
         )
     }
 
