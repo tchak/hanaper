@@ -52,6 +52,7 @@ The app has scheduled tasks, such as deleting the sessions guests have left. Hav
 | Task | Command |
 |---|---|
 | Run the tests | `cargo test` |
+| Measure the coverage of the Rust code | `cargo coverage --open`, after `cargo install cargo-llvm-cov` and `rustup component add llvm-tools` the first time |
 | Run the frontend tests | `npm test`, after `npx playwright install chromium` the first time |
 | Lint and format Rust | `cargo clippy --all-targets`, `cargo fmt` |
 | Typecheck the frontend | `npm run types:check` |

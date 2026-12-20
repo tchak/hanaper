@@ -1,1 +1,5 @@
 include = [{ path = "config.local.toml", optional = true }]
+
+[alias]
+# Every test runs the migrations, so their coverage says nothing.
+coverage = ["llvm-cov", "--ignore-filename-regex", "/database/migrations/"]

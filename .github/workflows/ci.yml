@@ -40,7 +40,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools
+
+      - uses: taiki-e/install-action@cargo-llvm-cov
 
       - name: Check formatting
         run: cargo fmt --check
@@ -52,8 +54,20 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
+      # The tests run once, instrumented, so that coverage costs no second build.
       - name: Test
-        run: cargo test
+        run: cargo coverage --no-report
+
+      - name: Report coverage
+        run: |
+          cargo coverage report --html
+          cargo coverage report --json --summary-only --output-path target/llvm-cov/summary.json
+          jq -r '.data[0].totals | "## Rust coverage\n\n| Lines | Functions | Regions |\n|---|---|---|\n| \(.lines.percent * 100 | round / 100)% | \(.functions.percent * 100 | round / 100)% | \(.regions.percent * 100 | round / 100)% |"' target/llvm-cov/summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-coverage
+          path: target/llvm-cov/html
 
   frontend:
     name: Frontend
