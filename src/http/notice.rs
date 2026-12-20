@@ -71,6 +71,8 @@ pub enum Notice {
     PrimaryEmailChanged,
     PasskeyAdded,
     PasskeyRemoved,
+    AccessTokenCreated,
+    AccessTokenRevoked,
     ResetLinkSent,
     ResetLinkInvalid,
     PasswordReset,

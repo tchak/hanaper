@@ -7,6 +7,16 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-GB\n"
 
+#. After when a token was created and used; {expiresOn} is a date
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid " · Expired on {expiresOn}"
+msgstr " · Expired on {expiresOn}"
+
+#. After when a token was created and used; {expiresOn} is a date
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid " · Expires on {expiresOn}"
+msgstr " · Expires on {expiresOn}"
+
 #. After the title of a page of an application form, in the list of its pages, when the server refused some of its answers on submission
 #: resources/js/components/application/FormPages.tsx
 msgid "(has errors)"
@@ -17,6 +27,24 @@ msgstr "(has errors)"
 #: resources/js/pages/Repositories/Labels.tsx
 msgid "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
 msgstr "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
+
+#. The applications an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reach.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other application} other {{names} and # other applications}}"
+msgstr "{0, plural, one {{names} and # other application} other {{names} and # other applications}}"
+
+#. The organisations an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reach.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other organisation} other {{names} and # other organisations}}"
+msgstr "{0, plural, one {{names} and # other organisation} other {{names} and # other organisations}}"
+
+#. The teams an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reach.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other team} other {{names} and # other teams}}"
+msgstr "{0, plural, one {{names} and # other team} other {{names} and # other teams}}"
 
 #. Under a field of a form that the column of an imported file fills in: how many cells of the column have something the field doesn't take, such as a word for a number
 #. placeholder {0}: fill.unread
@@ -303,6 +331,11 @@ msgstr "{outgrows, plural, one {With more than # option, the list is no longer s
 msgid "{removed, plural, one {# removed} other {# removed}}"
 msgstr "{removed, plural, one {# removed} other {# removed}}"
 
+#. An application a token may reach: its form, its organisation and when it was started, as in 'Grant · Acme · Started on 11 December 2026'
+#: resources/js/pages/Profile/Tokens/Create.tsx
+msgid "{repository} · {organization} · Started on {startedOn}"
+msgstr "{repository} · {organization} · Started on {startedOn}"
+
 #. What a field repeated in each entry of a group lacks, as in: First name: has to be answered, in 3 entries
 #: resources/js/components/application/ReviewStep.tsx
 msgid "{rows, plural, one {{label}: {reason}, in # entry} other {{label}: {reason}, in # entries}}"
@@ -433,6 +466,26 @@ msgstr "<0>{source}</0> is one of <1/>"
 msgid "<0>{source}</0> is ticked"
 msgstr "<0>{source}</0> is ticked"
 
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "1 year"
+msgstr "1 year"
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "30 days"
+msgstr "30 days"
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "7 days"
+msgstr "7 days"
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "90 days"
+msgstr "90 days"
+
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
 msgstr "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
@@ -473,6 +526,10 @@ msgstr "A team that has applications assigned to it can't be removed."
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "A token acts as you, so we check it is you creating it."
+msgstr "A token acts as you, so we check it is you creating it."
+
 #. Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Accept"
@@ -482,6 +539,30 @@ msgstr "Accept"
 #: resources/js/components/ReceivedInvitations.tsx
 msgid "Accept the invitation to join {name}"
 msgstr "Accept the invitation to join {name}"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to applications"
+msgstr "Access to applications"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to organisations"
+msgstr "Access to organisations"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to teams"
+msgstr "Access to teams"
+
+#. Heading of the part of the profile about access tokens
+#: resources/js/components/profile/AccessTokens.tsx
+#: resources/js/pages/Profile/Tokens/Create.tsx
+msgid "Access tokens"
+msgstr "Access tokens"
+
+#. Title of the page that lists the access tokens of the user
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgctxt "page title"
+msgid "Access tokens"
+msgstr "Access tokens"
 
 #. Heading above the list of browsers the user is signed in from
 #: resources/js/components/profile/Sessions.tsx
@@ -686,6 +767,30 @@ msgstr "After {label}"
 msgid "All answers saved"
 msgstr "All answers saved"
 
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All applications"
+msgstr "All applications"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my applications, including those I start later"
+msgstr "All my applications, including those I start later"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my organisations, including those I join later"
+msgstr "All my organisations, including those I join later"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my teams, including those I join later"
+msgstr "All my teams, including those I join later"
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All organisations"
+msgstr "All organisations"
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All teams"
+msgstr "All teams"
+
 #. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Allow decimals"
@@ -708,6 +813,14 @@ msgstr "Already have an account? <0>Sign in</0>"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Alternative paths redirect to the canonical one. Any of them can take its place, and be released when the repository no longer needs it."
 msgstr "Alternative paths redirect to the canonical one. Any of them can take its place, and be released when the repository no longer needs it."
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "An access token lets a script or another application use your account through the API, with no more access than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed."
+msgstr "An access token lets a script or another application use your account through the API, with no more access than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed."
+
+#: resources/js/components/profile/AccessTokens.tsx
+msgid "An access token lets a script or another application use your account through the API."
+msgstr "An access token lets a script or another application use your account through the API."
 
 #: resources/js/components/Notice.tsx
 msgid "An invitation has been sent. They will join once they confirm their email address."
@@ -761,8 +874,10 @@ msgstr "Application from {email}"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Heading of the part of the new token form about applications
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Applications/AsSubmitted.tsx
 #: resources/js/pages/Applications/Index.tsx
@@ -771,6 +886,15 @@ msgstr "Application from {email}"
 #: resources/js/pages/Applications/Submission.tsx
 msgid "Applications"
 msgstr "Applications"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Applications it reaches"
+msgstr "Applications it reaches"
+
+#. The applications an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Applications: {names}"
+msgstr "Applications: {names}"
 
 #. Choice that approves an application under review, as for a job or a grant
 #: resources/js/components/application/DecisionDialog.tsx
@@ -868,10 +992,12 @@ msgstr "can't be negative"
 #. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
+#. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/DetailsForm.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/pages/Repositories/Labels.tsx
@@ -1050,14 +1176,43 @@ msgstr "Confirmed"
 msgid "Content"
 msgstr "Content"
 
+#. Button that copied the new access token, once it has
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#. Button that copies the new access token
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copy"
+msgstr "Copy"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copy your token now: you won't be able to see it again."
+msgstr "Copy your token now: you won't be able to see it again."
+
 #. What is wrong with the answer to a field of an application form, which the server refused to save
 #: resources/js/components/application/ReviewStep.tsx
 msgid "couldn't be saved"
 msgstr "couldn't be saved"
 
+#. Button that creates an access token
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Create token"
+msgstr "Create token"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Create your account"
 msgstr "Create your account"
+
+#. {createdOn} and {lastUsedOn} are dates, as in '11 December 2026'
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Created on {createdOn} · Last used on {lastUsedOn}"
+msgstr "Created on {createdOn} · Last used on {lastUsedOn}"
+
+#. {createdOn} is a date, as in '11 December 2026'
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Created on {createdOn} · Never used"
+msgstr "Created on {createdOn} · Never used"
 
 #. Unit of volume a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -1072,9 +1227,11 @@ msgstr "Current"
 #. Label of the field for the password the user has now, on the form that adds a passkey
 #. Label of the field for the password the user has now, on the form that changes it
 #. Label of the field for the password the user has now, on the form that changes their primary email address
+#. Label of the field for the password the user has now, on the form that creates an access token
 #: resources/js/components/AddPasskeyForm.tsx
 #: resources/js/components/profile/ChangePassword.tsx
 #: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Current password"
 msgstr "Current password"
 
@@ -1253,6 +1410,11 @@ msgstr "Dismissed"
 msgid "doesn't include"
 msgstr "doesn't include"
 
+#. Link back to the list of access tokens, once a new one has been copied
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Done"
+msgstr "Done"
+
 #. Link at the top of a submitted application's page to a PDF of it, which the browser saves
 #. Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves
 #: resources/js/pages/Applications/Show.tsx
@@ -1375,6 +1537,11 @@ msgstr "Entry {number} of {count}"
 #: resources/js/components/Invitations.tsx
 msgid "Expired on {date}"
 msgstr "Expired on {date}"
+
+#. Label of the choice of how long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Expires after"
+msgstr "Expires after"
 
 #. Status of an invitation that can still be used; {date} is its last day
 #: resources/js/components/Invitations.tsx
@@ -1948,6 +2115,11 @@ msgstr "Manage"
 msgid "Manage paths"
 msgstr "Manage paths"
 
+#. Link from the profile to the list of the user's access tokens
+#: resources/js/components/profile/AccessTokens.tsx
+msgid "Manage tokens"
+msgstr "Manage tokens"
+
 #. Heading above the units of mass, in the list of units of a number field
 #: resources/js/components/schema/units.ts
 msgid "Mass"
@@ -2130,6 +2302,12 @@ msgstr "Name"
 msgid "Never shown"
 msgstr "Never shown"
 
+#. Title of the page that creates an access token
+#: resources/js/pages/Profile/Tokens/Create.tsx
+msgctxt "page title"
+msgid "New access token"
+msgstr "New access token"
+
 #. Title of the panel where the properties of a new element of a form are filled in
 #: resources/js/components/schema/NodeDrawer.tsx
 msgid "New element"
@@ -2152,6 +2330,11 @@ msgstr "New page"
 msgid "New password"
 msgstr "New password"
 
+#. Link to the form that creates an access token
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "New token"
+msgstr "New token"
+
 #. Accessible name of the form that adds a view of a repository's applications table
 #: resources/js/components/views/ViewTabs.tsx
 msgid "New view"
@@ -2169,6 +2352,11 @@ msgstr "Next"
 #: resources/js/components/application/summary.ts
 msgid "No"
 msgstr "No"
+
+#. What a new access token may do with organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "No access"
+msgstr "No access"
 
 #: resources/js/pages/Sessions/Create.tsx
 msgid "No account yet? <0>Sign up</0>"
@@ -2409,6 +2597,11 @@ msgstr "Only a choice of a single option fills in other fields: this one no long
 msgid "Only reviewers see this field, so what applicants see can't depend on it."
 msgstr "Only reviewers see this field, so what applicants see can't depend on it."
 
+#. Gives a new access token only the organisations, teams or applications picked below
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only those I pick"
+msgstr "Only those I pick"
+
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -2477,13 +2670,24 @@ msgid "Organisation"
 msgstr "Organisation"
 
 #. Breadcrumb leading to the list of the organisations the user belongs to
+#. Heading of the part of the new token form about organisations
 #. Item of the header menu leading to the organisations the user belongs to
 #. Title of the page listing the organisations the user belongs to
 #: resources/js/components/Breadcrumbs.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Organizations/Index.tsx
 msgid "Organisations"
 msgstr "Organisations"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Organisations it reaches"
+msgstr "Organisations it reaches"
+
+#. The organisations an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Organisations: {names}"
+msgstr "Organisations: {names}"
 
 #. Breadcrumb of the page listing the people who own an application
 #. Heading above the list of people who own an application
@@ -2602,8 +2806,10 @@ msgstr "Previous"
 msgid "Primary"
 msgstr "Primary"
 
+#. Breadcrumb leading to the user's profile
 #. Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions
 #. Title of the page where users manage their email addresses, their password, their passkeys and their sessions
+#: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Profile/Show.tsx
 msgid "Profile"
@@ -2683,6 +2889,20 @@ msgstr "Published on {publishedOn}"
 #: resources/js/components/LabelBadge.tsx
 msgid "Purple"
 msgstr "Purple"
+
+#. What a new access token may do with organisations, teams or applications
+#. What an access token may do with some organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Read"
+msgstr "Read"
+
+#. What a new access token may do with organisations, teams or applications
+#. What an access token may do with some organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Read and write"
+msgstr "Read and write"
 
 #. Label of the field where a reviewer explains their decision
 #. Label of the field where a reviewer explains their decision
@@ -2984,6 +3204,25 @@ msgstr "Reviewers only"
 msgid "Revision {number}"
 msgstr "Revision {number}"
 
+#. Button next to an access token; revokes it, so it no longer works
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke"
+msgstr "Revoke"
+
+#. Accessible name of the button that revokes an access token; {name} is its name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke the token {name}"
+msgstr "Revoke the token {name}"
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke this token?"
+msgstr "Revoke this token?"
+
+#. Button that confirms an access token should be revoked
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke token"
+msgstr "Revoke token"
+
 #. Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero
 #: resources/js/components/schema/ConditionMarks.tsx
 msgid "Rule never met"
@@ -3137,6 +3376,10 @@ msgstr "Some pages are not complete"
 msgid "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
 msgstr "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Something that tells you what uses it, like \"Back office export\"."
+msgstr "Something that tells you what uses it, like \"Back office export\"."
+
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 msgstr "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
@@ -3270,12 +3513,14 @@ msgstr "Team"
 #. Breadcrumb leading to the list of the teams the user belongs to
 #. Breadcrumb of the page listing the teams assigned to a repository
 #. Heading above the list of an organisation's teams
+#. Heading of the part of the new token form about teams
 #. Item of the header menu leading to the teams the user belongs to
 #. Tab on an organisation's pages that leads to its teams
 #. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
 #. Title of the page listing the teams assigned to a repository
 #. Title of the page listing the teams the user belongs to
 #: resources/js/components/Breadcrumbs.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Teams.tsx
@@ -3286,12 +3531,21 @@ msgstr "Team"
 msgid "Teams"
 msgstr "Teams"
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Teams it reaches"
+msgstr "Teams it reaches"
+
 #. Browser tab title of the page listing an organisation's teams; {name} is the organisation's name
 #. Browser tab title of the page listing the teams assigned to a repository; {name} is the repository's name
 #: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Teams of {name}"
 msgstr "Teams of {name}"
+
+#. The teams an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Teams: {names}"
+msgstr "Teams: {names}"
 
 #. Type of form element: a field that takes text
 #: resources/js/components/schema/nodeTypes.ts
@@ -3324,6 +3578,14 @@ msgstr "The {name} team will be deleted, along with its pending invitations. Thi
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
+
+#: resources/js/components/Notice.tsx
+msgid "The access token has been created. We've confirmed it by email."
+msgstr "The access token has been created. We've confirmed it by email."
+
+#: resources/js/components/Notice.tsx
+msgid "The access token has been revoked. It no longer works."
+msgstr "The access token has been revoked. It no longer works."
 
 #: resources/js/components/Notice.tsx
 msgid "The address has been added. We've sent it a link for you to confirm it."
@@ -3669,6 +3931,10 @@ msgstr "The team is no longer assigned to the repository."
 msgid "The team will belong to {name}. You can add its members once it exists."
 msgstr "The team will belong to {name}. You can add its members once it exists."
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "The token couldn't be created. Try again."
+msgstr "The token couldn't be created. Try again."
+
 #: resources/js/components/Notice.tsx
 msgid "The view has been added."
 msgstr "The view has been added."
@@ -3808,6 +4074,11 @@ msgstr "to"
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "To complete"
 msgstr "To complete"
+
+#. Label of the field where users name an access token, to tell it from their others
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Token name"
+msgstr "Token name"
 
 #. Unit of mass a number field of a form can be given: 1,000 kilograms
 #: resources/js/components/schema/units.ts
@@ -3978,10 +4249,26 @@ msgstr "What it holds will no longer depend on its condition."
 msgid "What to do with it"
 msgstr "What to do with it"
 
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."
+msgstr "Whatever uses the token {name} will be refused from now on. This can't be undone."
+
 #. To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "When"
 msgstr "When"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which applications"
+msgstr "Which applications"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which organisations"
+msgstr "Which organisations"
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which teams"
+msgstr "Which teams"
 
 #. Type of form element: a field that takes a number without decimals
 #: resources/js/components/schema/nodeTypes.ts
@@ -4046,6 +4333,18 @@ msgstr "You are not a member of any organisation yet."
 msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't belong to any organisation."
+msgstr "You don't belong to any organisation."
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't belong to any team."
+msgstr "You don't belong to any team."
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't own any application."
+msgstr "You don't own any application."
+
 #: resources/js/components/Notice.tsx
 msgid "You have accepted the invitation."
 msgstr "You have accepted the invitation."
@@ -4061,6 +4360,10 @@ msgstr "You have left the organisation."
 #: resources/js/components/Notice.tsx
 msgid "You have left the team."
 msgstr "You have left the team."
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "You have no access tokens."
+msgstr "You have no access tokens."
 
 #: resources/js/pages/Applications/Index.tsx
 msgid "You have not started any application yet."

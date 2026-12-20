@@ -100,6 +100,14 @@ pub fn routes(route: &mut Router) {
         route.middleware(RequireVerifiedEmail).group(|route| {
             route.get("/profile/passkeys/options", profile::passkeys::options::show);
             route.post("/profile/passkeys", profile::passkeys::store);
+
+            route.get("/profile/tokens", profile::tokens::index);
+            route.get("/profile/tokens/create", profile::tokens::create);
+            // Checks the user's password.
+            route
+                .post("/profile/tokens", profile::tokens::store)
+                .middleware(Throttle::per_minute(6).bucket("token-create"));
+            route.delete("/profile/tokens/{access_grant}", profile::tokens::destroy);
         });
 
         // Applicants don't have to confirm their email address to apply.

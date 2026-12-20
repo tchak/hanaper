@@ -67,6 +67,8 @@ const notices: Record<string, MessageDescriptor> = {
   primary_email_changed: msg`Your primary email address has been changed. We've told the previous one by email.`,
   passkey_added: msg`The passkey has been added. We've confirmed it by email.`,
   passkey_removed: msg`The passkey has been removed. It no longer signs in to your account.`,
+  access_token_created: msg`The access token has been created. We've confirmed it by email.`,
+  access_token_revoked: msg`The access token has been revoked. It no longer works.`,
   reset_link_sent: msg`If an account signs in with that address, we've sent it a link to choose a new password.`,
   reset_link_invalid: msg`That reset link is invalid or has expired. Ask for a new one below.`,
   password_reset: msg`Your password has been reset. We've confirmed it by email and signed you out everywhere else.`,

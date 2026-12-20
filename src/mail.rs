@@ -1,10 +1,11 @@
 use laravel::mail::Mailable;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 
 use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
 use crate::models::{
-    Application, ApplicationState, ApplicationTransition, Organization, Passkey, Repository, Team, User, UserEmail,
-    invitation,
+    AccessGrant, Application, ApplicationState, ApplicationTransition, Organization, Passkey, Repository, Team, User,
+    UserEmail, invitation,
 };
 
 /// Tells someone that an organization invites them to join it, which they accept or decline once
@@ -178,6 +179,28 @@ impl PasskeyAdded {
             name: passkey.name.clone(),
             added_at: passkey.created_at.format("%-d %B %Y at %H:%M UTC"),
             url: route!(profile::show)?,
+        })
+    }
+}
+
+/// Tells a user that their account has a new access token, in case it isn't theirs.
+#[derive(Mailable)]
+#[mail(subject = "An access token was created for your account")]
+pub struct AccessTokenCreated {
+    pub name: String,
+    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
+    pub created_at: String,
+    pub expires_on: String,
+    pub url: String,
+}
+
+impl AccessTokenCreated {
+    pub fn new(grant: &AccessGrant, expires_at: Timestamp) -> laravel::Result<Self> {
+        Ok(Self {
+            name: grant.name.clone(),
+            created_at: grant.created_at.format("%-d %B %Y at %H:%M UTC"),
+            expires_on: expires_at.format("%-d %B %Y"),
+            url: route!(profile::tokens::index)?,
         })
     }
 }

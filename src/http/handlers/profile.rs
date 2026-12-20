@@ -4,6 +4,7 @@ pub mod passkeys;
 pub mod password;
 pub mod password_confirmation;
 pub mod sessions;
+pub mod tokens;
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;

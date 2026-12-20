@@ -1,3 +1,4 @@
+mod access_grant;
 mod application;
 mod application_invitation;
 mod organization;
@@ -9,6 +10,7 @@ mod team;
 mod team_invitation;
 mod user_email;
 
+pub use access_grant::AccessGrantPolicy;
 pub use application::ApplicationPolicy;
 pub use application_invitation::ApplicationInvitationPolicy;
 pub use organization::OrganizationPolicy;

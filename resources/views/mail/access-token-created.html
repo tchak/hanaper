@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>An access token was created for your account</h1>
+    <p>The access token "{{ name }}" was created for your {{ app_name }} account on {{ created_at }}. Until {{ expires_on }}, it lets whoever holds it use {{ app_name }} on your behalf.</p>
+    <p>If you created it, there is nothing else to do.</p>
+    <p>If you didn't, someone else may be using your account: revoke the token, change your password, and get in touch with the people who run {{ app_name }}.</p>
+
+    {{ mail.button("See your access tokens", url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

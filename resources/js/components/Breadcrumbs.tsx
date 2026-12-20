@@ -96,6 +96,15 @@ export function OrganizationsBreadcrumb() {
   );
 }
 
+/** The first crumb of the trails of the user's own account. */
+export function ProfileBreadcrumb() {
+  return (
+    <Breadcrumb href="/profile">
+      <Trans comment="Breadcrumb leading to the user's profile">Profile</Trans>
+    </Breadcrumb>
+  );
+}
+
 /** The first crumb of the trails that lead to what the user reviews. */
 export function RepositoriesBreadcrumb() {
   return (

@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useLingui } from '@lingui/react/macro';
 
+import { AccessTokens } from '../../components/profile/AccessTokens';
 import { ChangePassword } from '../../components/profile/ChangePassword';
 import { type Email, EmailAddresses } from '../../components/profile/EmailAddresses';
 import { type Passkey, Passkeys } from '../../components/profile/Passkeys';
@@ -39,6 +40,8 @@ export default function Show({ emails, passkeys, sessions }: Props) {
       <ChangePassword />
 
       <Passkeys passkeys={passkeys} canAdd={emails.some((email) => email.primary && email.confirmed)} />
+
+      <AccessTokens />
 
       <Sessions sessions={sessions} />
     </AppLayout>

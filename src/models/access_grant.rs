@@ -62,6 +62,24 @@ impl AccessGrant {
     /// Where the guard leaves the id of the grant a request was authenticated with.
     pub const CONTEXT_KEY: &str = "access_grant";
 
+    pub const MAX_PER_USER: u64 = 50;
+
+    pub fn of(user: &User) -> Condition {
+        AccessGrant::user_id.eq(user.id)
+    }
+
+    /// Refuses a user who has as many grants as an account can hold.
+    pub async fn check_room_for_one_more(user: &User) -> laravel::Result<()> {
+        if AccessGrant::query().filter(Self::of(user)).count().await? >= Self::MAX_PER_USER {
+            return Err(laravel::abort_with(
+                409,
+                "This account has as many access tokens as it can hold. Revoke one first.",
+            ));
+        }
+
+        Ok(())
+    }
+
     /// The grant the current request was authenticated with, if a token authenticated it.
     pub async fn current() -> laravel::Result<Option<AccessGrant>> {
         current_grant().await
