@@ -870,6 +870,55 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
 }
 
 #[laravel::test]
+async fn a_condition_loses_the_options_an_option_set_no_longer_has_from_each_of_its_rules(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns = import_of(&fixture.repository, "Town", 101).await?;
+    let town = add_choice(&app, &fixture, json!({ "import": towns.id })).await?;
+    let saved = options_of(&first_node(&fixture.repository).await?).await?;
+    let (first, second, third) = (saved[0].0.as_str(), saved[1].0.as_str(), saved[2].0.as_str());
+    let source = format!("node:{town}");
+
+    app.post(format!("{}&after={town}", on_the_page(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "text", "label": "Name" }))
+        .await
+        .assert_redirect();
+    let name = node_labelled(&fixture.repository, "Name").await?.id;
+    let named = json!(["present?", format!("node:{name}")]);
+
+    app.post(format!("{}&after={name}", on_the_page(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({
+            "kind": "text",
+            "label": "Street",
+            "condition": ["or", ["in", source, first, second], named, ["=", source, third]],
+        }))
+        .await
+        .assert_redirect();
+
+    // The first and the third towns go: each rule that names one loses it, and the others stay.
+    let others = import(&fixture.repository, &[("Town 2", None), ("Town 4", None)]).await?;
+
+    app.put(node_seen(&fixture.repository, &town, 0))
+        .acting_as(&fixture.manager)
+        .json(json!({ "kind": "choice", "label": "Country", "import": others.id }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("notice", "node_updated_conditions_incomplete");
+
+    let street = node_labelled(&fixture.repository, "Street").await?;
+    assert_eq!(
+        json!(street.attributes.condition),
+        json!(["or", ["in", source, second], named, ["=", source]])
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_page_of_a_form_tells_of_its_option_sets_what_it_doesnt_list(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;
