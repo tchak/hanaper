@@ -1,6 +1,8 @@
 use laravel::schedule::{self, Schedule};
 
-use crate::models::{ApplicationInvitation, OptionSet, OrganizationInvitation, TeamInvitation, UserSession};
+use crate::models::{
+    AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, TeamInvitation, UserSession,
+};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -17,6 +19,11 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(forget_stale_invitations)
         .name("forget-stale-invitations")
+        .daily();
+
+    schedule
+        .call(forget_expired_access_tokens)
+        .name("forget-expired-access-tokens")
         .daily();
 }
 
@@ -53,6 +60,15 @@ pub async fn forget_stale_invitations() -> laravel::Result<()> {
         .filter(ApplicationInvitation::is_stale())
         .delete()
         .await?;
+
+    Ok(())
+}
+
+/// Deletes the tokens that expired, and the grants they leave without any: nothing can use those
+/// any more.
+pub async fn forget_expired_access_tokens() -> laravel::Result<()> {
+    AccessToken::query().filter(AccessToken::is_expired()).delete().await?;
+    AccessGrant::query().doesnt_have(AccessGrant::tokens).delete().await?;
 
     Ok(())
 }

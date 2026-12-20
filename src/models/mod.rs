@@ -1,3 +1,4 @@
+mod access_grant;
 mod answers;
 mod application;
 mod application_document;
@@ -18,6 +19,7 @@ mod user_agent;
 mod user_email;
 mod user_session;
 
+pub use access_grant::{AccessGrant, AccessGrantFactory, AccessToken, Granted, Permission};
 pub use answers::{
     Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
     RowMarker, RowRef, Shown, validation,

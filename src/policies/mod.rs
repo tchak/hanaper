@@ -23,7 +23,7 @@ pub use user_email::UserEmailPolicy;
 use laravel::auth::Access;
 use laravel::str::Uuid;
 
-use crate::models::{Invitation, OrganizationMembership, User, UserEmail};
+use crate::models::{AccessGrant, Granted, Invitation, OrganizationMembership, Permission, User, UserEmail};
 
 /// Whether the user belongs to the organization, which is what lets them manage it, its teams and
 /// its repositories. The abilities a page checks mostly come down to this, so it is asked once per
@@ -35,6 +35,16 @@ async fn manages(user_id: Uuid, organization_id: Uuid) -> laravel::Result<bool> 
         .filter(OrganizationMembership::user_id.eq(user_id))
         .exists()
         .await
+}
+
+/// Whether the grant the request was authenticated with lets it do what is `needed` with the
+/// resource. A request authenticated by a session has no grant: what the user can do is all
+/// there is to check.
+pub async fn granted(resource: Granted, needed: Permission) -> laravel::Result<bool> {
+    match AccessGrant::current().await? {
+        Some(grant) => grant.permits(resource, needed).await,
+        None => Ok(true),
+    }
 }
 
 /// Whether the user can answer the invitation: it has to be sent to one of the addresses they

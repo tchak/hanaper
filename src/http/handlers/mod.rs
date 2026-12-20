@@ -1,3 +1,4 @@
+pub mod api;
 pub mod applications;
 pub mod email_verifications;
 pub mod organizations;
