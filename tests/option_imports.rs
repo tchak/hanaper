@@ -344,17 +344,25 @@ fn a_spreadsheet_is_read_for_the_rows_of_its_first_sheet() {
 /// An Excel file whose only sheet has one row of numbers, each with the format of its place
 /// among those given.
 fn excel_numbers(cells: &[(&str, &str)]) -> Vec<u8> {
-    let formats: String = (164..)
-        .zip(cells)
-        .map(|(id, (format, _))| format!(r#"<numFmt numFmtId="{id}" formatCode="{format}"/>"#))
-        .collect();
-    let styles: String = (164..)
-        .zip(cells)
-        .map(|(id, _)| format!(r#"<xf numFmtId="{id}" applyNumberFormat="1"/>"#))
-        .collect();
+    let formats: Vec<&str> = cells.iter().map(|(format, _)| *format).collect();
     let row: String = (1..)
         .zip(cells)
         .map(|(style, (_, number))| format!(r#"<c s="{style}"><v>{number}</v></c>"#))
+        .collect();
+
+    excel(&formats, &row)
+}
+
+/// An Excel file whose only sheet has the row, written as its cells are, whose `s="1"`, `s="2"`…
+/// are the formats given, in their order.
+fn excel(formats: &[&str], row: &str) -> Vec<u8> {
+    let formats_by_id: String = (164..)
+        .zip(formats)
+        .map(|(id, format)| format!(r#"<numFmt numFmtId="{id}" formatCode="{format}"/>"#))
+        .collect();
+    let styles: String = (164..)
+        .zip(formats)
+        .map(|(id, _)| format!(r#"<xf numFmtId="{id}" applyNumberFormat="1"/>"#))
         .collect();
     let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -382,7 +390,7 @@ fn excel_numbers(cells: &[(&str, &str)]) -> Vec<u8> {
         (
             "xl/styles.xml",
             &format!(
-                r#"<styleSheet xmlns="{main}"><numFmts>{formats}</numFmts><cellXfs><xf numFmtId="0"/>{styles}</cellXfs></styleSheet>"#
+                r#"<styleSheet xmlns="{main}"><numFmts>{formats_by_id}</numFmts><cellXfs><xf numFmtId="0"/>{styles}</cellXfs></styleSheet>"#
             ),
         ),
         (
@@ -390,6 +398,49 @@ fn excel_numbers(cells: &[(&str, &str)]) -> Vec<u8> {
             &format!(r#"<worksheet xmlns="{main}"><sheetData><row>{row}</row></sheetData></worksheet>"#),
         ),
     ])
+}
+
+#[test]
+fn an_excel_sheet_reads_a_moment_as_it_is_written() {
+    let sheet = excel(
+        &["yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss", "hh:mm"],
+        concat!(
+            // 15 March 2023, at 18:00 and at 18:00:30.
+            r#"<c s="1"><v>45000.75</v></c>"#,
+            r#"<c s="2"><v>45000.75034722222</v></c>"#,
+            // Half a day.
+            r#"<c s="3"><v>0.5</v></c>"#,
+        ),
+    );
+
+    let table = Table::read(&sheet).expect("a table");
+
+    assert_eq!(
+        table.rows().next().expect("a row"),
+        ["2023-03-15 18:00", "2023-03-15 18:00:30", "12:00"]
+    );
+}
+
+#[test]
+fn an_excel_sheet_reads_each_type_of_cell_excel_writes() {
+    let sheet = excel(
+        &[],
+        concat!(
+            r#"<c t="b"><v>1</v></c>"#,
+            r#"<c t="b"><v>0</v></c>"#,
+            r#"<c t="str"><f>"Par"&amp;"is"</f><v>Paris</v></c>"#,
+            r#"<c t="inlineStr"><is><t>Lyon</t></is></c>"#,
+            r#"<c t="e"><v>#DIV/0!</v></c>"#,
+            r#"<c><v>7</v></c>"#,
+        ),
+    );
+
+    let table = Table::read(&sheet).expect("a table");
+
+    assert_eq!(
+        table.rows().next().expect("a row"),
+        ["TRUE", "FALSE", "Paris", "Lyon", "", "7"]
+    );
 }
 
 #[test]
@@ -514,6 +565,20 @@ fn what_is_packed_and_is_no_spreadsheet_is_refused() {
         ])),
         Err(ReadError::Unreadable)
     );
+}
+
+#[test]
+fn a_file_that_says_it_unpacks_to_more_than_a_sheet_takes_is_refused() {
+    let mut bomb = spreadsheet("xlsx");
+    // The directory of an archive says what each file unpacks to, which is refused before any is.
+    let directory = bomb
+        .windows(4)
+        .position(|bytes| bytes == b"PK\x01\x02")
+        .expect("the directory of the archive");
+    let unpacked = directory + 24;
+    bomb[unpacked..unpacked + 4].copy_from_slice(&(100 * 1024 * 1024_u32).to_le_bytes());
+
+    assert_eq!(Table::read(&bomb), Err(ReadError::TooLarge));
 }
 
 #[laravel::test]
