@@ -1,5 +1,5 @@
 use app::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, Unit,
+    Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, Unit,
 };
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
@@ -678,6 +678,100 @@ async fn a_row_is_added_where_the_client_puts_it_and_to_a_repetition(app: Applic
 
     assert!(!ApplicationAtom::query().exists().await?);
     assert_eq!(fixture.application.fresh().await?.expect("the application").next_id, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_is_written_to_through_its_own_repetition_only(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields { children, child, .. } = &fixture.fields;
+    let mut repository = fixture.application.repository().await?;
+    let pets = repository
+        .edit_schema(|schema| {
+            let page = schema.nodes()[0].id.clone();
+            let pets = schema.add_node(
+                field("Pets", NodeKind::Repetition),
+                Position {
+                    parent: Some(page),
+                    after: Some(children.clone()),
+                },
+            )?;
+            schema.add_node(
+                text("Pet"),
+                Position {
+                    parent: Some(pets.clone()),
+                    after: None,
+                },
+            )?;
+
+            Ok(pets)
+        })
+        .await?;
+    repository
+        .publish(&User::factory().create().await?, &UserAgent::new("Firefox"))
+        .await?;
+
+    let response = app
+        .post(rows(&fixture.application))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .json(json!({
+            "repetition": pets,
+            "lid": str::uuid(),
+            "position": "a0",
+            "sequence": 0,
+        }))
+        .await;
+    response.assert_ok();
+    let pet = row_id(&response);
+
+    write(&app, &fixture, &format!("{child}:{pet}"), json!("Rex"))
+        .await
+        .assert_not_found();
+
+    assert!(
+        !ApplicationAtom::query()
+            .filter(ApplicationAtom::node_id.eq(child))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_whose_repetition_left_the_form_is_written_to_no_more(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields { children, child, .. } = &fixture.fields;
+    let row = row_id(&add_row(&app, &fixture, str::uuid(), "a0").await);
+    let mut repository = fixture.application.repository().await?;
+    repository
+        .edit_schema(|schema| schema.remove_node(children, Children::Remove).map(|_| ()))
+        .await?;
+    repository
+        .publish(&User::factory().create().await?, &UserAgent::new("Firefox"))
+        .await?;
+
+    // A page opened before the form changed still sends what it has of the row.
+    change_row(&app, &fixture, row.as_str(), json!({ "deleted": true }))
+        .await
+        .assert_not_found();
+    write(&app, &fixture, &format!("{child}:{row}"), json!("Ada"))
+        .await
+        .assert_not_found();
+
+    let marker = ApplicationAtom::query()
+        .filter(ApplicationAtom::row_id.eq(&row) & ApplicationAtom::node_id.eq(children))
+        .sole()
+        .await?;
+    assert_eq!(
+        marker.data,
+        AtomData::Row(RowMarker {
+            position: "a0".to_owned(),
+            deleted: false,
+        })
+    );
 
     Ok(())
 }

@@ -1,0 +1,79 @@
+{
+  "about": "How an answer is written once the application is submitted, by example: in the summary of its answers and in its PDF alike. Each case gives the unit of the field, the answer as it is shown in the type of the field (`null` for none), and what is written of it (`null` for nothing). Dates are written in en-GB, the source locale, and none falls in September, which the server writes `Sep` and the frontend, following the locale, `Sept`. Whatever writes an answer, in any language, is held to these.",
+  "cases": [
+    { "name": "a text", "unit": null, "shown": { "type": "text", "value": "Ada Lovelace" }, "written": "Ada Lovelace" },
+    { "name": "a text of spaces", "unit": null, "shown": { "type": "text", "value": "   " }, "written": null },
+    { "name": "no answer", "unit": null, "shown": null, "written": null },
+    { "name": "a whole number", "unit": null, "shown": { "type": "integer", "value": 42 }, "written": "42" },
+    { "name": "thousands", "unit": null, "shown": { "type": "integer", "value": 1234567 }, "written": "1,234,567" },
+    {
+      "name": "a negative number",
+      "unit": null,
+      "shown": { "type": "float", "value": -1234.5 },
+      "written": "-1,234.5"
+    },
+    { "name": "decimals", "unit": null, "shown": { "type": "float", "value": 0.125 }, "written": "0.125" },
+    { "name": "a length", "unit": "km", "shown": { "type": "integer", "value": 12000 }, "written": "12,000\u00a0km" },
+    {
+      "name": "decimals in a unit",
+      "unit": "cm",
+      "shown": { "type": "float", "value": 1234.5 },
+      "written": "1,234.5\u00a0cm"
+    },
+    { "name": "a mass", "unit": "t", "shown": { "type": "float", "value": 2.5 }, "written": "2.5\u00a0t" },
+    { "name": "an area", "unit": "m2", "shown": { "type": "integer", "value": 80 }, "written": "80\u00a0m²" },
+    { "name": "a volume", "unit": "l", "shown": { "type": "integer", "value": 5 }, "written": "5\u00a0L" },
+    { "name": "a percentage", "unit": "percent", "shown": { "type": "integer", "value": 50 }, "written": "50%" },
+    { "name": "one hour", "unit": "hour", "shown": { "type": "integer", "value": 1 }, "written": "1 hour" },
+    { "name": "hours", "unit": "hour", "shown": { "type": "integer", "value": 3 }, "written": "3 hours" },
+    { "name": "part of a day", "unit": "day", "shown": { "type": "float", "value": 1.5 }, "written": "1.5 days" },
+    { "name": "months", "unit": "month", "shown": { "type": "integer", "value": 18 }, "written": "18 months" },
+    { "name": "a date", "unit": null, "shown": { "type": "date", "value": "2024-05-10" }, "written": "10 May 2024" },
+    {
+      "name": "a date and time",
+      "unit": null,
+      "shown": { "type": "datetime", "value": "2024-12-01T09:05:00" },
+      "written": "1 Dec 2024, 09:05"
+    },
+    { "name": "a switch on", "unit": null, "shown": { "type": "boolean", "value": true }, "written": "Yes" },
+    { "name": "a switch off", "unit": null, "shown": { "type": "boolean", "value": false }, "written": "No" },
+    {
+      "name": "an option",
+      "unit": null,
+      "shown": { "type": "choice", "value": { "id": "blue", "label": "Blue", "value": null } },
+      "written": "Blue"
+    },
+    {
+      "name": "one option of a list",
+      "unit": null,
+      "shown": { "type": "choice_list", "value": [{ "id": "fr", "label": "French", "value": null }] },
+      "written": "French"
+    },
+    {
+      "name": "two options of a list",
+      "unit": null,
+      "shown": {
+        "type": "choice_list",
+        "value": [
+          { "id": "fr", "label": "French", "value": null },
+          { "id": "en", "label": "English", "value": null }
+        ]
+      },
+      "written": "French and English"
+    },
+    {
+      "name": "options of a list, in their order",
+      "unit": null,
+      "shown": {
+        "type": "choice_list",
+        "value": [
+          { "id": "fr", "label": "French", "value": null },
+          { "id": "en", "label": "English", "value": null },
+          { "id": "de", "label": "German", "value": null }
+        ]
+      },
+      "written": "French, English and German"
+    },
+    { "name": "a list with no option", "unit": null, "shown": { "type": "choice_list", "value": [] }, "written": null }
+  ]
+}

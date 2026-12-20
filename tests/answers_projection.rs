@@ -3,6 +3,7 @@ use app::models::schema::{
 };
 use app::models::{Answer, Schema, Shown};
 use laravel::time::civil::date;
+use serde::Deserialize;
 
 use crate::support;
 
@@ -304,4 +305,31 @@ fn nothing_is_shown_of_a_cleared_answer_or_of_one_its_node_cant_show() -> Result
     assert_eq!(twelve.shown_as(node(&schema, &section)), None);
 
     Ok(())
+}
+
+/// How an answer is written once the application is submitted, here and in the summary of its
+/// answers.
+#[derive(Deserialize)]
+struct WrittenVectors {
+    cases: Vec<WrittenCase>,
+}
+
+#[derive(Deserialize)]
+struct WrittenCase {
+    name: String,
+    unit: Option<Unit>,
+    shown: Option<Shown>,
+    written: Option<String>,
+}
+
+#[test]
+fn an_answer_is_written_as_the_vectors_have_it() {
+    let vectors: WrittenVectors =
+        serde_json::from_str(include_str!("fixtures/written_answers.json")).expect("the vectors are well written");
+
+    for case in vectors.cases {
+        let written = case.shown.and_then(|shown| shown.written(case.unit));
+
+        assert_eq!(written, case.written, "{}", case.name);
+    }
 }

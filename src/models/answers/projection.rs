@@ -1,5 +1,5 @@
 use laravel::time::civil;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::Answer;
 use crate::models::Schema;
@@ -8,7 +8,7 @@ use crate::models::schema::{ChoiceOption, Node, NodeType, Unit};
 
 /// An answer as a revision shows it: in the type its node has there, and a number counted in
 /// the node's unit.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum Shown {
     Text(String),
