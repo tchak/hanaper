@@ -1,4 +1,4 @@
-use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
     self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
     Repository, RowId, RowRef, Shown, Team, User, UserAgent,
@@ -6,6 +6,7 @@ use app::models::{
 use laravel::str;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::support;
@@ -195,6 +196,158 @@ async fn a_draft_is_refused_once_for_each_field_it_lacks(app: Application) -> la
     let application = fixture.application.fresh().await?.expect("the application");
     assert_eq!(application.state, ApplicationState::Draft);
     assert!(draft(&fixture).await?.is_open());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_beyond_what_its_field_allows_is_refused_with_the_bound_it_breaks(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let after = fixture.fields.children.clone();
+    let kinds = [
+        ("Consents", NodeKind::Boolean { required: true }),
+        (
+            "Distance",
+            NodeKind::Integer {
+                required: false,
+                positive: false,
+                min: Some(10),
+                max: None,
+                unit: Some(Unit::Kilometre),
+            },
+        ),
+        (
+            "Height",
+            NodeKind::Float {
+                required: false,
+                positive: false,
+                min: None,
+                max: Some(2.5),
+                unit: None,
+            },
+        ),
+        (
+            "Savings",
+            NodeKind::Integer {
+                required: false,
+                positive: true,
+                min: None,
+                max: None,
+                unit: None,
+            },
+        ),
+        (
+            "Start",
+            NodeKind::Date {
+                required: false,
+                past: false,
+                min: Some(date(2024, 5, 10)),
+                max: None,
+            },
+        ),
+        (
+            "End",
+            NodeKind::DateTime {
+                required: false,
+                past: false,
+                min: None,
+                max: Some(date(2024, 12, 1).at(9, 5, 0, 0)),
+            },
+        ),
+        (
+            "Born",
+            NodeKind::Date {
+                required: false,
+                past: true,
+                min: None,
+                max: None,
+            },
+        ),
+        (
+            "Arrived",
+            NodeKind::DateTime {
+                required: false,
+                past: true,
+                min: None,
+                max: None,
+            },
+        ),
+        (
+            "Motto",
+            NodeKind::Text {
+                required: false,
+                max_length: Some(20),
+            },
+        ),
+    ];
+    let ids = fixture
+        .repository
+        .edit_schema(|schema| {
+            let mut last = after;
+            let mut ids = Vec::new();
+
+            for (label, kind) in kinds {
+                let at = Position {
+                    parent: Some(support::page()),
+                    after: Some(last),
+                };
+                last = schema.add_node(field(label, kind), at)?;
+                ids.push(last.clone());
+            }
+
+            Ok(ids)
+        })
+        .await?;
+    let manager = User::factory().create().await?;
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    let [consents, distance, height, savings, start, end, born, arrived, motto] = &ids[..] else {
+        unreachable!("a field of each kind");
+    };
+    write(&fixture, &fixture.fields.name, json!("Ada")).await?;
+    for (field, value) in [
+        (distance, json!(5)),
+        (height, json!(3)),
+        (savings, json!(-1)),
+        (start, json!("2024-05-01")),
+        (end, json!("2024-12-02T10:00")),
+        (born, json!("2999-01-01")),
+        (arrived, json!("2999-01-01T12:00")),
+        (motto, json!("Per ardua ad astra")),
+    ] {
+        write(&fixture, field, value).await?;
+    }
+
+    // The form asks for less of the motto once it was written.
+    fixture
+        .repository
+        .edit_schema_against_published(|schema, published| {
+            let shorter = NodeKind::Text {
+                required: false,
+                max_length: Some(5),
+            };
+
+            schema.update_node(motto, field("Motto", shorter), published)
+        })
+        .await?;
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    submit(&app, &fixture).await.assert_invalid_messages(&[
+        (consents.as_str(), "This has to be switched on."),
+        (distance.as_str(), "The answer can't be less than 10\u{a0}km."),
+        (height.as_str(), "The answer can't be more than 2.5."),
+        (savings.as_str(), "The answer can't be negative."),
+        (start.as_str(), "The date can't be before 10 May 2024."),
+        (end.as_str(), "The date can't be after 1 Dec 2024, 09:05."),
+        (born.as_str(), "The date can't be after today."),
+        (arrived.as_str(), "The date and time can't be in the future."),
+        (motto.as_str(), "The answer can be 5 characters long."),
+    ]);
+
+    let application = fixture.application.fresh().await?.expect("the application");
+    assert_eq!(application.state, ApplicationState::Draft);
 
     Ok(())
 }
