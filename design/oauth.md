@@ -1,8 +1,9 @@
-# Signing in from the CLI and from MCP clients
+# Signing in from the CLI, from MCP clients and from web apps
 
-How a command-line tool and an MCP client (Claude, or any other) get a token to use Redpoll on a
-user's behalf. The user opens a page, signs in if needed, approves, and the tool works from then
-on. Today a token has to be made by hand on the profile page and pasted.
+How a command-line tool, an MCP client (Claude, or any other) and a web app with a server of its
+own get a token to use Redpoll on a user's behalf. The user opens a page, signs in if needed,
+approves, and the tool or app works from then on. Today a token has to be made by hand on the
+profile page and pasted.
 
 The design is built on the access grants and tokens that already exist
 (`src/models/access_grant.rs`). An OAuth authorization becomes one more way to create a grant: the
@@ -16,11 +17,14 @@ same per-kind permission, the same reach (all, picked, repositories), the same g
 - The flow is OAuth 2.1 **authorization code with PKCE** (S256 only), with no client secrets.
   - **The CLI** receives the code on a loopback redirect (`http://127.0.0.1:{port}/callback`).
   - **MCP clients** receive it on whatever redirect their metadata declares.
+  - **Web apps** receive it on an `https` redirect, and their server exchanges it with a secret.
   - **The device grant** comes later, for a CLI with no browser on the machine.
-- **Clients** are identified by **Client ID Metadata Documents**: the `client_id` is an HTTPS URL to
-  a JSON document describing the client. The CLI is a first-party client whose document Redpoll
-  serves itself. Dynamic client registration is not built: the MCP spec deprecated it on
-  2026-07-28.
+- **Clients** are identified in one of two ways:
+  - **Client ID Metadata Documents** for public clients: the `client_id` is an HTTPS URL to a JSON
+    document describing the client. The CLI is a first-party client whose document Redpoll serves
+    itself. Dynamic client registration is not built: the MCP spec deprecated it on 2026-07-28.
+  - **Registered apps** for web apps, which keep a secret: an organisation registers the app in
+    Redpoll, and gets a `client_id` and client secrets.
 - **The consent page** is the token form without the name and the lifetime: the user chooses, kind
   by kind, how much of what the client asked for it gets, and which organisations, teams,
   applications or repositories that reaches.
@@ -28,7 +32,9 @@ same per-kind permission, the same reach (all, picked, repositories), the same g
   - an access token lasts 1 hour;
   - a refresh token rotates at each use, and a reused one revokes the grant;
   - the grant ends after 90 days, or after 30 days if it reaches all of a kind, as personal tokens
-    already do.
+    already do;
+  - a web app's refresh token doesn't rotate, as it is useless without the secret, and its grant
+    lasts while it is used, up to a year.
 - **Audience:** each grant is for one resource (RFC 8707). A token for the API is refused by the
   MCP server, and the reverse.
 - **Discovery:**
@@ -50,11 +56,13 @@ same per-kind permission, the same reach (all, picked, repositories), the same g
 | RFC 9207 Issuer Identification | `iss` in every authorization response |
 | RFC 7009 Token Revocation | `redpoll logout`, and a client disconnecting |
 | RFC 6750 Bearer | `Authorization: Bearer` only, `insufficient_scope` challenges |
+| RFC 6749 §2.3.1 Client password | `client_secret_basic` and `client_secret_post`, for web apps only |
 | Client ID Metadata Documents (draft 00) | How every client, the CLI included, is identified |
 | RFC 8628 Device grant | Later: a CLI on a machine with no browser |
 | MCP authorization, 2026-07-28 | Ties the above together for MCP clients |
 
-Not built: RFC 7591 dynamic client registration (deprecated by MCP), OpenID Connect (no ID
+Not built: RFC 7591 dynamic client registration (deprecated by MCP; web apps are registered by
+hand, on an organisation's pages), `private_key_jwt` (see the open questions), OpenID Connect (no ID
 tokens: clients only need to act as the user, not learn who they are; `GET /api/user` tells them),
 JWT access tokens (opaque tokens are checked against the database anyway, so a revoked grant stops
 working at once).
@@ -87,7 +95,8 @@ CLI / MCP client                 Redpoll                              Browser
      ├─────────────────────────────►│ guard: hash, expiry, audience      │
 ```
 
-The CLI skips the first two steps: it knows its host, and fetches the AS metadata directly.
+The CLI skips the first two steps: it knows its host, and fetches the AS metadata directly. A web
+app does too, and its server exchanges the code with its secret: see "Web apps".
 
 ## Endpoints
 
@@ -103,6 +112,8 @@ The CLI skips the first two steps: it knows its host, and fetches the AS metadat
 | POST | `/api/oauth/revoke` | api, no guard | RFC 7009 revocation |
 | POST | `/api/oauth/device` | api, no guard | Later: device authorization |
 | GET/POST | `/device` | web, signed in | Later: where the user types the device code |
+| CRUD | `/organizations/{id}/apps` | web, signed in | The organisation's registered apps: `index`, `create`, `store`, `show`, `edit`, `update`, `destroy` |
+| POST, DELETE | `/organizations/{id}/apps/{app}/secrets` | web, signed in | Makes a client secret, deletes one |
 
 The token and revocation endpoints go in `src/routes/api.rs`, outside the group behind
 `Authenticate::via::<AccessTokens>()`. That file has no session and no CSRF check, which an OAuth
@@ -119,8 +130,8 @@ client has neither of. The metadata gives their full URLs, so the `/api` prefix 
   "response_types_supported": ["code"],
   "grant_types_supported": ["authorization_code", "refresh_token"],
   "code_challenge_methods_supported": ["S256"],
-  "token_endpoint_auth_methods_supported": ["none"],
-  "revocation_endpoint_auth_methods_supported": ["none"],
+  "token_endpoint_auth_methods_supported": ["none", "client_secret_basic", "client_secret_post"],
+  "revocation_endpoint_auth_methods_supported": ["none", "client_secret_basic", "client_secret_post"],
   "scopes_supported": ["organizations:read", "organizations:write", "teams:read", "teams:write",
                        "applications:read", "applications:write"],
   "client_id_metadata_document_supported": true,
@@ -171,8 +182,9 @@ by the user on the consent page, as on the token form.
 
 ### Client ID Metadata Documents
 
-A `client_id` that is an HTTPS URL with a path is looked up as a metadata document. This is the
-only kind of `client_id` accepted.
+A `client_id` that is an HTTPS URL with a path is looked up as a metadata document. The only other
+kind of `client_id` accepted is that of a registered app (`dnc_…`, see "Web apps"), which is read
+from the database.
 
 Fetching it:
 - only `https`, on the default port;
@@ -210,14 +222,16 @@ apart from not being fetched.
 `client_name` is whatever the document says, so anyone can call their client "Claude". The consent
 page therefore shows two things:
 - the name, and the host its document is served from ("claude.ai");
-- for a loopback redirect, a note that it returns to a program running on this computer.
+- for a loopback redirect, a note that it returns to a program running on this computer;
+- for a registered app, the organisation that registered it, which Redpoll knows rather than the
+  app claiming it, and its homepage's host.
 
 ## Consent
 
 `GET /oauth/authorize` checks the request in this order:
 
 1. **Steps that show an error page and never redirect:**
-   - `client_id` is a valid document;
+   - `client_id` is a valid document, or a registered app;
    - `redirect_uri` is one of its own.
 2. **Steps that redirect with an error** (`invalid_request`, `invalid_scope`, `unsupported_response_type`),
    with `state` and `iss`:
@@ -264,6 +278,7 @@ forgets grants left empty by expired tokens.
 | OAuth access token | `dno_` | 1 hour | hash, `access_tokens` |
 | OAuth refresh token | `dnr_` | until the grant ends | hash, `access_tokens` |
 | Authorization code | none | 60 seconds, once | hash, `oauth_authorization_codes` |
+| Client secret of a web app | `dns_` | until deleted | hash, `oauth_client_secrets` |
 
 - **Prefixes:** the personal prefix changes from `dn_` to `dnp_`. Nothing is deployed, so no token
   holds the old one. Distinct prefixes let a leaked token be told apart at a glance, and let secret
@@ -277,6 +292,8 @@ forgets grants left empty by expired tokens.
 The request is form-encoded, and the answer is JSON with `Cache-Control: no-store`. Errors are
 RFC 6749 §5.2 errors: `invalid_grant`, `invalid_request`, `invalid_client`.
 
+A registered app authenticates every request with its secret, and only it does: see "Web apps".
+
 **`grant_type=authorization_code`**, with `code`, `code_verifier`, `client_id`, `redirect_uri` and
 `resource`:
 - The code must be known, unused and unexpired, issued to this `client_id` for this `redirect_uri`
@@ -287,7 +304,8 @@ RFC 6749 §5.2 errors: `invalid_grant`, `invalid_request`, `invalid_client`.
 
 **`grant_type=refresh_token`**, with `refresh_token` and `client_id`:
 - The token must be live, belong to a grant of this client, and not have been used.
-- It is marked used, and a new access and refresh pair is issued.
+- It is marked used, and a new access and refresh pair is issued. A web app's refresh token isn't
+  rotated: it gets a new access token only.
 - **A refresh token used twice** deletes the grant. A stolen and replayed token then cuts off the
   thief and the client both, and the user signs in again.
 - The last refresh token of a grant counts as its "last used" in the profile.
@@ -297,7 +315,8 @@ RFC 6749 §5.2 errors: `invalid_grant`, `invalid_request`, `invalid_client`.
 ### `POST /api/oauth/revoke`
 
 Takes a `token` (access or refresh) and a `client_id`, and deletes the grant the token belongs to
-if it is the client's. It answers 200 whatever happened (RFC 7009 §2.2).
+if it is the client's. It answers 200 whatever happened (RFC 7009 §2.2), apart from a registered
+app that fails to authenticate, which gets `invalid_client`.
 
 ## The resource servers
 
@@ -338,19 +357,29 @@ doesn't, which decides the answer:
 ```
 oauth_clients
   id                     uuid
-  client_id              text, unique: the URL of its metadata document
+  client_id              text, unique: the URL of its metadata document, or dnc_… when registered
+  kind                   first_party | document | registered
   name
-  uri, logo_uri          nullable
+  uri, logo_uri          nullable: uri is a registered app's homepage
+  description            nullable: registered apps only
+  organization_id        nullable, cascade: the organisation that registered the app
   redirect_uris          jsonb
-  first_party            bool: described in code, never fetched
-  fetched_at
-  stale_at               when to fetch the document again
+  fetched_at, stale_at   nullable: documents only; when to fetch the document again
   created_at, updated_at
+
+oauth_client_secrets
+  id
+  oauth_client_id        cascade
+  secret_hash            unique
+  created_by             nullable user, set null
+  last_used_at           nullable
+  created_at
 
 access_grants
   + oauth_client_id      nullable, cascade: null for a personal token
   + resource             nullable: api | mcp; null for a personal token, which both accept
-  + expires_at           nullable: when an OAuth grant ends, whatever its tokens say
+  + expires_at           nullable: when an OAuth grant ends, whatever its tokens say; a web app's
+                         moves forward at each refresh
 
 access_tokens
   + kind                 access | refresh
@@ -382,7 +411,7 @@ oauth_authorization_codes
   - "Revoke", which deletes the grant and so every token of it.
 
   A CLI signed in on two machines shows twice. Each line is its own login, and each can be revoked
-  on its own.
+  on its own. A web app shows once, as it has one grant per user.
 
 The email sent at consent links to this page.
 
@@ -426,6 +455,108 @@ authorization. Once it lands:
 
 Until then, everything up to the token endpoint is built and tested with the CLI and the API.
 
+## Web apps
+
+A web app is a service with a server of its own that works with Redpoll for its users: a council's
+grants portal that files applications, a dashboard that reports on them. A user connects their
+Redpoll account to it once, and from then on its server calls the API, often with nobody there (a
+nightly sync). It differs from the CLI and MCP clients in two ways:
+- **It can keep a secret**, so it authenticates when it exchanges a code or a refresh token (a
+  confidential client). A stolen code or refresh token is then of no use on its own.
+- **It runs unattended**, so its grant can't end every quarter for the user to come back and
+  approve it again.
+
+A web app that runs all in the browser, with no server, can keep no secret. It is a public client
+like an MCP client: a metadata document, an `https` redirect URI, rotating refresh tokens. Nothing
+in this section applies to it.
+
+### Registering an app
+
+A web app is registered in Redpoll rather than described by a metadata document. A metadata
+document can't share a secret (CIMD allows only `none` and `private_key_jwt`), and registering
+gives each app an owner who answers for it.
+
+- **An app belongs to an organisation**, and the organisation's members manage it
+  (`OrganizationPolicy::update`). It therefore outlives the person who registered it.
+- **Its pages** are a resource of the organisation, `organizations::apps`, with standard CRUD
+  actions, and `organizations::apps::secrets` for the secrets. "Apps" sits in the organisation's
+  navigation, with the organisation's trail of breadcrumbs.
+- **What it has:**
+  - a name, a homepage URL and an optional description, which the consent page shows;
+  - up to 10 redirect URIs: `https`, compared exactly. `http://localhost`, on any port, is also
+    accepted, for development, and the consent page says that it returns to this computer;
+  - a `client_id` that Redpoll makes, `dnc_` and 20 random characters. It is no secret: it is sent
+    in the authorization URL.
+- **Deleting an app** deletes every grant made to it, and so every token. Its page says how many
+  users that disconnects.
+
+### Client secrets
+
+- **Making one:** on the app's page, through the shared confirmation step. It is shown once, `dns_`
+  and 40 random characters, and stored hashed, like a token. Each organisation member gets an
+  email saying who made it.
+- **At most two at a time,** so a new one can be deployed before the old one is deleted. Each shows
+  who made it, when, and when it was last used.
+- **No expiry:** a secret lasts until it is deleted. The page suggests deleting one that hasn't
+  been used for 90 days.
+- **A leak:** the `dns_` prefix lets secret scanners find one. Deleting it stops the app at its next
+  refresh, at most an hour later, without ending the users' grants: once a new secret is
+  deployed, the app works again.
+
+### The flow
+
+```
+Browser                       Web app (its server)               Redpoll
+   │ "Connect Redpoll"  ─────►│                                     │
+   │◄── 302 /oauth/authorize?client_id=dnc_…&redirect_uri=https://app/callback
+   │        &resource=…/api&scope=…&state=…&code_challenge=…        │
+   ├───────────────────────────────────────────────────────────────►│ sign in, consent
+   │◄──────────── 302 https://app/callback?code&state&iss ──────────┤
+   ├─────────────────────────►│ check state and iss                 │
+   │                          │ POST /api/oauth/token               │
+   │                          │ Authorization: Basic id:secret      │
+   │                          │ code + verifier + resource ────────►│
+   │                          │◄── access token (1 h) + refresh ────┤
+   │                          │ keeps them on its server, per user  │
+   │                          │ later: refresh_token + Basic ──────►│
+   │                          │◄── new access token ────────────────┤
+```
+
+**Authorizing** goes as for any client, with these differences:
+- **PKCE is still required.** OAuth 2.1 asks it of every client: it also stops a code stolen from
+  one user being injected into another's session at the app.
+- **The resource is `api` only.** MCP is for agents acting with the user there, not for apps.
+- **The consent page** names the organisation that registered the app, with its homepage's host.
+- **One grant per user and app:** approving again replaces the user's previous grant to the app,
+  and deletes its tokens. The page starts from what the previous grant reached, so reconnecting
+  to give a little more doesn't mean picking everything again. The CLI keeps one grant per login
+  instead, since each machine is its own.
+- **Consent is asked every time,** even of a user who already connected the app. Redpoll is no
+  identity provider: an app sends a user here to connect, not on each visit, so there is nothing
+  to save by skipping it.
+
+**At the token endpoint:**
+- **The secret is required,** with `client_secret_basic` (preferred) or `client_secret_post`, for
+  every grant type. Missing or wrong, the answer is 401 `invalid_client`, with
+  `WWW-Authenticate: Basic` when Basic was used. A secret sent for a client that isn't registered
+  is refused too.
+- **Secrets are checked by hash**, against each of the app's live secrets. The one that matched
+  records `last_used_at`.
+- **Refresh tokens don't rotate.** OAuth 2.1 asks for rotation of public clients only. Here the
+  refresh token is useless without the secret, and rotation with reuse detection would end a
+  grant whenever two of the app's workers refresh at the same time. The refresh token lasts as
+  long as the grant.
+- **Revocation** takes the same authentication.
+
+**How long a grant lasts:**
+- **One that picks:** 90 days after its last refresh, and a year after the consent at most. Each
+  refresh moves `expires_at` 90 days on, up to that year. An app in use keeps working, and one
+  that stopped is disconnected on its own.
+- **One that reaches all of any kind:** 30 days after the consent, as for every token that reaches
+  all. Refreshing doesn't move it.
+- **When a grant ends,** the app's refresh gets `invalid_grant`, and the app asks the user to
+  connect again.
+
 ## Device grant (later)
 
 For `redpoll login --device`, on a machine with no browser (over SSH):
@@ -458,11 +589,18 @@ bait of phishing.
   size and time limits, cached.
 - **The consent page:**
   - can't be framed;
-  - names the host as well as the client's claimed name;
+  - names the host as well as the client's claimed name, and the organisation that registered a
+    web app;
   - has the user confirm it is them, by passkey or password, unless they did in the last 5
     minutes;
   - sends an email after each consent.
-- **Rate limits:** on the token endpoint, consent and document fetches, as on the token form.
+- **Client secrets:**
+  - hashed at rest, shown once, scannable by their prefix;
+  - made only through the confirmation step, with an email to the organisation's members;
+  - required at the token and revocation endpoints for a registered app, never accepted for
+    another client.
+- **Rate limits:** on the token endpoint, consent and document fetches, as on the token form. Failed
+  client authentication counts per `client_id` as well as per IP.
 
 ## Phases
 
@@ -470,8 +608,9 @@ bait of phishing.
 |---|---|
 | 1 | Authorization server for the CLI: metadata, first-party client, consent, codes, token and refresh, revocation, audiences in the guard, 401 challenges, profile list, email |
 | 2 | Third-party clients: fetching and caching client metadata documents, the consent page's client line, loopback warnings |
-| 3 | MCP: the `/mcp` endpoint once the framework has it, its resource metadata, `insufficient_scope` step-up through `granted()` |
-| 4 | Device grant for the CLI |
+| 3 | Web apps: registering apps on an organisation, client secrets, client authentication at the token and revocation endpoints, one grant per user and app, renewal by use |
+| 4 | MCP: the `/mcp` endpoint once the framework has it, its resource metadata, `insufficient_scope` step-up through `granted()` |
+| 5 | Device grant for the CLI |
 
 Each phase comes with feature tests: the full flow through `app.get`/`app.post`, the code and
 refresh reuse cases, and every error of the authorize and token endpoints. Client documents are
@@ -480,10 +619,22 @@ fetched through the HTTP client's fake.
 ## Open questions
 
 - **How long an OAuth grant lasts:** 90 days for a picked grant, 30 for one that reaches all, with
-  no sliding renewal. That means a CLI login every quarter at most.
+  no sliding renewal. That means a CLI login every quarter at most. Web apps renew by use instead,
+  up to a year; see their own questions below.
 - **Where the CLI lives:** a binary in this workspace (`src/bin/redpoll.rs`, sharing nothing with
   the server), or a repository of its own.
 - **MCP clients without CIMD:** support for Client ID Metadata Documents is a SHOULD. A client we
   want that only does dynamic registration would need RFC 7591, deprecated, as a fallback.
 - **One grant for both resources:** a client that wants the API and MCP would sign in twice. RFC
   8707 allows several `resource` parameters, but one audience per grant keeps the guard simple.
+- **Who may use a registered app:** any Redpoll user, as on GitHub, or only the members of its
+  organisation until Redpoll has reviewed it? A review would add a "verified" mark to the consent
+  page, and a queue for someone to work through.
+- **How long a web app's grant lasts:** renewed by use up to a year, but 30 days if it reaches all.
+  A portal that reads every application of an organisation would then be reconnected every month.
+  Should a web app be refused a reach of all, so that it picks instead?
+- **`private_key_jwt`:** an app that would rather hold no shared secret could sign its requests
+  with a key, published at a `jwks_uri`. That is more work for the app's developers, and for us.
+  Worth adding once someone asks.
+- **Secrets that expire:** a secret lasts until it is deleted. A lifetime (a year, with reminders)
+  would make rotation a habit, at the cost of an app that stops on the day nobody renewed it.
