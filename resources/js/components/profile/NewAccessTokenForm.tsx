@@ -153,31 +153,6 @@ export function NewAccessTokenForm({ choices }: Props) {
           isRequired
         />
 
-        <RadioGroup
-          name="lifetime"
-          label={t({ comment: 'Label of the choice of how long a new access token works', message: 'Expires after' })}
-          description={
-            reachesAll(state.scopes)
-              ? t`A token that reaches all of your organisations, teams or applications lasts 30 days at most.`
-              : undefined
-          }
-          value={state.lifetime}
-          onChange={(lifetime) => setState((state) => ({ ...state, lifetime: lifetime as Lifetime }))}
-        >
-          <Radio value="week">
-            <Trans comment="How long a new access token works">7 days</Trans>
-          </Radio>
-          <Radio value="month">
-            <Trans comment="How long a new access token works">30 days</Trans>
-          </Radio>
-          <Radio value="quarter" isDisabled={!allowsLifetime(state.scopes, 'quarter')}>
-            <Trans comment="How long a new access token works">90 days</Trans>
-          </Radio>
-          <Radio value="year" isDisabled={!allowsLifetime(state.scopes, 'year')}>
-            <Trans comment="How long a new access token works">1 year</Trans>
-          </Radio>
-        </RadioGroup>
-
         {kinds.map(({ kind, legend, access, which, pick, all, onRepositories, pickRepositories, none }) => {
           // With nothing to pick yet, a token can only be given all of the kind: those that come later.
           const hasNone = choices[kind].picked.length === 0;
@@ -262,6 +237,33 @@ export function NewAccessTokenForm({ choices }: Props) {
             </fieldset>
           );
         })}
+
+        <div className="border-t border-line pt-4">
+          <RadioGroup
+            name="lifetime"
+            label={t({ comment: 'Label of the choice of how long a new access token works', message: 'Expires after' })}
+            description={
+              reachesAll(state.scopes)
+                ? t`A token that reaches all of your organisations, teams or applications lasts 30 days at most.`
+                : undefined
+            }
+            value={state.lifetime}
+            onChange={(lifetime) => setState((state) => ({ ...state, lifetime: lifetime as Lifetime }))}
+          >
+            <Radio value="week">
+              <Trans comment="How long a new access token works">7 days</Trans>
+            </Radio>
+            <Radio value="month">
+              <Trans comment="How long a new access token works">30 days</Trans>
+            </Radio>
+            <Radio value="quarter" isDisabled={!allowsLifetime(state.scopes, 'quarter')}>
+              <Trans comment="How long a new access token works">90 days</Trans>
+            </Radio>
+            <Radio value="year" isDisabled={!allowsLifetime(state.scopes, 'year')}>
+              <Trans comment="How long a new access token works">1 year</Trans>
+            </Radio>
+          </RadioGroup>
+        </div>
 
         <TextField
           name="current_password"
