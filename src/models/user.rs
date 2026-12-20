@@ -117,13 +117,6 @@ impl User {
     pub async fn addresses(&self) -> laravel::Result<Vec<String>> {
         self.emails().pluck(UserEmail::email).await
     }
-
-    pub async fn confirmed_addresses(&self) -> laravel::Result<Vec<String>> {
-        self.emails()
-            .filter(UserEmail::verified_at.is_not_null())
-            .pluck(UserEmail::email)
-            .await
-    }
 }
 
 impl From<&User> for Address {
