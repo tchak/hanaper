@@ -214,8 +214,13 @@ fn text(value: &DataRef<'_>) -> String {
     }
 }
 
-/// A date as `2026-12-16`, with its time when it has one, and a time alone as `14:30`.
+/// A date as `2026-12-16`, with its time when it has one, a time alone as `14:30`, and a
+/// duration as `36:00`.
 fn written(moment: &ExcelDateTime) -> String {
+    if moment.is_duration() {
+        return elapsed(moment.as_f64());
+    }
+
     // Excel has no day before 1900, and LibreOffice counts back from the one its days start at.
     if moment.as_f64() < 0.0 {
         let days = moment.as_f64().floor() as i64;
@@ -231,12 +236,25 @@ fn written(moment: &ExcelDateTime) -> String {
         _ => format!("{hour:02}:{minute:02}:{second:02}"),
     };
 
-    if moment.is_duration() || moment.as_f64() < 1.0 {
+    if moment.as_f64() < 1.0 {
         time
     } else if (hour, minute, second) == (0, 0, 0) {
         date
     } else {
         format!("{date} {time}")
+    }
+}
+
+/// A duration counted in days, as Excel shows it: in hours, however many days they make.
+fn elapsed(days: f64) -> String {
+    let seconds = (days * 86_400.0).round() as i64;
+    let sign = if seconds < 0 { "-" } else { "" };
+    let seconds = seconds.abs();
+    let (hours, minutes, seconds) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
+
+    match seconds {
+        0 => format!("{sign}{hours:02}:{minutes:02}"),
+        _ => format!("{sign}{hours:02}:{minutes:02}:{seconds:02}"),
     }
 }
 

@@ -403,13 +403,21 @@ fn excel(formats: &[&str], row: &str) -> Vec<u8> {
 #[test]
 fn an_excel_sheet_reads_a_moment_as_it_is_written() {
     let sheet = excel(
-        &["yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss", "hh:mm"],
+        &[
+            "yyyy-mm-dd hh:mm",
+            "yyyy-mm-dd hh:mm:ss",
+            "hh:mm",
+            "[h]:mm",
+            "[h]:mm:ss",
+        ],
         concat!(
             // 15 March 2023, at 18:00 and at 18:00:30.
             r#"<c s="1"><v>45000.75</v></c>"#,
             r#"<c s="2"><v>45000.75034722222</v></c>"#,
-            // Half a day.
+            // Half a day, then a day and a half, and as long again and 5 seconds.
             r#"<c s="3"><v>0.5</v></c>"#,
+            r#"<c s="4"><v>1.5</v></c>"#,
+            r#"<c s="5"><v>1.5000578703703704</v></c>"#,
         ),
     );
 
@@ -417,7 +425,7 @@ fn an_excel_sheet_reads_a_moment_as_it_is_written() {
 
     assert_eq!(
         table.rows().next().expect("a row"),
-        ["2023-03-15 18:00", "2023-03-15 18:00:30", "12:00"]
+        ["2023-03-15 18:00", "2023-03-15 18:00:30", "12:00", "36:00", "36:00:05"]
     );
 }
 
