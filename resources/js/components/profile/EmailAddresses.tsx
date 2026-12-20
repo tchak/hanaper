@@ -10,7 +10,6 @@ import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
 import { muted } from '../styles';
-import { TextField } from '../TextField';
 
 export interface Email {
   id: string;
@@ -101,23 +100,10 @@ export function EmailAddresses({ emails }: { emails: Email[] }) {
                   confirmVariant="primary"
                   action={`/profile/emails/${id}/promotion`}
                   method="post"
-                  fields={
-                    <TextField
-                      label={t({
-                        comment:
-                          'Label of the field for the password the user has now, on the form that changes their primary email address',
-                        message: 'Current password',
-                      })}
-                      name="current_password"
-                      type="password"
-                      autoComplete="current-password"
-                      isRequired
-                    />
-                  }
+                  confirmsIdentity
                 >
                   <Trans comment="{email} is the email address that is about to become the user's primary one">
-                    You will sign in with {email}, and it is where we will send password reset links. Enter your
-                    password to confirm it is you.
+                    You will sign in with {email}, and it is where we will send password reset links.
                   </Trans>
                 </ConfirmDialog>
               )}

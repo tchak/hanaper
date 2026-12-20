@@ -1,8 +1,8 @@
+pub mod confirmation;
 pub mod emails;
 pub mod other_sessions;
 pub mod passkeys;
 pub mod password;
-pub mod password_confirmation;
 pub mod sessions;
 pub mod tokens;
 

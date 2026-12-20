@@ -2,7 +2,6 @@ pub mod options;
 
 use laravel::auth::Auth;
 use laravel::http::header::LOCATION;
-use laravel::model::update;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 use webauthn_rs::prelude::{DiscoverableAuthentication, DiscoverableKey, PublicKeyCredential};
@@ -45,19 +44,13 @@ pub async fn store(
         .filter(|passkey| passkey.user_id.as_bytes() == user_id.as_bytes())
         .ok_or_else(refused)?;
 
-    let mut credential = passkey.to_credential()?;
+    let credential = passkey.to_credential()?;
 
     let result = relying_party
         .finish_discoverable_authentication_v2(&response, authentication, DiscoverableKey::from(&credential))
         .map_err(|_| refused())?;
 
-    credential.update_credential(&result);
-
-    update!(passkey {
-        credential: serde_json::to_value(&credential).map_err(laravel::Error::from)?,
-        last_used_at: laravel::now(),
-    })
-    .await?;
+    passkey.record_use(&result).await?;
 
     let user = User::find_or_fail(passkey.user_id).await?;
 

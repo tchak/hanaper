@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential};
 
-use crate::http::handlers::profile::{self, password_confirmation};
+use crate::http::handlers::profile::{self, confirmation};
 use crate::http::{Notice, SingleLine};
 use crate::mail::PasskeyAdded;
 use crate::models::{Passkey, User};
@@ -34,8 +34,8 @@ pub async fn store(
 ) -> laravel::Result<Json<Value>> {
     let refused = || laravel::abort_with(422, "The passkey couldn't be added. Try again.");
 
-    // What `options::show` started stays in the session, where it mustn't outlast the password.
-    password_confirmation::require(&session)?;
+    // What `options::show` started stays in the session, where it mustn't outlast the confirmation.
+    confirmation::require(&session)?;
 
     let registration: PasskeyRegistration = session.pull(REGISTRATION).ok_or_else(refused)?;
     let response: RegisterPublicKeyCredential = serde_json::from_value(input.credential).map_err(|_| refused())?;
@@ -48,8 +48,6 @@ pub async fn store(
     if credential_id.len() > Passkey::MAX_ID_LENGTH {
         return Err(refused());
     }
-
-    password_confirmation::forget(&session);
 
     let passkey = db::transaction(async |_| {
         user.locked().await?;

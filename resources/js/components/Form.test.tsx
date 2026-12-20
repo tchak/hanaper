@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
-import { fakeServer, renderInApp, slowServer } from '../testing/app';
+import { fakeEndpoint, fakeServer, renderInApp, slowServer } from '../testing/app';
 import { Button } from './Button';
 import { Form } from './Form';
 import { TextField } from './TextField';
@@ -62,4 +62,30 @@ test('is sent once, however many times Enter is pressed, and again once it was a
   await userEvent.keyboard('{Enter}');
 
   await expect.poll(() => requests).toHaveLength(2);
+});
+
+test('has the user confirm it is them before it is sent, when it asks them to', async () => {
+  const requests = fakeServer();
+  fakeEndpoint('/profile/confirmation', ({ method }) =>
+    method.toLowerCase() === 'get' ? { data: { confirmed: false, has_passkeys: false } } : { data: {} },
+  );
+  await renderInApp(
+    <Form action="/profile/password" method="put" confirmsIdentity>
+      <TextField name="password" label="New password" isRequired />
+      <Button type="submit">Change password</Button>
+    </Form>,
+  );
+
+  await page.getByRole('textbox', { name: 'New password' }).fill('correct horse battery');
+  await page.getByRole('button', { name: 'Change password' }).click();
+
+  const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
+  await dialog.getByLabelText('Current password').fill('secret');
+  expect(requests).toHaveLength(0);
+
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+
+  await expect
+    .poll(() => requests)
+    .toMatchObject([{ url: '/profile/password', data: { password: 'correct horse battery' } }]);
 });

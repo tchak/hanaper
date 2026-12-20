@@ -22,7 +22,6 @@ export interface ScopeChoice {
 export interface TokenChoices {
   name: string;
   lifetime: Lifetime;
-  currentPassword: string;
   scopes: Record<Kind, ScopeChoice>;
 }
 
@@ -50,7 +49,7 @@ export function withinLimits(choices: TokenChoices): TokenChoices {
 }
 
 /** What the form sends: of the ids picked, only those of what the token reaches, when it is given the kind at all. */
-export function requestOf({ name, lifetime, currentPassword, scopes }: TokenChoices) {
+export function requestOf({ name, lifetime, scopes }: TokenChoices) {
   const scope = ({ permission, reach, ids, repositoryIds }: ScopeChoice) => ({
     permission,
     reach,
@@ -60,7 +59,6 @@ export function requestOf({ name, lifetime, currentPassword, scopes }: TokenChoi
 
   return {
     name: name.trim(),
-    current_password: currentPassword,
     lifetime,
     organizations: scope(scopes.organizations),
     teams: scope(scopes.teams),

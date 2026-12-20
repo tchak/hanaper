@@ -5,6 +5,7 @@ import { Form as AriaForm } from 'react-aria-components';
 
 import { Button } from '../Button';
 import { Card } from '../Card';
+import { useIdentityConfirmation } from '../ConfirmIdentity';
 import { Checkbox, CheckboxGroup } from '../CheckboxGroup';
 import { Link } from '../Link';
 import { Radio, RadioGroup } from '../RadioGroup';
@@ -44,7 +45,6 @@ interface Props {
 const initialChoices: TokenChoices = {
   name: '',
   lifetime: 'month',
-  currentPassword: '',
   scopes: { organizations: noAccess, teams: noAccess, applications: noAccess },
 };
 
@@ -58,6 +58,7 @@ export function NewAccessTokenForm({ choices }: Props) {
   const [hasFailed, setFailed] = useState(false);
   const http = useHttp<Record<string, never>, { token: string }>();
   const errors = http.errors as Record<string, string>;
+  const { ensureConfirmed, dialog } = useIdentityConfirmation();
 
   const scope = (kind: Kind) => state.scopes[kind];
   const setScope = (kind: Kind, change: Partial<TokenChoices['scopes'][Kind]>) =>
@@ -70,13 +71,14 @@ export function NewAccessTokenForm({ choices }: Props) {
     http.transform(() => requestOf(state));
 
     try {
+      // A token acts as the user, so making one takes confirming it is them.
+      if (!(await ensureConfirmed())) return;
+
       const answer = await http.post('/profile/tokens');
 
       if (answer?.token) setToken(answer.token);
     } catch {
       setFailed(true);
-    } finally {
-      setState((state) => ({ ...state, currentPassword: '' }));
     }
   }
 
@@ -265,20 +267,6 @@ export function NewAccessTokenForm({ choices }: Props) {
           </RadioGroup>
         </div>
 
-        <TextField
-          name="current_password"
-          label={t({
-            comment: 'Label of the field for the password the user has now, on the form that creates an access token',
-            message: 'Current password',
-          })}
-          description={t`A token acts as you, so we check it is you creating it.`}
-          value={state.currentPassword}
-          onChange={(currentPassword) => setState((state) => ({ ...state, currentPassword }))}
-          type="password"
-          autoComplete="current-password"
-          isRequired
-        />
-
         {hasFailed && (
           <p role="alert" className="text-sm text-error">
             <Trans>The token couldn't be created. Try again.</Trans>
@@ -294,6 +282,7 @@ export function NewAccessTokenForm({ choices }: Props) {
           </Link>
         </div>
       </AriaForm>
+      {dialog}
     </Card>
   );
 }

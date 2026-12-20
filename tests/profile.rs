@@ -5,6 +5,9 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
+use crate::support::confirmed;
+use crate::support::passkeys::confirm_password;
+
 const FIREFOX_ON_WINDOWS: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
 const SAFARI_ON_IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 
@@ -82,22 +85,21 @@ async fn users_change_their_password(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
 
+    // Being signed in isn't enough: someone who got hold of a session mustn't lock the user out.
     app.put("/profile/password")
         .acting_as(&user)
-        .form([
-            ("current_password", "not-my-password"),
-            ("password", "correct horse battery"),
-        ])
+        .form([("password", "correct horse battery")])
         .await
-        .assert_invalid(&["current_password"]);
+        .assert_forbidden();
     app.put("/profile/password")
         .acting_as(&user)
-        .form([("current_password", "password"), ("password", "short")])
+        .with_session(confirmed())
+        .form([("password", "short")])
         .await
         .assert_invalid(&["password"]);
     app.put("/profile/password")
         .acting_as(&user)
-        .form([("current_password", "password")])
+        .with_session(confirmed())
         .await
         .assert_invalid(&["password"]);
 
@@ -105,7 +107,8 @@ async fn users_change_their_password(app: Application) -> laravel::Result<()> {
 
     app.put("/profile/password")
         .acting_as(&user)
-        .form([("current_password", "password"), ("password", "correct horse battery")])
+        .with_session(confirmed())
+        .form([("password", "correct horse battery")])
         .follow_redirects()
         .await
         .assert_ok()
@@ -265,11 +268,11 @@ async fn changing_the_password_signs_other_browsers_out(app: Application) -> lar
 
     session_on_iphone(&user, "iphone-session-id", 10).await?;
 
-    let signed_in = sign_in(&app, &user).await;
+    let signed_in = confirm_password(&app, &sign_in(&app, &user).await).await;
 
     app.put("/profile/password")
         .with_cookies_from(&signed_in)
-        .form([("current_password", "password"), ("password", "correct horse battery")])
+        .form([("password", "correct horse battery")])
         .follow_redirects()
         .await
         .assert_ok()

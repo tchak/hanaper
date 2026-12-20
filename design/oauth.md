@@ -229,9 +229,9 @@ page therefore shows two things:
 4. **The page itself**, `OAuth/Authorize`:
    - the client, as above;
    - the kinds asked for, each in the fieldset of the token form, its access capped at the scope;
-   - the current password, unless the user gave it in the last 5 minutes
-     (`profile::password_confirmation::require`);
-   - "Authorize" and "Cancel".
+   - "Authorize" and "Cancel". Authorizing goes through the shared confirmation step: the user
+     confirms it is them with a passkey or their password, unless they did in the last 5 minutes
+     (`profile::confirmation::require`, and `confirmsIdentity` on the form).
 
 The fieldsets are taken out of `NewAccessTokenForm` into a component both forms use, with the same
 logic (`tokenScopes.ts`) and the same server checks (`profile::tokens::check`, moved where both can
@@ -459,7 +459,8 @@ bait of phishing.
 - **The consent page:**
   - can't be framed;
   - names the host as well as the client's claimed name;
-  - asks for the password unless it was given in the last 5 minutes;
+  - has the user confirm it is them, by passkey or password, unless they did in the last 5
+    minutes;
   - sends an email after each consent.
 - **Rate limits:** on the token endpoint, consent and document fetches, as on the token form.
 
@@ -478,9 +479,6 @@ fetched through the HTTP client's fake.
 
 ## Open questions
 
-- **Password at consent:** should the page always ask for the password, or accept one given in the
-  last 5 minutes? Approving an MCP client is as strong as making a personal token, which always
-  asks.
 - **How long an OAuth grant lasts:** 90 days for a picked grant, 30 for one that reaches all, with
   no sliding renewal. That means a CLI login every quarter at most.
 - **Where the CLI lives:** a binary in this workspace (`src/bin/redpoll.rs`, sharing nothing with

@@ -25,13 +25,17 @@ const choose = (groupName: string, option: string) =>
 
 async function fillIn() {
   await page.getByRole('textbox', { name: 'Token name' }).fill('Back office export');
-  await page.getByLabelText('Current password').fill('secret');
 }
+
+/** The user confirmed it is them a moment ago, so the form isn't held up asking. */
+const alreadyConfirmed = () =>
+  fakeEndpoint('/profile/confirmation', () => ({ data: { confirmed: true, has_passkeys: false } }));
 
 const create = () => page.getByRole('button', { name: 'Create token' }).click();
 
 test('gives a kind in part, with only what is picked, or all of it', async () => {
   fakeServer();
+  alreadyConfirmed();
   const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
@@ -49,7 +53,6 @@ test('gives a kind in part, with only what is picked, or all of it', async () =>
   await expect.poll(() => requests).toHaveLength(1);
   expect(requests[0]?.data).toEqual({
     name: 'Back office export',
-    current_password: 'secret',
     lifetime: 'week',
     organizations: { permission: 'read', reach: 'picked', ids: ['globex'], repository_ids: [] },
     teams: { permission: 'write', reach: 'all', ids: [], repository_ids: [] },
@@ -59,6 +62,7 @@ test('gives a kind in part, with only what is picked, or all of it', async () =>
 
 test('gives all of a kind the user has none of yet, those that come later', async () => {
   fakeServer();
+  alreadyConfirmed();
   const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
@@ -75,6 +79,7 @@ test('gives all of a kind the user has none of yet, those that come later', asyn
 
 test('keeps a token that reaches all of a kind to 30 days at most', async () => {
   fakeServer();
+  alreadyConfirmed();
   const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
@@ -93,6 +98,7 @@ test('keeps a token that reaches all of a kind to 30 days at most', async () => 
 
 test('narrows a kind to the repositories picked, when it has some', async () => {
   fakeServer();
+  alreadyConfirmed();
   const requests = fakeEndpoint('/profile/tokens', () => ({
     status: 422,
     data: { errors: { 'organizations.repository_ids': 'Pick only repositories of organisations you belong to.' } },
@@ -123,6 +129,7 @@ test('narrows a kind to the repositories picked, when it has some', async () => 
 
 test('shows the token once it is created, in place of the form', async () => {
   fakeServer();
+  alreadyConfirmed();
   fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
@@ -138,11 +145,11 @@ test('shows the token once it is created, in place of the form', async () => {
 
 test('puts what the server refuses under its field', async () => {
   fakeServer();
+  alreadyConfirmed();
   fakeEndpoint('/profile/tokens', () => ({
     status: 422,
     data: {
       errors: {
-        current_password: 'The password is incorrect.',
         'organizations.ids': 'Pick only organisations you belong to.',
       },
     },
@@ -156,10 +163,25 @@ test('puts what the server refuses under its field', async () => {
   await create();
 
   await expect
-    .element(page.getByLabelText('Current password'))
-    .toHaveAccessibleDescription(/The password is incorrect\./);
-  await expect
     .element(page.getByRole('group', { name: 'Organisations it reaches' }))
     .toHaveAccessibleDescription(/Pick only organisations you belong to\./);
-  await expect.element(page.getByLabelText('Current password')).toHaveValue('');
+});
+
+test('creates nothing unless the user confirms it is them', async () => {
+  fakeServer();
+  fakeEndpoint('/profile/confirmation', () => ({ data: { confirmed: false, has_passkeys: false } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  await renderInApp(<NewAccessTokenForm choices={choices} />);
+
+  await fillIn();
+  await choose('Access to organisations', 'Read');
+  await choose('Which organisations', 'All my organisations, including those I join later');
+  await create();
+
+  const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
+  await expect.element(dialog.getByLabelText('Current password')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(requests).toHaveLength(0);
 });

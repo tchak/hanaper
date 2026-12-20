@@ -6,6 +6,8 @@ use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::confirmed;
+
 fn no_access() -> Value {
     json!({ "permission": null, "reach": "picked", "ids": [], "repository_ids": [] })
 }
@@ -28,7 +30,6 @@ fn managing(organization: Uuid) -> Granted {
 fn new_token(organizations: Value) -> Value {
     json!({
         "name": "Back office export",
-        "current_password": "password",
         "lifetime": "month",
         "organizations": organizations,
         "teams": no_access(),
@@ -46,6 +47,7 @@ async fn users_create_a_token_for_the_organizations_they_pick(app: Application) 
     let response = app
         .post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(picking("read", &[picked.id])))
         .await;
 
@@ -90,6 +92,7 @@ async fn a_token_for_all_ignores_what_is_picked(app: Application) -> laravel::Re
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(
             json!({ "permission": "write", "reach": "all", "ids": [organization.id], "repository_ids": [] }),
         ))
@@ -112,6 +115,7 @@ async fn a_token_reaches_all_of_what_the_user_has_none_of_yet(app: Application) 
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_ok();
@@ -135,6 +139,7 @@ async fn a_token_that_reaches_all_of_a_kind_lasts_a_month_at_most(app: Applicati
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_invalid(&["lifetime"]);
@@ -145,6 +150,7 @@ async fn a_token_that_reaches_all_of_a_kind_lasts_a_month_at_most(app: Applicati
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_ok();
@@ -153,31 +159,36 @@ async fn a_token_that_reaches_all_of_a_kind_lasts_a_month_at_most(app: Applicati
 }
 
 #[laravel::test]
-async fn a_token_needs_the_password_and_access_to_something_picked(app: Application) -> laravel::Result<()> {
+async fn a_token_needs_confirming_it_is_the_user_and_access_to_something_picked(
+    app: Application,
+) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let mut wrong_password = new_token(picking("read", &[]));
-    wrong_password["current_password"] = json!("not the password");
+    let organization = Organization::factory().with_member(&user).create().await?;
 
+    // A token acts as its user: being signed in isn't enough to make one.
     app.post("/profile/tokens")
         .acting_as(&user)
-        .json(wrong_password)
+        .json(new_token(picking("read", &[organization.id])))
         .await
-        .assert_invalid(&["current_password"]);
+        .assert_forbidden();
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(no_access()))
         .await
         .assert_invalid(&["organizations.permission"]);
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(picking("read", &[])))
         .await
         .assert_invalid(&["organizations.ids"]);
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(picking_repositories("read", &[])))
         .await
         .assert_invalid(&["organizations.repository_ids"]);
@@ -205,6 +216,7 @@ async fn a_token_only_reaches_what_is_the_users(app: Application) -> laravel::Re
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_invalid(&["organizations.ids", "teams.ids", "applications.ids"]);
@@ -242,6 +254,7 @@ async fn users_create_a_token_for_the_repositories_they_pick(app: Application) -
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_ok();
@@ -285,6 +298,7 @@ async fn a_token_only_reaches_repositories_the_user_reaches_that_way(app: Applic
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(token)
         .await
         .assert_invalid(&[
@@ -309,6 +323,7 @@ async fn an_account_holds_so_many_tokens(app: Application) -> laravel::Result<()
 
     app.post("/profile/tokens")
         .acting_as(&user)
+        .with_session(confirmed())
         .json(new_token(
             json!({ "permission": "read", "reach": "all", "ids": [], "repository_ids": [] }),
         ))

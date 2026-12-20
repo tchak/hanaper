@@ -1,9 +1,18 @@
-//! What the tests that build a form share. Each of them takes what it needs of it.
+//! What the tests share: building a form, passkeys, and a session that confirmed it is its user.
+//! Each of them takes what it needs of it.
 #![allow(dead_code)]
 
+pub mod passkeys;
+
+use app::http::handlers::profile::confirmation;
 use app::models::schema::{Audience, Node, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{Application, ApplicationChangeset, FieldKey, Schema, User};
 use serde_json::{Value, json};
+
+/// What a session holds once its user has just confirmed it is them, as `with_session` takes it.
+pub fn confirmed() -> Value {
+    json!({ confirmation::CONFIRMED_AT: laravel::now().timestamp().as_second() })
+}
 
 /// The id of the first page of a form, which is the first that its schema hands out.
 pub const PAGE: &str = "cbms";

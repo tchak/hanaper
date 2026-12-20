@@ -1,5 +1,4 @@
 use laravel::db;
-use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::mail;
 use laravel::model::create;
@@ -10,6 +9,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::http::handlers::profile::confirmation;
 use crate::http::{Notice, SingleLine};
 use crate::mail::AccessTokenCreated;
 use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, Team, User};
@@ -45,9 +45,6 @@ impl Lifetime {
 pub struct NewAccessToken {
     #[validate(required, max_length(100), SingleLine)]
     name: String,
-    /// A token acts as its user, so it takes their password to make one.
-    #[validate(required, current_password)]
-    current_password: Password,
     #[validate(required)]
     lifetime: Lifetime,
     organizations: Scope,
@@ -245,8 +242,11 @@ async fn repository_choices(repositories: db::Builder<Repository>) -> laravel::R
 /// the session, which would keep it on the server.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
+    session: Session,
     Valid(input): Valid<NewAccessToken>,
 ) -> laravel::Result<Json<Value>> {
+    // A token acts as its user, so making one takes proving it is them.
+    confirmation::require(&session)?;
     check(&user, &input).await?;
 
     let expires_at = laravel::now().plus(input.lifetime.days().days()).timestamp();

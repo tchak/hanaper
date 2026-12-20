@@ -20,6 +20,7 @@ mod application_states;
 mod application_submission;
 mod application_table;
 mod applications;
+mod confirmation;
 mod creation_limits;
 mod email_verifications;
 mod null_characters;

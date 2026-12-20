@@ -16,7 +16,6 @@ describe('requestOf', () => {
   const choices: TokenChoices = {
     name: '  Back office export ',
     lifetime: 'month',
-    currentPassword: 'secret',
     scopes: {
       organizations: { permission: 'read', reach: 'picked', ids: ['acme'], repositoryIds: ['housing'] },
       teams: { permission: 'write', reach: 'all', ids: ['reviewers'], repositoryIds: ['housing'] },
@@ -27,7 +26,6 @@ describe('requestOf', () => {
   test('sends only the ids of what a kind reaches', () => {
     expect(requestOf(choices)).toEqual({
       name: 'Back office export',
-      current_password: 'secret',
       lifetime: 'month',
       organizations: { permission: 'read', reach: 'picked', ids: ['acme'], repository_ids: [] },
       teams: { permission: 'write', reach: 'all', ids: [], repository_ids: [] },
@@ -90,7 +88,6 @@ describe('withinLimits', () => {
   const picking: TokenChoices = {
     name: 'Export',
     lifetime: 'year',
-    currentPassword: '',
     scopes: {
       organizations: { permission: 'read', reach: 'picked', ids: ['acme'], repositoryIds: [] },
       teams: { ...noAccess, reach: 'all' },

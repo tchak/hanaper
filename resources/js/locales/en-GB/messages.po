@@ -509,10 +509,6 @@ msgstr "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The fi
 msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
 msgstr "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
 
-#: resources/js/components/AddPasskeyForm.tsx
-msgid "A passkey signs in to your account, so we check it is you adding it."
-msgstr "A passkey signs in to your account, so we check it is you adding it."
-
 #: resources/js/components/profile/Passkeys.tsx
 msgid "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
 msgstr "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
@@ -540,10 +536,6 @@ msgstr "A team that has applications assigned to it can't be removed."
 #: resources/js/pages/Teams/Edit.tsx
 msgid "A team that has members or repositories can't be deleted."
 msgstr "A team that has members or repositories can't be deleted."
-
-#: resources/js/components/profile/NewAccessTokenForm.tsx
-msgid "A token acts as you, so we check it is you creating it."
-msgstr "A token acts as you, so we check it is you creating it."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "A token that reaches all of your organisations, teams or applications lasts 30 days at most."
@@ -1006,6 +998,8 @@ msgid "can't be negative"
 msgstr "can't be negative"
 
 #. Button that closes a confirmation dialog without doing anything
+#. Button that closes the dialog asking users to confirm it is them, without doing anything
+#. Button that closes the dialog asking users to confirm it is them, without doing anything
 #. Button that closes the dialog editing a label without saving it
 #. Button that closes the dialog of a decision on an application without making one
 #. Button that closes the dialog that imports the options of a choice field without importing any
@@ -1015,6 +1009,7 @@ msgstr "can't be negative"
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/ConfirmDialog.tsx
+#: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -1172,10 +1167,24 @@ msgstr "Condition"
 msgid "Condition to complete"
 msgstr "Condition to complete"
 
+#. Button that confirms it is the user with the password they typed
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
 #. Button that sends a reviewer's decision on an application
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Confirm decision"
 msgstr "Confirm decision"
+
+#. Title of the dialog that asks users to prove it is them before a sensitive action
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirm it's you"
+msgstr "Confirm it's you"
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Confirm it's you again to add a passkey."
+msgstr "Confirm it's you again to add a passkey."
 
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Confirm your email address"
@@ -1189,6 +1198,10 @@ msgstr "Confirm your primary email address before adding a passkey."
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "Confirmed"
 msgstr "Confirmed"
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirming with a passkey didn't work. Try again, or use your password."
+msgstr "Confirming with a passkey didn't work. Try again, or use your password."
 
 #. Heading in the menu that adds an element to a form, above the elements that only show something
 #: resources/js/components/schema/nodeTypes.ts
@@ -1243,14 +1256,8 @@ msgstr "Cubic metres"
 msgid "Current"
 msgstr "Current"
 
-#. Label of the field for the password the user has now, on the form that adds a passkey
-#. Label of the field for the password the user has now, on the form that changes it
-#. Label of the field for the password the user has now, on the form that changes their primary email address
-#. Label of the field for the password the user has now, on the form that creates an access token
-#: resources/js/components/AddPasskeyForm.tsx
-#: resources/js/components/profile/ChangePassword.tsx
-#: resources/js/components/profile/EmailAddresses.tsx
-#: resources/js/components/profile/NewAccessTokenForm.tsx
+#. Label of the field for the password the user has now, in the dialog that asks them to confirm it is them
+#: resources/js/components/ConfirmIdentity.tsx
 msgid "Current password"
 msgstr "Current password"
 
@@ -1535,9 +1542,9 @@ msgstr "Email addresses"
 msgid "Enter the email address you sign in with, and we'll send you a link to choose a new password."
 msgstr "Enter the email address you sign in with, and we'll send you a link to choose a new password."
 
-#: resources/js/components/AddPasskeyForm.tsx
-msgid "Enter your password again to add a passkey."
-msgstr "Enter your password again to add a passkey."
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Enter your password to continue."
+msgstr "Enter your password to continue."
 
 #. Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back
 #. placeholder {0}: removed.number
@@ -4066,6 +4073,10 @@ msgstr "This organisation has no repositories yet."
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
 
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "This passkey isn't one of yours. Try another, or use your password."
+msgstr "This passkey isn't one of yours. Try another, or use your password."
+
 #. {value} is the path being typed, which ends the link
 #: resources/js/components/PathField.tsx
 msgid "This path is available. Applicants will start from /start/{value}"
@@ -4143,6 +4154,7 @@ msgstr "Token name"
 msgid "Tonnes"
 msgstr "Tonnes"
 
+#: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
@@ -4205,6 +4217,20 @@ msgstr "Unknown browser"
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Upload a file"
 msgstr "Upload a file"
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use one of your passkeys to continue."
+msgstr "Use one of your passkeys to continue."
+
+#. Button that confirms it is the user with one of their passkeys
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use your passkey"
+msgstr "Use your passkey"
+
+#. Button that confirms it is the user with their password rather than a passkey
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use your password instead"
+msgstr "Use your password instead"
 
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
 #. Label of the field for what an option of a choice field is known by outside the form, such as a code
@@ -4447,8 +4473,8 @@ msgstr "You will no longer be a member of the {name} team. A member of its organ
 
 #. {email} is the email address that is about to become the user's primary one
 #: resources/js/components/profile/EmailAddresses.tsx
-msgid "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
-msgstr "You will sign in with {email}, and it is where we will send password reset links. Enter your password to confirm it is you."
+msgid "You will sign in with {email}, and it is where we will send password reset links."
+msgstr "You will sign in with {email}, and it is where we will send password reset links."
 
 #. {name} is the organisation, the team, or the repository of the application the user was invited to join
 #: resources/js/components/ReceivedInvitations.tsx
@@ -4503,6 +4529,10 @@ msgstr "Your latest answers couldn't be saved."
 #: resources/js/components/Notice.tsx
 msgid "Your other sessions have been signed out."
 msgstr "Your other sessions have been signed out."
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Your password couldn't be checked. Try again."
+msgstr "Your password couldn't be checked. Try again."
 
 #: resources/js/components/Notice.tsx
 msgid "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."

@@ -5,7 +5,7 @@ import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-
 import { Button, type ButtonVariant } from './Button';
 import { Form, type FormProps } from './Form';
 
-interface Props extends Pick<FormProps, 'action' | 'method' | 'options'> {
+interface Props extends Pick<FormProps, 'action' | 'method' | 'options' | 'confirmsIdentity'> {
   /** The button that opens the dialog. */
   trigger: ReactNode;
   title: string;
@@ -29,6 +29,7 @@ export function ConfirmDialog({
   action,
   method,
   options,
+  confirmsIdentity,
 }: Props) {
   return (
     <DialogTrigger>
@@ -40,7 +41,13 @@ export function ConfirmDialog({
               {title}
             </Heading>
             <div className="text-sm text-fg-muted">{children}</div>
-            <Form action={action} method={method} options={options} className="flex flex-col gap-4">
+            <Form
+              action={action}
+              method={method}
+              options={options}
+              confirmsIdentity={confirmsIdentity}
+              className="flex flex-col gap-4"
+            >
               {({ processing }) => (
                 <>
                   {fields}

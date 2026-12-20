@@ -1,10 +1,10 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use laravel::model::{BelongsTo, model};
+use laravel::model::{BelongsTo, model, update};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde_json::Value;
-use webauthn_rs::prelude::{Passkey as Credential, Url, Webauthn, WebauthnBuilder};
+use webauthn_rs::prelude::{AuthenticationResult, Passkey as Credential, Url, Webauthn, WebauthnBuilder};
 
 use crate::models::User;
 
@@ -68,5 +68,17 @@ impl Passkey {
 
     pub fn to_credential(&self) -> laravel::Result<Credential> {
         serde_json::from_value(self.credential.clone()).map_err(laravel::Error::from)
+    }
+
+    /// Keeps what signing with the passkey changed of it, its counter among them, and when it was used.
+    pub async fn record_use(&mut self, result: &AuthenticationResult) -> laravel::Result<()> {
+        let mut credential = self.to_credential()?;
+        credential.update_credential(result);
+
+        update!(self {
+            credential: serde_json::to_value(&credential).map_err(laravel::Error::from)?,
+            last_used_at: laravel::now(),
+        })
+        .await
     }
 }

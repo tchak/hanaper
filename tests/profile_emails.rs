@@ -8,6 +8,8 @@ use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
+use crate::support::confirmed;
+
 /// Another address of the user's, confirmed or not.
 async fn address(user: &User, email: &str, confirmed: bool) -> laravel::Result<UserEmail> {
     create!(UserEmail {
@@ -346,26 +348,21 @@ async fn users_make_a_confirmed_address_their_primary_one(app: Application) -> l
     // Not one that isn't confirmed, nor somebody else's.
     app.post(format!("{}/promotion", path(&pending)))
         .acting_as(&user)
-        .form([("current_password", "password")])
+        .with_session(confirmed())
         .await
         .assert_conflict();
     app.post(format!("{}/promotion", path(&work)))
         .acting_as(&stranger)
-        .form([("current_password", "password")])
+        .with_session(confirmed())
         .await
         .assert_not_found();
 
-    // Nor without the password: the primary address is where password reset links go, so being
-    // signed in isn't enough to change it.
+    // Nor without confirming it is them: the primary address is where password reset links go, so
+    // being signed in isn't enough to change it.
     app.post(format!("{}/promotion", path(&work)))
         .acting_as(&user)
         .await
-        .assert_invalid(&["current_password"]);
-    app.post(format!("{}/promotion", path(&work)))
-        .acting_as(&user)
-        .form([("current_password", "not-my-password")])
-        .await
-        .assert_invalid(&["current_password"]);
+        .assert_forbidden();
 
     assert_eq!(
         user.fresh().await?.expect("the user exists").email,
@@ -375,7 +372,7 @@ async fn users_make_a_confirmed_address_their_primary_one(app: Application) -> l
 
     app.post(format!("{}/promotion", path(&work)))
         .acting_as(&user)
-        .form([("current_password", "password")])
+        .with_session(confirmed())
         .follow_redirects()
         .await
         .assert_ok()
@@ -430,7 +427,7 @@ async fn a_user_who_mistyped_their_address_replaces_it(app: Application) -> lara
 
     app.post(format!("{}/promotion", path(&email)))
         .acting_as(&user)
-        .form([("current_password", "password")])
+        .with_session(confirmed())
         .await
         .assert_redirect_to_route(profile::show, ());
 

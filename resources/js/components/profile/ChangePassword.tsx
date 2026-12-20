@@ -24,20 +24,11 @@ export function ChangePassword() {
           resetOnSuccess
           resetOnError
           options={{ preserveScroll: true }}
+          confirmsIdentity
           className="flex flex-col gap-4"
         >
           {({ processing }) => (
             <>
-              <TextField
-                label={t({
-                  comment: 'Label of the field for the password the user has now, on the form that changes it',
-                  message: 'Current password',
-                })}
-                name="current_password"
-                type="password"
-                autoComplete="current-password"
-                isRequired
-              />
               <TextField
                 label={t({
                   comment: 'Label of the field for the password the user wants from now on',

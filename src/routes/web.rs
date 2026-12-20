@@ -89,9 +89,19 @@ pub fn routes(route: &mut Router) {
                 profile::emails::promotion::store,
             )
             .middleware(Throttle::per_minute(6).bucket("email-promotion"));
+        route.get("/profile/confirmation", profile::confirmation::show);
         route
-            .post("/profile/password-confirmation", profile::password_confirmation::store)
-            .middleware(Throttle::per_minute(6).bucket("password-confirmation"));
+            .post("/profile/confirmation", profile::confirmation::store)
+            .middleware(Throttle::per_minute(6).bucket("confirmation"));
+        route
+            .get(
+                "/profile/confirmation/passkey/options",
+                profile::confirmation::passkey::options::show,
+            )
+            .middleware(Throttle::per_minute(30).bucket("confirmation-passkey-options"));
+        route
+            .post("/profile/confirmation/passkey", profile::confirmation::passkey::store)
+            .middleware(Throttle::per_minute(12).bucket("confirmation-passkey"));
         route.delete("/profile/passkeys/{passkey}", profile::passkeys::destroy);
 
         // A passkey outlives a password reset, so it isn't for an account whose address anyone
@@ -103,7 +113,7 @@ pub fn routes(route: &mut Router) {
 
             route.get("/profile/tokens", profile::tokens::index);
             route.get("/profile/tokens/create", profile::tokens::create);
-            // Checks the user's password.
+            // Each token sends an email.
             route
                 .post("/profile/tokens", profile::tokens::store)
                 .middleware(Throttle::per_minute(6).bucket("token-create"));
