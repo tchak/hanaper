@@ -1,5 +1,6 @@
 include = [{ path = "config.local.toml", optional = true }]
 
 [alias]
-# Every test runs the migrations, so their coverage says nothing.
-coverage = ["llvm-cov", "--ignore-filename-regex", "/database/migrations/"]
+# Every test runs the migrations, and the seeders only fill the development database: their
+# coverage says nothing of the application's.
+coverage = ["llvm-cov", "--ignore-filename-regex", "/database/(migrations|seeders)/"]
