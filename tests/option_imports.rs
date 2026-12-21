@@ -911,3 +911,11 @@ fn a_line_is_told_by_its_number_whatever_ends_the_others() {
         );
     }
 }
+
+#[test]
+fn the_null_characters_of_a_cell_are_left_out() {
+    let sheet = excel(&[], r#"<c t="inlineStr"><is><t>Par_x0000_is</t></is></c>"#);
+
+    let table = Table::read(&sheet).expect("a table");
+    assert_eq!(table.rows().next().expect("a row"), ["Paris"]);
+}

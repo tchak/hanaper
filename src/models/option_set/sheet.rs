@@ -121,7 +121,12 @@ impl Rows {
         let Some((_, cells)) = self.rows.last_mut() else {
             return Ok(());
         };
-        let text: String = text.chars().take(MAX_CELL).collect();
+        // The database holds no null character, and neither does anything else that is sent.
+        let text: String = text
+            .chars()
+            .filter(|character| *character != '\0')
+            .take(MAX_CELL)
+            .collect();
         let added = (column + 1).saturating_sub(cells.len());
         let room = added * size_of::<String>() + text.len();
 
