@@ -4431,6 +4431,7 @@ msgstr "Tonnes"
 
 #: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/PasskeySignIn.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
 
@@ -4748,6 +4749,10 @@ msgstr "You have answers in the fields for reviewers only that you haven't submi
 #: resources/js/pages/Repositories/Application.tsx
 msgid "You have answers in the fields for reviewers only that you haven't submitted. What is below is the application without them, as the other reviewers see it."
 msgstr "You have answers in the fields for reviewers only that you haven't submitted. What is below is the application without them, as the other reviewers see it."
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You have as many access tokens as an account can hold. Revoke one first."
+msgstr "You have as many access tokens as an account can hold. Revoke one first."
 
 #: resources/js/components/application/ReviewActions.tsx
 msgid "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test, vi } from 'vite-plus/test';
-import { page } from 'vite-plus/test/browser/context';
+import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
 import { NewAccessTokenForm } from './NewAccessTokenForm';
@@ -204,4 +204,44 @@ test('creates nothing unless the user confirms it is them', async () => {
 
   await expect.element(dialog).not.toBeInTheDocument();
   expect(requests).toHaveLength(0);
+});
+
+test('creates one token, however many times it is submitted while the server is asked who it is', async () => {
+  fakeServer();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const confirmations = fakeEndpoint('/profile/confirmation', async () => {
+    await promise;
+
+    return { data: { confirmed: true, has_passkeys: false } };
+  });
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  await renderInApp(<NewAccessTokenForm choices={choices} />);
+
+  await fillIn();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => confirmations).toHaveLength(1);
+  resolve();
+
+  await expect.element(page.getByText('dn_secret')).toBeVisible();
+  expect(confirmations).toHaveLength(1);
+  expect(requests).toHaveLength(1);
+});
+
+test('says why no token is created, when trying again would change nothing', async () => {
+  fakeServer();
+  alreadyConfirmed();
+  let status = 409;
+  fakeEndpoint('/profile/tokens', () => ({ status, data: {} }));
+  await renderInApp(<NewAccessTokenForm choices={choices} />);
+
+  await fillIn();
+  await create();
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('You have as many access tokens as an account can hold. Revoke one first.');
+
+  status = 429;
+  await create();
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Too many attempts. Wait a minute and try again.');
 });

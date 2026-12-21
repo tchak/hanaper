@@ -1,6 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Form as AriaForm } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -55,7 +55,10 @@ export function NewAccessTokenForm({ choices }: Props) {
   const { t } = useLingui();
   const [state, setState] = useState(initialChoices);
   const [token, setToken] = useState<string | null>(null);
-  const [hasFailed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'full' | 'throttled' | 'other' | null>(null);
+  const [isSubmitting, setSubmitting] = useState(false);
+  // Told apart from the state for a second submission that comes before the form renders again.
+  const isUnderWay = useRef(false);
   const http = useHttp<Record<string, never>, { token: string }>();
   const errors = http.errors as Record<string, string>;
   const { ensureConfirmed, dialog } = useIdentityConfirmation();
@@ -67,18 +70,30 @@ export function NewAccessTokenForm({ choices }: Props) {
     );
 
   async function submit() {
-    setFailed(false);
+    if (isUnderWay.current) return;
+
+    isUnderWay.current = true;
+    setSubmitting(true);
+    setFailure(null);
+    let status: number | null = null;
     http.transform(() => requestOf(state));
 
     try {
       // A token acts as the user, so making one takes confirming it is them.
       if (!(await ensureConfirmed())) return;
 
-      const answer = await http.post('/profile/tokens');
+      const answer = await http.post('/profile/tokens', {
+        onHttpException: (response) => {
+          status = response.status;
+        },
+      });
 
       if (answer?.token) setToken(answer.token);
     } catch {
-      setFailed(true);
+      setFailure(status === 409 ? 'full' : status === 429 ? 'throttled' : 'other');
+    } finally {
+      isUnderWay.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -137,7 +152,7 @@ export function NewAccessTokenForm({ choices }: Props) {
         validationBehavior="aria"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!http.processing) void submit();
+          void submit();
         }}
         className="flex flex-col gap-6"
       >
@@ -267,14 +282,18 @@ export function NewAccessTokenForm({ choices }: Props) {
           </RadioGroup>
         </div>
 
-        {hasFailed && (
+        {failure && (
           <p role="alert" className="text-sm text-error">
-            <Trans>The token couldn't be created. Try again.</Trans>
+            {failure === 'full' && (
+              <Trans>You have as many access tokens as an account can hold. Revoke one first.</Trans>
+            )}
+            {failure === 'throttled' && <Trans>Too many attempts. Wait a minute and try again.</Trans>}
+            {failure === 'other' && <Trans>The token couldn't be created. Try again.</Trans>}
           </p>
         )}
 
         <div className="flex items-center gap-3">
-          <Button type="submit" isPending={http.processing}>
+          <Button type="submit" isPending={isSubmitting}>
             <Trans comment="Button that creates an access token">Create token</Trans>
           </Button>
           <Link href="/profile/tokens" variant="secondary">
