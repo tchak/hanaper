@@ -417,14 +417,10 @@ impl ApplicationChangeset {
             check_position(position)?;
         }
 
-        // A row restored counts against the rows of its repetition, as one added does.
-        let lock = match deleted {
-            Some(false) => Lock::Exclusive,
-            _ => Lock::Shared,
-        };
-
         db::transaction(async |_| {
-            let application = self.locked_application(lock).await?;
+            // The change is worked out from the marker as it is, and a row restored counts against
+            // those of its repetition: rows are changed one at a time.
+            let application = self.locked_application(Lock::Exclusive).await?;
             let schema = self.writable_schema(&application, sequence).await?;
             let marker = self.marker_of(row).await?;
             let id = marker.row_id.clone().expect("a marker names its row");

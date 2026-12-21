@@ -318,7 +318,9 @@ a write takes only the application, so none waits on another in a circle.
 | Opening an owner's correction | the application                                                         |
 | Submitting                    | the repository, then the application                                    |
 | Merging                       | the repository, in share, then the application                          |
-| Writing                       | the application, in share                                               |
+| Writing an answer, reverting  | the application, in share                                               |
+| Adding or changing a row      | the application                                                         |
+| Discarding a buffer, removing an owner, changing the state | the application                            |
 
 - The application is what a merge and the writes meet on: a merge waits for the writes under way,
   and a write that comes after finds the buffer merged or discarded.
