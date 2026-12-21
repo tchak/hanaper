@@ -204,6 +204,22 @@ test('a section is told its new number when another goes ahead of it', async () 
 describe('adding a node', () => {
   const add = page.getByRole('button', { name: 'Add element', exact: true });
 
+  test('leaves the focus on the first of what held nothing', async () => {
+    fakeServer();
+    const { change } = await open([]);
+
+    add.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await page.getByRole('menuitem').first().click();
+    await page.getByRole('textbox', { name: 'Label' }).fill('name');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    change([node('name', 'text')]);
+
+    await expect.element(button('Properties of name')).toBeVisible();
+    await expect.poll(() => document.activeElement).not.toBe(document.body);
+  });
+
   test('is offered in what holds nothing, and only there', async () => {
     await open([node('name', 'text'), node('contact', 'section')]);
 
@@ -304,6 +320,7 @@ describe('the pages of a form', () => {
 
     change([contact]);
     await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
+    await expect.element(tab('contact')).toHaveFocus();
   });
 
   test('are shown one at a time', async () => {
