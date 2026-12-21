@@ -331,12 +331,12 @@ describe('the settings of a field', () => {
     await toggle('Allow decimals');
     await pick(/Unit$/, 'Metres (m)');
     await toggle('Limit the number to a range');
-    await field('Minimum (optional)').fill('0.07');
-    await field('Maximum (optional)').fill('2.5');
+    await field('Minimum (optional) (m)').fill('0.07');
+    await field('Maximum (optional) (m)').fill('2.5');
     await pick(/Unit$/, 'Centimetres (cm)');
 
-    await expect.element(field('Minimum (optional)')).toHaveValue('7');
-    await expect.element(field('Maximum (optional)')).toHaveValue('250');
+    await expect.element(field('Minimum (optional) (cm)')).toHaveValue('7');
+    await expect.element(field('Maximum (optional) (cm)')).toHaveValue('250');
 
     await button('Save').click();
 
