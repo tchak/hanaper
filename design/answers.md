@@ -176,6 +176,8 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   - for a deletion over a row main changed, removing it anyway deletes it again, and keeping it
     reverts the deletion;
   - for a row moved on both sides, either order is written as a position.
+- `Application::history` puts the corrections sent among the changes of state, by time, for both pages
+  and the PDF. Everyone is told which owner sent one.
 - An open page takes a later sequence only once its own writes are saved (`FormState::receive`), and
   asks for the page again if some weren't. Telling an open page of a merge as it happens is left for
   later.
@@ -287,7 +289,8 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 ### 6: History
 
 - The history of a field: its atoms that have a `since`, with their writer and changeset.
-- The history of the merges, by kind.
+- The history of the merges, by kind, with what each changed. The history of an application
+  already tells of its corrections (4a), but not what is in them.
 - An owner's leaves out the fields for reviewers only, and the atoms a fill across audiences added
   to their changesets.
 - Small enough to be folded into 4b.

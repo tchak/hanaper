@@ -880,6 +880,11 @@ msgstr "Another reviewer changed this application meanwhile, so nothing was done
 msgid "Answer"
 msgstr "Answer"
 
+#. In the history of an application: one of its owners sent corrections to it, once it was submitted
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Answers corrected"
+msgstr "Answers corrected"
+
 #. Switch in the properties of a field of a form: applicants have to fill the field in
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "Applicants have to fill it in"
@@ -1028,7 +1033,7 @@ msgstr "Build the form applicants fill in."
 msgid "Build your form"
 msgstr "Build your form"
 
-#. After a change of an application's state: {user} made it, on {date}
+#. After a change of an application's state, or a correction to it: {user} made it, on {date}
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "by {user} on {date}"
 msgstr "by {user} on {date}"
@@ -1778,7 +1783,7 @@ msgid "Hectares"
 msgstr "Hectares"
 
 #. Breadcrumb of the page listing what each publication changed of the form of a repository
-#. Heading of the list of the changes of an application's state
+#. Heading of the list of the changes of an application's state, and of the corrections made to it
 #. Link from the page where a form is built to the list of what each of its publications changed of it
 #. Title of the page listing what each publication changed of the form of a repository
 #: resources/js/components/application/ApplicationHistory.tsx

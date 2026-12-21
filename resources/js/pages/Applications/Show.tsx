@@ -3,7 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationDecision, type Decision } from '../../components/application/ApplicationDecision';
-import { ApplicationHistory, type Transition } from '../../components/application/ApplicationHistory';
+import { ApplicationHistory, type HistoryEntry } from '../../components/application/ApplicationHistory';
 import { ApplicationForm } from '../../components/application/ApplicationForm';
 import type { SentAnswers } from '../../components/application/answers';
 import { REVIEW, urlOf } from '../../components/application/pages';
@@ -53,8 +53,8 @@ interface Props {
   };
   /** How the review of the application ended, and why, once it did. */
   decision: Decision | null;
-  /** Each change of the application's state, the first first, with why the reviewers made it. */
-  history: Transition[];
+  /** Each change of the application's state and each correction sent, the first first. */
+  history: HistoryEntry[];
   /** Whether the user has corrections they haven't sent, which nobody else sees. */
   has_correction: boolean;
   can: {
@@ -193,7 +193,7 @@ export default function Show({
           </dl>
         </Card>
 
-        {history.length > 0 && <ApplicationHistory transitions={history} />}
+        {history.length > 0 && <ApplicationHistory entries={history} />}
 
         {can.write ? (
           <ApplicationForm

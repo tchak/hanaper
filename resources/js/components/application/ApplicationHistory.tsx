@@ -5,54 +5,71 @@ import { type ApplicationState, ApplicationStateBadge } from '../ApplicationStat
 import { Card } from '../Card';
 import { muted } from '../styles';
 
-/** A change of the state of an application. */
-export interface Transition {
+/** Something that happened to an application: a change of its state, or corrections its owners sent. */
+export type HistoryEntry = {
   id: string;
-  from_state: ApplicationState;
-  to_state: ApplicationState;
-  /** The email address of who made it, if anyone did. The applicant isn't told. */
-  user?: string | null;
-  /** Why the reviewer made it, which is addressed to the applicant. */
-  reason: string | null;
-  created_at: string;
-}
+  /** The email address of who did it, if anyone did. The applicant isn't told who changed the state. */
+  user?: string;
+  at: string;
+} & (
+  | {
+      type: 'state_change';
+      from_state: ApplicationState;
+      to_state: ApplicationState;
+      /** Why the reviewer made it, which is addressed to the applicant. */
+      reason: string | null;
+    }
+  | { type: 'correction' }
+);
 
-/** Each change of the state of an application, the first first. */
-export function ApplicationHistory({ transitions }: { transitions: Transition[] }) {
+/** What happened to an application, the first first. */
+export function ApplicationHistory({ entries }: { entries: HistoryEntry[] }) {
   return (
     <Card className="flex flex-col gap-4">
       <h2 className="text-lg font-heading">
-        <Trans comment="Heading of the list of the changes of an application's state">History</Trans>
+        <Trans comment="Heading of the list of the changes of an application's state, and of the corrections made to it">
+          History
+        </Trans>
       </h2>
       <ol className="flex flex-col gap-4">
-        {transitions.map((transition) => (
-          <TransitionItem key={transition.id} transition={transition} />
+        {entries.map((entry) => (
+          <HistoryItem key={entry.id} entry={entry} />
         ))}
       </ol>
     </Card>
   );
 }
 
-function TransitionItem({ transition }: { transition: Transition }) {
+function HistoryItem({ entry }: { entry: HistoryEntry }) {
   const { t, i18n } = useLingui();
   const date = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    new Date(transition.created_at),
+    new Date(entry.at),
   );
-  const { user, reason } = transition;
+  const { user } = entry;
 
   return (
     <li className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <ApplicationStateBadge state={transition.from_state} />
-        <ArrowRight
-          role="img"
-          aria-label={t({ comment: 'Between the state an application left and the one it went to', message: 'to' })}
-          className="size-3.5 text-fg-muted"
-        />
-        <ApplicationStateBadge state={transition.to_state} />
+        {entry.type === 'correction' ? (
+          <span className="text-sm font-medium">
+            <Trans comment="In the history of an application: one of its owners sent corrections to it, once it was submitted">
+              Answers corrected
+            </Trans>
+          </span>
+        ) : (
+          <>
+            <ApplicationStateBadge state={entry.from_state} />
+            <ArrowRight
+              role="img"
+              aria-label={t({ comment: 'Between the state an application left and the one it went to', message: 'to' })}
+              className="size-3.5 text-fg-muted"
+            />
+            <ApplicationStateBadge state={entry.to_state} />
+          </>
+        )}
         <span className={muted}>
           {user ? (
-            <Trans comment="After a change of an application's state: {user} made it, on {date}">
+            <Trans comment="After a change of an application's state, or a correction to it: {user} made it, on {date}">
               by {user} on {date}
             </Trans>
           ) : (
@@ -60,7 +77,9 @@ function TransitionItem({ transition }: { transition: Transition }) {
           )}
         </span>
       </div>
-      {reason && <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-line">{reason}</p>}
+      {entry.type === 'state_change' && entry.reason && (
+        <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-line">{entry.reason}</p>
+      )}
     </li>
   );
 }

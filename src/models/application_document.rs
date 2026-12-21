@@ -7,7 +7,7 @@ use crate::config::appearance::{Appearance, Theme};
 use crate::config::documents::Documents;
 use crate::models::schema::{Audience, Node, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationState, ApplicationTransition, Form, Repository, RepositoryLabel, RowId,
+    Answers, Application, ApplicationState, Form, HistoryEntry, HistoryEvent, Repository, RepositoryLabel, RowId,
 };
 use crate::pdf::{self, Template};
 
@@ -44,7 +44,7 @@ pub struct ApplicationDocument {
     /// The pages of the form that the answers show, with the fields for the reviewers only when it
     /// is for one of them.
     pages: Vec<DocumentPage>,
-    history: Vec<DocumentTransition>,
+    history: Vec<DocumentEntry>,
     made_at: String,
 }
 
@@ -80,12 +80,11 @@ enum Block {
 }
 
 #[derive(Debug, Serialize)]
-struct DocumentTransition {
-    from_state: ApplicationState,
-    to_state: ApplicationState,
-    /// Who made it, for a reviewer: the reviewers stay behind their team for an applicant.
+struct DocumentEntry {
+    #[serde(flatten)]
+    event: HistoryEvent,
+    /// Who did it, if the reader is told.
     by: Option<String>,
-    reason: Option<String>,
     at: String,
 }
 
@@ -141,21 +140,13 @@ impl ApplicationDocument {
             None => None,
         };
         let history = application
-            .transitions()
-            .with(ApplicationTransition::user)
-            .order_by(ApplicationTransition::created_at)
-            .get()
+            .history(reader)
             .await?
             .into_iter()
-            .map(|transition| DocumentTransition {
-                from_state: transition.from_state,
-                to_state: transition.to_state,
-                by: match reader {
-                    Reader::Applicant => None,
-                    Reader::Reviewer => transition.user.as_ref().map(|user| user.email.clone()),
-                },
-                reason: transition.reason,
-                at: written(transition.created_at),
+            .map(|HistoryEntry { event, user, at, .. }| DocumentEntry {
+                event,
+                by: user,
+                at: written(at),
             })
             .collect();
 

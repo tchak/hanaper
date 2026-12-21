@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::http::handlers::applications::answers_for_reviewers;
 use crate::models::{
-    Answers, Application, ApplicationTable, ApplicationTransition, Organization, Repository, RepositoryLabel,
-    RepositoryView, User, ViewColumn,
+    Answers, Application, ApplicationTable, Organization, Reader, Repository, RepositoryLabel, RepositoryView, User,
+    ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -134,24 +134,6 @@ pub async fn show(
     // Its owners can have corrected it, and a publication can have moved it to another revision.
     let changed_since_submitted = answers.sequence() > 1
         || application.submitted_repository_revision_id != Some(application.repository_revision_id);
-    let history: Vec<_> = application
-        .transitions()
-        .with(ApplicationTransition::user)
-        .order_by(ApplicationTransition::created_at)
-        .get()
-        .await?
-        .iter()
-        .map(|transition| {
-            json!({
-                "id": transition.id,
-                "from_state": transition.from_state,
-                "to_state": transition.to_state,
-                "user": transition.user.as_ref().map(|user| &user.email),
-                "reason": transition.reason,
-                "created_at": transition.created_at,
-            })
-        })
-        .collect();
 
     Ok(inertia::render(
         "Repositories/Application",
@@ -178,8 +160,8 @@ pub async fn show(
                 "nodes": schema.nodes(),
                 "answers": answers_for_reviewers(&answers, &schema),
             }),
-            // Each change of its state, the first first, with why the reviewer made it.
-            history,
+            // Each change of its state and each correction sent, the first first.
+            history => application.history(Reader::Reviewer).await?,
             // Where the reviewer can take the application from the state it is in.
             can => json!({
                 "start_review": application.can_be_put_under_review(),

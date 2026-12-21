@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 
 import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
 import { AnswerSummary } from '../../components/application/AnswerSummary';
-import { ApplicationHistory, type Transition } from '../../components/application/ApplicationHistory';
+import { ApplicationHistory, type HistoryEntry } from '../../components/application/ApplicationHistory';
 import type { SentAnswers } from '../../components/application/answers';
 import { ReviewActions, type ReviewMoves } from '../../components/application/ReviewActions';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
@@ -38,8 +38,8 @@ interface Props {
     nodes: SchemaNode[];
     answers: SentAnswers;
   };
-  /** Each change of the application's state, the first first. */
-  history: Transition[];
+  /** Each change of the application's state and each correction its owners sent, the first first. */
+  history: HistoryEntry[];
   can: ReviewMoves;
 }
 
@@ -119,7 +119,7 @@ export default function Application({ repository, organization, application, lab
         </dl>
       </Card>
 
-      <ApplicationHistory transitions={history} />
+      <ApplicationHistory entries={history} />
 
       {application.changed_since_submitted && (
         <p className={muted}>

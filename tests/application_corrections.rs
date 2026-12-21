@@ -1,7 +1,7 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{
-    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationOwnership, AtomData, ChangesetKind,
-    FieldKey, Form, Repository, RowId, RowRef, User, UserAgent,
+    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
+    ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowRef, TeamMembership, User, UserAgent,
 };
 use laravel::model::create;
 use laravel::str;
@@ -990,6 +990,67 @@ async fn only_owners_correct_and_only_once_submitted(app: Application) -> larave
         .await
         .assert_redirect_to(format!("/applications/{}", draft.id));
     assert!(ApplicationChangeset::correction_of(&draft, &stranger).await?.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_history_tells_of_the_corrections_that_were_sent(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let reviewer = User::factory().create().await?;
+    let team = fixture.application.team().first_or_fail().await?;
+    create!(TeamMembership {
+        team: &team,
+        user: &reviewer
+    })
+    .await?;
+    let name = fixture.fields.name.clone();
+
+    app.travel(1.minute());
+    fixture
+        .corrected(&app, &fixture.other, name.as_str(), json!("Ada Lovelace"))
+        .await?;
+    // One that isn't sent leaves nothing in it.
+    fixture.open(&app, &fixture.owner).await;
+    app.travel(1.minute());
+    fixture.application.start_review(&reviewer, &browser()).await?;
+
+    let (owner, other) = (fixture.owner.email.as_str(), fixture.other.email.as_str());
+    let reviewed = format!(
+        "/repositories/{}/applications/{}",
+        fixture.repository.id, fixture.application.id
+    );
+    for (page, viewer, submitted_by, reviewed_by) in [
+        (fixture.path(""), &fixture.owner, Value::Null, Value::Null),
+        (reviewed, &reviewer, json!(owner), json!(reviewer.email)),
+    ] {
+        app.get(&page)
+            .acting_as(viewer)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .satisfies("history", |history: Value| {
+                let told: Vec<_> = history
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|entry| json!([entry["type"], entry["to_state"], entry["user"]]))
+                    .collect();
+
+                json!(told)
+                    == json!([
+                        ["state_change", "submitted", submitted_by],
+                        ["correction", null, other],
+                        ["state_change", "under_review", reviewed_by],
+                    ])
+            });
+    }
+
+    let document = ApplicationDocument::of(&fixture.application, Reader::Applicant).await?;
+    let data = serde_json::to_value(&document)?;
+    assert_eq!(data["history"][1]["type"], "correction");
+    assert_eq!(data["history"][1]["by"], other);
+    assert!(document.render().await?.starts_with(b"%PDF-"));
 
     Ok(())
 }

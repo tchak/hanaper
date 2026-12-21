@@ -186,17 +186,19 @@
 
 #heading(level: 2)[History]
 
-#for transition in data.history {
+#for entry in data.history {
   block(breakable: false, below: 0.9em, {
-    text(weight: "medium")[#states.at(transition.from_state) → #states.at(transition.to_state)]
+    text(weight: "medium", if entry.type == "correction" [Answers corrected] else [
+      #states.at(entry.from_state) → #states.at(entry.to_state)
+    ])
     linebreak()
     text(size: 9pt, fill: muted, {
-      if transition.by != none [#transition.by, ]
-      transition.at
+      if entry.by != none [#entry.by, ]
+      entry.at
     })
-    if transition.reason != none {
+    if entry.at("reason", default: none) != none {
       linebreak()
-      written(transition.reason)
+      written(entry.reason)
     }
   })
 }
