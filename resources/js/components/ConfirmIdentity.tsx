@@ -69,7 +69,7 @@ function ConfirmIdentityDialog({ hasPasskeys, onConfirmed, onCancel }: DialogPro
       onOpenChange={(isOpen) => !isOpen && onCancel()}
       className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4"
     >
-      <Modal className="w-full max-w-md rounded-box border border-line bg-surface p-6 text-fg shadow-xl">
+      <Modal className="max-h-full w-full max-w-md overflow-y-auto rounded-box border border-line bg-surface p-6 text-fg shadow-xl">
         <Dialog className="flex flex-col gap-4 outline-none">
           <Heading slot="title" className="text-lg font-heading">
             <Trans comment="Title of the dialog that asks users to prove it is them before a sensitive action">
