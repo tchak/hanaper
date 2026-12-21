@@ -10,12 +10,17 @@ function isWithin(node: SchemaNode, id: string): boolean {
 }
 
 /**
- * The page to show once the pages changed while `shown` was: one that was added or, when the one that was shown is
+ * The page to show once the pages changed while `shown` was: one that the user was adding or, when the one that was shown is
  * gone, the one ahead of it, or the first.
  */
-export function pageToShow(before: SchemaNode[], after: SchemaNode[], shown: string | null): string | null {
+export function pageToShow(
+  before: SchemaNode[],
+  after: SchemaNode[],
+  shown: string | null,
+  isAdding: boolean,
+): string | null {
   const isIn = (pages: SchemaNode[], id: string | null) => pages.some((page) => page.id === id);
-  const added = after.find((page) => !isIn(before, page.id));
+  const added = isAdding ? after.find((page) => !isIn(before, page.id)) : undefined;
 
   if (added) return added.id;
   if (isIn(after, shown)) return shown;

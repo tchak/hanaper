@@ -103,7 +103,8 @@ export default function Schema(props: Props) {
 
   if (known !== nodes) {
     setKnown(nodes);
-    setShown(pageToShow(known, nodes, shown));
+    // The drawer of a page that is added is still open when the answer comes.
+    setShown(pageToShow(known, nodes, shown, opened?.mode === 'add' && opened.type === 'page'));
   }
 
   // A node that was sent to another page is followed there, where its card then takes the focus.
