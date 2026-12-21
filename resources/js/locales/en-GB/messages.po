@@ -3978,8 +3978,8 @@ msgstr "The application is refused."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
-msgid "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
-msgstr "The applications started to {name} from now on will ask for the form as it is changed here. Those already started keep the form they were started with."
+msgid "The applications started to {name} from now on, and those that still await a decision, will ask for the form as it is changed here. Those already decided on keep the form they were decided on."
+msgstr "The applications started to {name} from now on, and those that still await a decision, will ask for the form as it is changed here. Those already decided on keep the form they were decided on."
 
 #. {teamName} is the team's name, {name} the repository's name
 #: resources/js/pages/Repositories/Teams.tsx

@@ -45,8 +45,8 @@ interface Props {
   /** The applications submitted to the user's teams, the latest first, a page at a time. Drafts are left out. */
   applications: Paginated<Application>;
   /**
-   * What the form asks to be filled in, which the table has a column for. The applications answer the form as it
-   * was when they were started, so what it no longer asks for keeps its column.
+   * What the form asks to be filled in, or asked earlier, which the table has a column for. An application that was
+   * decided on keeps the form it was decided on, so what the form no longer asks for keeps its column.
    */
   columns: AggregateFillable[];
   /** The views the user keeps of the table, in the order they added them: there is always one. */

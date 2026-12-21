@@ -97,8 +97,8 @@ export default function Publication({
           )}
           {state === 'published' && (
             <Trans comment="{name} is the repository's name">
-              The applications started to {name} from now on will ask for the form as it is changed here. Those already
-              started keep the form they were started with.
+              The applications started to {name} from now on, and those that still await a decision, will ask for the
+              form as it is changed here. Those already decided on keep the form they were decided on.
             </Trans>
           )}
           {state === 'closed' && (
