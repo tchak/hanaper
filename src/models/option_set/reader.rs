@@ -23,8 +23,8 @@ pub struct Table {
     rows: Vec<(u64, Vec<String>)>,
 }
 
-/// How many files are read at once. One may take seconds to read and tens of megabytes, which
-/// the others wait for rather than add to.
+/// How many files are read at once. One may take seconds to read and a hundred megabytes or so,
+/// which the others wait for rather than add to.
 pub const READERS: usize = 2;
 
 static READING: Semaphore = Semaphore::const_new(READERS);
@@ -283,6 +283,7 @@ pub fn listed(text: &str) -> Result<Vec<ImportedOption>, ReadError> {
 fn options(lines: impl Iterator<Item = Line>) -> Result<Vec<ImportedOption>, ReadError> {
     let mut options = Vec::new();
     let mut problems = Vec::new();
+    let mut others = 0;
     let mut distinct = Distinct::default();
 
     for Line {
@@ -323,7 +324,11 @@ fn options(lines: impl Iterator<Item = Line>) -> Result<Vec<ImportedOption>, Rea
             }
         };
 
-        problems.extend(problem);
+        match problem {
+            Some(problem) if problems.len() < MAX_PROBLEMS => problems.push(problem),
+            Some(_) => others += 1,
+            None => (),
+        }
 
         if options.len() > OptionSet::MAX_OPTIONS {
             return Err(ReadError::TooManyOptions);
@@ -331,9 +336,6 @@ fn options(lines: impl Iterator<Item = Line>) -> Result<Vec<ImportedOption>, Rea
     }
 
     if !problems.is_empty() {
-        let others = problems.len().saturating_sub(MAX_PROBLEMS);
-        problems.truncate(MAX_PROBLEMS);
-
         return Err(ReadError::Lines { problems, others });
     }
 
