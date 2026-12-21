@@ -113,9 +113,12 @@ impl User {
             .await
     }
 
-    /// The addresses of the account, confirmed or not.
-    pub async fn addresses(&self) -> laravel::Result<Vec<String>> {
-        self.emails().pluck(UserEmail::email).await
+    /// The addresses of the account that the user confirmed: another may be somebody else's.
+    pub async fn confirmed_addresses(&self) -> laravel::Result<Vec<String>> {
+        self.emails()
+            .filter(UserEmail::verified_at.is_not_null())
+            .pluck(UserEmail::email)
+            .await
     }
 }
 

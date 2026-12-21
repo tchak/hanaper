@@ -181,7 +181,7 @@ pub trait Invites: Sized + Sync {
     }
 
     /// Makes the user a member, as the invitation asks, and drops the other invitations that were
-    /// sent to them, to any of their addresses.
+    /// sent to them, to any of the addresses they confirmed.
     async fn accept(&self, invitation: &Self::Invitation, user: &User) -> laravel::Result<()> {
         db::transaction(async |_| {
             self.lock().await?;
@@ -192,7 +192,7 @@ pub trait Invites: Sized + Sync {
                 self.enrol(user).await?;
             }
 
-            for invitation in self.invitations_to(&user.addresses().await?).await? {
+            for invitation in self.invitations_to(&user.confirmed_addresses().await?).await? {
                 invitation.withdraw().await?;
             }
 

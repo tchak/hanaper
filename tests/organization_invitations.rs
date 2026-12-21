@@ -142,6 +142,30 @@ async fn invited_people_join_by_accepting(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
+async fn accepting_leaves_what_was_sent_to_an_unconfirmed_address(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().create().await?;
+
+    // Which may be somebody else's.
+    address(&taylor, "jess@example.com", false).await?;
+
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+    let other =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "jess@example.com" }).await?;
+
+    app.post(acceptance(&organization, &invitation))
+        .acting_as(&taylor)
+        .await
+        .assert_redirect();
+
+    app.assert_model_missing(&invitation).await;
+    app.assert_model_exists(&other).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn accepting_as_a_member_already_drops_the_invitation(app: Application) -> laravel::Result<()> {
     let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
     let organization = Organization::factory().with_member(&taylor).create().await?;
