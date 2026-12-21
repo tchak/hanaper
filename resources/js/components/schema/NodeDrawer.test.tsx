@@ -365,6 +365,19 @@ describe('the settings of a field', () => {
     expect(requests).toMatchObject([{ data: { positive: true, min: -5 } }, { data: { positive: true, min: 3 } }]);
   });
 
+  test('are no longer wrong once either end of the range is corrected', async () => {
+    fakeServer({ min: 'The minimum is above the maximum.' });
+    const age = node('age', 'integer', { min: 20, max: 10 });
+    await open(editing(age), [age]);
+    await button('Save').click();
+    await expect.element(page.getByText('The minimum is above the maximum.')).toBeVisible();
+
+    await field('Maximum (optional)').fill('30');
+    await userEvent.keyboard('{Tab}');
+
+    await expect.element(page.getByText('The minimum is above the maximum.')).not.toBeInTheDocument();
+  });
+
   test('follow the type it is given, and come back with the one it had', async () => {
     const age = node('age', 'integer', { min: 18 });
     await open(editing(age, ['text']), [age]);

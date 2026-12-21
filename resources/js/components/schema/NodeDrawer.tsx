@@ -89,6 +89,12 @@ export function NodeDrawer({ target, onClose, ...props }: Props) {
   );
 }
 
+/** The ends of a range, either of which can correct the other. */
+const ranges: (keyof NodeFormData)[][] = [
+  ['min', 'max'],
+  ['earliest', 'latest'],
+];
+
 interface FormProps extends Props {
   target: DrawerTarget;
   isSaving: boolean;
@@ -130,7 +136,8 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
-    form.clearErrors(field);
+    // The two ends of a range that are the wrong way round are told of under the first.
+    form.clearErrors(...(ranges.find((ends) => ends.includes(field)) ?? [field]));
   }
 
   function setAudience(audience: NodeFormData['audience']) {
