@@ -480,6 +480,20 @@ async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn an_answer_the_fonts_cannot_show_still_makes_a_pdf(_app: Application) -> laravel::Result<()> {
+    // What PDF/UA-1 has a PDF say of itself.
+    let is_accessible = |pdf: &[u8]| String::from_utf8_lossy(pdf).contains("pdfuaid");
+
+    assert!(is_accessible(&pdf_answering("Zoë").await?));
+
+    let pdf = pdf_answering("Great 🎉 王").await?;
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert!(!is_accessible(&pdf));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn both_pdfs_are_accessible(_app: Application) -> laravel::Result<()> {
     // Typst refuses to export what breaks PDF/UA-1 wherever the tests run: veraPDF checks what
     // it exported, where it is installed...

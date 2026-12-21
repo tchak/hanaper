@@ -76,7 +76,17 @@ fn typeset(template: Template, data: Vec<u8>) -> laravel::Result<Vec<u8>> {
         ..PdfOptions::default()
     };
 
-    typst_pdf::pdf(&document, &options).map_err(failure)
+    typst_pdf::pdf(&document, &options).or_else(|errors| {
+        // ... such as a character that the fonts lack, which anyone can type. It is drawn as a box
+        // then, as a PDF that is less accessible is better than none. The errors quote the text, so
+        // they are left out of the log.
+        laravel::report(laravel::Error::msg(format!(
+            "a PDF breaks PDF/UA-1 in {} places, likely for characters its fonts lack",
+            errors.len()
+        )));
+
+        typst_pdf::pdf(&document, &PdfOptions::default()).map_err(failure)
+    })
 }
 
 /// What a template can reach: itself, its data, and the fonts of the themes. No other file, no
@@ -131,7 +141,7 @@ fn file_id(path: &str) -> FileId {
     .intern()
 }
 
-/// A template that fails is a bug of ours: its errors are told as they are.
+/// A template that fails to compile is a bug of ours: its errors are told as they are.
 fn failure(errors: impl IntoIterator<Item = SourceDiagnostic>) -> laravel::Error {
     let messages: Vec<String> = errors.into_iter().map(|error| error.message.to_string()).collect();
 
