@@ -574,6 +574,58 @@ async fn a_correction_leaves_what_a_publication_hid_as_it_is(app: Application) -
 }
 
 #[laravel::test]
+async fn a_correction_hides_nothing_by_an_answer_it_no_longer_gives(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let owner = fixture.owner.clone();
+    let Fields {
+        name,
+        member,
+        number,
+        note,
+        ..
+    } = &fixture.fields;
+
+    let review = ApplicationChangeset::open(&fixture.application, ChangesetKind::Review, &reviewer).await?;
+    review
+        .write_answer(&reviewer, &key(note, None), Some(json!("Seen")), 1)
+        .await?;
+    ApplicationChangeset::merge(&fixture.application, ChangesetKind::Review, &reviewer, &browser()).await?;
+
+    fixture.open(&app, &owner).await;
+    for (field, value) in [(member, json!(false)), (name, json!("Ada King"))] {
+        fixture
+            .write(&app, &owner, field.as_str(), value, 2)
+            .await
+            .assert_no_content();
+    }
+
+    // The switch the note depends on is kept to the reviewers meanwhile.
+    fixture
+        .repository
+        .edit_schema(|schema| {
+            let attributes = NodeAttributes {
+                audience: Audience::Reviewers,
+                ..field("Already a member", NodeKind::Boolean { required: false })
+            };
+            // A field for everyone can't depend on it any longer.
+            schema.update_node(number, field("Member number", text()), None)?;
+            schema.update_node(member, attributes, None).map(|_| ())
+        })
+        .await?;
+    fixture
+        .repository
+        .publish(&User::factory().create().await?, &browser())
+        .await?;
+    fixture.send(&app, &owner).await.assert_redirect_to(fixture.path(""));
+
+    assert_eq!(fixture.answer(name, None).await?, Some("Ada King".to_owned()));
+    assert_eq!(fixture.answer(note, None).await?, Some("Seen".to_owned()));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_correction_answers_for_the_whole_form(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let name = fixture.fields.name.clone();

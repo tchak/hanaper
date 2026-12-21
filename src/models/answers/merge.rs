@@ -64,15 +64,24 @@ impl<'a> Overlay<'a> {
         changeset: &ApplicationChangeset,
         schema: &'a Schema,
     ) -> laravel::Result<Overlay<'a>> {
-        let main = Answers::main(application).await?;
-        let buffer = changeset.atoms().get().await?;
-
-        Ok(Overlay {
+        let mut overlay = Overlay {
             schema,
             audience: changeset.kind.audience(),
-            main,
-            buffer: buffer.into_iter().map(|atom| (super::key(&atom), atom)).collect(),
-        })
+            main: Answers::main(application).await?,
+            buffer: HashMap::new(),
+        };
+        let written = changeset.atoms().get().await?;
+        // What was written to a node that the form no longer has, or keeps to others by now, isn't
+        // merged: nothing goes by it either.
+        let nodes: HashSet<NodeId> = overlay.placed().iter().map(|place| place.node.id.clone()).collect();
+
+        overlay.buffer = written
+            .into_iter()
+            .filter(|atom| nodes.contains(&atom.node_id))
+            .map(|atom| (super::key(&atom), atom))
+            .collect();
+
+        Ok(overlay)
     }
 
     /// Main alone.
