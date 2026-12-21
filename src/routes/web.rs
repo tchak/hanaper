@@ -165,7 +165,15 @@ pub fn routes(route: &mut Router) {
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
                 resource!(organizations::repositories::{create, store})
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
-                resource!(repositories::{index, show, edit, update, destroy});
+                // Tells whether a path is taken, and takes it for a draft.
+                resource!(repositories::{index, show, edit, update, destroy}).middleware_for(
+                    [Action::Update],
+                    ThrottleForm::new(
+                        Throttle::per_minute(30)
+                            .and(Limit::per_day(1000))
+                            .bucket("repository-updates"),
+                    ),
+                );
                 resource!(repositories::paths::{index, store, destroy})
                     .parameters([("paths", "repository_path")])
                     .scope_bindings()
