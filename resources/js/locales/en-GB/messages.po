@@ -214,6 +214,11 @@ msgstr "{count, plural, other {# moved}}"
 msgid "{count, plural, other {# removed}}"
 msgstr "{count, plural, other {# removed}}"
 
+#. Said by screen readers about a text field: how many characters it can have
+#: resources/js/components/TextField.tsx
+msgid "{counted, plural, one {# character at most.} other {# characters at most.}}"
+msgstr "{counted, plural, one {# character at most.} other {# characters at most.}}"
+
 #. In the dialog that removes an element of a form, when the conditions of other elements look at it or at what it holds
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"

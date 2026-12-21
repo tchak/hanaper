@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
@@ -39,9 +39,20 @@ export function TextField({
         <FieldLabel label={label} isRequired={Boolean(props.isRequired)} />
       </Label>
       {multiline ? <TextArea rows={4} className={control} /> : <Input className={control} />}
-      {description && (
-        <Text slot="description" className="text-sm text-fg-subtle">
+      {(description || counted !== null) && (
+        <Text slot="description" className={description ? 'text-sm text-fg-subtle' : 'sr-only'}>
           {description}
+          {counted !== null && (
+            <span className="sr-only">
+              {' '}
+              <Plural
+                comment="Said by screen readers about a text field: how many characters it can have"
+                value={counted}
+                one="# character at most."
+                other="# characters at most."
+              />
+            </span>
+          )}
         </Text>
       )}
       {counted !== null && <Count value={props.value ?? ''} most={counted} />}

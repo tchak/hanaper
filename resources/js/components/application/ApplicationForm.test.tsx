@@ -269,6 +269,7 @@ test('tells by a field why the server refused its answer', async () => {
   await story.click();
   await userEvent.keyboard('Once upon a time');
   await expect.element(page.getByText('16 / 10')).toBeVisible();
+  await expect.element(story).toHaveAccessibleDescription('10 characters at most.');
   await pause(600);
 
   await expect.element(story).toHaveAccessibleDescription(/The answer can be 10 characters long\./);
