@@ -1,7 +1,8 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
-    ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowRef, TeamMembership, User, UserAgent,
+    AtomKind, ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowMarker, RowRef, TeamMembership, User,
+    UserAgent,
 };
 use laravel::model::create;
 use laravel::str;
@@ -1606,6 +1607,51 @@ async fn the_history_tells_the_applicants_of_a_reviewer_but_not_which(app: Appli
     assert_eq!(data["history"][1]["role"], "reviewer");
     assert_eq!(data["history"][1]["by"], Value::Null);
     assert!(document.render().await?.starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_corrections_dont_both_add_the_last_row(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+    let children = &fixture.fields.children;
+    let draft = ApplicationChangeset::query()
+        .filter(ApplicationChangeset::application_id.eq(fixture.application.id))
+        .first_or_fail()
+        .await?;
+
+    // Those it has but one, counting the two of the fixture.
+    for nth in 0..NodeKind::MAX_ROWS as u64 - 3 {
+        create!(ApplicationAtom {
+            application_id: fixture.application.id,
+            changeset_id: draft.id,
+            node_id: children.clone(),
+            row_id: RowId::nth(1_000 + nth).expect("a row's id"),
+            kind: AtomKind::Row,
+            data: AtomData::Row(RowMarker {
+                position: "a2".to_owned(),
+                deleted: false,
+            }),
+            since: 1,
+        })
+        .await?;
+    }
+
+    for (editor, position) in [(owner, "a3"), (other, "a4")] {
+        let correction =
+            ApplicationChangeset::open(&fixture.application, ChangesetKind::OwnerCorrection, editor).await?;
+        correction
+            .add_row(editor, children, str::uuid(), position.to_owned(), 1)
+            .await?;
+    }
+
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+    fixture
+        .send(&app, other)
+        .await
+        .assert_redirect_to(fixture.path("/correction?page=review-and-submit"));
+    assert_eq!(fixture.main().await?.rows(children).len(), NodeKind::MAX_ROWS);
 
     Ok(())
 }
