@@ -1,5 +1,7 @@
+use laravel::db;
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::validation::invalid;
 
 use super::ensure_of;
 use crate::models::{Application, Repository, RepositoryLabel, User};
@@ -28,7 +30,13 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     ensure_of(&repository, &application).await?;
 
-    application.labels().attach_missing([input.label_id]).await?;
+    match application.labels().attach_missing([input.label_id]).await {
+        Err(error) if db::is_unique_violation(&error) => {}
+        Err(error) if db::is_foreign_key_violation(&error) => invalid!(label_id => "This label no longer exists."),
+        attached => {
+            attached?;
+        }
+    }
 
     Ok(Redirect::back())
 }
