@@ -1086,39 +1086,6 @@ fn a_node_that_changes_keeps_its_condition_unless_it_is_given_another() -> Resul
 }
 
 #[test]
-fn the_nodes_that_depend_on_a_node_are_those_its_removal_would_leave_to_complete() -> Result<(), SchemaError> {
-    let mut schema = blank();
-    let identity = schema.add_node(section("Identity"), first())?;
-    let age = schema.add_node(integer("Age"), first_in(&identity))?;
-    let adult = json!([">=", column(&age), 18]);
-    let partner = schema.add_node(
-        shown_when(text("Partner"), adult.clone()),
-        Position {
-            parent: Some(identity.clone()),
-            after: Some(age.clone()),
-        },
-    )?;
-    let notes = schema.add_node(shown_when(text("Notes"), adult), after(&identity))?;
-    let either = json!([
-        "or",
-        ["blank?", column(&partner)],
-        ["<", column(&age), 18],
-        ["=", null, 2]
-    ]);
-    let closing = schema.add_node(shown_when(text("Closing"), either), after(&notes))?;
-    let gone = NodeId::from("b3k9m".to_owned());
-
-    assert_eq!(schema.dependents_of(&age)?, [&partner, &notes, &closing]);
-    assert_eq!(schema.dependents_of(&partner)?, [&closing]);
-    assert_eq!(schema.dependents_of(&closing)?, [] as [&NodeId; 0]);
-    // What the section holds goes with it, so only what is outside of it is left to complete.
-    assert_eq!(schema.dependents_of(&identity)?, [&notes, &closing]);
-    assert_eq!(schema.dependents_of(&gone), Err(SchemaError::NodeNotFound(gone)));
-
-    Ok(())
-}
-
-#[test]
 fn a_schema_is_not_complete_while_a_condition_lacks_something() -> Result<(), SchemaError> {
     let mut schema = blank();
     let age = schema.add_node(integer("Age"), first())?;

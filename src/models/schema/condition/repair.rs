@@ -136,28 +136,6 @@ impl Schema {
             .filter_map(|placed| Some((placed.node.id.clone(), placed.node.attributes.kind.option_set()?)))
             .collect()
     }
-
-    /// The nodes whose conditions refer to the node or to what it holds, apart from those it
-    /// holds: the ones that removing it with what it holds would leave to complete.
-    pub fn dependents_of(&self, id: &NodeId) -> Result<Vec<&NodeId>, SchemaError> {
-        let node = self.node(id).ok_or_else(|| SchemaError::NodeNotFound(id.clone()))?;
-        let mut removed = HashSet::new();
-        with_held(node, &mut removed);
-
-        let refers = |condition: &Condition| {
-            let mut sources = condition.sources().into_iter();
-
-            sources.any(|Column::Node(source)| removed.contains(source))
-        };
-
-        Ok(Placed::all(&self.nodes)
-            .into_iter()
-            .map(|placed| placed.node)
-            .filter(|node| !removed.contains(&node.id))
-            .filter(|node| node.attributes.condition.as_ref().is_some_and(refers))
-            .map(|node| &node.id)
-            .collect())
-    }
 }
 
 impl Condition {
@@ -350,14 +328,5 @@ fn conditions<'a>(nodes: &'a [Node], found: &mut HashMap<&'a NodeId, &'a Conditi
         }
 
         conditions(&node.children, found);
-    }
-}
-
-/// The node and all it holds, by their ids.
-fn with_held<'a>(node: &'a Node, found: &mut HashSet<&'a NodeId>) {
-    found.insert(&node.id);
-
-    for held in &node.children {
-        with_held(held, found);
     }
 }
