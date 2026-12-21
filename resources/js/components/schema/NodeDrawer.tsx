@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { LoaderCircle } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { Button } from '../Button';
@@ -108,6 +108,9 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
   const [isOpening, setOpening] = useState(true);
+  const element = useRef<HTMLFormElement>(null);
+  // How many times the server refused the properties.
+  const [refused, setRefused] = useState(0);
   const { data } = form;
   const type = data.kind;
   const { icon: Icon, name } = nodeTypes[type];
@@ -133,6 +136,11 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   const conditionNeverMet = (target.mode === 'edit' && isConditionSaved && neverMet(target.node)) || null;
 
   useEffect(() => setOpening(false), []);
+
+  // The first field to correct gets the focus, which tells it, once the tab that holds it is shown.
+  useEffect(() => {
+    if (refused > 0) element.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+  }, [refused]);
 
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
     form.setData((current) => ({ ...current, [field]: value }));
@@ -215,6 +223,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
         const first = tabs.find((tab) => failed.includes(tab));
 
         if (first) setTab(first);
+        setRefused((times) => times + 1);
       },
     };
 
@@ -237,7 +246,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
 
   return (
     <FormValidationContext.Provider value={errors}>
-      <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
+      <form ref={element} onSubmit={submit} className="flex flex-1 flex-col gap-4">
         <p className="flex items-center gap-2 text-sm text-fg-muted">
           <Icon className="size-4" />
           {t(name)}

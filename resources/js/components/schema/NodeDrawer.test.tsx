@@ -224,6 +224,7 @@ describe('what the server refuses', () => {
     await button('Save').click();
 
     await expect.element(field('Label')).toHaveAccessibleDescription('The label is too long.');
+    await expect.element(field('Label')).toHaveFocus();
 
     await tab('Options').click();
     await expect.element(field('Value (optional)').nth(1)).toHaveAccessibleDescription('The value is taken.');
