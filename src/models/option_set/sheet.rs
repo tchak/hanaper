@@ -20,6 +20,13 @@ const MAX_CELL: usize = schema::MAX_CELL + 50;
 /// How many bytes of a cell are read: as many as the characters that are kept of it take at most.
 const MAX_CELL_READ: usize = 4 * MAX_CELL;
 
+/// What the styles of an Excel file are at most: how many bytes, how many formats of a cell, and how
+/// many characters the name of a font or the format of a number has, which Excel holds to 255. Each
+/// format of a cell is read with a copy of both.
+const MAX_STYLES: u64 = 8 * 1024 * 1024;
+const MAX_CELL_FORMATS: usize = 65_490;
+const MAX_STYLE_NAME: usize = 255;
+
 const ODS: &[u8] = b"application/vnd.oasis.opendocument.spreadsheet";
 
 type Row = (u64, Vec<String>);
@@ -64,6 +71,7 @@ pub(super) fn rows(bytes: &[u8], limit: usize) -> Result<Vec<Row>, ReadError> {
 
         read_ods(BufReader::new(content), &mut rows)?;
     } else if archive.index_for_name("xl/workbook.xml").is_some() {
+        check_styles(&mut archive)?;
         read_xlsx(bytes, &mut rows)?;
     } else {
         return Err(ReadError::NotATable);
@@ -126,6 +134,67 @@ impl Rows {
 
         Ok(())
     }
+}
+
+/// Refuses an Excel file whose styles would take far more room once read than they do in the file.
+fn check_styles(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(), ReadError> {
+    let names = archive
+        .file_names()
+        .map(|name| name.map(|name| name.into_owned()))
+        .collect::<Result<Vec<String>, _>>()
+        .map_err(|_| ReadError::Unreadable)?;
+    let is_styles = |name: &String| name.to_ascii_lowercase().ends_with("styles.xml");
+
+    for name in names.into_iter().filter(is_styles) {
+        let styles = archive.by_name(&name).map_err(|_| ReadError::Unreadable)?;
+
+        if styles.size() > MAX_STYLES {
+            return Err(ReadError::TooLarge);
+        }
+
+        let mut xml = quick_xml::Reader::from_reader(BufReader::new(styles));
+        let mut buffer = Vec::new();
+        let mut cell_formats = 0;
+
+        loop {
+            buffer.clear();
+
+            let (Event::Start(element) | Event::Empty(element)) =
+                (match xml.read_event_into(&mut buffer).map_err(|_| ReadError::Unreadable)? {
+                    Event::Eof => break,
+                    event => event,
+                })
+            else {
+                continue;
+            };
+
+            let named = match element.local_name().as_ref() {
+                "xf" => {
+                    cell_formats += 1;
+
+                    None
+                }
+                "numFmt" => Some("formatCode"),
+                "name" => Some("val"),
+                _ => None,
+            };
+            let named = named.and_then(|name| element.try_get_attribute(name).ok().flatten());
+            let is_too_long = match named {
+                Some(named) => {
+                    let named = unescape(&named.value).map_err(|_| ReadError::Unreadable)?;
+
+                    named.chars().nth(MAX_STYLE_NAME).is_some()
+                }
+                None => false,
+            };
+
+            if is_too_long || cell_formats > MAX_CELL_FORMATS {
+                return Err(ReadError::TooLarge);
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn read_xlsx(bytes: &[u8], rows: &mut Rows) -> Result<(), ReadError> {

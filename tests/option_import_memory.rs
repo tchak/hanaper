@@ -6,7 +6,7 @@ use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use app::models::Table;
+use app::models::{ReadError, Table};
 
 /// Counts what is allocated, and the most that was at once.
 struct Counted;
@@ -42,14 +42,19 @@ fn open_document(rows: &str) -> Vec<u8> {
 <office:body><office:spreadsheet><table:table table:name="Towns">{rows}</table:table></office:spreadsheet></office:body>
 </office:document-content>"#
     );
-    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
 
-    for (name, content) in [
+    packed(&[
         ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
         ("content.xml", content.as_str()),
-    ] {
+    ])
+}
+
+fn packed(files: &[(&str, &str)]) -> Vec<u8> {
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+
+    for (name, content) in files {
         archive
-            .start_file(name, zip::write::SimpleFileOptions::default())
+            .start_file(*name, zip::write::SimpleFileOptions::default())
             .expect("a file");
         archive.write_all(content.as_bytes()).expect("its content");
     }
@@ -100,4 +105,24 @@ fn nor_does_what_it_holds_without_showing_it() {
 
     assert!(most < 24 * 1024 * 1024, "reading the file took {most} bytes");
     assert_eq!(table.width(), 100);
+}
+
+#[test]
+fn nor_do_the_styles_of_an_excel_file() {
+    let long = "0".repeat(1024 * 1024);
+    let formats = r#"<xf numFmtId="164" fontId="0"/>"#.repeat(1_000);
+
+    for (format, font) in [(long.as_str(), "Arial"), ("0.00", long.as_str())] {
+        let styles = format!(
+            r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts><numFmt numFmtId="164" formatCode="{format}"/></numFmts>
+<fonts><font><name val="{font}"/></font></fonts><cellXfs>{formats}</cellXfs></styleSheet>"#
+        );
+        let file = packed(&[("xl/workbook.xml", "<workbook/>"), ("xl/styles.xml", &styles)]);
+
+        let (table, most) = measured(|| Table::first(&file, 6));
+
+        assert_eq!(table, Err(ReadError::TooLarge));
+        assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
+    }
 }
