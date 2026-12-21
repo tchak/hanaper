@@ -491,6 +491,8 @@ impl Repository {
             // publish two revisions. So does whatever would change its form or take its reviewers
             // away meanwhile.
             let current = self.locked().await?;
+            // What is written below is compared with the repository as it is, not as it was read.
+            *self = current.clone();
             let publication = current.publication().await?;
 
             if confirmed.is_some_and(|version| version != publication.version) {
