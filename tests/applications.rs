@@ -188,6 +188,22 @@ async fn a_draft_takes_applications_from_its_own_people_only(app: Application) -
 }
 
 #[laravel::test]
+async fn a_repository_closed_since_it_was_read_takes_no_application(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let mut closed = repository.fresh().await?.expect("the repository");
+    update!(closed {
+        state: RepositoryState::Closed
+    })
+    .await?;
+
+    assert!(models::Application::start(&repository, &user).await.is_err());
+    app.assert_database_count("applications", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn starting_applications_is_throttled(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let other = User::factory().create().await?;

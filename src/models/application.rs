@@ -132,21 +132,22 @@ impl Application {
     /// Starts an application to the repository's active revision, owned by the user. A closed
     /// repository refuses it.
     pub async fn start(repository: &Repository, user: &User) -> laravel::Result<Application> {
-        if !repository.accepts_applications() {
-            return Err(laravel::abort_with(
-                409,
-                "This repository is closed and no longer accepts applications.",
-            ));
-        }
-
         db::transaction(async |_| {
             // A publication waits here, and is waited for: it moves the pending applications to
             // the revision it publishes, and would miss one started meanwhile on the one before.
-            Repository::query()
+            // So does a closure, which the repository as it was read may not know of.
+            let repository = Repository::query()
                 .filter(Repository::id.eq(repository.id))
                 .shared_lock()
                 .first_or_fail()
                 .await?;
+
+            if !repository.accepts_applications() {
+                return Err(laravel::abort_with(
+                    409,
+                    "This repository is closed and no longer accepts applications.",
+                ));
+            }
 
             let application = create!(Application {
                 repository_revision_id: repository.active_revision_id().await?
