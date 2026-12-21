@@ -173,6 +173,10 @@ impl Table {
     /// The options the table has, a row each. A row that has neither a label nor a value is
     /// none.
     pub fn options(&self, columns: Columns) -> Result<Vec<ImportedOption>, ReadError> {
+        if self.rows.is_empty() {
+            return Err(ReadError::NoOptions);
+        }
+
         let width = self.width();
 
         let filling = columns.fills.iter().map(|(column, _)| *column);

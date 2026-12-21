@@ -935,3 +935,10 @@ fn a_moment_out_of_reach_is_no_panic() {
     let table = Table::read(&sheet).expect("a table");
     assert_eq!(table.rows().next().expect("a row")[..1], ["Paris"]);
 }
+
+#[test]
+fn an_empty_file_has_no_option() {
+    let table = Table::read(b"").expect("a table");
+
+    assert_eq!(table.options(columns(0, None)), Err(ReadError::NoOptions));
+}
