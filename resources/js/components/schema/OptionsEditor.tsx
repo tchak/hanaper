@@ -42,7 +42,11 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
           Options
         </Trans>
       </legend>
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-error">
+          {error}
+        </p>
+      )}
       <div ref={list} className="flex flex-col gap-3">
         {value.map((option, index) => (
           <OptionFields

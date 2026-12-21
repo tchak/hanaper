@@ -75,10 +75,13 @@ export function SetOptionsEditor({ nodeId, edits, onChange, errors }: Props) {
           setPage(1);
         }}
       />
-      {errors.options && (
-        <p role="alert" className="text-sm text-error">
-          {errors.options}
-        </p>
+      {[errors.options, errors.changed_options, errors.removed_options].map(
+        (error, index) =>
+          error && (
+            <p key={index} role="alert" className="text-sm text-error">
+              {error}
+            </p>
+          ),
       )}
       <OptionRefusals refusals={refusalsOutOfSight(edits, errors, (!hasFailed && found?.options) || [])} />
       {hasFailed ? (
