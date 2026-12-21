@@ -369,7 +369,7 @@ async fn changing_the_password_keeps_passkeys(app: Application) -> laravel::Resu
 
     app.put("/profile/password")
         .with_cookies_from(&session)
-        .form([("current_password", "password"), ("password", "correct horse battery")])
+        .form([("password", "correct horse battery")])
         .await
         .assert_redirect();
 
