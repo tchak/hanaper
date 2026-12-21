@@ -941,6 +941,37 @@ async fn a_row_moved_twice_is_a_conflict(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
+async fn a_row_deleted_meanwhile_is_a_conflict_for_whoever_moves_it(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+
+    fixture.open(&app, owner).await;
+    fixture.open(&app, other).await;
+    fixture
+        .change_row(&app, other, &fixture.byron, json!({ "deleted": true }), 1)
+        .await
+        .assert_ok();
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+
+    // From a page that still shows the row.
+    fixture
+        .change_row(&app, owner, &fixture.byron, json!({ "position": "a5" }), 1)
+        .await
+        .assert_ok();
+
+    fixture.page(&app, owner).await.assert_inertia().satisfies(
+        "correction.conflicts",
+        has_conflicts(json!([{
+            "type": "row_deleted",
+            "repetition": fixture.fields.children,
+            "row": fixture.byron,
+        }])),
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_answer_shown_in_part_is_confirmed_by_writing_it_again(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let number = |integer: bool| match integer {

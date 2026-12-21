@@ -253,9 +253,7 @@ impl ApplicationChangeset {
         merged_at: Timestamp,
     ) -> laravel::Result<()> {
         let schema = application.schema().await?;
-        let form = Answers::with_buffer(application, self)
-            .await?
-            .on(&schema);
+        let form = Answers::with_buffer(application, self).await?.on(&schema);
 
         validation::check(&schema, &form, Schema::latest_now())?;
         self.clear_unasked(&schema, &form).await?;
@@ -434,17 +432,26 @@ impl ApplicationChangeset {
             let id = marker.row_id.clone().expect("a marker names its row");
             let place = placed(&schema, &marker.node_id, self.kind.audience())
                 .filter(|place| place.node.attributes.kind == NodeKind::Repetition);
-            let AtomData::Row(mut changed) = marker.data else {
+            let AtomData::Row(live) = marker.data else {
                 unreachable!("a marker holds a row");
             };
             let Some(place) = place else {
                 return Err(laravel::abort_with(404, "The form has no such repetition."));
             };
-            if changed.deleted && deleted == Some(false) && self.live_rows(&place.node.id).await? >= NodeKind::MAX_ROWS
-            {
+            if live.deleted && deleted == Some(false) && self.live_rows(&place.node.id).await? >= NodeKind::MAX_ROWS {
                 invalid!(deleted => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
             }
 
+            // What changes is the row as its editor was shown it: one that main deleted meanwhile is
+            // moved all the same, for the merge to tell of the conflict.
+            let shown = match marker.changeset_id == self.id {
+                true => None,
+                false => self.on_main_at(&place.node.id, Some(&id), sequence).await?,
+            };
+            let mut changed = match shown.map(|shown| shown.data) {
+                Some(AtomData::Row(shown)) => shown,
+                _ => live,
+            };
             changed.position = position.unwrap_or(changed.position);
             changed.deleted = deleted.unwrap_or(changed.deleted);
 
@@ -592,6 +599,27 @@ impl ApplicationChangeset {
         marker.ok_or_else(|| laravel::abort_with(404, "There is no such row."))
     }
 
+    /// What was ever written of the key.
+    fn on_main(&self, node: &NodeId, row: Option<&RowId>) -> db::Builder<ApplicationAtom> {
+        ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.application_id))
+            .filter(at(node, row))
+    }
+
+    /// The atom main had of the key at the sequence, if any.
+    async fn on_main_at(
+        &self,
+        node: &NodeId,
+        row: Option<&RowId>,
+        sequence: i32,
+    ) -> laravel::Result<Option<ApplicationAtom>> {
+        self.on_main(node, row)
+            .filter(ApplicationAtom::since.le(sequence))
+            .filter(ApplicationAtom::until.is_null() | ApplicationAtom::until.gt(sequence))
+            .first()
+            .await
+    }
+
     /// Writes the atom of the key to the buffer, over the one main has. An atom that says what
     /// main says is deleted from the buffer instead, which is how a change is reverted: so is a
     /// field cleared that main has no answer to, and a switch turned off that main never turned on.
@@ -603,10 +631,7 @@ impl ApplicationChangeset {
         data: AtomData,
         sequence: i32,
     ) -> laravel::Result<()> {
-        let on_main = ApplicationAtom::query()
-            .filter(ApplicationAtom::application_id.eq(self.application_id))
-            .filter(at(&node.id, row));
-        let main = on_main.clone().filter(is_live()).first().await?;
+        let main = self.on_main(&node.id, row).filter(is_live()).first().await?;
 
         if says_what_main_says(&data, main.as_ref().map(|main| &main.data), node) {
             self.atoms().filter(at(&node.id, row)).delete().await?;
@@ -615,11 +640,7 @@ impl ApplicationChangeset {
         }
 
         // The atom of main its editor was shown, rather than the one main has by now.
-        let replaces = on_main
-            .filter(ApplicationAtom::since.le(sequence))
-            .filter(ApplicationAtom::until.is_null() | ApplicationAtom::until.gt(sequence))
-            .first()
-            .await?;
+        let replaces = self.on_main_at(&node.id, row, sequence).await?;
 
         ApplicationAtom::upsert(
             row!([ApplicationAtom {
