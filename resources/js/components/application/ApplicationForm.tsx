@@ -110,7 +110,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
 
   return (
     <FormContext.Provider value={form}>
-      <SaveStatus snapshot={saving} />
+      <SaveStatus snapshot={saving} hasRefused={refused.length > 0} />
       <FormPages
         pages={pages}
         completed={pages.filter((page) => !lacking.some((lack) => lack.page === page)).map((page) => page.id)}

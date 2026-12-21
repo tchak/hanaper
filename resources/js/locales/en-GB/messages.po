@@ -3676,6 +3676,11 @@ msgstr "Some of what you changed was changed meanwhile"
 msgid "Some of what you changed was changed meanwhile. Choose what to keep on:"
 msgstr "Some of what you changed was changed meanwhile. Choose what to keep on:"
 
+#. Above an application's form, when the server refused some of the answers, which their fields tell
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Some of your answers couldn't be saved."
+msgstr "Some of your answers couldn't be saved."
+
 #. Followed by links to the pages of the form that hold answers the server refused
 #: resources/js/components/application/AssessmentForm.tsx
 msgid "Some of your answers have to be corrected on:"

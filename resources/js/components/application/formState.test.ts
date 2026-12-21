@@ -82,6 +82,21 @@ test('has unsaved answers until they are saved, unless the form was stopped', as
   expect(form.hasUnsaved()).toBe(false);
 });
 
+test('has unsaved answers while the server refuses one, unless its row is gone', async () => {
+  const send = async ({ url }: Request): Promise<Outcome> =>
+    url.includes('/answers/') ? { status: 'refused', error: 'Too long.' } : { status: 'saved' };
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), send);
+
+  form.addRow({ id: 'children' }, 'lid-1');
+  form.answer({ id: 'child' }, 'lid-1', { type: 'text', value: 'Byron' });
+  await form.settled();
+  expect(form.hasUnsaved()).toBe(true);
+
+  form.removeRow({ id: 'children' }, 'lid-1');
+  await form.settled();
+  expect(form.hasUnsaved()).toBe(false);
+});
+
 test('forgets the forms of another user, whose answers are sent no more', async () => {
   const { requests, send } = server();
   const application = crypto.randomUUID();

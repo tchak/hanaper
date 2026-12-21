@@ -7,10 +7,17 @@ import type { Snapshot } from './autosave';
  * Whether the answers are saved, which the user is told without being interrupted. Only what keeps them from being
  * saved is announced: the answers are saved after each pause in typing, and that would be told over and over.
  */
-export function SaveStatus({ snapshot: { state, stopped } }: { snapshot: Snapshot }) {
+export function SaveStatus({
+  snapshot: { state, stopped },
+  hasRefused,
+}: {
+  snapshot: Snapshot;
+  /** Whether the form shows something that the server refused to save. */
+  hasRefused: boolean;
+}) {
   return (
     <div className="flex flex-col items-end self-end text-sm text-fg-muted">
-      {state === 'saved' && (
+      {state === 'saved' && !hasRefused && (
         <p className="flex items-center gap-2">
           <Check aria-hidden className="size-4" />
           <Trans comment="Above an application's form, once every answer given so far is saved">
@@ -26,6 +33,15 @@ export function SaveStatus({ snapshot: { state, stopped } }: { snapshot: Snapsho
       )}
       {/* Kept in the page while there is nothing to say, so that what comes in it is announced. */}
       <p role="status" className="flex items-center gap-2">
+        {/* It stays while the others are saved, or it would be announced again after each. */}
+        {hasRefused && (state === 'saved' || state === 'saving') && (
+          <span className="flex items-center gap-2 text-error">
+            <TriangleAlert aria-hidden className="size-4 shrink-0" />
+            <Trans comment="Above an application's form, when the server refused some of the answers, which their fields tell">
+              Some of your answers couldn't be saved.
+            </Trans>
+          </span>
+        )}
         {state === 'retrying' && (
           <>
             <CloudOff aria-hidden className="size-4" />

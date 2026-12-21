@@ -137,7 +137,7 @@ export function AssessmentForm({ path, nodes, assessment }: Props) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <SaveStatus snapshot={saving} />
+          <SaveStatus snapshot={saving} hasRefused={refused.length > 0} />
           <ConfirmDialog
             trigger={
               <Button variant="secondary">

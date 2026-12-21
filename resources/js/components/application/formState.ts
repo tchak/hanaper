@@ -214,9 +214,23 @@ export class FormState {
     });
   }
 
-  /** Whether some answers are yet to be saved, and can still be: those of a form that was stopped can't. */
+  /**
+   * Whether some answers are yet to be saved, or were refused, and can still be corrected: those of a form that was
+   * stopped can't, nor those in a row that is gone.
+   */
   hasUnsaved(): boolean {
-    return this.view.saving.state !== 'stopped' && this.autosave.hasPending();
+    const { answers, saving } = this.view;
+    const isRefused = Object.keys(saving.refused).some((key) => {
+      const row = rowOfKey(key);
+
+      return row === null
+        ? key in answers.values
+        : Object.values(answers.rows)
+            .flat()
+            .some((live) => live.key === row);
+    });
+
+    return saving.state !== 'stopped' && (isRefused || this.autosave.hasPending());
   }
 
   /** Takes a row the server refused away, with what was written to it since: there is nowhere for that to go. */
