@@ -100,6 +100,8 @@ const refusals = new Set([
   'correction_open_as_owner',
   'correction_open_as_reviewer',
   'application_changed_meanwhile',
+  'verification_link_invalid',
+  'reset_link_invalid',
 ]);
 
 /** The confirmation of what the previous request did, if it left one. */
