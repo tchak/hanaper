@@ -92,14 +92,8 @@ impl Possible {
         let answers = match kind {
             NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => return None,
             NodeKind::Text { .. } | NodeKind::TextLong { .. } => Answers::Text,
-            NodeKind::Integer { .. } => Answers::Numbers {
-                decimals: 0,
-                spans: Spans::all(),
-            },
-            NodeKind::Float { .. } => Answers::Numbers {
-                decimals: Schema::MAX_DECIMALS,
-                spans: Spans::all(),
-            },
+            NodeKind::Integer { .. } => Answers::numbers(0),
+            NodeKind::Float { .. } => Answers::numbers(Schema::MAX_DECIMALS),
             NodeKind::Date { .. } => Answers::Dates(Spans::all()),
             NodeKind::DateTime { .. } => Answers::Moments(Spans::all()),
             NodeKind::Boolean { .. } => Answers::Boolean { yes: true, no: true },
@@ -139,6 +133,16 @@ impl Possible {
 }
 
 impl Answers {
+    /// All the numbers of so many decimals that can be answered.
+    fn numbers(decimals: usize) -> Self {
+        let most = NodeKind::MAX_SAFE_INTEGER as i64 * 10_i64.pow(decimals as u32);
+
+        Answers::Numbers {
+            decimals,
+            spans: Spans(vec![(-most, most)]),
+        }
+    }
+
     /// Those of them that the limits of the field leave.
     fn limited(self, kind: &NodeKind, now: civil::DateTime) -> Self {
         match (self, kind) {
@@ -338,7 +342,8 @@ impl Stepped for i64 {
 }
 
 impl Stepped for civil::Date {
-    const FIRST: Self = civil::Date::MIN;
+    /// The first year of an answer is written with four digits, as is the last.
+    const FIRST: Self = civil::date(1, 1, 1);
     const LAST: Self = civil::Date::MAX;
 
     fn next(self) -> Option<Self> {
@@ -351,7 +356,7 @@ impl Stepped for civil::Date {
 }
 
 impl Stepped for civil::DateTime {
-    const FIRST: Self = civil::DateTime::MIN;
+    const FIRST: Self = civil::date(1, 1, 1).at(0, 0, 0, 0);
     const LAST: Self = civil::DateTime::MAX;
 
     fn next(self) -> Option<Self> {

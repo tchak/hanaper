@@ -264,6 +264,23 @@ fn a_large_whole_number_is_one_an_integer_can_be() {
 }
 
 #[test]
+fn a_field_is_not_what_no_answer_can_be() {
+    let most = NodeKind::MAX_SAFE_INTEGER as f64;
+
+    for kind in [integer(false, None, None), float(false, None, None)] {
+        assert!(hold_together(&kind, &[number(GtEq, most)]));
+        assert!(!hold_together(&kind, &[number(Gt, most)]));
+        assert!(!hold_together(&kind, &[number(Lt, -most)]));
+    }
+
+    let kind = day_field(false, None, None);
+    assert!(!hold_together(&kind, &[day(Lt, date(1, 1, 1))]));
+
+    let kind = moment_field(false);
+    assert!(!hold_together(&kind, &[moment(Lt, date(1, 1, 1).at(0, 0, 0, 0))]));
+}
+
+#[test]
 fn a_number_keeps_to_its_bounds() {
     let age = integer(false, Some(0), Some(5));
     let rate = float(false, Some(0.5), Some(1.5));
@@ -318,9 +335,9 @@ fn a_date_is_within_what_its_comparisons_leave() {
     assert!(!hold_together(&birth, &[day(GtEq, eleventh), day(LtEq, tenth)]));
 
     // No date comes before the first of them, or after the last.
-    assert!(!hold_together(&birth, &[day(Lt, civil::Date::MIN)]));
+    assert!(!hold_together(&birth, &[day(Lt, date(1, 1, 1))]));
     assert!(!hold_together(&birth, &[day(Gt, civil::Date::MAX)]));
-    assert!(hold_together(&birth, &[day(LtEq, civil::Date::MIN)]));
+    assert!(hold_together(&birth, &[day(LtEq, date(1, 1, 1))]));
 }
 
 #[test]
