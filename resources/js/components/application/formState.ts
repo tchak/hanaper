@@ -280,6 +280,8 @@ function watch(): void {
   isWatching = true;
 
   window.addEventListener('beforeunload', (event) => {
+    // A number is only given once its field is left.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     for (const form of forms.values()) form.flush();
     if ([...forms.values()].some((form) => form.hasUnsaved())) event.preventDefault();
   });

@@ -299,6 +299,25 @@ test('warns before the tab is closed on answers that are still on their way, onc
   expect(closingOnceSaved.defaultPrevented).toBe(false);
 });
 
+test('leaves a number alone when the page is scrolled over it, and warns before the tab is closed on one being typed', async () => {
+  const requests = fakeServer();
+  const age = node('age', 'integer', { label: 'Age' });
+  await renderInApp(<Form nodes={[node('page', 'page', { children: [age] })]} />);
+
+  const field = page.getByRole('textbox', { name: 'Age (optional)' });
+  await field.click();
+  await userEvent.keyboard('36');
+  field.element().dispatchEvent(new WheelEvent('wheel', { deltaY: 10, bubbles: true, cancelable: true }));
+  await expect.element(field).toHaveValue('36');
+  expect(requests).toEqual([]);
+
+  const closing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closing);
+
+  expect(closing.defaultPrevented).toBe(true);
+  await expect.poll(() => requests.map(({ data }) => data)).toEqual([{ sequence: 3, value: 36 }]);
+});
+
 test('puts back the row last removed, with what it held', async () => {
   const requests = fakeServer();
   const answers: SentAnswers = {
