@@ -53,7 +53,11 @@ pub async fn destroy(
         // once can't empty it.
         organization.locked().await?;
 
-        if organization.memberships().count().await? <= 1 {
+        let others = organization
+            .memberships()
+            .filter(OrganizationMembership::id.ne(membership.id));
+
+        if !others.exists().await? {
             return Err(laravel::abort_with(
                 409,
                 "An organisation must keep at least one member.",

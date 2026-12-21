@@ -183,7 +183,9 @@ impl Application {
             // once can't leave it to nobody.
             self.locked().await?;
 
-            if self.ownerships().count().await? <= 1 {
+            let others = self.ownerships().filter(ApplicationOwnership::id.ne(ownership.id));
+
+            if !others.exists().await? {
                 return Err(laravel::abort_with(409, "An application must keep at least one owner."));
             }
 
