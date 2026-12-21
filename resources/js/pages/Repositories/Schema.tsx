@@ -92,6 +92,8 @@ export default function Schema(props: Props) {
   const { id, name } = repository;
   const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
+  // Whether a change came too late, to a form that somebody else had changed: it is then loaded again.
+  const [isOutdated, setOutdated] = useState(false);
   const followed = useRef<string | null>(null);
   const [folding] = useState(createFolding);
   const { url } = usePage();
@@ -151,8 +153,18 @@ export default function Schema(props: Props) {
     [nodes, toComplete, neverMet],
   );
 
-  const editor = useMemo(
-    (): SchemaEditor => ({
+  const editor = useMemo((): SchemaEditor => {
+    // What was moved or removed, or where it went, may be gone. The page of the error would take the editor away.
+    const refreshOutdated: SchemaEditor['onHttpException'] = ({ status }) => {
+      if (status !== 404 && status !== 409) return;
+
+      setOutdated(true);
+      router.reload();
+
+      return false;
+    };
+
+    return {
       repositoryId: id,
       limits,
       isFull,
@@ -161,18 +173,21 @@ export default function Schema(props: Props) {
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
       followed,
       folding,
+      onHttpException: refreshOutdated,
       move: (node, parent, after, { isFollowed = false, onFailure }: MoveOptions = {}) => {
         if (isMoving.current) return false;
 
         let hasMoved = false;
 
         isMoving.current = true;
+        setOutdated(false);
         followed.current = isFollowed ? node.id : null;
         router.put(
           `/repositories/${id}/nodes/${node.id}/position`,
           { parent, after },
           {
             preserveScroll: true,
+            onHttpException: refreshOutdated,
             onSuccess: () => {
               hasMoved = true;
             },
@@ -189,9 +204,8 @@ export default function Schema(props: Props) {
 
         return true;
       },
-    }),
-    [id, limits, isFull, folding],
-  );
+    };
+  }, [id, limits, isFull, folding]);
 
   function targetOf({ node, place }: Extract<Opened, { mode: 'edit' }>): DrawerTarget {
     const isKept = rest.kept_to_reviewers.includes(node.id);
@@ -261,6 +275,13 @@ export default function Schema(props: Props) {
         <SchemaEditorContext.Provider value={editor}>
           <SchemaContext.Provider value={schema}>
             <div className="flex max-w-3xl flex-col gap-2">
+              {isOutdated && (
+                <p role="alert" className="text-sm text-error">
+                  <Trans comment="Above a form being built, when an element couldn't be moved or removed because somebody else had changed the form">
+                    The form was changed meanwhile, so it was loaded again. Try again if you still need to.
+                  </Trans>
+                </p>
+              )}
               {isFull && (
                 <p className={muted}>
                   <Plural

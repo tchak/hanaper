@@ -21,7 +21,7 @@ interface Props {
  */
 export function RemoveNodeDialog({ node, neighbour = null }: Props) {
   const { t } = useLingui();
-  const { repositoryId } = useSchemaEditor();
+  const { repositoryId, onHttpException } = useSchemaEditor();
   const [children, setChildren] = useState('lift');
 
   const { label } = node;
@@ -58,6 +58,9 @@ export function RemoveNodeDialog({ node, neighbour = null }: Props) {
       action={`/repositories/${repositoryId}/nodes/${node.id}?children=${fate}`}
       method="delete"
       options={{ preserveScroll: true }}
+      onHttpException={onHttpException}
+      // What was picked the last time, and cancelled, isn't what is meant this time.
+      onOpenChange={(isOpen) => isOpen && setChildren('lift')}
       fields={
         canKeep && (
           <RadioGroup

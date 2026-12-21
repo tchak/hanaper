@@ -42,6 +42,7 @@ function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
     move: vi.fn(),
     followed: { current: null },
     folding: createFolding(),
+    onHttpException: vi.fn(),
   };
 
   return (

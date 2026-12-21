@@ -5,7 +5,7 @@ import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-
 import { Button, type ButtonVariant } from './Button';
 import { Form, type FormProps } from './Form';
 
-interface Props extends Pick<FormProps, 'action' | 'method' | 'options' | 'confirmsIdentity'> {
+interface Props extends Pick<FormProps, 'action' | 'method' | 'options' | 'confirmsIdentity' | 'onHttpException'> {
   /** The button that opens the dialog. */
   trigger: ReactNode;
   title: string;
@@ -16,6 +16,7 @@ interface Props extends Pick<FormProps, 'action' | 'method' | 'options' | 'confi
   confirmLabel: string;
   /** How the confirming button looks. It warns by default, for requests that remove something. */
   confirmVariant?: ButtonVariant;
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 /** Asks the user to confirm before sending a request they shouldn't send by accident. */
@@ -30,9 +31,11 @@ export function ConfirmDialog({
   method,
   options,
   confirmsIdentity,
+  onHttpException,
+  onOpenChange,
 }: Props) {
   return (
-    <DialogTrigger>
+    <DialogTrigger onOpenChange={onOpenChange}>
       {trigger}
       <ModalOverlay className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
         <Modal className="w-full max-w-md rounded-box border border-line bg-surface p-6 text-fg shadow-xl">
@@ -46,6 +49,7 @@ export function ConfirmDialog({
               method={method}
               options={options}
               confirmsIdentity={confirmsIdentity}
+              onHttpException={onHttpException}
               className="flex flex-col gap-4"
             >
               {({ processing }) => (

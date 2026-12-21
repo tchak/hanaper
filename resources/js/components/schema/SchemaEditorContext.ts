@@ -1,5 +1,6 @@
 import { createContext, type RefObject, useContext } from 'react';
 
+import type { FormProps } from '../Form';
 import type { Folding } from './folding';
 import type { NeverMet, NodeType, Place, SchemaLimits, SchemaNode } from './types';
 
@@ -26,6 +27,8 @@ export interface SchemaEditor {
   move: (node: SchemaNode, parent: string | null, after: string | null, options?: MoveOptions) => boolean;
   /** The id of the node being moved that the focus goes after, until it does. */
   followed: RefObject<string | null>;
+  /** Has the schema loaded again when a change to it came too late, in place of the page of the error. */
+  onHttpException: NonNullable<FormProps['onHttpException']>;
   /** What is folded of the schema. */
   folding: Folding;
 }

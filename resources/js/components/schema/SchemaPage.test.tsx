@@ -56,6 +56,9 @@ async function openPages(initial: SchemaNode[], issues: SchemaIssue[] = []) {
   return { change: (nodes: SchemaNode[]) => change(nodes) };
 }
 
+/** The requests that move a node, apart from those that load the form again. */
+const moves = (requests: { method: string }[]) => requests.filter(({ method }) => method.toLowerCase() === 'put');
+
 describe('moving a node', () => {
   const [name, age, notes] = [node('name', 'text'), node('age', 'integer'), node('notes', 'text')];
 
@@ -137,9 +140,9 @@ describe('moving a node', () => {
     const { change } = await open([name, age, notes]);
 
     await button('Move age up').click();
-    await expect.poll(() => requests).toHaveLength(1);
+    await expect.poll(() => moves(requests)).toHaveLength(1);
     await button('Move age up').click();
-    await expect.poll(() => requests).toHaveLength(2);
+    await expect.poll(() => moves(requests)).toHaveLength(2);
 
     button('Properties of notes').element().focus();
     // Age comes first all the same, as what was ahead of it is gone.
@@ -147,6 +150,19 @@ describe('moving a node', () => {
 
     await expect.element(button('Move age up')).toBeDisabled();
     await expect.element(button('Properties of notes')).toHaveFocus();
+  });
+
+  test('stays in the editor, and says so, when the form was changed meanwhile', async () => {
+    const requests = failingServer(409);
+    await open([name, age, notes]);
+
+    await button('Move age up').click();
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The form was changed meanwhile, so it was loaded again. Try again if you still need to.');
+    await expect.poll(() => requests.filter(({ method }) => method.toLowerCase() === 'get')).toHaveLength(1);
+    await expect.element(button('Properties of age')).toBeVisible();
   });
 
   test('says so when there is nowhere else for it to go', async () => {
@@ -352,6 +368,20 @@ describe('the pages of a form', () => {
     await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('are not removed with what they hold because it was picked, then cancelled, before', async () => {
+    await openPages([contact, work]);
+    const lift = page.getByRole('radio', { name: 'Move it to contact' });
+    await tab('work').click();
+
+    await button('Remove work').click();
+    await page.getByText('Remove it too').click();
+    await expect.element(lift).not.toBeChecked();
+    await button('Cancel').click();
+    await button('Remove work').click();
+
+    await expect.element(lift).toBeChecked();
+  });
+
   test('leave the focus to the one shown in their place when they are removed, or to what names the first', async () => {
     slowServer();
     const { change } = await openPages([contact, work]);
@@ -389,7 +419,7 @@ describe('the pages of a form', () => {
 
     await button('Move age elsewhere').click();
     await page.getByRole('menuitem', { name: 'After salary salary' }).click();
-    await expect.poll(() => requests).toHaveLength(1);
+    await expect.poll(() => moves(requests)).toHaveLength(1);
     await tab('work').click();
 
     change([contact, { ...work, children: [{ ...salary, label: 'pay' }] }]);

@@ -4085,6 +4085,11 @@ msgstr "The form is empty."
 msgid "The form is empty. Start with its first page: you can add others later."
 msgstr "The form is empty. Start with its first page: you can add others later."
 
+#. Above a form being built, when an element couldn't be moved or removed because somebody else had changed the form
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
+msgstr "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
+
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
 msgstr "The invitation has been cancelled."
