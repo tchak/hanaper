@@ -13,6 +13,11 @@ use crate::support;
 
 /// A repository with an application submitted to the team the reviewer is a member of.
 async fn submitted_application() -> laravel::Result<(Repository, Submission, User, User)> {
+    submitted_with("Ada").await
+}
+
+/// The same, with the `Name` it was submitted with.
+async fn submitted_with(name: &str) -> laravel::Result<(Repository, Submission, User, User)> {
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
@@ -20,7 +25,8 @@ async fn submitted_application() -> laravel::Result<(Repository, Submission, Use
 
     let applicant = User::factory().create().await?;
     let mut application = Submission::start(&repository, &applicant).await?;
-    support::answer_name(&application, &applicant).await?;
+    let field = support::labelled(&application.schema().await?, "Name");
+    support::write_answer(&application, &applicant, &field, json!(name)).await?;
     application.submit(&applicant, &UserAgent::new("Firefox")).await?;
 
     Ok((repository, application, applicant, reviewer))
@@ -442,6 +448,33 @@ async fn an_applicant_is_not_told_who_reviewed_the_application(_app: Application
             .await?
             .starts_with(b"%PDF-")
     );
+
+    Ok(())
+}
+
+/// The PDF of an application whose `Name` is answered with the text.
+async fn pdf_answering(name: &str) -> laravel::Result<Vec<u8>> {
+    let (_, application, _, _) = submitted_with(name).await?;
+
+    ApplicationDocument::of(&application, Reader::Applicant)
+        .await?
+        .render()
+        .await
+}
+
+fn pages_of(pdf: &[u8]) -> usize {
+    let pdf = String::from_utf8_lossy(pdf);
+
+    pdf.matches("/Type/Page").count() - pdf.matches("/Type/Pages").count()
+}
+
+#[laravel::test]
+async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Result<()> {
+    let short = pages_of(&pdf_answering("Ada").await?);
+    let long = pages_of(&pdf_answering(&"word ".repeat(4000)).await?);
+
+    assert!(short >= 1);
+    assert!(long >= short + 2, "{long} pages for 4000 words, {short} for one");
 
     Ok(())
 }

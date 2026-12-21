@@ -45,8 +45,9 @@
 #let written(value) = value.split("\n").map(part => [#part]).join(linebreak())
 
 // A label in the left column and what it says in the right one, as the page's summary has them.
+// What doesn't fit on a page has to go on to the next one: Typst drops the rest of a block that can't.
 #let pair(label, value) = block(
-  breakable: false,
+  breakable: true,
   below: 0.75em,
   grid(
     columns: (1fr, 2fr),
@@ -187,7 +188,7 @@
 #heading(level: 2)[History]
 
 #for entry in data.history {
-  block(breakable: false, below: 0.9em, {
+  block(breakable: true, below: 0.9em, {
     text(weight: "medium", if entry.type == "correction" {
       if entry.role == "reviewer" [Answers corrected by a reviewer] else [Answers corrected]
     } else if entry.type == "review" [Fields for reviewers only answered] else [
