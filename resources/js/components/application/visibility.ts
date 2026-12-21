@@ -1,5 +1,5 @@
 import type { Condition, ConditionRule, ConditionValue, NodeType, Operator, SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answerTo, type Shown } from './answers';
+import { type Answers, answerKey, answerTo, isBlank, type Shown } from './answers';
 
 /** What a condition compares: a text, a number, a boolean, an option's id, those of several, or a date. */
 type Value = string | number | boolean | string[];
@@ -118,13 +118,13 @@ function holds(
   const id = (source as string).slice('node:'.length);
   const field = fieldOf(id) as Pick<SchemaNode, 'type'>;
   const answer = valueOf(id);
-  const isBlank =
+  const isUnanswered =
     answer === null ||
-    (typeof answer === 'string' && answer.trim() === '') ||
+    (typeof answer === 'string' && isBlank(answer)) ||
     (Array.isArray(answer) && answer.length === 0);
 
-  if (operator === 'blank?') return isBlank;
-  if (isBlank) return false;
+  if (operator === 'blank?') return isUnanswered;
+  if (isUnanswered) return false;
   if (operator === 'present?') return true;
 
   return predicateHolds(operator as Operator, field.type, answer as Value, values);

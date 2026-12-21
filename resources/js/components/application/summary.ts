@@ -4,7 +4,7 @@ import { msg } from '@lingui/core/macro';
 import { dateAsWritten } from '../schema/dates';
 import type { SchemaNode } from '../schema/types';
 import { quantity } from '../schema/units';
-import type { Shown } from './answers';
+import { isBlank, type Shown } from './answers';
 
 const yes = msg({ comment: 'A switch of an application that was on, in the summary of its answers', message: 'Yes' });
 const no = msg({ comment: 'A switch of an application that was off, in the summary of its answers', message: 'No' });
@@ -18,7 +18,7 @@ export function writtenAnswer(i18n: I18n, field: Pick<SchemaNode, 'unit'>, shown
 
   switch (shown.type) {
     case 'text':
-      return shown.value.trim() === '' ? null : shown.value;
+      return isBlank(shown.value) ? null : shown.value;
     case 'integer':
     case 'float':
       return quantity(i18n, shown.value, field.unit ?? null);

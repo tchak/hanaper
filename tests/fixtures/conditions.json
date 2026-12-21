@@ -866,6 +866,8 @@
         { "values": {}, "holds": true },
         { "values": { "name": "" }, "holds": true },
         { "values": { "name": "   " }, "holds": true },
+        { "values": { "name": "\u0085" }, "holds": true },
+        { "values": { "name": "\ufeff" }, "holds": false },
         { "values": { "name": "Ada" }, "holds": false }
       ]
     },

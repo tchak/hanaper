@@ -91,5 +91,6 @@ export function withAnswer(answers: Answers, key: string, shown: Shown | null): 
 
 /** Whether a text is as good as no answer, as it is for the server: blank, or only spaces. */
 export function isBlank(text: string): boolean {
-  return text.trim() === '';
+  // Not `trim()`, which goes by a list of spaces of its own.
+  return /^\p{White_Space}*$/u.test(text);
 }

@@ -1,5 +1,5 @@
 import { holdsNodes, type SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answerTo, type Shown } from './answers';
+import { type Answers, answerKey, answerTo, isBlank, type Shown } from './answers';
 import { placed } from './visibility';
 
 /** The pages the answers don't hide, in their order. */
@@ -175,13 +175,13 @@ function shownFields(nodes: SchemaNode[], answers: Answers, hidden: Set<string>,
 }
 
 function unmetBy(field: SchemaNode, shown: Shown | null, now: string): Requirement | null {
-  const isBlank =
+  const isUnanswered =
     shown === null ||
-    (shown.type === 'text' && shown.value.trim() === '') ||
+    (shown.type === 'text' && isBlank(shown.value)) ||
     (shown.type === 'choice_list' && shown.value.length === 0) ||
     (shown.type === 'boolean' && !shown.value);
 
-  if (isBlank) return field.required ? 'required' : null;
+  if (isUnanswered) return field.required ? 'required' : null;
 
   switch (shown.type) {
     case 'text':
