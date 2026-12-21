@@ -506,6 +506,22 @@ describe('the condition of a node', () => {
     await expect.element(field('Label')).toBeVisible();
   });
 
+  test('leaves the other properties open once it can be given one again', async () => {
+    const [score, name] = [
+      node('score', 'integer', { audience: 'reviewers' }),
+      node('name', 'text', { condition: [null, null] }),
+    ];
+    await open(editing(name), [score, name]);
+    await tab('Condition').click();
+    await toggle('Show it only under a condition');
+    await expect.element(field('Label')).toBeVisible();
+
+    await toggle('For reviewers only');
+
+    await expect.element(tab('Condition')).toBeVisible();
+    await expect.element(field('Label')).toBeVisible();
+  });
+
   test('is sent with the field, the comparison and the value that are picked', async () => {
     const requests = fakeServer();
     await open(adding('text', 'age'), [node('age', 'integer')]);

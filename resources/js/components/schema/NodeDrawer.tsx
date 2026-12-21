@@ -127,6 +127,8 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   const offered: PropertyTab[] = ['general'];
   if (hasOptions(type)) offered.push('options');
   if (isConditional) offered.push('condition');
+  // It doesn't come back by itself to a tab that is offered again.
+  if (!offered.includes(tab)) setTab('general');
   const hasRuleToCorrect =
     data.condition.enabled &&
     data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement));
