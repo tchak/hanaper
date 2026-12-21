@@ -868,9 +868,7 @@ impl Schema {
         self.edit(|schema| {
             let (siblings, index) = locate(&mut schema.nodes, id)?;
 
-            if children != Children::Remove {
-                empty(siblings, index, children)?;
-            }
+            empty(siblings, index, children)?;
 
             Ok(siblings.remove(index))
         })
@@ -1614,11 +1612,8 @@ fn empty(siblings: &mut Vec<Node>, index: usize, children: Children) -> Result<(
 
     match children {
         Children::Restrict => Err(SchemaError::NotEmpty),
-        Children::Remove => {
-            node.children.clear();
-
-            Ok(())
-        }
+        // It goes with the node, which is given back whole.
+        Children::Remove => Ok(()),
         Children::Lift if node.attributes.kind == NodeKind::Repetition => Err(SchemaError::CrossesRepetition),
         Children::Lift if node.attributes.kind == NodeKind::Page => {
             let lifted = mem::take(&mut node.children);
