@@ -289,7 +289,11 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
               })}
               value={typeof value === 'number' ? value : null}
               onChange={(number) => setValues(number === null ? [] : [number])}
-              formatOptions={{ maximumFractionDigits: source.type === 'float' ? decimals : 0 }}
+              // A whole number can be compared to one with decimals, which has to show as it is.
+              formatOptions={{
+                maximumFractionDigits:
+                  source.type === 'float' || (typeof value === 'number' && !Number.isInteger(value)) ? decimals : 0,
+              }}
               unit={source.unit ? symbolOf(i18n, source.unit) : undefined}
               isRequired
             />

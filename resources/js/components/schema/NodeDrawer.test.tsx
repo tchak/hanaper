@@ -508,6 +508,22 @@ describe('the condition of a node', () => {
     await expect.poll(() => requests).toMatchObject([{ data: { condition: ['>=', 'node:age', 18] } }]);
   });
 
+  test('keeps the decimals of a number that a whole one is compared to', async () => {
+    const requests = fakeServer();
+    const score = node('score', 'integer');
+    const notes = node('notes', 'text', { condition: ['>', 'node:score', 17.5] });
+    await open(editing(notes), [score, notes]);
+
+    await tab('Condition').click();
+    await expect.element(field('Number')).toHaveValue('17.5');
+    await field('Number').click();
+    await userEvent.keyboard('{Tab}');
+    await button('Save').click();
+
+    await expect.poll(() => requests).toHaveLength(1);
+    expect(requests[0].data).not.toHaveProperty('condition');
+  });
+
   test('tells under its rules what keeps them from ever being met, until it is changed', async () => {
     const age = node('age', 'integer');
     const notes = node('notes', 'text', { condition: ['and', ['>=', 'node:age', 65], ['<', 'node:age', 18]] });
