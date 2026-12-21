@@ -62,7 +62,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<LabelDetails>) ->
         }
 
         if RepositoryLabel::is_taken(&repository, &input.name, None).await? {
-            invalid!(name => "The repository already has a label with this name.");
+            return name_is_taken();
         }
 
         create!(RepositoryLabel {
@@ -71,6 +71,11 @@ pub async fn store(repository: Repository, Valid(input): Valid<LabelDetails>) ->
             color: input.color,
         })
         .await
+        .or_else(|error| match db::is_unique_violation(&error) {
+            // Postgres doesn't lowercase every letter as Rust does.
+            true => name_is_taken(),
+            false => Err(error),
+        })
     })
     .await?;
 
@@ -88,7 +93,7 @@ pub async fn update(
         repository.locked().await?;
 
         if RepositoryLabel::is_taken(&repository, &input.name, Some(&repository_label)).await? {
-            invalid!(name => "The repository already has a label with this name.");
+            return name_is_taken();
         }
 
         update!(repository_label {
@@ -96,6 +101,11 @@ pub async fn update(
             color: input.color,
         })
         .await
+        .or_else(|error| match db::is_unique_violation(&error) {
+            // Postgres doesn't lowercase every letter as Rust does.
+            true => name_is_taken(),
+            false => Err(error),
+        })
     })
     .await?;
 
@@ -117,4 +127,8 @@ pub async fn destroy(
     Notice::LabelDeleted.flash()?;
 
     Ok(redirect!(index, &repository))
+}
+
+fn name_is_taken<T>() -> laravel::Result<T> {
+    invalid!(name => "The repository already has a label with this name.")
 }
