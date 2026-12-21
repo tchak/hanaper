@@ -3,6 +3,7 @@
 
 mod support;
 
+mod access_grant_picks;
 mod access_tokens;
 mod answers;
 mod answers_projection;

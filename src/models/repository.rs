@@ -17,9 +17,9 @@ use crate::models::schema::{
     SchemaError, SchemaIssue,
 };
 use crate::models::{
-    Application, ApplicationOwnership, ApplicationState, FormOptions, OptionSet, Organization, OrganizationMembership,
-    RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team, TeamMembership, User,
-    UserAgent,
+    AccessGrant, Application, ApplicationOwnership, ApplicationState, FormOptions, OptionSet, Organization,
+    OrganizationMembership, RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team,
+    TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -777,7 +777,7 @@ impl Repository {
 
             self.teams().detach(team).await?;
 
-            Ok(())
+            AccessGrant::forget_unreviewed(self).await
         })
         .await
     }

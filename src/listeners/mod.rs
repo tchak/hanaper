@@ -1,11 +1,12 @@
 use laravel::event::{Event, listener};
 use laravel::mail;
-use laravel::model::{Created, create};
+use laravel::model::{Created, Deleted, create};
 
 use crate::mail::ApplicationTransitioned;
 use crate::models::{
-    ApplicationOwnership, ApplicationState, ApplicationTransition, Organization, Repository, RepositoryPath,
-    RepositoryPathState, RepositoryRevision, User, UserEmail,
+    AccessGrant, ApplicationOwnership, ApplicationState, ApplicationTransition, GrantKind, Organization,
+    OrganizationMembership, Repository, RepositoryPath, RepositoryPathState, RepositoryRevision, TeamMembership, User,
+    UserEmail,
 };
 
 /// A repository is born with a draft revision, wherever it is created. Running at dispatch keeps
@@ -81,4 +82,32 @@ pub async fn notify_application_owners(event: Event<Created<ApplicationTransitio
     }
 
     Ok(())
+}
+
+/// A token reaches what it picked for as long as its user does. Whoever leaves an organization
+/// loses what their tokens picked of it, wherever they are removed from it. Running at dispatch
+/// keeps the two in the same transaction.
+#[listener(at_dispatch)]
+pub async fn forget_organization_picks(event: Event<Deleted<OrganizationMembership>>) -> laravel::Result<()> {
+    let user = User::find_or_fail(event.model.user_id).await?;
+
+    AccessGrant::forget_unreached(&user, GrantKind::Organizations).await
+}
+
+/// Whoever leaves a team loses what their tokens picked of it, and of the repositories they
+/// reviewed with it alone.
+#[listener(at_dispatch)]
+pub async fn forget_team_picks(event: Event<Deleted<TeamMembership>>) -> laravel::Result<()> {
+    let user = User::find_or_fail(event.model.user_id).await?;
+
+    AccessGrant::forget_unreached(&user, GrantKind::Teams).await
+}
+
+/// Whoever stops owning an application loses what their tokens picked of it, and of its
+/// repository when they have no other application on it.
+#[listener(at_dispatch)]
+pub async fn forget_application_picks(event: Event<Deleted<ApplicationOwnership>>) -> laravel::Result<()> {
+    let user = User::find_or_fail(event.model.user_id).await?;
+
+    AccessGrant::forget_unreached(&user, GrantKind::Applications).await
 }

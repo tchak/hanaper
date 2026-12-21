@@ -164,6 +164,29 @@ function Reached({ kind, reached }: Pick<Summary, 'kind' | 'reached'>) {
 
   const names = reached.names.join(', ');
 
+  // What it picked went as the user left it, or was deleted.
+  if (reached.names.length === 0) {
+    if (kind === 'organizations') {
+      return (
+        <Trans comment="Said of an access token that reached the organisations picked for it, once the user belongs to none of them any more">
+          Organisations: none left of those it picked
+        </Trans>
+      );
+    }
+    if (kind === 'teams') {
+      return (
+        <Trans comment="Said of an access token that reached the teams picked for it, once the user belongs to none of them any more">
+          Teams: none left of those it picked
+        </Trans>
+      );
+    }
+    return (
+      <Trans comment="Said of an access token that reached the applications picked for it, once the user owns none of them any more">
+        Applications: none left of those it picked
+      </Trans>
+    );
+  }
+
   if (reached.more === 0) {
     if (kind === 'organizations') {
       return <Trans comment="The organisations an access token reaches, by name">Organisations: {names}</Trans>;
@@ -207,6 +230,28 @@ function Reached({ kind, reached }: Pick<Summary, 'kind' | 'reached'>) {
 /** The repositories a token reaches of a kind: those it manages, reviews or applies to. */
 function RepositoriesReached({ kind, names: picked, more }: { kind: Summary['kind']; names: string[]; more: number }) {
   const names = picked.join(', ');
+
+  if (picked.length === 0) {
+    if (kind === 'organizations') {
+      return (
+        <Trans comment="Said of an access token that managed the repositories picked for it, once the user manages none of them any more">
+          Repositories it manages: none left of those it picked
+        </Trans>
+      );
+    }
+    if (kind === 'teams') {
+      return (
+        <Trans comment="Said of an access token that reviewed the repositories picked for it, once the user reviews none of them any more">
+          Repositories it reviews: none left of those it picked
+        </Trans>
+      );
+    }
+    return (
+      <Trans comment="Said of an access token that applied to the repositories picked for it, once the user has no application on any of them any more">
+        Repositories it applies to: none left of those it picked
+      </Trans>
+    );
+  }
 
   if (more === 0) {
     if (kind === 'organizations') {

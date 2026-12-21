@@ -907,6 +907,11 @@ msgstr "Applications it reaches"
 msgid "Applications: {names}"
 msgstr "Applications: {names}"
 
+#. Said of an access token that reached the applications picked for it, once the user owns none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Applications: none left of those it picked"
+msgstr "Applications: none left of those it picked"
+
 #. Choice that approves an application under review, as for a job or a grant
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Approve"
@@ -2727,6 +2732,11 @@ msgstr "Organisations it reaches"
 msgid "Organisations: {names}"
 msgstr "Organisations: {names}"
 
+#. Said of an access token that reached the organisations picked for it, once the user belongs to none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Organisations: none left of those it picked"
+msgstr "Organisations: none left of those it picked"
+
 #. Breadcrumb of the page listing the people who own an application
 #. Heading above the list of people who own an application
 #. Heading of the page listing the people who own an application
@@ -3204,6 +3214,11 @@ msgstr "Repositories it applies to"
 msgid "Repositories it applies to: {names}"
 msgstr "Repositories it applies to: {names}"
 
+#. Said of an access token that applied to the repositories picked for it, once the user has no application on any of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it applies to: none left of those it picked"
+msgstr "Repositories it applies to: none left of those it picked"
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Repositories it manages"
 msgstr "Repositories it manages"
@@ -3213,6 +3228,11 @@ msgstr "Repositories it manages"
 msgid "Repositories it manages: {names}"
 msgstr "Repositories it manages: {names}"
 
+#. Said of an access token that managed the repositories picked for it, once the user manages none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it manages: none left of those it picked"
+msgstr "Repositories it manages: none left of those it picked"
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Repositories it reviews"
 msgstr "Repositories it reviews"
@@ -3221,6 +3241,11 @@ msgstr "Repositories it reviews"
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Repositories it reviews: {names}"
 msgstr "Repositories it reviews: {names}"
+
+#. Said of an access token that reviewed the repositories picked for it, once the user reviews none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it reviews: none left of those it picked"
+msgstr "Repositories it reviews: none left of those it picked"
 
 #. Marks a field of a form that applicants have to fill in
 #: resources/js/components/schema/NodeBadges.tsx
@@ -3611,6 +3636,11 @@ msgstr "Teams of {name}"
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Teams: {names}"
 msgstr "Teams: {names}"
+
+#. Said of an access token that reached the teams picked for it, once the user belongs to none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Teams: none left of those it picked"
+msgstr "Teams: none left of those it picked"
 
 #. Type of form element: a field that takes text
 #: resources/js/components/schema/nodeTypes.ts

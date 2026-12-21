@@ -1,4 +1,4 @@
-use laravel::db::Condition;
+use laravel::db::{self, Condition, col};
 use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::models::{Application, Organization, Repository, Team, User};
+use crate::models::{Application, Organization, Repository, Team, TeamMembership, User};
 
 /// What a grant lets its tokens do with a kind of resource. Writing includes reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Enum)]
@@ -161,6 +161,74 @@ impl AccessGrant {
                 None => Ok(false),
             },
         }
+    }
+
+    /// Drops what the user's grants picked of a kind that the user no longer reaches. A pick lasts
+    /// as long as the user reaches what it picked, and doesn't come back when they do again: that
+    /// takes picking it for a new token.
+    pub async fn forget_unreached(user: &User, kind: GrantKind) -> laravel::Result<()> {
+        let (table, column, theirs, their_repositories) = match kind {
+            GrantKind::Organizations => (
+                "access_grant_organization",
+                "organization_id",
+                Organization::with_member(user).select_column(Organization::id),
+                Repository::managed_by(user),
+            ),
+            GrantKind::Teams => (
+                "access_grant_team",
+                "team_id",
+                Team::with_member(user).select_column(Team::id),
+                Repository::with_member(user),
+            ),
+            GrantKind::Applications => (
+                "access_grant_application",
+                "application_id",
+                Application::with_owner(user).select_column(Application::id),
+                Repository::applied_to_by(user),
+            ),
+        };
+        let grants = || {
+            AccessGrant::query()
+                .filter(Self::of(user))
+                .select_column(AccessGrant::id)
+        };
+
+        db::table(table)
+            .filter(col("access_grant_id").is_in(grants()))
+            .filter(col(column).is_not_in(theirs))
+            .delete()
+            .await?;
+        db::table("access_grant_repository")
+            .filter(col("access_grant_id").is_in(grants()))
+            .filter(AccessGrantRepository::kind.eq(kind))
+            .filter(col("repository_id").is_not_in(their_repositories.select_column(Repository::id)))
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+
+    /// Drops the repository from what was picked to review by those who no longer review it, once
+    /// a team stops being assigned to it: nobody left a team, so nothing else says they lost it.
+    pub async fn forget_unreviewed(repository: &Repository) -> laravel::Result<()> {
+        let teams = Team::query()
+            .has_where(Team::repositories, Repository::id.eq(repository.id))
+            .select_column(Team::id);
+        let reviewers = TeamMembership::query()
+            .filter(TeamMembership::team_id.is_in(teams))
+            .select_column(TeamMembership::user_id);
+        let theirs = AccessGrant::query()
+            .filter(AccessGrant::user_id.is_in(reviewers))
+            .select_column(AccessGrant::id);
+
+        db::table("access_grant_repository")
+            .filter(col("repository_id").eq(repository.id))
+            .filter(AccessGrantRepository::kind.eq(GrantKind::Teams))
+            .filter(col("access_grant_id").is_not_in(theirs))
+            .delete()
+            .await?;
+
+        Ok(())
     }
 
     async fn picks(&self, resource: Granted) -> laravel::Result<bool> {
