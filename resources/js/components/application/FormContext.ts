@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import type { Answers, Row, Shown } from './answers';
+import type { Conflict } from './changes';
+import type { FormView } from './formState';
 
 export interface FormContextValue {
   application: string;
@@ -26,6 +28,16 @@ export interface FormContextValue {
   answer: (field: SchemaNode, row: string | null, shown: Shown | null, options?: { isTyped?: boolean }) => void;
   /** Saves what is still being typed, as when a field is left. */
   flush: () => void;
+  /** For the form of a correction, the latest version of the application and what was changed on both sides. */
+  correction: FormView['correction'];
+  /** The keys of the nodes that the answers of the latest version hide, when it is corrected. */
+  hiddenInMain: ReadonlySet<string>;
+  /** Gives up what the correction changed of an answer, or of a row, for what the latest version has. */
+  revertAnswer: (field: SchemaNode, row: string | null) => void;
+  revertRow: (repetition: SchemaNode, row: string) => void;
+  /** Puts back a row that was removed while it was corrected. */
+  restoreDeletedRow: (conflict: Extract<Conflict, { type: 'row_deleted' }>) => void;
+  placeRow: (repetition: SchemaNode, row: string, position: string) => void;
   addRow: (repetition: SchemaNode) => void;
   moveRow: (repetition: SchemaNode, index: number, by: -1 | 1) => void;
   removeRow: (repetition: SchemaNode, row: string) => void;

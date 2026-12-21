@@ -119,7 +119,7 @@ impl Unit {
     /// closest at or below it, and the closest at or above it, which are the same when the other
     /// counts it exactly. None when it is out of reach. It is worked out in whole numbers, so
     /// 0.07 m are 7 cm, where 0.07 × 100 is not quite.
-    pub(super) fn count_in(self, number: f64, other: Unit, decimals: usize) -> Option<(f64, f64)> {
+    pub fn count_in(self, number: f64, other: Unit, decimals: usize) -> Option<(f64, f64)> {
         let power = |decimals: usize| 10_i128.pow(decimals as u32);
 
         let counted = (number * power(Schema::MAX_DECIMALS) as f64).round() as i128;

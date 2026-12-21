@@ -185,6 +185,12 @@ impl Application {
                 return Err(laravel::abort_with(409, "An application must keep at least one owner."));
             }
 
+            // Their correction goes with what let them open it.
+            ApplicationChangeset::open_corrections_of(self)
+                .filter(ApplicationChangeset::author_id.eq(ownership.user_id))
+                .delete()
+                .await?;
+
             ownership.delete().await
         })
         .await
@@ -320,11 +326,17 @@ impl Application {
         .await
     }
 
+    /// Whether its owners can still correct it: once it is submitted, until its review starts.
+    pub fn can_be_corrected(&self) -> bool {
+        self.state == ApplicationState::Submitted
+    }
+
     pub fn can_be_put_under_review(&self) -> bool {
         self.state == ApplicationState::Submitted
     }
 
-    /// Puts a submitted application under review, in the name of the user.
+    /// Puts a submitted application under review, in the name of the user. The corrections its
+    /// owners haven't sent are discarded.
     pub async fn start_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = self.locked().await?;
@@ -335,6 +347,8 @@ impl Application {
                     "Only an application that was submitted can be put under review.",
                 ));
             }
+
+            ApplicationChangeset::open_corrections_of(&current).delete().await?;
 
             let review_started_at: Timestamp = laravel::now().into();
 

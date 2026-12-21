@@ -282,6 +282,11 @@ msgstr "{label}, from column {number}"
 msgid "{label}, from the column “{header}”"
 msgstr "{label}, from the column “{header}”"
 
+#. Why a repeated group of fields was refused, as in: Children: A repetition holds 100 rows at most.
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "{label}: {error}"
+msgstr "{label}: {error}"
+
 #. What is wrong with an option of a choice field that isn't shown: {label} is what the option is called, and {message} a sentence, as in “Paris: The label is required.”
 #: resources/js/components/schema/OptionRefusals.tsx
 msgid "{label}: {message}"
@@ -291,6 +296,21 @@ msgstr "{label}: {message}"
 #: resources/js/components/application/ReviewStep.tsx
 msgid "{label}: {reason}"
 msgstr "{label}: {reason}"
+
+#. A correction to a repeated group of fields, as in: Children: an entry added
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "{label}: an entry added"
+msgstr "{label}: an entry added"
+
+#. A correction to a repeated group of fields, as in: Children: an entry moved, and is now entry 2
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "{label}: an entry moved, and is now entry {number}"
+msgstr "{label}: an entry moved, and is now entry {number}"
+
+#. A correction to a repeated group of fields, as in: Children: an entry removed
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "{label}: an entry removed"
+msgstr "{label}: an entry removed"
 
 #. The repositories an access token applies to with the user's applications: the first few by name, then how many others
 #: resources/js/pages/Profile/Tokens/Index.tsx
@@ -749,6 +769,8 @@ msgid "Add view"
 msgstr "Add view"
 
 #. Marks an element of a form that the changes being published add to it
+#. Marks an entry of a repeated group of fields that the user's corrections add
+#: resources/js/components/application/ApplicationForm.tsx
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Added"
 msgstr "Added"
@@ -828,6 +850,18 @@ msgstr "An access token lets a script or another application use your account th
 msgid "An access token lets a script or another application use your account through the API."
 msgstr "An access token lets a script or another application use your account through the API."
 
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you changed was removed meanwhile:"
+msgstr "An entry you changed was removed meanwhile:"
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you moved was moved elsewhere meanwhile:"
+msgstr "An entry you moved was moved elsewhere meanwhile:"
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you removed was changed meanwhile. It is now:"
+msgstr "An entry you removed was changed meanwhile. It is now:"
+
 #: resources/js/components/Notice.tsx
 msgid "An invitation has been sent. They will join once they confirm their email address."
 msgstr "An invitation has been sent. They will join once they confirm their email address."
@@ -886,11 +920,13 @@ msgstr "Application from {email}, as submitted"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Heading of the part of the new token form about applications
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Applications/Correction.tsx
 #: resources/js/pages/Applications/Index.tsx
 #: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Applications/Show.tsx
@@ -967,6 +1003,11 @@ msgstr "At the start of {label}"
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Back"
 msgstr "Back"
+
+#. Label next to the answer a field had before it was corrected
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Before"
+msgstr "Before"
 
 #. Colour of a label
 #: resources/js/components/LabelBadge.tsx
@@ -1113,6 +1154,10 @@ msgstr "Choose the links applicants start their applications from."
 msgid "Choose the teams whose members review the applications."
 msgstr "Choose the teams whose members review the applications."
 
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Choose what to keep on these pages before you send your corrections:"
+msgstr "Choose what to keep on these pages before you send your corrections:"
+
 #. Button under a choice that may be left unanswered, which takes back the option that was picked
 #: resources/js/components/application/ChoiceField.tsx
 msgid "Clear"
@@ -1213,6 +1258,11 @@ msgstr "Confirming with a passkey didn't work. Try again, or use your password."
 msgid "Content"
 msgstr "Content"
 
+#. Link at the top of a submitted application's page to the corrections the user has started
+#: resources/js/pages/Applications/Show.tsx
+msgid "Continue corrections"
+msgstr "Continue corrections"
+
 #. Button that copied the new access token, once it has
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Copied"
@@ -1226,6 +1276,17 @@ msgstr "Copy"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Copy your token now: you won't be able to see it again."
 msgstr "Copy your token now: you won't be able to see it again."
+
+#. Breadcrumb of the page where an applicant corrects the application they submitted
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Corrections"
+msgstr "Corrections"
+
+#. Heading of the page where an applicant corrects the application they submitted; {name} is what they applied for
+#. Title of the page where an applicant corrects the application they submitted
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Corrections to {name}"
+msgstr "Corrections to {name}"
 
 #. What is wrong with the answer to a field of an application form, which the server refused to save
 #: resources/js/components/application/ReviewStep.tsx
@@ -1411,6 +1472,12 @@ msgstr "Description changed"
 msgid "Description removed"
 msgstr "Description removed"
 
+#. Button that confirms the corrections to an application are given up
+#. Button that gives up the corrections an applicant hasn't sent
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Discard"
+msgstr "Discard"
+
 #. Button that gives up what was changed and removed of the options of a choice field, before the field is saved
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Discard the changes"
@@ -1420,6 +1487,10 @@ msgstr "Discard the changes"
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Discard the list"
 msgstr "Discard the list"
+
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Discard your corrections?"
+msgstr "Discard your corrections?"
 
 #. Choice that closes an application under review without approving or rejecting it
 #: resources/js/components/application/DecisionDialog.tsx
@@ -1955,10 +2026,25 @@ msgstr "Keep filling in"
 msgid "Keep filling in {label}"
 msgstr "Keep filling in {label}"
 
+#. Button that keeps an entry the user had removed, as somebody else changed it since
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep it"
+msgstr "Keep it"
+
 #. Choice when removing a section of a form: its elements stay in the form, where the section was
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Keep it in the form"
 msgstr "Keep it in the form"
+
+#. Button that keeps the answer the user corrected, over the one somebody else gave meanwhile
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep mine"
+msgstr "Keep mine"
+
+#. Button that keeps an entry where the user moved it, over where somebody else did
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep my order"
+msgstr "Keep my order"
 
 #. Unit of mass a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -2033,6 +2119,11 @@ msgstr "Leave"
 #: resources/js/pages/Applications/Owners.tsx
 msgid "Leave application"
 msgstr "Leave application"
+
+#. Button that accepts that an entry the user changed was removed by somebody else
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Leave it removed"
+msgstr "Leave it removed"
 
 #. Button that confirms the user wants to leave the organisation
 #: resources/js/pages/Organizations/Members.tsx
@@ -2116,6 +2207,11 @@ msgstr "Make a decision"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make canonical"
 msgstr "Make canonical"
+
+#. Button at the top of a submitted application's page that lets the applicant change its answers
+#: resources/js/pages/Applications/Show.tsx
+msgid "Make corrections"
+msgstr "Make corrections"
 
 #. Button next to a team in a repository's list of teams; makes it the team submitted applications go to
 #. Button that confirms a team should become the one submitted applications go to
@@ -2393,6 +2489,11 @@ msgstr "No access"
 msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
 
+#. In place of the answer a field had before it was corrected, or has since, when it has none
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "No answer"
+msgstr "No answer"
+
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "No application has been submitted to your teams yet."
 msgstr "No application has been submitted to your teams yet."
@@ -2528,6 +2629,11 @@ msgstr "not ticked"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Notice"
 msgstr "Notice"
+
+#. Label next to the answer a field has once it is corrected
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Now"
+msgstr "Now"
 
 #. A change to a notice of a form: it warns rather than explains from now on
 #: resources/js/components/schema/ChangeList.tsx
@@ -2938,6 +3044,16 @@ msgstr "Published on {publishedOn}"
 msgid "Purple"
 msgstr "Purple"
 
+#. Button that puts back an entry the user removed, as it was
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Put back"
+msgstr "Put back"
+
+#. Button that puts back an entry somebody else removed while the user changed it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Put it back"
+msgstr "Put it back"
+
 #. What a new access token may do with organisations, teams or applications
 #. What an access token may do with some organisations, teams or applications
 #: resources/js/components/profile/NewAccessTokenForm.tsx
@@ -3063,6 +3179,11 @@ msgstr "Remove element"
 #: resources/js/components/application/ApplicationForm.tsx
 msgid "Remove entry {number}"
 msgstr "Remove entry {number}"
+
+#. Button that removes an entry again, which somebody else changed after the user removed it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Remove it anyway"
+msgstr "Remove it anyway"
 
 #. Choice when removing a page or a section of a form: its elements are removed with it
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -3267,6 +3388,11 @@ msgstr "Resend the confirmation link to {email}"
 msgid "Reset password"
 msgstr "Reset password"
 
+#. Title of the last step of the corrections to an application, after its pages, from which they are sent
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Review and send"
+msgstr "Review and send"
+
 #. Link at the top of a draft application's page to the step from which it is sent, after its pages
 #. Title of the last step of an application form, after its pages, from which it is sent
 #: resources/js/components/application/ApplicationForm.tsx
@@ -3379,10 +3505,20 @@ msgstr "Section"
 msgid "Send a new link"
 msgstr "Send a new link"
 
+#. Button at the end of the corrections to an application, which gives them to the reviewers
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Send corrections"
+msgstr "Send corrections"
+
 #. Button that emails the user a link to choose a new password
 #: resources/js/pages/PasswordResetLinks/Create.tsx
 msgid "Send reset link"
 msgstr "Send reset link"
+
+#. Button after the beginning of a long answer, which shows all of it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Show it all"
+msgstr "Show it all"
 
 #. Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -3457,6 +3593,10 @@ msgstr "since {publishedOn}"
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Some of these rules can never be met."
 msgstr "Some of these rules can never be met."
+
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Some of what you changed was changed meanwhile"
+msgstr "Some of what you changed was changed meanwhile"
 
 #. Heading of the list of the pages of an application form that still lack answers, before it is submitted
 #: resources/js/components/application/ReviewStep.tsx
@@ -4009,6 +4149,10 @@ msgid "The review has been cancelled. The application is submitted again."
 msgstr "The review has been cancelled. The application is submitted again."
 
 #: resources/js/components/Notice.tsx
+msgid "The review of this application has started, so it can no longer be corrected."
+msgstr "The review of this application has started, so it can no longer be corrected."
+
+#: resources/js/components/Notice.tsx
 msgid "The team has been assigned to the repository."
 msgstr "The team has been assigned to the repository."
 
@@ -4081,6 +4225,10 @@ msgstr "They get an invitation by email, and own the application with you once t
 #: resources/js/components/application/AnswerField.tsx
 msgid "This answer couldn't be saved."
 msgstr "This answer couldn't be saved."
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "This answer was changed since you corrected it. The latest is:"
+msgstr "This answer was changed since you corrected it. The latest is:"
 
 #: resources/js/components/application/ReviewStep.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
@@ -4222,7 +4370,9 @@ msgid "Under review"
 msgstr "Under review"
 
 #. Button that puts back the entry of a repeated group of fields that was just removed
+#. Button under a field the user corrected, which gives it back the answer it had
 #: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/CorrectionNotes.tsx
 msgid "Undo"
 msgstr "Undo"
 
@@ -4258,6 +4408,16 @@ msgstr "Upload a file"
 #: resources/js/components/ConfirmIdentity.tsx
 msgid "Use one of your passkeys to continue."
 msgstr "Use one of your passkeys to continue."
+
+#. Button that takes the answer somebody else gave meanwhile, over the one the user corrected
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Use the latest"
+msgstr "Use the latest"
+
+#. Button that puts an entry where somebody else moved it, over where the user did
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Use the latest order"
+msgstr "Use the latest order"
 
 #. Button that confirms it is the user with one of their passkeys
 #: resources/js/components/ConfirmIdentity.tsx
@@ -4370,6 +4530,10 @@ msgstr "What it holds will no longer depend on its condition."
 msgid "What to do with it"
 msgstr "What to do with it"
 
+#: resources/js/pages/Applications/Correction.tsx
+msgid "What you changed will be lost, and your application will stay as it is."
+msgstr "What you changed will be lost, and your application will stay as it is."
+
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."
 msgstr "Whatever uses the token {name} will be refused from now on. This can't be undone."
@@ -4454,6 +4618,11 @@ msgstr "You are not a member of any organisation yet."
 msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
 
+#. Under a field the user corrected, above the answer it had
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "You changed this from:"
+msgstr "You changed this from:"
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "You don't belong to any organisation yet. The access you give here reaches the organisations you join later."
 msgstr "You don't belong to any organisation yet. The access you give here reaches the organisations you join later."
@@ -4469,6 +4638,10 @@ msgstr "You don't own any application yet. The access you give here reaches the 
 #: resources/js/components/Notice.tsx
 msgid "You have accepted the invitation."
 msgstr "You have accepted the invitation."
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
+msgstr "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
 
 #: resources/js/components/Notice.tsx
 msgid "You have declined the invitation."
@@ -4490,9 +4663,18 @@ msgstr "You have no access tokens."
 msgid "You have not started any application yet."
 msgstr "You have not started any application yet."
 
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "You haven't changed anything yet."
+msgstr "You haven't changed anything yet."
+
 #: resources/js/components/Notice.tsx
 msgid "You no longer own the application."
 msgstr "You no longer own the application."
+
+#. In a repeated group of fields the user corrects, above what an entry they removed held
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "You removed this entry:"
+msgstr "You removed this entry:"
 
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
@@ -4554,6 +4736,31 @@ msgstr "Your application was rejected on {date}"
 msgid "Your browser didn't let the token be copied. Select it and copy it yourself."
 msgstr "Your browser didn't let the token be copied. Select it and copy it yourself."
 
+#. Heading of the list of what the user corrected in their application, before they send it
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Your changes"
+msgstr "Your changes"
+
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
+msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections changed nothing, so there was nothing to send."
+msgstr "Your corrections changed nothing, so there was nothing to send."
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections have been discarded."
+msgstr "Your corrections have been discarded."
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections have been sent."
+msgstr "Your corrections have been sent."
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
+msgstr "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
+
 #: resources/js/components/Notice.tsx
 msgid "Your decision has been recorded."
 msgstr "Your decision has been recorded."
@@ -4561,6 +4768,10 @@ msgstr "Your decision has been recorded."
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."
 msgstr "Your email address is confirmed."
+
+#: resources/js/components/Notice.tsx
+msgid "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
+msgstr "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
 
 #. Above an application's form, when the server no longer takes its answers; followed by why
 #: resources/js/components/application/SaveStatus.tsx

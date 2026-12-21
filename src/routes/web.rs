@@ -129,6 +129,15 @@ pub fn routes(route: &mut Router) {
         );
         resource!(applications::{index, show});
         resource!(applications::submission::{show, store}).single();
+        resource!(applications::correction::{show, store, destroy})
+            .single()
+            .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
+        route
+            .post(
+                "/applications/{application}/correction/merge",
+                applications::correction::merge::store,
+            )
+            .middleware(throttle_corrections());
         resource!(applications::pdf::{show})
             .single()
             .middleware(throttle_pdfs());
@@ -141,8 +150,8 @@ pub fn routes(route: &mut Router) {
                     .bucket("application-writes"),
             )
             .group(|route| {
-                resource!(applications::answers::{update});
-                resource!(applications::rows::{store, update});
+                resource!(applications::answers::{update, destroy});
+                resource!(applications::rows::{store, update, destroy});
             });
         resource!(applications::fields::options::{index});
 
@@ -291,6 +300,12 @@ fn throttle_invitations() -> Throttle {
 /// transitions, and a publication keeps a copy of its whole form.
 fn throttle_publications() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(200)).bucket("publications")
+}
+
+/// Opening a correction, discarding it and sending it share the limit. Each one sent is added to the
+/// history of the application's answers.
+fn throttle_corrections() -> Throttle {
+    Throttle::per_minute(20).and(Limit::per_day(300)).bucket("corrections")
 }
 
 /// Starting a review, cancelling it, deciding and taking a decision back share the limit. Each is

@@ -87,6 +87,86 @@ impl ApplicationChangeset {
             .await
     }
 
+    /// What the owner writes to: the draft until the application is submitted, then the correction
+    /// they have open, for as long as it can be corrected.
+    pub async fn open_to(application: &Application, owner: &User) -> laravel::Result<Option<ApplicationChangeset>> {
+        match application.state {
+            ApplicationState::Draft => ApplicationChangeset::open_draft_of(application).await,
+            _ if application.can_be_corrected() => ApplicationChangeset::correction_of(application, owner).await,
+            _ => Ok(None),
+        }
+    }
+
+    /// Opens a correction of the owner's to an application that is submitted, or gives back the
+    /// one they have open.
+    pub async fn open_correction(application: &Application, owner: &User) -> laravel::Result<ApplicationChangeset> {
+        db::transaction(async |_| {
+            // The start of a review waits here, and is waited for: it discards the corrections. So
+            // is the removal of an owner, which discards theirs.
+            let application = Application::query()
+                .filter(Application::id.eq(application.id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+            takes_corrections(&application)?;
+
+            if !application.is_owned_by(owner).await? {
+                return Err(laravel::abort(404));
+            }
+            if let Some(open) = ApplicationChangeset::correction_of(&application, owner).await? {
+                return Ok(open);
+            }
+
+            create!(ApplicationChangeset {
+                application: &application,
+                author: owner,
+                kind: ChangesetKind::OwnerCorrection,
+            })
+            .await
+        })
+        .await
+    }
+
+    /// The correction the owner has open.
+    pub async fn correction_of(
+        application: &Application,
+        owner: &User,
+    ) -> laravel::Result<Option<ApplicationChangeset>> {
+        ApplicationChangeset::open_corrections_of(application)
+            .filter(ApplicationChangeset::author_id.eq(owner.id))
+            .first()
+            .await
+    }
+
+    /// The corrections its owners have open. Deleting one discards it with what was written in it.
+    /// It is for whoever holds the application locked: a write under way would otherwise be lost
+    /// without its editor being told.
+    pub fn open_corrections_of(application: &Application) -> db::Builder<ApplicationChangeset> {
+        ApplicationChangeset::query()
+            .filter(ApplicationChangeset::application_id.eq(application.id))
+            .filter(ApplicationChangeset::kind.eq(ChangesetKind::OwnerCorrection))
+            .filter(ApplicationChangeset::sequence.is_null())
+    }
+
+    /// Discards the correction the owner has open, if any.
+    pub async fn discard_correction(application: &Application, owner: &User) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let application = Application::query()
+                .filter(Application::id.eq(application.id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            ApplicationChangeset::open_corrections_of(&application)
+                .filter(ApplicationChangeset::author_id.eq(owner.id))
+                .delete()
+                .await?;
+
+            Ok(())
+        })
+        .await
+    }
+
     pub fn is_open(&self) -> bool {
         self.sequence.is_none()
     }
@@ -305,6 +385,40 @@ impl ApplicationChangeset {
         .await
     }
 
+    /// Takes back what the buffer changed of the answer to the field, which is main's again.
+    pub async fn revert_answer(&self, field: &FieldKey) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.locked_application(Lock::Shared).await?;
+            self.ensure_open().await?;
+
+            let row = match &field.row {
+                Some(row) => self.marker_of(row).await?.row_id,
+                None => None,
+            };
+
+            self.atoms().filter(at(&field.node, row.as_ref())).delete().await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Takes back what the buffer changed of the row: its place, its deletion, and what was
+    /// written in it. A row the buffer added goes altogether.
+    pub async fn revert_row(&self, row: &RowRef) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.locked_application(Lock::Shared).await?;
+            self.ensure_open().await?;
+
+            let row = self.marker_of(row).await?.row_id.expect("a marker names its row");
+
+            self.atoms().filter(ApplicationAtom::row_id.eq(row)).delete().await?;
+
+            Ok(())
+        })
+        .await
+    }
+
     /// How many rows of the repetition the changeset sees that aren't deleted: those of main, with
     /// its own markers in their place, and those it added.
     async fn live_rows(&self, repetition: &NodeId) -> laravel::Result<usize> {
@@ -327,7 +441,7 @@ impl ApplicationChangeset {
         Ok(deleted.values().filter(|deleted| !**deleted).count())
     }
 
-    fn atoms(&self) -> db::Builder<ApplicationAtom> {
+    pub(super) fn atoms(&self) -> db::Builder<ApplicationAtom> {
         ApplicationAtom::query().filter(ApplicationAtom::changeset_id.eq(self.id))
     }
 
@@ -342,19 +456,26 @@ impl ApplicationChangeset {
         }
     }
 
-    /// The schema of the revision the application answers, as long as the changeset can be
-    /// written to from a view of main at the sequence. A view can't be ahead of main.
-    async fn writable_schema(&self, application: &Application, sequence: i32) -> laravel::Result<Schema> {
-        let open = ApplicationChangeset::query()
+    /// Refuses a write to a changeset that was merged or discarded since it was read.
+    async fn ensure_open(&self) -> laravel::Result<()> {
+        let is_open = ApplicationChangeset::query()
             .filter(ApplicationChangeset::id.eq(self.id) & ApplicationChangeset::sequence.is_null())
             .exists()
             .await?;
 
-        if !open {
-            return Err(laravel::abort_with(409, "These changes were merged or discarded."));
+        match is_open {
+            true => Ok(()),
+            false => Err(laravel::abort_with(409, "These changes were merged or discarded.")),
         }
+    }
+
+    /// The schema of the revision the application answers, as long as the changeset can be
+    /// written to from a view of main at the sequence. A view can't be ahead of main.
+    async fn writable_schema(&self, application: &Application, sequence: i32) -> laravel::Result<Schema> {
+        self.ensure_open().await?;
+
         if !(0..=sequence_of(application).await?).contains(&sequence) {
-            invalid!(sequence => "The application was never at this sequence.");
+            invalid!(sequence => "This page is out of date: load it again.");
         }
 
         application.schema().await
@@ -411,16 +532,8 @@ impl ApplicationChangeset {
             .filter(ApplicationAtom::application_id.eq(self.application_id))
             .filter(at(&node.id, row));
         let main = on_main.clone().filter(is_live()).first().await?;
-        let says_what_main_says = match (&data, main.as_ref().map(|main| &main.data)) {
-            (AtomData::Row(marker), Some(AtomData::Row(on_main))) => marker == on_main,
-            (AtomData::Value(answer), Some(AtomData::Value(on_main))) => {
-                said(Some(answer), node) == said(Some(on_main), node)
-            }
-            (AtomData::Value(answer), None) => said(Some(answer), node) == said(None, node),
-            _ => false,
-        };
 
-        if says_what_main_says {
+        if says_what_main_says(&data, main.as_ref().map(|main| &main.data), node) {
             self.atoms().filter(at(&node.id, row)).delete().await?;
 
             return Ok(());
@@ -479,6 +592,33 @@ fn placed<'a>(schema: &'a Schema, node: &NodeId) -> Option<Placed<'a>> {
         .into_iter()
         .find(|place| place.node.id == *node)
         .filter(|place| place.node.attributes.audience == Audience::Everyone)
+}
+
+/// Refuses to correct an application that isn't waiting for its review.
+pub(super) fn takes_corrections(application: &Application) -> laravel::Result<()> {
+    match application.can_be_corrected() {
+        true => Ok(()),
+        false => Err(laravel::abort_with(
+            409,
+            "Only an application that is submitted, and not under review yet, can be corrected.",
+        )),
+    }
+}
+
+/// Whether what is written to the node is what main has there. An answer the node can't show
+/// whole is never said again by writing what it shows, which confirms it: a change like any other.
+/// A row that is deleted has no place to compare.
+pub(super) fn says_what_main_says(data: &AtomData, main: Option<&AtomData>, node: &Node) -> bool {
+    match (data, main) {
+        (AtomData::Row(marker), Some(AtomData::Row(on_main))) => {
+            marker == on_main || (marker.deleted && on_main.deleted)
+        }
+        (AtomData::Value(answer), Some(AtomData::Value(on_main))) => {
+            on_main.is_shown_whole_by(node) && said(Some(answer), node) == said(Some(on_main), node)
+        }
+        (AtomData::Value(answer), None) => said(Some(answer), node) == said(None, node),
+        _ => false,
+    }
 }
 
 /// What an answer says to the node as it is now, whatever type, unit or labels it was written

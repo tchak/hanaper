@@ -1,3 +1,5 @@
+import { rowOfKey } from './answers';
+
 /**
  * The answers of a form, saved as they are given, a field at a time. Writes go to the server one after the other, in
  * the order they were made, so a row is added before anything is written in it. A write is plain data that says what
@@ -8,7 +10,10 @@
 export type Write =
   | { kind: 'answer'; key: string; value: unknown }
   | { kind: 'add_row'; repetition: string; lid: string; position: string }
-  | { kind: 'change_row'; row: string; position?: string; deleted?: boolean };
+  | { kind: 'change_row'; row: string; position?: string; deleted?: boolean }
+  /** Takes back what was changed of an answer, or of a row and what it holds, in a correction. */
+  | { kind: 'revert_answer'; key: string }
+  | { kind: 'revert_row'; row: string };
 
 /** A write, with the sequence of the application the form it was made from was read at. */
 export interface Queued {
@@ -17,7 +22,7 @@ export interface Queued {
 }
 
 export interface Request {
-  method: 'post' | 'put';
+  method: 'post' | 'put' | 'delete';
   url: string;
   data: Record<string, unknown>;
 }
@@ -223,6 +228,12 @@ export class Autosave {
 
   /** Takes back the refusal of an earlier answer to the field, or row added to the repetition, once one is saved. */
   private forget({ queued: { write } }: Entry): void {
+    if (write.kind === 'revert_row') {
+      const kept = Object.entries(this.refused).filter(([key]) => rowOfKey(key) !== write.row);
+      this.refused = Object.fromEntries(kept);
+      return;
+    }
+
     const key = refusalKeyOf(write);
     if (key === null || !(key in this.refused)) return;
 
@@ -260,11 +271,14 @@ export class Autosave {
 function targetOf(write: Write): string {
   switch (write.kind) {
     case 'answer':
+    case 'revert_answer':
       return `answer ${write.key}`;
     case 'add_row':
       return `add ${write.lid}`;
     case 'change_row':
       return `change ${write.row}`;
+    case 'revert_row':
+      return `revert ${write.row}`;
   }
 }
 
@@ -272,10 +286,12 @@ function targetOf(write: Write): string {
 function refusalKeyOf(write: Write): string | null {
   switch (write.kind) {
     case 'answer':
+    case 'revert_answer':
       return write.key;
     case 'add_row':
       return write.repetition;
     case 'change_row':
+    case 'revert_row':
       return null;
   }
 }
@@ -315,5 +331,9 @@ export function requestFor(application: string, { write, sequence }: Queued): Re
 
       return { method: 'put', url: `${base}/rows/${row}`, data: { ...change, sequence } };
     }
+    case 'revert_answer':
+      return { method: 'delete', url: `${base}/answers/${write.key}`, data: {} };
+    case 'revert_row':
+      return { method: 'delete', url: `${base}/rows/${write.row}`, data: {} };
   }
 }

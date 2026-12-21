@@ -45,3 +45,9 @@ test('a write to an application submitted meanwhile has the page loaded again', 
     isOutdated: true,
   });
 });
+
+test('stops when the page shows what the application never was', () => {
+  const data = JSON.stringify({ message: 'Invalid.', errors: { sequence: ['This page is out of date.'] } });
+
+  expect(outcomeOf({ status: 422, data })).toEqual({ status: 'stopped', error: 'This page is out of date.' });
+});

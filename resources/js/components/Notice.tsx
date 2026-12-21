@@ -20,6 +20,12 @@ const notices: Record<string, MessageDescriptor> = {
   repository_deleted: msg`The repository has been deleted.`,
   application_started: msg`Your application has been started.`,
   submitted_meanwhile: msg`This application was submitted meanwhile, so your last changes weren't saved.`,
+  correction_sent: msg`Your corrections have been sent.`,
+  correction_unchanged: msg`Your corrections changed nothing, so there was nothing to send.`,
+  correction_discarded: msg`Your corrections have been discarded.`,
+  correction_in_conflict: msg`Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again.`,
+  correction_closed_meanwhile: msg`Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started.`,
+  review_started_meanwhile: msg`The review of this application has started, so it can no longer be corrected.`,
   review_started: msg`The application is now under review.`,
   review_cancelled: msg`The review has been cancelled. The application is submitted again.`,
   application_decided: msg`Your decision has been recorded.`,
@@ -74,6 +80,15 @@ const notices: Record<string, MessageDescriptor> = {
   password_reset: msg`Your password has been reset. We've confirmed it by email and signed you out everywhere else.`,
 };
 
+// Those that tell of something that wasn't done.
+const refusals = new Set([
+  'submitted_meanwhile',
+  'correction_in_conflict',
+  'correction_closed_meanwhile',
+  'review_started_meanwhile',
+  'application_changed_meanwhile',
+]);
+
 /** The confirmation of what the previous request did, if it left one. */
 export function Notice() {
   const { t } = useLingui();
@@ -83,7 +98,13 @@ export function Notice() {
   return (
     <div role="status">
       {message && (
-        <p className="rounded-box border border-success-line bg-success-soft px-4 py-3 text-sm text-success-soft-fg">
+        <p
+          className={`rounded-box border px-4 py-3 text-sm ${
+            refusals.has(notice as string)
+              ? 'border-warning-line bg-warning-soft text-warning-soft-fg'
+              : 'border-success-line bg-success-soft text-success-soft-fg'
+          }`}
+        >
           {t(message)}
         </p>
       )}

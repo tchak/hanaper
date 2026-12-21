@@ -21,6 +21,16 @@ pub enum Notice {
     ApplicationStarted,
     /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
     SubmittedMeanwhile,
+    CorrectionSent,
+    /// A correction that changed nothing was discarded rather than sent.
+    CorrectionUnchanged,
+    CorrectionDiscarded,
+    /// A correction wasn't sent: the application was changed meanwhile where it changes it too.
+    CorrectionInConflict,
+    /// A write to a correction was refused: it was sent or discarded from another tab, or a review started.
+    CorrectionClosedMeanwhile,
+    /// A correction can't be opened: the review of the application started since the page was shown.
+    ReviewStartedMeanwhile,
     ReviewStarted,
     ReviewCancelled,
     ApplicationDecided,

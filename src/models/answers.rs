@@ -11,12 +11,14 @@ use crate::models::{Application, ItemId, RowId};
 
 mod atom;
 mod changeset;
+mod merge;
 mod projection;
 mod sent;
 pub mod validation;
 
 pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, RowMarker};
 pub use changeset::{ApplicationChangeset, ChangesetKind};
+pub use merge::{Conflict, Merge, Overlay};
 pub use projection::Shown;
 pub use sent::{FieldKey, RowRef};
 
@@ -25,7 +27,7 @@ type Key = (NodeId, Option<RowId>, Option<ItemId>);
 
 /// The atoms of an application that a view shows, one per key: those of main, as it is now or
 /// as it was, with those of an editor's buffers in their place.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Answers {
     sequence: i32,
     atoms: HashMap<Key, ApplicationAtom>,

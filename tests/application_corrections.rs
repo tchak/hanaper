@@ -1,0 +1,995 @@
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
+use app::models::{
+    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationOwnership, AtomData, ChangesetKind,
+    FieldKey, Form, Repository, RowId, RowRef, User, UserAgent,
+};
+use laravel::model::create;
+use laravel::str;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::support;
+
+use support::labelled;
+
+struct Fields {
+    /// Required.
+    name: NodeId,
+    member: NodeId,
+    /// Shown to members only, like the note.
+    number: NodeId,
+    /// For the reviewers only.
+    note: NodeId,
+    children: NodeId,
+    child: NodeId,
+}
+
+/// An application of Ada, a member of number 42 with two children, submitted by the first of its
+/// two owners.
+struct Fixture {
+    application: models::Application,
+    owner: User,
+    other: User,
+    repository: Repository,
+    fields: Fields,
+    byron: RowId,
+    annabella: RowId,
+}
+
+async fn fixture() -> laravel::Result<Fixture> {
+    let owner = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+
+    let fields = repository
+        .edit_schema(|schema| {
+            let name = labelled(schema, "Name");
+            let on_page = |after: &NodeId| Position {
+                parent: Some(support::page()),
+                after: Some(after.clone()),
+            };
+            let member = schema.add_node(
+                field("Already a member", NodeKind::Boolean { required: false }),
+                on_page(&name),
+            )?;
+            let for_members = Condition::parse(&json!(["=", format!("node:{member}"), true])).ok();
+            let number = schema.add_node(
+                NodeAttributes {
+                    condition: for_members.clone(),
+                    ..field("Member number", text())
+                },
+                on_page(&member),
+            )?;
+            let note = schema.add_node(
+                NodeAttributes {
+                    condition: for_members,
+                    audience: Audience::Reviewers,
+                    ..field("Note", text())
+                },
+                on_page(&number),
+            )?;
+            let children = schema.add_node(field("Children", NodeKind::Repetition), on_page(&note))?;
+            let child = schema.add_node(
+                field("First name", text()),
+                Position {
+                    parent: Some(children.clone()),
+                    after: None,
+                },
+            )?;
+
+            Ok(Fields {
+                name,
+                member,
+                number,
+                note,
+                children,
+                child,
+            })
+        })
+        .await?;
+    repository.publish(&User::factory().create().await?, &browser()).await?;
+
+    let mut application = models::Application::start(&repository, &owner).await?;
+    create!(ApplicationOwnership {
+        application: &application,
+        user: &other
+    })
+    .await?;
+
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    for (field, value) in [
+        (&fields.name, json!("Ada")),
+        (&fields.member, json!(true)),
+        (&fields.number, json!("42")),
+    ] {
+        draft.write_answer(&owner, &key(field, None), Some(value), 0).await?;
+    }
+    let mut rows = Vec::new();
+    for (name, position) in [("Byron", "a0"), ("Annabella", "a1")] {
+        let row = draft
+            .add_row(&owner, &fields.children, str::uuid(), position.to_owned(), 0)
+            .await?;
+        draft
+            .write_answer(&owner, &key(&fields.child, Some(&row)), Some(json!(name)), 0)
+            .await?;
+        rows.push(row);
+    }
+    application.submit(&owner, &browser()).await?;
+
+    let annabella = rows.pop().expect("two rows");
+    let byron = rows.pop().expect("two rows");
+
+    Ok(Fixture {
+        application,
+        owner,
+        other,
+        repository,
+        fields,
+        byron,
+        annabella,
+    })
+}
+
+fn browser() -> UserAgent {
+    UserAgent::new("Firefox")
+}
+
+fn field(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
+    }
+}
+
+fn text() -> NodeKind {
+    NodeKind::Text {
+        required: false,
+        max_length: None,
+    }
+}
+
+fn key(field: &NodeId, row: Option<&RowId>) -> FieldKey {
+    FieldKey {
+        node: field.clone(),
+        row: row.cloned().map(RowRef::Id),
+    }
+}
+
+impl Fixture {
+    fn path(&self, rest: &str) -> String {
+        format!("/applications/{}{rest}", self.application.id)
+    }
+
+    async fn open(&self, app: &Application, owner: &User) {
+        app.post(self.path("/correction"))
+            .acting_as(owner)
+            .await
+            .assert_redirect_to(self.path("/correction"));
+    }
+
+    /// The page of the owner's correction.
+    async fn page(&self, app: &Application, owner: &User) -> TestResponse {
+        app.get(self.path("/correction")).acting_as(owner).await
+    }
+
+    async fn write(&self, app: &Application, owner: &User, key: &str, value: Value, sequence: i32) -> TestResponse {
+        app.put(self.path(&format!("/answers/{key}")))
+            .acting_as(owner)
+            .header("accept", "application/json")
+            .json(json!({ "value": value, "sequence": sequence }))
+            .await
+    }
+
+    async fn change_row(
+        &self,
+        app: &Application,
+        owner: &User,
+        row: &RowId,
+        change: Value,
+        sequence: i32,
+    ) -> TestResponse {
+        let mut change = change;
+        change["sequence"] = json!(sequence);
+
+        app.put(self.path(&format!("/rows/{row}")))
+            .acting_as(owner)
+            .header("accept", "application/json")
+            .json(change)
+            .await
+    }
+
+    async fn revert(&self, app: &Application, owner: &User, what: &str) -> TestResponse {
+        app.delete(self.path(what))
+            .acting_as(owner)
+            .header("accept", "application/json")
+            .await
+    }
+
+    async fn send(&self, app: &Application, owner: &User) -> TestResponse {
+        app.post(self.path("/correction/merge"))
+            .acting_as(owner)
+            .from(&self.path("/correction?page=review-and-submit"))
+            .header("user-agent", "Safari")
+            .await
+    }
+
+    /// Corrects the application from its latest version and sends it, as the owner.
+    async fn corrected(&self, app: &Application, owner: &User, key: &str, value: Value) -> laravel::Result<()> {
+        let sequence = self.main().await?.sequence();
+        self.open(app, owner).await;
+        self.write(app, owner, key, value, sequence).await.assert_no_content();
+        self.send(app, owner).await.assert_redirect_to(self.path(""));
+
+        Ok(())
+    }
+
+    /// Main, on the revision the application answers by now.
+    async fn main(&self) -> laravel::Result<Form> {
+        let application = self.application.fresh().await?.expect("the application exists");
+
+        Ok(Answers::main(&application).await?.on(&application.schema().await?))
+    }
+
+    /// What main answers to the field, as it is written.
+    async fn answer(&self, field: &NodeId, row: Option<&RowId>) -> laravel::Result<Option<String>> {
+        Ok(self
+            .main()
+            .await?
+            .value(field, row)
+            .and_then(|shown| shown.written(None)))
+    }
+
+    async fn corrections(&self) -> laravel::Result<Vec<ApplicationChangeset>> {
+        ApplicationChangeset::query()
+            .filter(ApplicationChangeset::application_id.eq(self.application.id))
+            .filter(ApplicationChangeset::kind.eq(ChangesetKind::OwnerCorrection))
+            .order_by(ApplicationChangeset::sequence)
+            .get()
+            .await
+    }
+}
+
+/// Asserts that the owner is shown their correction with these conflicts, whatever else they hold.
+fn has_conflicts(expected: Value) -> impl FnOnce(Value) -> bool {
+    move |conflicts| {
+        let bare: Vec<Value> = conflicts
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|conflict| {
+                let mut conflict = conflict.clone();
+                if let Some(conflict) = conflict.as_object_mut() {
+                    conflict.remove("position");
+                    conflict.remove("values");
+                }
+
+                conflict
+            })
+            .collect();
+
+        json!(bare) == expected
+    }
+}
+
+#[laravel::test]
+async fn owners_correct_a_submitted_application(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let (owner, name) = (&fixture.owner, &fixture.fields.name);
+
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .await
+        .assert_inertia()
+        .equals("can.correct", true)
+        .equals("has_correction", false);
+    // Without a correction open, there is only the application to show.
+    fixture.page(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    fixture.open(&app, owner).await;
+    // A second press goes on with the one that is open.
+    fixture.open(&app, owner).await;
+    assert_eq!(fixture.corrections().await?.len(), 1);
+
+    fixture
+        .write(&app, owner, name.as_str(), json!("Ada Lovelace"), 1)
+        .await
+        .assert_no_content();
+
+    fixture
+        .page(&app, owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Correction")
+        .equals("form.answers.sequence", 1)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada Lovelace")
+        .equals(&format!("correction.main.values.{name}.value"), "Ada")
+        .has_count("correction.conflicts", 0)
+        .satisfies("form", |form: Value| {
+            !form.to_string().contains(fixture.fields.note.as_str())
+        });
+
+    // Nobody else sees it until it is sent.
+    for viewer in [owner, &fixture.other] {
+        app.get(fixture.path(""))
+            .acting_as(viewer)
+            .await
+            .assert_inertia()
+            .equals(&format!("form.answers.values.{name}.value"), "Ada")
+            .equals("has_correction", viewer.id == owner.id);
+    }
+
+    let sent = fixture.send(&app, owner).await;
+    sent.assert_redirect_to(fixture.path(""));
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .with_cookies_from(&sent)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_sent")
+        .equals("has_correction", false)
+        .equals("form.answers.sequence", 2)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada Lovelace");
+
+    let [correction] = &fixture.corrections().await?[..] else {
+        panic!("one correction");
+    };
+    assert_eq!(correction.sequence, Some(2));
+    assert_eq!(correction.author_id, Some(owner.id));
+    assert_eq!(correction.user_agent.as_deref(), Some("Safari"));
+    assert_eq!(
+        correction.repository_revision_id,
+        Some(fixture.application.repository_revision_id)
+    );
+
+    // What it replaced stays, as the application was submitted.
+    let schema = fixture.application.schema().await?;
+    let submitted = Answers::as_of(&fixture.application, 1).await?.on(&schema);
+    assert_eq!(
+        submitted.value(name, None).and_then(|shown| shown.written(None)),
+        Some("Ada".to_owned())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn rows_are_corrected_too(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let owner = &fixture.owner;
+    let Fields { children, child, .. } = &fixture.fields;
+    fixture.open(&app, owner).await;
+
+    // One is deleted, one changed, one added, and one added then deleted.
+    fixture
+        .change_row(&app, owner, &fixture.byron, json!({ "deleted": true }), 1)
+        .await
+        .assert_ok();
+    fixture
+        .write(&app, owner, &format!("{child}:{}", fixture.annabella), json!("Anne"), 1)
+        .await
+        .assert_no_content();
+    for (name, position) in [("Ralph", "a2"), ("Nobody", "a3")] {
+        let lid = str::uuid();
+        app.post(fixture.path("/rows"))
+            .acting_as(owner)
+            .header("accept", "application/json")
+            .json(json!({ "repetition": children, "lid": lid, "position": position, "sequence": 1 }))
+            .await
+            .assert_ok();
+        fixture
+            .write(&app, owner, &format!("{child}:{lid}"), json!(name), 1)
+            .await
+            .assert_no_content();
+        if name == "Nobody" {
+            app.put(fixture.path(&format!("/rows/{lid}")))
+                .acting_as(owner)
+                .header("accept", "application/json")
+                .json(json!({ "deleted": true, "sequence": 1 }))
+                .await
+                .assert_ok();
+        }
+    }
+
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    let main = fixture.main().await?;
+    let names: Vec<_> = main
+        .rows(children)
+        .iter()
+        .map(|row| main.value(child, Some(row)).and_then(|shown| shown.written(None)))
+        .collect();
+    assert_eq!(names, [Some("Anne".to_owned()), Some("Ralph".to_owned())]);
+    assert!(
+        !ApplicationAtom::query()
+            .filter(ApplicationAtom::lid.is_not_null() | ApplicationAtom::since.is_null())
+            .exists()
+            .await?
+    );
+    // The row added then deleted leaves nothing.
+    assert_eq!(
+        ApplicationAtom::query()
+            .filter(ApplicationAtom::since.eq(2))
+            .count()
+            .await?,
+        4
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_clears_what_it_hides_and_that_only(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        member, number, note, ..
+    } = &fixture.fields;
+    // What a reviewer wrote, which the owners aren't shown.
+    let review = create!(ApplicationChangeset {
+        application: &fixture.application,
+        author: &fixture.other,
+        kind: ChangesetKind::Review,
+        sequence: 2,
+        repository_revision_id: fixture.application.repository_revision_id,
+        merged_at: laravel::now(),
+        user_agent: "Tests",
+    })
+    .await?;
+    let data = AtomData::Value(Answer::Text {
+        value: Some("Seen".to_owned()),
+    });
+    create!(ApplicationAtom {
+        application_id: fixture.application.id,
+        changeset_id: review.id,
+        node_id: note.clone(),
+        kind: data.kind(),
+        data,
+        since: 2,
+    })
+    .await?;
+
+    let owner = &fixture.owner;
+    fixture.open(&app, owner).await;
+    // Written while its field was still shown.
+    fixture
+        .write(&app, owner, number.as_str(), json!("43"), 2)
+        .await
+        .assert_no_content();
+    fixture
+        .write(&app, owner, member.as_str(), json!(false), 2)
+        .await
+        .assert_no_content();
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    assert_eq!(fixture.answer(number, None).await?, None);
+    assert_eq!(fixture.answer(note, None).await?, None);
+
+    // It doesn't come back with its field.
+    fixture.corrected(&app, owner, member.as_str(), json!(true)).await?;
+    assert_eq!(fixture.answer(number, None).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_leaves_what_a_publication_hid_as_it_is(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Fields {
+        name, member, number, ..
+    } = &fixture.fields;
+    let never = Condition::parse(&json!(["=", format!("node:{member}"), false])).ok();
+    fixture
+        .repository
+        .edit_schema(|schema| {
+            let attributes = NodeAttributes {
+                condition: never.clone(),
+                ..field("Member number", text())
+            };
+            schema.update_node(number, attributes, None).map(|_| ())
+        })
+        .await?;
+    fixture
+        .repository
+        .publish(&User::factory().create().await?, &browser())
+        .await?;
+
+    fixture
+        .corrected(&app, &fixture.owner, name.as_str(), json!("Ada Lovelace"))
+        .await?;
+
+    assert_eq!(fixture.answer(number, None).await?, Some("42".to_owned()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_answers_for_the_whole_form(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let name = fixture.fields.name.clone();
+    fixture.open(&app, &fixture.owner).await;
+    fixture
+        .write(&app, &fixture.owner, name.as_str(), json!(null), 1)
+        .await
+        .assert_no_content();
+
+    // Published meanwhile, which asks for more.
+    let email = fixture
+        .repository
+        .edit_schema(|schema| {
+            schema.add_node(
+                field(
+                    "Email",
+                    NodeKind::Text {
+                        required: true,
+                        max_length: None,
+                    },
+                ),
+                support::first(),
+            )
+        })
+        .await?;
+    fixture
+        .repository
+        .publish(&User::factory().create().await?, &browser())
+        .await?;
+
+    fixture
+        .send(&app, &fixture.owner)
+        .await
+        .assert_redirect_back_with_errors(&[email.as_str(), name.as_str()]);
+    assert_eq!(fixture.main().await?.sequence(), 1);
+
+    // It stays open, to be completed.
+    for (field, value) in [(&email, "ada@example.com"), (&name, "Ada King")] {
+        fixture
+            .write(&app, &fixture.owner, field.as_str(), json!(value), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture
+        .send(&app, &fixture.owner)
+        .await
+        .assert_redirect_to(fixture.path(""));
+    assert_eq!(fixture.answer(&email, None).await?, Some("ada@example.com".to_owned()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_that_changes_nothing_is_not_kept(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let (owner, name) = (&fixture.owner, &fixture.fields.name);
+    fixture.open(&app, owner).await;
+    for value in ["Ada King", "Ada"] {
+        fixture
+            .write(&app, owner, name.as_str(), json!(value), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture
+        .write(&app, owner, name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_no_content();
+    fixture
+        .revert(&app, owner, &format!("/answers/{name}"))
+        .await
+        .assert_no_content();
+
+    let sent = fixture.send(&app, owner).await;
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .with_cookies_from(&sent)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_unchanged")
+        .equals("form.answers.sequence", 1);
+    assert!(fixture.corrections().await?.is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_changed_meanwhile_is_kept_or_given_up(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+    let Fields { name, number, .. } = &fixture.fields;
+
+    fixture.open(&app, other).await;
+    for (field, value) in [(name, "Ada King"), (number, "43")] {
+        fixture
+            .write(&app, other, field.as_str(), json!(value), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture.open(&app, owner).await;
+    for (field, value) in [(name, "Ada Lovelace"), (number, "44")] {
+        fixture
+            .write(&app, owner, field.as_str(), json!(value), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    let refused = fixture.send(&app, other).await;
+    refused.assert_redirect_to(fixture.path("/correction?page=review-and-submit"));
+    app.get(fixture.path("/correction"))
+        .acting_as(other)
+        .with_cookies_from(&refused)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_in_conflict")
+        .equals(
+            "correction.conflicts",
+            json!([
+                { "type": "answer", "field": name, "row": null },
+                { "type": "answer", "field": number, "row": null },
+            ]),
+        )
+        .equals(&format!("form.answers.values.{name}.value"), "Ada King")
+        .equals(&format!("correction.main.values.{name}.value"), "Ada Lovelace");
+    assert_eq!(fixture.main().await?.sequence(), 2);
+
+    // Written again from what main has by now, the one is kept, and the other is given up.
+    fixture
+        .write(&app, other, name.as_str(), json!("Ada King"), 2)
+        .await
+        .assert_no_content();
+    fixture
+        .revert(&app, other, &format!("/answers/{number}"))
+        .await
+        .assert_no_content();
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+
+    assert_eq!(fixture.answer(name, None).await?, Some("Ada King".to_owned()));
+    assert_eq!(fixture.answer(number, None).await?, Some("44".to_owned()));
+    assert_eq!(fixture.main().await?.sequence(), 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_same_change_made_twice_is_no_conflict(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+    let Fields { name, member, .. } = &fixture.fields;
+
+    fixture.open(&app, other).await;
+    for (field, value) in [(name, json!("Ada King")), (member, json!(false))] {
+        fixture
+            .write(&app, other, field.as_str(), value, 1)
+            .await
+            .assert_no_content();
+    }
+    fixture.corrected(&app, owner, name.as_str(), json!("Ada King")).await?;
+
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+    let merged = fixture.corrections().await?.pop().expect("the second correction");
+    assert!(
+        !ApplicationAtom::query()
+            .filter(ApplicationAtom::changeset_id.eq(merged.id) & ApplicationAtom::node_id.eq(name))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_in_a_row_deleted_meanwhile_is_restored_or_given_up(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+    let Fields { children, child, .. } = &fixture.fields;
+
+    fixture.open(&app, other).await;
+    for (row, name) in [(&fixture.byron, "George"), (&fixture.annabella, "Anne")] {
+        fixture
+            .write(&app, other, &format!("{child}:{row}"), json!(name), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture.open(&app, owner).await;
+    for row in [&fixture.byron, &fixture.annabella] {
+        fixture
+            .change_row(&app, owner, row, json!({ "deleted": true }), 1)
+            .await
+            .assert_ok();
+    }
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    fixture
+        .page(&app, other)
+        .await
+        .assert_inertia()
+        .satisfies(
+            "correction.conflicts",
+            has_conflicts(json!([
+                { "type": "row_deleted", "repetition": children, "row": fixture.byron },
+                { "type": "row_deleted", "repetition": children, "row": fixture.annabella },
+            ])),
+        )
+        // With what the row holds once it is restored.
+        .equals("correction.conflicts.0.position", "a0")
+        .equals(&format!("correction.conflicts.0.values.{child}.value"), "George");
+    fixture
+        .send(&app, other)
+        .await
+        .assert_redirect_to(fixture.path("/correction?page=review-and-submit"));
+
+    fixture
+        .change_row(&app, other, &fixture.byron, json!({ "deleted": false }), 2)
+        .await
+        .assert_ok();
+    fixture
+        .revert(&app, other, &format!("/rows/{}", fixture.annabella))
+        .await
+        .assert_no_content();
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+
+    assert_eq!(
+        fixture.main().await?.rows(children),
+        std::slice::from_ref(&fixture.byron)
+    );
+    assert_eq!(
+        fixture.answer(child, Some(&fixture.byron)).await?,
+        Some("George".to_owned())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_changed_meanwhile_is_deleted_again_or_kept(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+    let Fields { children, child, .. } = &fixture.fields;
+
+    fixture.open(&app, other).await;
+    fixture.open(&app, owner).await;
+    for (row, name) in [(&fixture.byron, "George"), (&fixture.annabella, "Anne")] {
+        fixture
+            .change_row(&app, other, row, json!({ "deleted": true }), 1)
+            .await
+            .assert_ok();
+        fixture
+            .write(&app, owner, &format!("{child}:{row}"), json!(name), 1)
+            .await
+            .assert_no_content();
+    }
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    fixture.page(&app, other).await.assert_inertia().equals(
+        "correction.conflicts",
+        json!([
+            { "type": "row_changed", "repetition": children, "row": fixture.byron },
+            { "type": "row_changed", "repetition": children, "row": fixture.annabella },
+        ]),
+    );
+
+    fixture
+        .change_row(&app, other, &fixture.byron, json!({ "deleted": true }), 2)
+        .await
+        .assert_ok();
+    fixture
+        .revert(&app, other, &format!("/rows/{}", fixture.annabella))
+        .await
+        .assert_no_content();
+    // Nothing is left to change but the row deleted.
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+
+    assert_eq!(
+        fixture.main().await?.rows(children),
+        std::slice::from_ref(&fixture.annabella)
+    );
+    assert_eq!(
+        fixture.answer(child, Some(&fixture.annabella)).await?,
+        Some("Anne".to_owned())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_moved_twice_is_a_conflict(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fixture { owner, other, .. } = &fixture;
+
+    for (who, position) in [(other, "a3"), (owner, "a2")] {
+        fixture.open(&app, who).await;
+        fixture
+            .change_row(&app, who, &fixture.byron, json!({ "position": position }), 1)
+            .await
+            .assert_ok();
+    }
+    fixture.send(&app, owner).await.assert_redirect_to(fixture.path(""));
+
+    fixture.page(&app, other).await.assert_inertia().equals(
+        "correction.conflicts",
+        json!([{ "type": "row_moved", "repetition": fixture.fields.children, "row": fixture.byron }]),
+    );
+
+    fixture
+        .change_row(&app, other, &fixture.byron, json!({ "position": "a3" }), 2)
+        .await
+        .assert_ok();
+    fixture.send(&app, other).await.assert_redirect_to(fixture.path(""));
+    assert_eq!(fixture.main().await?.position(&fixture.byron), Some("a3"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_shown_in_part_is_confirmed_by_writing_it_again(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let number = |integer: bool| match integer {
+        true => NodeKind::Integer {
+            required: false,
+            positive: false,
+            min: None,
+            max: None,
+            unit: None,
+        },
+        false => NodeKind::Float {
+            required: false,
+            positive: false,
+            min: None,
+            max: None,
+            unit: None,
+        },
+    };
+    let manager = User::factory().create().await?;
+    let height = fixture
+        .repository
+        .edit_schema(|schema| schema.add_node(field("Height", number(false)), support::first()))
+        .await?;
+    fixture.repository.publish(&manager, &browser()).await?;
+    let owner = &fixture.owner;
+    fixture.corrected(&app, owner, height.as_str(), json!(12.5)).await?;
+
+    fixture
+        .repository
+        .edit_schema(|schema| {
+            schema
+                .update_node(&height, field("Height", number(true)), None)
+                .map(|_| ())
+        })
+        .await?;
+    fixture.repository.publish(&manager, &browser()).await?;
+
+    let shown = fixture.main().await?.value(&height, None).cloned();
+    assert_eq!(shown, Some(models::Shown::Integer(13)));
+    fixture.corrected(&app, owner, height.as_str(), json!(13)).await?;
+
+    // Confirmed, it is what the field shows, and writing it once more changes nothing.
+    assert_eq!(fixture.main().await?.sequence(), 3);
+    fixture.corrected(&app, owner, height.as_str(), json!(13)).await?;
+    assert_eq!(fixture.main().await?.sequence(), 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_is_discarded(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let (owner, name) = (&fixture.owner, &fixture.fields.name);
+    fixture.open(&app, owner).await;
+    fixture.open(&app, &fixture.other).await;
+    fixture
+        .write(&app, owner, name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_no_content();
+
+    app.delete(fixture.path("/correction"))
+        .acting_as(owner)
+        .await
+        .assert_redirect_to(fixture.path(""));
+
+    let left = fixture.corrections().await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].author_id, Some(fixture.other.id));
+
+    // Another tab still writes to it, and is told once it is loaded again.
+    let refused = fixture.write(&app, owner, name.as_str(), json!("Ada"), 1).await;
+    refused.assert_status(409);
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .with_cookies_from(&refused)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_closed_meanwhile");
+    assert_eq!(fixture.main().await?.sequence(), 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_start_of_a_review_ends_the_corrections(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let reviewer = User::factory().create().await?;
+    fixture.open(&app, &fixture.owner).await;
+    fixture.open(&app, &fixture.other).await;
+
+    fixture.application.start_review(&reviewer, &browser()).await?;
+    assert!(fixture.corrections().await?.is_empty());
+
+    app.get(fixture.path(""))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals("can.correct", false);
+    for path in ["/correction", "/correction/merge"] {
+        app.post(fixture.path(path))
+            .acting_as(&fixture.owner)
+            .await
+            .assert_redirect_to(fixture.path(""));
+    }
+    fixture
+        .page(&app, &fixture.owner)
+        .await
+        .assert_redirect_to(fixture.path(""));
+    assert!(fixture.corrections().await?.is_empty());
+
+    // Taken back, the application can be corrected again.
+    fixture.application.cancel_review(&reviewer, &browser()).await?;
+    fixture.open(&app, &fixture.owner).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_owner_removed_loses_their_correction(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    fixture.open(&app, &fixture.owner).await;
+    fixture.open(&app, &fixture.other).await;
+    let ownership = fixture
+        .application
+        .ownerships()
+        .filter(ApplicationOwnership::user_id.eq(fixture.other.id))
+        .first_or_fail()
+        .await?;
+
+    fixture.application.remove_owner(ownership).await?;
+
+    let left = fixture.corrections().await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].author_id, Some(fixture.owner.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_owners_correct_and_only_once_submitted(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let stranger = User::factory().create().await?;
+    fixture.open(&app, &fixture.owner).await;
+
+    app.get(fixture.path("/correction"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    for path in ["/correction", "/correction/merge"] {
+        app.post(fixture.path(path))
+            .acting_as(&stranger)
+            .await
+            .assert_not_found();
+    }
+    for path in ["/correction", "/answers/r574", "/rows/r574"] {
+        app.delete(fixture.path(path))
+            .acting_as(&stranger)
+            .await
+            .assert_not_found();
+    }
+    assert_eq!(fixture.corrections().await?.len(), 1);
+
+    let draft = models::Application::start(&fixture.repository, &stranger).await?;
+    app.post(format!("/applications/{}/correction", draft.id))
+        .acting_as(&stranger)
+        .await
+        .assert_redirect_to(format!("/applications/{}", draft.id));
+    assert!(ApplicationChangeset::correction_of(&draft, &stranger).await?.is_none());
+
+    Ok(())
+}

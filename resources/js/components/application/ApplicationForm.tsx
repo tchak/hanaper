@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 
+import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { muted } from '../styles';
@@ -11,15 +12,18 @@ import { SectionNumber } from '../schema/SectionNumber';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
 import { answerKey, type Row, type SentAnswers } from './answers';
+import { changesOf, pagesInConflict, type SentCorrection } from './changes';
+import { AnswerNote, RemovedRows, RowConflicts } from './CorrectionNotes';
+import { CorrectionStep } from './CorrectionStep';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
-import { FormPages } from './FormPages';
+import { type FinalStep, FormPages } from './FormPages';
 import { FormState, formOf } from './formState';
 import { shownNumbers } from './numbers';
 import { lacksOf, latestNow, REVIEW, refusalsByKey, unmetIn, visiblePages } from './pages';
 import { isSubmittable, ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
 import { send } from './send';
-import { hiddenBy } from './visibility';
+import { hiddenBy, placed } from './visibility';
 
 interface Props {
   application: string;
@@ -29,24 +33,40 @@ interface Props {
   listed: Record<string, ChoiceOption[]>;
   fewOptions: number;
   maxRows: number;
-  submission: Submission;
+  /** For a draft, whether it can be submitted. */
+  submission?: Submission;
+  /** For a correction, what it is made to: the form is then sent as one, rather than submitted. */
+  correction?: SentCorrection;
 }
 
 /**
  * The form of an application, a page at a time, whose answers are saved as they are given, then a step to review it
- * and submit it from.
+ * and submit it from. Once the application is submitted, it is the form of a correction, which tells what it changes.
  */
-export function ApplicationForm({ application, nodes, answers: sent, listed, fewOptions, maxRows, submission }: Props) {
+export function ApplicationForm({
+  application,
+  nodes,
+  answers: sent,
+  listed,
+  fewOptions,
+  maxRows,
+  submission,
+  correction: sentCorrection,
+}: Props) {
   const { t } = useLingui();
   const { auth, errors } = usePage<SharedProps>().props;
   // The server that renders the page serves everyone, and is no tab to keep a form in.
   const state = import.meta.env.SSR
-    ? new FormState(application, sent, send)
-    : formOf(auth.user?.id ?? null, application, sent, send);
-  const { answers, saving } = useSyncExternalStore(state.subscribe, state.current, state.current);
+    ? new FormState(application, sent, send, sentCorrection)
+    : formOf(auth.user?.id ?? null, application, sent, send, sentCorrection);
+  const { answers, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
+  const main = correction?.main;
+  const hiddenInMain = useMemo(() => (main ? hiddenBy(nodes, main) : new Set<string>()), [nodes, main]);
+  const changes = useMemo(() => (main ? changesOf(nodes, main, answers) : []), [nodes, main, answers]);
   const pages = visiblePages(nodes, hidden);
+  const inConflict = pagesInConflict(pages, correction?.conflicts ?? []);
   const now = latestNow();
   const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now));
   const lacking = pages
@@ -54,10 +74,22 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     .filter(({ lacks }) => lacks.length > 0);
 
   useEffect(() => {
-    state.receive(sent);
+    const isReceived = state.receive(sent, sentCorrection);
     // The server showed the form to someone who can write to it, as once they are signed in again.
     state.reopen();
-  }, [state, sent]);
+    if (isReceived) return;
+
+    // What the server showed came ahead of the answers on their way to it: it is asked again once it has them.
+    let isLeft = false;
+    state.flush();
+    void state.settled().then((settled) => {
+      if (!isLeft && settled.state === 'saved') router.reload();
+    });
+
+    return () => {
+      isLeft = true;
+    };
+  }, [state, sent, sentCorrection]);
   useFlushedOnLeaving(state);
   const review = useId();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,7 +99,10 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     if (saving.isOutdated) router.reload();
   }, [saving.isOutdated]);
 
-  /** Submits the draft once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
+  /**
+   * Submits the draft, or sends the correction, once its answers are all saved. One the server refused, or that can't
+   * be sent, keeps it.
+   */
   async function submit() {
     setIsSubmitting(true);
     state.flush();
@@ -78,7 +113,75 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
       return;
     }
 
-    router.post(`/applications/${application}/submission`, {}, { onFinish: () => setIsSubmitting(false) });
+    const path = correction ? 'correction/merge' : 'submission';
+
+    router.post(`/applications/${application}/${path}`, {}, { onFinish: () => setIsSubmitting(false) });
+  }
+
+  function finalStep(): FinalStep | undefined {
+    if (correction) {
+      return {
+        id: REVIEW,
+        label: t({
+          comment:
+            'Title of the last step of the corrections to an application, after its pages, from which they are sent',
+          message: 'Review and send',
+        }),
+        content: (
+          <CorrectionStep
+            form={review}
+            changes={changes}
+            inConflict={inConflict}
+            lacking={lacking}
+            errors={errors}
+            refused={placed(pages)
+              .filter(({ node }) => node.type === 'repetition' && node.id in errors)
+              .map(({ node }) => ({ repetition: node, error: errors[node.id] }))}
+            onSubmit={submit}
+          />
+        ),
+        action: (
+          <Button
+            type="submit"
+            form={review}
+            isDisabled={lacking.length > 0 || inConflict.length > 0 || changes.length === 0}
+            isPending={isSubmitting}
+          >
+            <Trans comment="Button at the end of the corrections to an application, which gives them to the reviewers">
+              Send corrections
+            </Trans>
+          </Button>
+        ),
+      };
+    }
+
+    return (
+      submission && {
+        id: REVIEW,
+        label: t({
+          comment: 'Title of the last step of an application form, after its pages, from which it is sent',
+          message: 'Review and submit',
+        }),
+        content: (
+          <ReviewStep
+            form={review}
+            nodes={pages}
+            answers={answers}
+            lacking={lacking}
+            errors={errors}
+            submission={submission}
+            onSubmit={submit}
+          />
+        ),
+        action: isSubmittable(submission) && (
+          <Button type="submit" form={review} isDisabled={lacking.length > 0} isPending={isSubmitting}>
+            <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
+              Submit
+            </Trans>
+          </Button>
+        ),
+      }
+    );
   }
 
   const form: FormContextValue = {
@@ -99,6 +202,12 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     moveRow: (repetition, index, by) => state.moveRow(repetition, index, by),
     removeRow: (repetition, key) => state.removeRow(repetition, key),
     restoreRow: (repetition, row) => state.restoreRow(repetition, row),
+    correction,
+    hiddenInMain,
+    revertAnswer: (field, row) => state.revertAnswer(field, row),
+    revertRow: (repetition, row) => state.revertRow(repetition, row),
+    restoreDeletedRow: (conflict) => state.restoreDeletedRow(conflict),
+    placeRow: (repetition, row, position) => state.placeRow(repetition, row, position),
   };
 
   return (
@@ -108,35 +217,13 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
         pages={pages}
         completed={pages.filter((page) => !lacking.some((lack) => lack.page === page)).map((page) => page.id)}
         invalid={pages
-          .filter((page) =>
-            unmetIn([page], answers, hidden, now).some(({ field, row }) => answerKey(field, row) in invalid),
+          .filter(
+            (page) =>
+              inConflict.includes(page) ||
+              unmetIn([page], answers, hidden, now).some(({ field, row }) => answerKey(field, row) in invalid),
           )
           .map((page) => page.id)}
-        final={{
-          id: REVIEW,
-          label: t({
-            comment: 'Title of the last step of an application form, after its pages, from which it is sent',
-            message: 'Review and submit',
-          }),
-          content: (
-            <ReviewStep
-              form={review}
-              nodes={pages}
-              answers={answers}
-              lacking={lacking}
-              errors={errors}
-              submission={submission}
-              onSubmit={submit}
-            />
-          ),
-          action: isSubmittable(submission) && (
-            <Button type="submit" form={review} isDisabled={lacking.length > 0} isPending={isSubmitting}>
-              <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
-                Submit
-              </Trans>
-            </Button>
-          ),
-        }}
+        final={finalStep()}
       >
         {(page) => <Nodes nodes={page.children} row={null} depth={0} />}
       </FormPages>
@@ -179,7 +266,12 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
         </div>
       );
     default:
-      return <AnswerField field={node} row={row} />;
+      return (
+        <div className="flex flex-col gap-2">
+          <AnswerField field={node} row={row} />
+          <AnswerNote field={node} row={row} />
+        </div>
+      );
   }
 }
 
@@ -201,17 +293,20 @@ function Heading({ node, row, depth }: { node: SchemaNode; row: string | null; d
 /** The rows of a repetition, each with the fields it repeats, which the applicant adds, moves and removes. */
 function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: number }) {
   const { t } = useLingui();
-  const { answers, refused, isReadOnly, maxRows, addRow, moveRow, removeRow, restoreRow } = useForm();
+  const { answers, correction, refused, isReadOnly, maxRows, addRow, moveRow, removeRow, restoreRow } = useForm();
   const rows = answers.rows[repetition.id] ?? [];
   const refusal = refused[repetition.id];
   const count = rows.length;
   const id = useId();
+  const inMain = new Set(correction?.main.rows[repetition.id]?.map((row) => row.key));
+  const [lastRemoved, setLastRemoved] = useState<string | null>(null);
   // The row last removed, which can be put back until another is added or removed.
   const [removed, setRemoved] = useState<{ row: Row; number: number } | null>(null);
 
   return (
     <section className="flex flex-col gap-4">
       <Heading node={repetition} row={null} depth={depth} />
+      <RowConflicts repetition={repetition} />
       {rows.map((row, index) => {
         const number = index + 1;
         const heading = `${id}-${row.key}`;
@@ -224,10 +319,19 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
             className="flex flex-col gap-6 rounded-control border border-line p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span id={heading} className="text-sm font-medium text-fg-muted">
-                <Trans comment="Heading of one of the entries of a repeated group of fields, such as one child of a list of children">
-                  Entry {number} of {count}
-                </Trans>
+              <span className="flex items-center gap-2">
+                <span id={heading} className="text-sm font-medium text-fg-muted">
+                  <Trans comment="Heading of one of the entries of a repeated group of fields, such as one child of a list of children">
+                    Entry {number} of {count}
+                  </Trans>
+                </span>
+                {correction && !inMain.has(row.key) && (
+                  <Badge tone="info">
+                    <Trans comment="Marks an entry of a repeated group of fields that the user's corrections add">
+                      Added
+                    </Trans>
+                  </Badge>
+                )}
               </span>
               {!isReadOnly && (
                 <div className="flex gap-1">
@@ -262,7 +366,9 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
                     })}
                     onPress={() => {
                       removeRow(repetition, row.key);
-                      setRemoved({ row, number });
+                      setLastRemoved(row.key);
+                      // One the latest version has is put back from there.
+                      setRemoved(inMain.has(row.key) ? null : { row, number });
                     }}
                   >
                     <Trash2 aria-hidden className="size-4" />
@@ -281,6 +387,7 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
           </Trans>
         </p>
       )}
+      <RemovedRows repetition={repetition} lastRemoved={lastRemoved} />
       {removed && !isReadOnly && (
         <div className="flex flex-wrap items-center gap-3">
           <p id={`${id}-removed`} className={muted}>

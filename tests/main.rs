@@ -9,6 +9,7 @@ mod answers;
 mod answers_projection;
 mod answers_validation;
 mod application_answers;
+mod application_corrections;
 mod application_decisions;
 mod application_invitations;
 mod application_labels;

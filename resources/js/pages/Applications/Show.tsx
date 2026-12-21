@@ -9,7 +9,9 @@ import type { SentAnswers } from '../../components/application/answers';
 import { REVIEW, urlOf } from '../../components/application/pages';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
+import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
@@ -53,14 +55,27 @@ interface Props {
   decision: Decision | null;
   /** Each change of the application's state, the first first, with why the reviewers made it. */
   history: Transition[];
+  /** Whether the user has corrections they haven't sent, which nobody else sees. */
+  has_correction: boolean;
   can: {
     submit: boolean;
     /** Whether the user can change the answers: an owner can, until the application is submitted. */
     write: boolean;
+    /** Whether an owner can correct the application: once it is submitted, until its review starts. */
+    correct: boolean;
   };
 }
 
-export default function Show({ application, repository, organization, form, decision, history, can }: Props) {
+export default function Show({
+  application,
+  repository,
+  organization,
+  form,
+  decision,
+  history,
+  has_correction: hasCorrection,
+  can,
+}: Props) {
   const { i18n } = useLingui();
   const { url } = usePage();
   const { name } = repository;
@@ -105,6 +120,24 @@ export default function Show({ application, repository, organization, form, deci
                 </Trans>
               </Link>
             )}
+            {can.correct &&
+              (hasCorrection ? (
+                <Link variant="primary" href={`/applications/${application.id}/correction`}>
+                  <Trans comment="Link at the top of a submitted application's page to the corrections the user has started">
+                    Continue corrections
+                  </Trans>
+                </Link>
+              ) : (
+                <Form action={`/applications/${application.id}/correction`} method="post">
+                  {({ processing }) => (
+                    <Button type="submit" isPending={processing}>
+                      <Trans comment="Button at the top of a submitted application's page that lets the applicant change its answers">
+                        Make corrections
+                      </Trans>
+                    </Button>
+                  )}
+                </Form>
+              ))}
             {can.write && (
               <Link variant="secondary" href={urlOf(url, REVIEW)}>
                 <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
@@ -114,6 +147,18 @@ export default function Show({ application, repository, organization, form, deci
             )}
           </div>
         </div>
+
+        {can.correct && hasCorrection && (
+          <p
+            role="note"
+            className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg"
+          >
+            <Trans>
+              You have corrections that you haven't sent. What is below is your application without them, as the
+              reviewers see it.
+            </Trans>
+          </p>
+        )}
 
         {decision && <ApplicationDecision decision={decision} />}
 

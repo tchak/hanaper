@@ -50,27 +50,7 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
   return (
     <div className="flex flex-col gap-8">
       {lacking.length > 0 ? (
-        <section className="flex flex-col gap-3 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
-          <h3 className="font-medium">
-            <Trans comment="Heading of the list of the pages of an application form that still lack answers, before it is submitted">
-              Some pages are not complete
-            </Trans>
-          </h3>
-          <ul className="flex flex-col gap-3">
-            {lacking.map(({ page, lacks }) => (
-              <li key={page.id} className="flex flex-col gap-1">
-                <PageLink page={page} />
-                <ul className="flex list-disc flex-col gap-0.5 pl-5">
-                  {lacks.map((lack) => (
-                    <li key={lack.field.id}>
-                      <LackOf lack={lack} refusal={errors[lack.field.id]} />
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <LackingPages lacking={lacking} errors={errors} />
       ) : (
         isSubmittable(submission) && (
           <p
@@ -97,6 +77,33 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
         <Form id={form} onSubmit={submit} />
       )}
     </div>
+  );
+}
+
+/** The pages that lack something, each with what it lacks and a link to it. */
+export function LackingPages({ lacking, errors }: Pick<Props, 'lacking' | 'errors'>) {
+  return (
+    <section className="flex flex-col gap-3 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+      <h3 className="font-medium">
+        <Trans comment="Heading of the list of the pages of an application form that still lack answers, before it is submitted">
+          Some pages are not complete
+        </Trans>
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {lacking.map(({ page, lacks }) => (
+          <li key={page.id} className="flex flex-col gap-1">
+            <PageLink page={page} />
+            <ul className="flex list-disc flex-col gap-0.5 pl-5">
+              {lacks.map((lack) => (
+                <li key={lack.field.id}>
+                  <LackOf lack={lack} refusal={errors[lack.field.id]} />
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

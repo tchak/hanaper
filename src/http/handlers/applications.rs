@@ -1,4 +1,5 @@
 pub mod answers;
+pub mod correction;
 pub mod fields;
 pub mod invitations;
 pub mod owners;
@@ -103,6 +104,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
         false => Answers::main(&application).await?,
     }
     .on(&schema);
+    let has_correction = application.can_be_corrected()
+        && ApplicationChangeset::correction_of(&application, &user)
+            .await?
+            .is_some();
     let reason = application.decision_reason().await?;
     // Every reason is given to the applicant, but not who gave it: the reviewers stay behind
     // their team.
@@ -141,13 +146,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "has_default_team": repository.default_team_id.is_some(),
             }),
             organization => json!({ "name": repository.organization.name }),
-            form => json!({
-                "nodes": schema.for_everyone(),
-                "answers": answers_for_everyone(&answers, &schema),
-                "listed": listed_options(&schema).await?,
-                "few_options": FEW_OPTIONS,
-                "max_rows": NodeKind::MAX_ROWS,
-            }),
+            form => form_to_fill_in(&answers, &schema).await?,
             // How its review ended.
             decision => application.decided_at.map(|decided_at| json!({
                 "state": application.state,
@@ -156,20 +155,57 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             })),
             // Each change of its state, the first first.
             history,
-            can => json!({ "submit": can_submit, "write": can_write }),
+            // Whether the user has a correction open, which the reviewers don't see until it is sent.
+            has_correction => has_correction,
+            can => json!({
+                "submit": can_submit,
+                "write": can_write,
+                "correct": application.can_be_corrected(),
+            }),
         },
     ))
 }
 
-/// Refuses what a write to the draft was refused for, telling the page that sent it, once loaded
-/// again, when it is because the application was submitted meanwhile, from another tab or by
-/// another owner.
-async fn unless_submitted<T>(application: &Application, written: laravel::Result<T>) -> laravel::Result<T> {
+/// The form as its page takes it: the nodes for everyone, their answers, and the options of the
+/// choices that are shown whole.
+async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel::Result<Value> {
+    Ok(json!({
+        "nodes": schema.for_everyone(),
+        "answers": answers_for_everyone(answers, schema),
+        "listed": listed_options(schema).await?,
+        "few_options": FEW_OPTIONS,
+        "max_rows": NodeKind::MAX_ROWS,
+    }))
+}
+
+/// Writes to what the owner has open: the draft, or their correction once the application is
+/// submitted. `sequence` is that of main as the page that sends the write was shown it, if it says:
+/// 0 is a draft's. When nothing is open any longer, the page is told why once it is loaded again:
+/// another tab or another owner submitted the draft, or the correction was sent, discarded, or
+/// ended by the start of a review.
+async fn write_to_open<T>(
+    application: &Application,
+    owner: &User,
+    sequence: Option<i32>,
+    write: impl AsyncFnOnce(ApplicationChangeset) -> laravel::Result<T>,
+) -> laravel::Result<T> {
+    let written = async {
+        let open = ApplicationChangeset::open_to(application, owner)
+            .await?
+            .ok_or_else(|| laravel::abort_with(409, "This application can no longer be written to."))?;
+
+        write(open).await
+    }
+    .await;
+
     if written.is_err() {
         let current = application.fresh().await?.or_abort(404)?;
 
-        if !current.can_be_submitted() {
-            Notice::SubmittedMeanwhile.flash()?;
+        if ApplicationChangeset::open_to(&current, owner).await?.is_none() {
+            match sequence {
+                Some(0) => Notice::SubmittedMeanwhile.flash()?,
+                _ => Notice::CorrectionClosedMeanwhile.flash()?,
+            }
         }
     }
 

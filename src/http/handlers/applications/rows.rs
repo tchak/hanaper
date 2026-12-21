@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::applications;
 use crate::models::schema::NodeId;
-use crate::models::{Application, ApplicationChangeset, RowRef, User};
+use crate::models::{Application, RowRef, User};
 use crate::policies::ApplicationPolicy;
 
 /// A row the client adds to a repetition, named by the lid it made for it.
@@ -37,20 +37,23 @@ pub struct RowParams {
     row: String,
 }
 
+impl RowParams {
+    fn row(&self) -> laravel::Result<RowRef> {
+        self.row.parse().map_err(|_| laravel::abort(404))
+    }
+}
+
 /// Adds a row, and tells the client its id.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     application: Application,
     Valid(input): Valid<NewRow>,
 ) -> laravel::Result<Json<Value>> {
-    let added = async {
-        ApplicationChangeset::draft_of(&application)
-            .await?
-            .add_row(&user, &input.repetition, input.lid, input.position, input.sequence)
+    let id = applications::write_to_open(&application, &user, Some(input.sequence), async |open| {
+        open.add_row(&user, &input.repetition, input.lid, input.position, input.sequence)
             .await
-    }
-    .await;
-    let id = applications::unless_submitted(&application, added).await?;
+    })
+    .await?;
 
     Ok(Json(json!({ "id": id })))
 }
@@ -62,16 +65,28 @@ pub async fn update(
     Params(params): Params<RowParams>,
     Valid(input): Valid<RowChange>,
 ) -> laravel::Result<Json<Value>> {
-    let row: RowRef = params.row.parse().map_err(|_| laravel::abort(404))?;
+    let row = params.row()?;
 
-    let changed = async {
-        ApplicationChangeset::draft_of(&application)
-            .await?
-            .change_row(&user, &row, input.position, input.deleted, input.sequence)
+    let id = applications::write_to_open(&application, &user, Some(input.sequence), async |open| {
+        open.change_row(&user, &row, input.position, input.deleted, input.sequence)
             .await
-    }
-    .await;
-    let id = applications::unless_submitted(&application, changed).await?;
+    })
+    .await?;
 
     Ok(Json(json!({ "id": id })))
+}
+
+/// Takes back what the editor's buffer changed of a row, and what it wrote in it.
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    application: Application,
+    Params(params): Params<RowParams>,
+) -> laravel::Result<StatusCode> {
+    user.authorize(ApplicationPolicy::view, &application).await?;
+
+    let row = params.row()?;
+
+    applications::write_to_open(&application, &user, None, async |open| open.revert_row(&row).await).await?;
+
+    Ok(StatusCode::NO_CONTENT)
 }

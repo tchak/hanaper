@@ -11,11 +11,14 @@ import {
   withAnswer,
 } from './answers';
 import { Autosave, type Outcome, type Request, type Snapshot, type Write } from './autosave';
+import { type Conflict, isAboutRow, type SentCorrection } from './changes';
 import { addedRow, inOrder, moved } from './rows';
 
 export interface FormView {
   answers: Answers;
   saving: Snapshot;
+  /** For the form of a correction: what it changes, and what is left to settle before it is sent. */
+  correction: { main: Answers; conflicts: Conflict[] } | null;
 }
 
 /**
@@ -30,11 +33,17 @@ export class FormState {
   private readonly autosave: Autosave;
   private readonly listeners = new Set<() => void>();
 
-  constructor(application: string, sent: SentAnswers, send: (request: Request) => Promise<Outcome>) {
+  constructor(
+    application: string,
+    sent: SentAnswers,
+    send: (request: Request) => Promise<Outcome>,
+    correction: SentCorrection | null = null,
+  ) {
     this.sequence = sent.sequence;
     this.view = {
       answers: answersOf(sent),
       saving: { state: 'saved', refused: {}, stopped: null, isOutdated: false },
+      correction: correctionOf(correction),
     };
     this.autosave = new Autosave({
       send,
@@ -44,12 +53,18 @@ export class FormState {
     });
   }
 
-  /** The answers the server sent, once they are of a later sequence than those that are kept. */
-  receive(sent: SentAnswers): void {
-    if (sent.sequence === this.sequence) return;
+  /**
+   * The answers the server sent, once they are of a later sequence than those that are kept. They are left when some
+   * answers are yet to be saved, which they don't have: it tells so, for them to be asked for again later.
+   */
+  receive(sent: SentAnswers, correction: SentCorrection | null = null): boolean {
+    if (sent.sequence === this.sequence) return true;
+    if (this.autosave.hasPending()) return false;
 
     this.sequence = sent.sequence;
-    this.update({ ...this.view, answers: answersOf(sent) });
+    this.update({ ...this.view, answers: answersOf(sent), correction: correctionOf(correction) });
+
+    return true;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -63,8 +78,61 @@ export class FormState {
   answer(field: Pick<SchemaNode, 'id'>, row: string | null, shown: Shown | null, { isTyped = false } = {}): void {
     const key = answerKey(field.id, row);
 
+    this.settle((conflict) => conflict.type === 'answer' && conflict.field === field.id && conflict.row === row);
     this.setAnswers(withAnswer(this.view.answers, key, shown));
     this.autosave.write({ kind: 'answer', key, value: sentValue(shown) }, this.sequence, { isTyped });
+  }
+
+  /** Gives up what the correction changed of the answer, for that of the latest version. */
+  revertAnswer(field: Pick<SchemaNode, 'id'>, row: string | null): void {
+    const key = answerKey(field.id, row);
+
+    this.settle((conflict) => conflict.type === 'answer' && conflict.field === field.id && conflict.row === row);
+    this.setAnswers(withAnswer(this.view.answers, key, this.view.correction?.main.values[key] ?? null));
+    this.autosave.write({ kind: 'revert_answer', key }, this.sequence);
+  }
+
+  /** Gives up what the correction changed of the row and of what it holds, for what the latest version has of it. */
+  revertRow(repetition: Pick<SchemaNode, 'id'>, key: string): void {
+    const { answers, correction } = this.view;
+    const inRow = ([answer]: [string, Shown]) => rowOfKey(answer) === key;
+    const row = correction?.main.rows[repetition.id]?.find((row) => row.key === key);
+    const others = this.rowsOf(repetition).filter((row) => row.key !== key);
+
+    this.settle((conflict) => isAboutRow(conflict, key));
+    this.setAnswers({
+      values: Object.fromEntries([
+        ...Object.entries(answers.values).filter((entry) => !inRow(entry)),
+        ...Object.entries(correction?.main.values ?? {}).filter(inRow),
+      ]),
+      rows: { ...answers.rows, [repetition.id]: row ? inOrder([...others, row]) : others },
+    });
+    // What waits to be sent of the row is given up too.
+    this.autosave.drop(
+      (write) =>
+        (write.kind === 'answer' && rowOfKey(write.key) === key) || (write.kind === 'change_row' && write.row === key),
+    );
+    this.autosave.write({ kind: 'revert_row', row: key }, this.sequence);
+  }
+
+  /** Puts back a row that the latest version no longer has, with what the correction changed in it. */
+  restoreDeletedRow({ repetition, row, position, values }: Extract<Conflict, { type: 'row_deleted' }>): void {
+    const { answers } = this.view;
+    const held = Object.entries(values).map(([field, shown]) => [answerKey(field, row), shown]);
+
+    this.settle((conflict) => conflict.type === 'row_deleted' && conflict.row === row);
+    this.setAnswers({ ...answers, values: { ...answers.values, ...Object.fromEntries(held) } });
+    this.restoreRow({ id: repetition }, { key: row, position });
+  }
+
+  /** Puts the row at the position, as when it was moved in the latest version as well. */
+  placeRow(repetition: Pick<SchemaNode, 'id'>, key: string, position: string): void {
+    this.settle((conflict) => conflict.type === 'row_moved' && conflict.row === key);
+    this.setRows(
+      repetition,
+      inOrder(this.rowsOf(repetition).map((row) => (row.key === key ? { ...row, position } : row))),
+    );
+    this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
   }
 
   addRow(repetition: Pick<SchemaNode, 'id'>, lid: string): void {
@@ -84,12 +152,14 @@ export class FormState {
     if (placed.size === 0) return;
 
     this.setRows(repetition, inOrder(rows.map((row) => ({ ...row, position: placed.get(row.key) ?? row.position }))));
+    this.settle((conflict) => conflict.type === 'row_moved' && placed.has(conflict.row));
     for (const [key, position] of placed) {
       this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
     }
   }
 
   removeRow(repetition: Pick<SchemaNode, 'id'>, key: string): void {
+    this.settle((conflict) => isAboutRow(conflict, key));
     this.setRows(
       repetition,
       this.rowsOf(repetition).filter((row) => row.key !== key),
@@ -162,6 +232,15 @@ export class FormState {
     );
   }
 
+  /** Takes off the conflicts that a write settles: it says it was made from what the latest version has. */
+  private settle(isSettled: (conflict: Conflict) => boolean): void {
+    const { correction } = this.view;
+    if (!correction?.conflicts.some(isSettled)) return;
+
+    const conflicts = correction.conflicts.filter((conflict) => !isSettled(conflict));
+    this.update({ ...this.view, correction: { ...correction, conflicts } });
+  }
+
   private rowsOf(repetition: Pick<SchemaNode, 'id'>) {
     return this.view.answers.rows[repetition.id] ?? [];
   }
@@ -180,6 +259,10 @@ export class FormState {
     this.view = view;
     for (const listener of this.listeners) listener();
   }
+}
+
+function correctionOf(sent: SentCorrection | null): FormView['correction'] {
+  return sent && { main: answersOf(sent.main), conflicts: sent.conflicts };
 }
 
 const forms = new Map<string, FormState>();
@@ -206,22 +289,24 @@ function watch(): void {
 
 /**
  * The form of the application, kept since the tab first showed it to the user: with what the server sent then, the
- * first time. Those kept for another user are forgotten.
+ * first time. Each correction has a form of its own. Those kept for another user are forgotten.
  */
 export function formOf(
   user: string | null,
   application: string,
   sent: SentAnswers,
   send: (request: Request) => Promise<Outcome>,
+  correction: SentCorrection | null = null,
 ): FormState {
   if (user !== keptFor) forgetForms();
   keptFor = user;
 
-  const known = forms.get(application);
+  const kept = correction?.id ?? application;
+  const known = forms.get(kept);
   if (known) return known;
 
-  const form = new FormState(application, sent, send);
-  forms.set(application, form);
+  const form = new FormState(application, sent, send, correction);
+  forms.set(kept, form);
   watch();
 
   return form;

@@ -57,6 +57,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     .statement()
     .await?;
 
+    // Nor two corrections, as an owner and as a reviewer: they would hold the same fields.
+    tx.query(
+        "CREATE UNIQUE INDEX application_changesets_one_correction ON application_changesets \
+         (application_id, author_id) \
+         WHERE sequence IS NULL AND kind IN ('owner_correction', 'reviewer_correction')",
+    )
+    .statement()
+    .await?;
+
     tx.schema()
         .create("application_atoms", |table| {
             table.uuid("id").primary();

@@ -103,6 +103,34 @@ impl Answer {
     }
 }
 
+impl Answer {
+    /// Whether the node shows all that the answer says. It doesn't when it only has the first of
+    /// several options, the day of a moment or a number rounded, nor when it shows as text what
+    /// was no text.
+    pub fn is_shown_whole_by(&self, node: &Node) -> bool {
+        let to = node.attributes.kind.node_type();
+
+        match self {
+            Answer::Text { value } | Answer::TextLong { value } => value.is_none() || is_text(to),
+            Answer::Integer { unit, value } => value.is_none_or(|number| is_counted_whole(number as f64, *unit, node)),
+            Answer::Float { unit, value } => value.is_none_or(|number| is_counted_whole(number, *unit, node)),
+            Answer::Date { value } => value.is_none() || matches!(to, NodeType::Date | NodeType::DateTime),
+            Answer::DateTime { value } => value.is_none_or(|moment| match to {
+                NodeType::DateTime => true,
+                NodeType::Date => moment.time() == civil::Time::midnight(),
+                _ => false,
+            }),
+            Answer::Boolean { value } => value.is_none() || to == NodeType::Boolean,
+            Answer::Choice { value } => value.is_none() || matches!(to, NodeType::Choice | NodeType::ChoiceList),
+            Answer::ChoiceList { value } => value.as_ref().is_none_or(|options| match to {
+                NodeType::ChoiceList => true,
+                NodeType::Choice => options.len() <= 1,
+                _ => false,
+            }),
+        }
+    }
+}
+
 impl Shown {
     /// The answer as it is read once the application is submitted, as `writtenAnswer` in
     /// components/application/summary.ts writes it: a number in the unit of its field, a date as
@@ -163,6 +191,22 @@ fn shown_number(number: f64, unit: Option<Unit>, node: &Node) -> Option<Shown> {
         NodeType::Float => Some(Shown::Float(counted())),
         to if is_text(to) => Some(Shown::Text(quantity(number, unit.or(node.first_unit)))),
         _ => None,
+    }
+}
+
+/// Whether the node counts the number exactly, in its unit and with the decimals it keeps.
+fn is_counted_whole(number: f64, unit: Option<Unit>, node: &Node) -> bool {
+    let decimals = match node.attributes.kind.node_type() {
+        NodeType::Integer => 0,
+        NodeType::Float => Schema::MAX_DECIMALS,
+        _ => return false,
+    };
+
+    match (unit.or(node.first_unit), node.attributes.kind.unit()) {
+        (Some(from), Some(to)) if from.converts_to(to) => from
+            .count_in(number, to, decimals)
+            .is_some_and(|(below, above)| below == above),
+        _ => decimals > 0 || number.fract() == 0.0,
     }
 }
 

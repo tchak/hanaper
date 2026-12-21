@@ -49,18 +49,29 @@ export function outcomeOf({ status, data }: Response): Outcome {
     case 409:
       return { status: 'stopped', error: messageOf(data), isOutdated: true };
     default:
+      // The page shows what the application isn't: no write made from it can be taken.
+      if ('sequence' in errorsOf(data)) return { status: 'stopped', error: messageOf(data) };
+
       return { status: 'refused', error: messageOf(data) };
   }
 }
 
 /** What the server said was wrong: the first error of the first field it refused, or its message. */
 function messageOf(data: string): string {
-  try {
-    const { message, errors } = JSON.parse(data) as { message?: string; errors?: Record<string, string[]> };
-    const [first] = Object.values(errors ?? {}).flat();
+  const [first] = Object.values(errorsOf(data)).flat();
 
-    return first ?? message ?? '';
+  return first ?? refusalOf(data).message ?? '';
+}
+
+/** What the server refused, by the name of what was sent. */
+function errorsOf(data: string): Record<string, string[]> {
+  return refusalOf(data).errors ?? {};
+}
+
+function refusalOf(data: string): { message?: string; errors?: Record<string, string[]> } {
+  try {
+    return (JSON.parse(data) as ReturnType<typeof refusalOf> | null) ?? {};
   } catch {
-    return '';
+    return {};
   }
 }

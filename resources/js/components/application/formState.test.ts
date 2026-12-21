@@ -2,6 +2,7 @@ import { expect, test } from 'vite-plus/test';
 
 import type { SentAnswers } from './answers';
 import type { Outcome, Request } from './autosave';
+import type { Conflict, SentCorrection } from './changes';
 import { formOf } from './formState';
 
 const sent = (sequence: number, name: string): SentAnswers => ({
@@ -128,4 +129,127 @@ test('settles once what is on its way is saved, or kept from the server', async 
   outcome = { status: 'paused' };
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada' });
   expect(await form.settled()).toMatchObject({ state: 'paused' });
+});
+
+const children = [
+  { id: 'rb', position: 'a0' },
+  { id: 'rc', position: 'a1' },
+];
+
+/** The form of a correction, made by a user who changed the name, and an application changed twice since it was sent. */
+function correcting(conflicts: Conflict[] = [], rows = children) {
+  const { requests, send } = server();
+  const main: SentAnswers = {
+    sequence: 2,
+    values: {
+      name: { type: 'text', value: 'Ada Lovelace' },
+      'child:rb': { type: 'text', value: 'Byron' },
+      'child:rc': { type: 'text', value: 'Annabella' },
+    },
+    rows: { children },
+  };
+  const answers: SentAnswers = {
+    ...main,
+    values: { ...main.values, name: { type: 'text', value: 'Ada King' } },
+    rows: { children: rows },
+  };
+  const correction: SentCorrection = { id: crypto.randomUUID(), main, conflicts };
+  const form = formOf('ada', 'app', answers, send, correction);
+
+  return {
+    form,
+    main,
+    correction,
+    sent: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      return requests.map(
+        ({ method, url, data }) => `${method} ${url.replace('/applications/app', '')} ${JSON.stringify(data)}`,
+      );
+    },
+  };
+}
+
+test('keeps a form for each correction, apart from the draft of the application', () => {
+  const { send } = server();
+  const { form, main, correction } = correcting();
+
+  expect(formOf('ada', 'app', main, send, correction)).toBe(form);
+  expect(formOf('ada', 'app', main, send)).not.toBe(form);
+  expect(formOf('ada', 'app', main, send, { ...correction, id: 'another' })).not.toBe(form);
+});
+
+test('gives up what was changed of an answer for that of the latest version', async () => {
+  const { form, sent } = correcting([{ type: 'answer', field: 'name', row: null }]);
+
+  form.revertAnswer({ id: 'name' }, null);
+
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
+  expect(form.current().correction?.conflicts).toEqual([]);
+  expect(await sent()).toEqual(['delete /answers/name {}']);
+});
+
+test('settles a conflict by answering again, from the latest version', async () => {
+  const { form, sent } = correcting([
+    { type: 'answer', field: 'name', row: null },
+    { type: 'answer', field: 'child', row: 'rb' },
+  ]);
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+
+  expect(form.current().correction?.conflicts).toEqual([{ type: 'answer', field: 'child', row: 'rb' }]);
+  expect(await sent()).toEqual(['put /answers/name {"sequence":2,"value":"Ada King"}']);
+});
+
+test('puts a row back as the latest version has it, and sends nothing else of what was changed in it', async () => {
+  const { form, sent } = correcting();
+
+  form.answer({ id: 'child' }, 'rb', { type: 'text', value: 'George' }, { isTyped: true });
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada' }, { isTyped: true });
+  form.revertRow({ id: 'children' }, 'rb');
+  form.flush();
+
+  expect(form.current().answers.values['child:rb']).toEqual({ type: 'text', value: 'Byron' });
+  expect(await sent()).toEqual(['delete /rows/rb {}', 'put /answers/name {"sequence":2,"value":"Ada"}']);
+});
+
+test('puts back a row it removed, in its place', async () => {
+  const { form, sent } = correcting([{ type: 'row_changed', repetition: 'children', row: 'rb' }], [children[1]]);
+
+  form.revertRow({ id: 'children' }, 'rb');
+
+  expect(form.current().answers.rows.children.map(({ key }) => key)).toEqual(['rb', 'rc']);
+  expect(form.current().correction?.conflicts).toEqual([]);
+  expect(await sent()).toEqual(['delete /rows/rb {}']);
+});
+
+test('puts back a row that was removed meanwhile, with what was changed in it', async () => {
+  const conflict: Conflict = {
+    type: 'row_deleted',
+    repetition: 'children',
+    row: 'rd',
+    position: 'a0V',
+    values: { child: { type: 'text', value: 'Ralph' } },
+  };
+  const { form, sent } = correcting([conflict]);
+
+  form.restoreDeletedRow(conflict);
+
+  expect(form.current().answers.rows.children.map(({ key }) => key)).toEqual(['rb', 'rd', 'rc']);
+  expect(form.current().answers.values['child:rd']).toEqual({ type: 'text', value: 'Ralph' });
+  expect(form.current().correction?.conflicts).toEqual([]);
+  expect(await sent()).toEqual(['put /rows/rd {"deleted":false,"sequence":2}']);
+});
+
+test('leaves the answers of a later sequence until those on their way are saved', async () => {
+  const { form, main, correction } = correcting();
+  const later = { ...main, sequence: 3 };
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada' });
+  expect(form.receive(later, correction)).toBe(false);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada' });
+
+  await form.settled();
+  expect(form.receive(later, correction)).toBe(true);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
 });

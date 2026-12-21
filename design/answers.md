@@ -13,16 +13,15 @@ own, comes with its tests, and leaves the app working.
 | 2a    | Writing the draft                      | done  |
 | 2b    | The form                               | done  |
 | 3     | Submission as the first merge          | done  |
-| 4a    | Merging and conflicts                  | next  |
-| 4b    | The kinds of changesets and their life |       |
+| 4a    | Merging and conflicts                  | done  |
+| 4b    | The kinds of changesets and their life | next  |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 3, then 4a, 4b, 5 and 6. Phase 7a needs only main, so it can be done at any point after
-3, and 7b after it. Phase 8 comes last.
+The order is 4b, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
 
 ## Done
 
@@ -137,6 +136,52 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7a needs only main, so it can be don
   no changeset at all, from before the atoms, have nothing to merge and stay submitted, with an
   empty main.
 
+### 4a: Merging and conflicts
+
+Built on `owner_correction` alone, the next kind having nothing to add to the merge.
+
+- An owner opens a correction once the application is submitted, writes to it as to the draft, and
+  merges or discards it: `/applications/{application}/correction` (`GET`, `POST`, `DELETE`) and
+  `POST /applications/{application}/correction/merge`. The page of the application starts it, with
+  "Make corrections", and goes on showing main.
+- **Opening a correction** locks the application (`FOR UPDATE`), then checks its state and that the
+  user owns it, so it can't cross `start_review`, which discards the corrections under the same
+  lock. Opening one that is open already gives it back, so a second press is harmless.
+- `Application::remove_owner` discards the correction of the owner it removes, in its transaction.
+- The unique index `application_changesets_one_correction` holds the rule of one correction per
+  editor, on `(application_id, author_id)` where `sequence is null` and `kind` is a correction,
+  whichever kind.
+- The writes are those of the draft, told apart by their sequence, which is 0 for a draft only. One
+  that finds no changeset to go to is a 409, and flashes `SubmittedMeanwhile` for a draft and
+  `CorrectionClosedMeanwhile` for a correction.
+- A refused sequence, a 422 on `sequence`, stops the queue and asks for the page to be loaded again.
+- **What says what main says** excepts a main atom that its field can't show whole
+  (`Answer::is_shown_whole_by`): a list cut to its first option, a moment cut to its day, a number
+  rounded, anything shown as text. A write that says what such an atom shows is kept as a change,
+  so an editor who confirms what they see replaces what the field only showed in part. The write
+  and the first step of the merge go by the same function.
+- **The merge** (`src/models/answers/merge.rs`) goes by the steps of "Merging" in
+  `design/atoms.md`. It answers `Merged`, `Unchanged` when nothing was left and the changeset was
+  discarded, or `InConflict`, which sends the user back to the step they sent it from.
+- **The view of an editor** (`Overlay`) is main with their buffer over it, and the conflicts between
+  the two. The page receives main beside the answers, and tells what the correction changes by
+  comparing them (`changesOf` in `changes.ts`): under each field, and as a list on the last step
+  (`CorrectionStep.tsx`), which sends it once something is changed, nothing is lacking and no
+  conflict is left.
+- **Resolving a conflict** is an ordinary write from the sequence of the page, or a revert (`DELETE`
+  on the answer or the row):
+  - for a field, keeping mine writes it again, and using the latest reverts it;
+  - for a row main deleted, putting it back writes the row, and leaving it removed reverts it with
+    what was written in it;
+  - for a deletion over a row main changed, removing it anyway deletes it again, and keeping it
+    reverts the deletion;
+  - for a row moved on both sides, either order is written as a position.
+- An open page takes a later sequence only once its own writes are saved (`FormState::receive`), and
+  asks for the page again if some weren't. Telling an open page of a merge as it happens is left for
+  later.
+- The form isn't checked to be on the latest published revision before it is shown: a publication and
+  a reopening both move the pending applications already, so the guard would never act.
+
 ### 7a: Answers in the reviewers' table
 
 - The node columns of a view show what main answers, read from the live atoms and projected on the
@@ -175,53 +220,6 @@ The order is 3, then 4a, 4b, 5 and 6. Phase 7a needs only main, so it can be don
 
 ## To do
 
-### 4a: Merging and conflicts
-
-Built on `owner_correction` alone, the next kind having nothing to add to the merge.
-
-- An owner opens a correction once the application is submitted, writes to it as to the draft, and
-  merges or discards it. The handlers are a sub-resource of the application, one for the correction
-  and one for its merge, rather than verbs on `applications`.
-- **Opening a correction** locks the application (`FOR UPDATE`), then checks its state and that the
-  user owns it, so it can't cross `start_review`, which discards the corrections under the same
-  lock. Opening one that is open already gives it back, so a second press is harmless.
-- The table holds the rule of one correction per editor: a unique index on
-  `(application_id, author_id)` where `sequence is null` and `kind` is a correction, whichever
-  kind. The migration of the atoms is not deployed, so it is changed rather than followed by
-  another.
-- The form after submission goes through `repository_revision_id`, as the summary does. Before it
-  is shown, the application is checked to be on the latest published revision, and moved to it if
-  not. A publication already moves the pending applications to the revision it publishes, so this
-  is a guard that should never act.
-- The writes already set `base` and `replaces_id`, so a write from a view older than main is taken,
-  and is in conflict from the start. What is new is reading the conflicts and the merge.
-- A refused sequence comes back as a 422 on `sequence`, which `autosave.ts` shows by the field that
-  was written, as if its answer were wrong. It is to stop the queue instead, and ask for the page
-  to be loaded again.
-- **What says what main says**, now that a buffer has a main under it, takes its exception: a
-  main atom that its field can't show whole, which `projection.rs` tells as it casts it (a list
-  cut to its first option, a moment cut to its day, a number rounded, anything shown as text). A
-  write that says what such an atom shows is kept as a change rather than deleted, so an editor
-  who confirms what they see replaces what the field only showed in part. The write and step 1 of
-  the merge go by the same function, `said` as it is now with this added.
-- **The merge locks** the repository (`FOR SHARE`), then the application (`FOR UPDATE`), and only
-  then reads the revision it validates against. 4a could do without the repository, a publication
-  waiting for the application anyway, but phase 7b needs it, and taking it from the first merge
-  keeps the order of the locks from changing once merging is shipped. See "Locks" in
-  `design/atoms.md`.
-- The whole merge of "Merging", in order: the atoms that say what main says, the conflicts by key and
-  by row, the validation, the clearing pass comparing main before with the result, the write order
-  that keeps one live atom per key, and the discarding of a changeset left empty.
-- **The view of an editor** is main with their buffer over it, each field they changed marked so,
-  and each field in conflict showing what main has now beside what they wrote.
-- **Resolving a conflict**:
-  - for a field, keep what was written, which writes it again from a view that is up to date, or
-    drop it, which reverts it;
-  - for a row main deleted, restore the row or drop what was written in it;
-  - for a deletion over a row main changed, delete it again or keep the row.
-- The view comes with its sequence, so a page left open across a merge shows its conflicts once
-  loaded again. Telling an open page of a merge as it happens is left for later.
-
 ### 4b: The kinds of changesets and their life
 
 - `reviewer_correction` and `review`. A write goes to the buffer that the audience of its field
@@ -247,9 +245,8 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
     that comes after finds its changeset gone: a 409, rather than a key that no longer points at
     anything.
   - Every way of taking a role away goes through this. `remove_member` is the only one so far:
-    leaving the organisation leaves the teams as they are, and nothing removes an owner yet. What
-    comes to remove one locks the application and discards their `owner_correction` in the same
-    transaction.
+    leaving the organisation leaves the teams as they are. Removing an owner discards their
+    `owner_correction` since 4a.
 - The page and the PDF already show a reviewer the fields for reviewers only and their answers on
   main, read-only, those that follow each other in a card of their own. What is left is to write to
   them.
