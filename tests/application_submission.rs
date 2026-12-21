@@ -1,9 +1,9 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
-    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
+    self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
     Repository, RowId, RowRef, Shown, Team, TeamMembership, User, UserAgent,
 };
-use laravel::model::{create, update};
+use laravel::model::create;
 use laravel::str;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -614,38 +614,20 @@ async fn reviewers_see_the_application_as_submitted_once_it_was_corrected(app: A
     Ok(())
 }
 
-/// Puts another answer on main, as the merge of an owner's correction will.
+/// Corrects an answer of the submitted application, as its owner does.
 async fn correct(fixture: &Fixture, field: &NodeId, value: &str) -> laravel::Result<()> {
     let application = fixture.application.fresh().await?.expect("the application exists");
-    let correction = create!(ApplicationChangeset {
-        application: &application,
-        author: &fixture.owner,
-        kind: ChangesetKind::OwnerCorrection,
-        sequence: 2,
-        repository_revision_id: application.repository_revision_id,
-        merged_at: laravel::now(),
-        user_agent: "Firefox",
-    })
-    .await?;
-    let mut submitted = ApplicationAtom::query()
-        .filter(ApplicationAtom::application_id.eq(application.id))
-        .filter(ApplicationAtom::node_id.eq(field))
-        .first_or_fail()
-        .await?;
-    update!(submitted { until: 2 }).await?;
+    let kind = ChangesetKind::OwnerCorrection;
+    let key = FieldKey {
+        node: field.clone(),
+        row: None,
+    };
 
-    let data = AtomData::Value(Answer::Text {
-        value: Some(value.to_owned()),
-    });
-    create!(ApplicationAtom {
-        application_id: application.id,
-        changeset_id: correction.id,
-        node_id: field.clone(),
-        kind: data.kind(),
-        data,
-        since: 2,
-    })
-    .await?;
+    ApplicationChangeset::open(&application, kind, &fixture.owner)
+        .await?
+        .write_answer(&fixture.owner, &key, Some(json!(value)), 1)
+        .await?;
+    ApplicationChangeset::merge(&application, kind, &fixture.owner, &UserAgent::new("Firefox")).await?;
 
     Ok(())
 }
