@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use laravel::task;
 use serde::Serialize;
+use tokio::sync::Semaphore;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
@@ -42,16 +43,23 @@ static LIBRARY: LazyLock<LazyHash<Library>> = LazyLock::new(|| LazyHash::new(Lib
 static MAIN: LazyLock<FileId> = LazyLock::new(|| file_id("/main.typ"));
 static DATA: LazyLock<FileId> = LazyLock::new(|| file_id("/data.json"));
 
-/// How many compilations what Typst memoized outlives, unused. The data of each PDF differs,
-/// so what it memoized for one is little use to the next but the fonts and the template.
-const MEMOIZED_FOR: usize = 10;
+/// How many compilations what Typst memoized outlives, unused. The data of each PDF differs, so
+/// little of it is of use to the next, while a large application leaves hundreds of megabytes.
+const MEMOIZED_FOR: usize = 1;
+
+/// How many PDFs are typeset at once: a large one takes a gigabyte of memory. The others wait.
+static TYPESETTING: Semaphore = Semaphore::const_new(2);
 
 /// Typesets the data with the template, on a thread of its own: the template only ever reads it
 /// as JSON, so what the data says is never read as Typst.
 pub async fn render(template: Template, data: &impl Serialize) -> laravel::Result<Vec<u8>> {
     let data = serde_json::to_vec(data)?;
 
+    let turn = TYPESETTING.acquire().await.expect("the semaphore is never closed");
+
     task::spawn_blocking(move || {
+        // Kept by the thread: it goes on typesetting when nobody waits for it any more.
+        let _turn = turn;
         let pdf = typeset(template, data);
 
         typst::comemo::evict(MEMOIZED_FOR);
