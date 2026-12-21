@@ -280,6 +280,10 @@ pub async fn store(
             .attach(input.applications.repositories())
             .await?;
 
+        // Again, now that what was picked waits for this to end: whoever was removed from it since
+        // the first check must not keep the pick for when they come back.
+        check(&user, &input).await?;
+
         let token = AccessToken::issue(&grant, expires_at).await?;
 
         Ok((grant, token))
