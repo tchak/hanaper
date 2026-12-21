@@ -17,8 +17,8 @@ impl Schema {
     /// had, is refused unless it is one that can be stored and the schema refuses nothing of
     /// it. One that was there loses what the schema now refuses of it, and counts its numbers in
     /// the units their sources now have; its node then counts as changed. The nodes this left with
-    /// a condition to complete are returned: those that lost something, other than an option among
-    /// several, which no answer could be any longer.
+    /// a condition to complete are returned: those that lack more than they did, which taking an
+    /// option among several, that no answer could be any longer, doesn't lead to.
     pub(in crate::models::schema) fn settle_conditions(&mut self, before: &Schema) -> Result<Vec<NodeId>, SchemaError> {
         let mut were = HashMap::new();
         conditions(&before.nodes, &mut were);
@@ -35,13 +35,13 @@ impl Schema {
 
             if were.get(&node.id) == Some(&condition) {
                 let mut condition = condition.clone();
+                let holes = condition.holes(&scope);
 
                 let repaired = condition.repair(&scope);
-                let was_complete = condition.check(&scope).is_ok();
                 let recounted = condition.recount(&scope, &units);
 
                 if repaired || recounted {
-                    let is_incomplete = condition.check(&scope).is_err() && (repaired || was_complete);
+                    let is_incomplete = condition.holes(&scope) > holes;
 
                     settled.push((node.id.clone(), condition, is_incomplete));
                 }
@@ -105,9 +105,11 @@ impl Schema {
             let Some(mut condition) = node.attributes.condition.clone() else {
                 continue;
             };
+            let scope = Scope::at(&placed, index);
+            let holes = condition.holes(&scope);
 
             if condition.forget_set_options(&sets, gone) {
-                let is_incomplete = condition.check(&Scope::at(&placed, index)).is_err();
+                let is_incomplete = condition.holes(&scope) > holes;
 
                 settled.push((node.id.clone(), condition, is_incomplete));
             }
@@ -139,6 +141,13 @@ impl Schema {
 }
 
 impl Condition {
+    /// How many things the condition lacks, whatever else is wrong with it.
+    fn holes(&self, scope: &Scope<'_>) -> usize {
+        let issues = self.check(scope).err().unwrap_or_default();
+
+        issues.iter().filter(|issue| issue.issue.is_hole()).count()
+    }
+
     /// Takes from the condition what the scope and the types of its sources refuse of it, and
     /// tells whether there was anything to take. What is left only lacks what was taken.
     fn repair(&mut self, scope: &Scope<'_>) -> bool {

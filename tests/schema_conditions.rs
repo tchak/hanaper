@@ -1041,6 +1041,30 @@ fn a_rule_loses_the_options_its_source_no_longer_has() -> Result<(), SchemaError
 }
 
 #[test]
+fn a_condition_that_lacks_no_more_than_it_did_is_not_told_as_left_to_complete() -> Result<(), SchemaError> {
+    let mut schema = blank();
+    let country = schema.add_node(choice("Country", &["France", "Belgium"], &[]), first())?;
+    let options = options_of(&schema, &country);
+    let [france, belgium] = options.as_slice() else {
+        panic!("the choice has two options");
+    };
+    let (france, belgium) = (france.as_str(), belgium.as_str());
+
+    let in_the_making = json!(["or", ["in", column(&country), france, belgium], [null, null]]);
+    let notes = schema.add_node(shown_when(text("Notes"), in_the_making), after(&country))?;
+
+    let without_belgium = choice("Country", &[france], &options);
+
+    assert_eq!(schema.update_node(&country, without_belgium, None)?, []);
+    assert_eq!(
+        condition_of(&schema, &notes),
+        json!(["or", ["in", column(&country), france], [null, null]])
+    );
+
+    Ok(())
+}
+
+#[test]
 fn a_source_kept_to_the_reviewers_is_taken_from_the_conditions_of_the_nodes_for_everyone() -> Result<(), SchemaError> {
     let mut schema = blank();
     let identity = schema.add_node(section("Identity"), first())?;
