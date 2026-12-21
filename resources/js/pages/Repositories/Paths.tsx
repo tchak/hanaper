@@ -219,9 +219,14 @@ export default function Paths({ repository, organization, path, alternatives, re
                   <ListItem key={slug}>
                     <code className="text-sm">/start/{slug}</code>
                     <Form action={`/repositories/${id}/paths`} method="post" options={{ preserveScroll: true }}>
-                      {({ processing }) => (
+                      {({ processing, errors }) => (
                         <>
                           <input type="hidden" name="path" value={slug} />
+                          {errors.path && (
+                            <p role="alert" className="text-sm text-error">
+                              {errors.path}
+                            </p>
+                          )}
                           <Button
                             type="submit"
                             variant="secondary"
