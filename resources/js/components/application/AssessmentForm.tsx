@@ -14,7 +14,7 @@ import type { SentCorrection } from './changes';
 import { RowConflicts } from './CorrectionNotes';
 import { FormContext } from './FormContext';
 import { FormNodes } from './FormNodes';
-import { pageIn, unmetIn, urlOf } from './pages';
+import { pageIn, refusedIn, unmetIn, urlOf } from './pages';
 import { SaveStatus } from './SaveStatus';
 import { useApplicationForm } from './useApplicationForm';
 import { placed } from './visibility';
@@ -43,7 +43,7 @@ interface Props {
 export function AssessmentForm({ path, nodes, assessment }: Props) {
   const { t } = useLingui();
   const { url } = usePage();
-  const { form, saving, pages, now, changes, inConflict, errors, isInvalid, submitTo, isSubmitting } =
+  const { form, saving, pages, refused, now, changes, inConflict, errors, isInvalid, submitTo, isSubmitting } =
     useApplicationForm({
       path,
       nodes,
@@ -58,7 +58,7 @@ export function AssessmentForm({ path, nodes, assessment }: Props) {
   const withErrors = pages.filter(
     (page) =>
       inConflict.includes(page) ||
-      placed([page]).some(({ node }) => Object.keys(saving.refused).some((key) => key.split(':')[0] === node.id)) ||
+      refusedIn([page], answers, hidden, saving.refused, 'reviewers').length > 0 ||
       unmetIn([page], answers, hidden, now, 'reviewers').some(isInvalid),
   );
   const refusedRows = placed(pages).filter(({ node }) => node.type === 'repetition' && node.id in errors);
@@ -161,7 +161,7 @@ export function AssessmentForm({ path, nodes, assessment }: Props) {
           </ConfirmDialog>
           <Button
             onPress={() => void submitTo(`${path}/merge${place}`)}
-            isDisabled={count === 0 || conflicts > 0 || Object.keys(saving.refused).length > 0}
+            isDisabled={count === 0 || conflicts > 0 || refused.length > 0}
             isPending={isSubmitting}
           >
             <Trans comment="Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see">

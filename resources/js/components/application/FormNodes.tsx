@@ -9,7 +9,7 @@ import { muted } from '../styles';
 import { SectionNumber } from '../schema/SectionNumber';
 import type { SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
-import { answerKey, type Row } from './answers';
+import { answerKey, repetitionOfKey, type Row } from './answers';
 import { AnswerNote, RemovedRows, RowConflicts } from './CorrectionNotes';
 import { useForm } from './FormContext';
 
@@ -78,6 +78,7 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
   const { answers, correction, refused, isReadOnly, maxRows, addRow, moveRow, removeRow, restoreRow } = useForm();
   const rows = answers.rows[repetition.id] ?? [];
   const refusal = refused[repetition.id];
+  const changeRefusal = Object.entries(refused).find(([key]) => repetitionOfKey(key) === repetition.id)?.[1];
   const count = rows.length;
   const id = useId();
   const inMain = new Set(correction?.main.rows[repetition.id]?.map((row) => row.key));
@@ -223,6 +224,14 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
               The entry couldn't be added.
             </Trans>
           )}
+        </p>
+      )}
+      {changeRefusal !== undefined && (
+        <p role="alert" className="text-sm text-error">
+          {changeRefusal && `${changeRefusal} `}
+          <Trans comment="Under a repeated group of fields, when the server refused to remove, move or put back one of its entries; it may follow why">
+            Your last change to these entries couldn't be saved. Reload the page to see them as they are.
+          </Trans>
         </p>
       )}
     </section>

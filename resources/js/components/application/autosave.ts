@@ -1,4 +1,4 @@
-import { rowOfKey } from './answers';
+import { rowKey, rowOfKey } from './answers';
 
 /**
  * The answers of a form, saved as they are given, a field at a time. Writes go to the server one after the other, in
@@ -10,10 +10,10 @@ import { rowOfKey } from './answers';
 export type Write =
   | { kind: 'answer'; key: string; value: unknown }
   | { kind: 'add_row'; repetition: string; lid: string; position: string }
-  | { kind: 'change_row'; row: string; position?: string; deleted?: boolean }
+  | { kind: 'change_row'; repetition: string; row: string; position?: string; deleted?: boolean }
   /** Takes back what was changed of an answer, or of a row and what it holds, in a correction. */
   | { kind: 'revert_answer'; key: string }
-  | { kind: 'revert_row'; row: string };
+  | { kind: 'revert_row'; repetition: string; row: string };
 
 /** A write, with the sequence of the application the form it was made from was read at. */
 export interface Queued {
@@ -46,7 +46,10 @@ export type SaveState = 'saved' | 'saving' | 'retrying' | 'paused' | 'stopped';
 
 export interface Snapshot {
   state: SaveState;
-  /** Why the server refused the last answer sent to a field, by the field's key, or a row added, by its repetition. */
+  /**
+   * Why the server refused the last answer sent to a field, by the field's key, a row added, by its repetition, or the
+   * last change of a row, by its `rowKey`.
+   */
   refused: Record<string, string>;
   /** Why the form can't be written to, once it can't. */
   stopped: string | null;
@@ -204,13 +207,11 @@ export class Autosave {
         this.failures = 0;
         this.forget(entry);
         break;
-      case 'refused': {
-        const key = refusalKeyOf(entry.queued.write);
+      case 'refused':
         this.failures = 0;
-        if (key !== null) this.refused = { ...this.refused, [key]: outcome.error };
+        this.refused = { ...this.refused, [refusalKeyOf(entry.queued.write)]: outcome.error };
         this.options.onRefused?.(entry.queued.write);
         break;
-      }
       case 'stopped':
         this.stopped = outcome.error;
         this.isOutdated = outcome.isOutdated ?? false;
@@ -231,17 +232,12 @@ export class Autosave {
 
   /** Takes back the refusal of an earlier answer to the field, or row added to the repetition, once one is saved. */
   private forget({ queued: { write } }: Entry): void {
-    if (write.kind === 'revert_row') {
-      const kept = Object.entries(this.refused).filter(([key]) => rowOfKey(key) !== write.row);
-      this.refused = Object.fromEntries(kept);
-      return;
-    }
+    const refusal = refusalKeyOf(write);
+    const isForgotten = (key: string) =>
+      key === refusal || (write.kind === 'revert_row' && rowOfKey(key) === write.row);
+    if (!Object.keys(this.refused).some(isForgotten)) return;
 
-    const key = refusalKeyOf(write);
-    if (key === null || !(key in this.refused)) return;
-
-    const { [key]: _, ...refused } = this.refused;
-    this.refused = refused;
+    this.refused = Object.fromEntries(Object.entries(this.refused).filter(([key]) => !isForgotten(key)));
   }
 
   /** Puts a write that didn't go through back ahead of the others, unless a later one to the same target took its place. */
@@ -296,8 +292,8 @@ function targetOf(write: Write): string {
   }
 }
 
-/** What the refusal of a write is told by: the field of an answer, or the repetition of a row added. */
-function refusalKeyOf(write: Write): string | null {
+/** What the refusal of a write is told by: the field of an answer, the repetition of a row added, or a row changed. */
+function refusalKeyOf(write: Write): string {
   switch (write.kind) {
     case 'answer':
     case 'revert_answer':
@@ -306,7 +302,7 @@ function refusalKeyOf(write: Write): string | null {
       return write.repetition;
     case 'change_row':
     case 'revert_row':
-      return null;
+      return rowKey(write.repetition, write.row);
   }
 }
 
@@ -339,7 +335,7 @@ export function requestFor(path: string, { write, sequence }: Queued): Request {
       return { method: 'post', url: `${path}/rows`, data: { repetition, lid, position, sequence } };
     }
     case 'change_row': {
-      const { row, kind: _, ...change } = write;
+      const { row, kind: _, repetition: _repetition, ...change } = write;
 
       return { method: 'put', url: `${path}/rows/${row}`, data: { ...change, sequence } };
     }

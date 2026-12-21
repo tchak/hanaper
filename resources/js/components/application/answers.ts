@@ -56,6 +56,16 @@ export function rowOfKey(key: string): string | null {
   return key.split(':')[1] ?? null;
 }
 
+/** The key of what was last changed of a row, apart from what it holds: no node has a space in its id. */
+export function rowKey(repetition: string, row: string): string {
+  return `${repetition} ${row}`;
+}
+
+/** The repetition of the row whose change goes by the key, if it is one's. */
+export function repetitionOfKey(key: string): string | null {
+  return key.includes(' ') ? key.split(' ')[0] : null;
+}
+
 /**
  * The answer to the field. A boolean is a switch, which is off until it is switched on: it is never without an
  * answer.

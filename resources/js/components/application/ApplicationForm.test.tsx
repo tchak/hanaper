@@ -458,6 +458,43 @@ test("doesn't offer to submit while the server refuses one of the answers", asyn
   await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
 });
 
+const withChild: SentAnswers = {
+  ...empty,
+  values: { name: { type: 'text', value: 'Ada' }, 'child:rbbb': { type: 'text', value: 'Byron' } },
+  rows: { children: [{ id: 'rbbb', position: 'a0' }] },
+};
+
+test('submits once an answer that the server refused went with its entry', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/child:rbbb`, () => ({
+    status: 422,
+    data: { message: 'Invalid.', errors: { value: ['The answer can be 10 characters long.'] } },
+  }));
+  await renderInApp(<Form nodes={short} answers={withChild} />);
+
+  const child = page.getByRole('textbox', { name: 'First name' });
+  await child.fill('George Gordon');
+  await userEvent.tab();
+  await expect.element(child).toHaveAccessibleDescription(/The answer can be 10 characters long\./);
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Submit' }).click();
+
+  await expect.poll(() => requests.at(-1)?.url).toBe(`/applications/${app}/submission`);
+});
+
+test("says that an entry couldn't be removed, and offers to submit nothing", async () => {
+  fakeServer();
+  fakeEndpoint(`/applications/${app}/rows/rbbb`, () => ({ status: 500, data: '' }));
+  await renderInApp(<Form nodes={short} answers={withChild} />);
+
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect.element(page.getByText(/^Your last change to these entries couldn't be saved\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+});
+
 test('puts what the server refused of a submission on its fields, in the rows the rules tell, and marks their pages', async () => {
   fakeServer();
   const answers: SentAnswers = {

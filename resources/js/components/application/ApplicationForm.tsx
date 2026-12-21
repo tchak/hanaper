@@ -28,7 +28,7 @@ interface Props extends Omit<FormOptions, 'audience'> {
  */
 export function ApplicationForm({ action, submission, ...options }: Props) {
   const { t } = useLingui();
-  const { form, saving, pages, now, changes, inConflict, errors, isInvalid, submitTo, isSubmitting } =
+  const { form, saving, pages, refused, now, changes, inConflict, errors, isInvalid, submitTo, isSubmitting } =
     useApplicationForm(options);
   const { answers, hidden, correction } = form;
   const lacking = pages
@@ -63,7 +63,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
           <Button
             type="submit"
             form={review}
-            isDisabled={lacking.length > 0 || inConflict.length > 0 || changes.length === 0}
+            isDisabled={lacking.length > 0 || refused.length > 0 || inConflict.length > 0 || changes.length === 0}
             isPending={isSubmitting}
           >
             <Trans comment="Button at the end of the corrections to an application, which gives them to the reviewers">
@@ -93,7 +93,12 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
           />
         ),
         action: isSubmittable(submission) && (
-          <Button type="submit" form={review} isDisabled={lacking.length > 0} isPending={isSubmitting}>
+          <Button
+            type="submit"
+            form={review}
+            isDisabled={lacking.length > 0 || refused.length > 0}
+            isPending={isSubmitting}
+          >
             <Trans comment="Button at the end of an application form that sends it, as for a job or a grant">
               Submit
             </Trans>

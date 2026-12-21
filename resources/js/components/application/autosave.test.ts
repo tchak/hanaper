@@ -102,8 +102,8 @@ describe('the answers of a form', () => {
     const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
-    autosave.write({ kind: 'change_row', row: 'rbbb', position: 'a1' }, 0);
-    autosave.write({ kind: 'change_row', row: 'rbbb', deleted: true }, 0);
+    autosave.write({ kind: 'change_row', repetition: 'children', row: 'rbbb', position: 'a1' }, 0);
+    autosave.write({ kind: 'change_row', repetition: 'children', row: 'rbbb', deleted: true }, 0);
     await answer();
 
     expect(sent(requests).at(-1)).toBe('put /applications/app/rows/rbbb {"position":"a1","deleted":true,"sequence":0}');
@@ -171,7 +171,10 @@ describe('the answers of a form', () => {
 
 test('a write names the sequence its form was read at', () => {
   expect(
-    requestFor('/applications/app', { write: { kind: 'change_row', row: 'lid-1', deleted: false }, sequence: 4 }),
+    requestFor('/applications/app', {
+      write: { kind: 'change_row', repetition: 'children', row: 'lid-1', deleted: false },
+      sequence: 4,
+    }),
   ).toEqual({
     method: 'put',
     url: '/applications/app/rows/lid-1',
@@ -235,4 +238,21 @@ test('writes that were stopped go on once the form is shown again', async () => 
 
   expect(requests).toHaveLength(2);
   expect(autosave.snapshot()).toMatchObject({ state: 'saved', stopped: null });
+});
+
+test('a change of a row that the server refused is told until one of the row is saved', async () => {
+  const { send, answer } = server();
+  const autosave = new Autosave({ send, path: '/applications/app' });
+
+  autosave.write({ kind: 'change_row', repetition: 'children', row: 'rbbb', deleted: true }, 0);
+  await answer({ status: 'refused', error: '' });
+  expect(autosave.snapshot().refused).toEqual({ 'children rbbb': '' });
+
+  autosave.write({ kind: 'change_row', repetition: 'children', row: 'rccc', position: 'a2' }, 0);
+  await answer();
+  expect(autosave.snapshot().refused).toEqual({ 'children rbbb': '' });
+
+  autosave.write({ kind: 'change_row', repetition: 'children', row: 'rbbb', deleted: false }, 0);
+  await answer();
+  expect(autosave.snapshot().refused).toEqual({});
 });

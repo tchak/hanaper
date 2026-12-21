@@ -113,7 +113,7 @@ export class FormState {
       (write) =>
         (write.kind === 'answer' && rowOfKey(write.key) === key) || (write.kind === 'change_row' && write.row === key),
     );
-    this.autosave.write({ kind: 'revert_row', row: key }, this.sequence);
+    this.autosave.write({ kind: 'revert_row', repetition: repetition.id, row: key }, this.sequence);
   }
 
   /** Puts back a row that the latest version no longer has, with what the correction changed in it. */
@@ -133,7 +133,7 @@ export class FormState {
       repetition,
       inOrder(this.rowsOf(repetition).map((row) => (row.key === key ? { ...row, position } : row))),
     );
-    this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
+    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, position }, this.sequence);
   }
 
   addRow(repetition: Pick<SchemaNode, 'id'>, lid: string): void {
@@ -155,7 +155,7 @@ export class FormState {
     this.setRows(repetition, inOrder(rows.map((row) => ({ ...row, position: placed.get(row.key) ?? row.position }))));
     this.settle((conflict) => conflict.type === 'row_moved' && placed.has(conflict.row));
     for (const [key, position] of placed) {
-      this.autosave.write({ kind: 'change_row', row: key, position }, this.sequence);
+      this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, position }, this.sequence);
     }
   }
 
@@ -165,13 +165,13 @@ export class FormState {
       repetition,
       this.rowsOf(repetition).filter((row) => row.key !== key),
     );
-    this.autosave.write({ kind: 'change_row', row: key, deleted: true }, this.sequence);
+    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, deleted: true }, this.sequence);
   }
 
   /** Puts back a row that was removed, with what it held: the server keeps the answers of a deleted row. */
   restoreRow(repetition: Pick<SchemaNode, 'id'>, row: Row): void {
     this.setRows(repetition, inOrder([...this.rowsOf(repetition), row]));
-    this.autosave.write({ kind: 'change_row', row: row.key, deleted: false }, this.sequence);
+    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: row.key, deleted: false }, this.sequence);
   }
 
   /** Saves what is still being typed, as when a field or the page is left. */

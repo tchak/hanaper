@@ -8,7 +8,7 @@ import { changesOf, pagesInConflict, type SentCorrection } from './changes';
 import type { FormContextValue } from './FormContext';
 import { FormState, formOf } from './formState';
 import { shownNumbers } from './numbers';
-import { latestNow, refusalsByKey, type Unmet, unmetIn, visiblePages } from './pages';
+import { latestNow, refusalsByKey, refusedIn, type Unmet, unmetIn, visiblePages } from './pages';
 import { send } from './send';
 import { hiddenBy } from './visibility';
 
@@ -78,13 +78,16 @@ export function useApplicationForm({
     if (saving.isOutdated) router.reload();
   }, [saving.isOutdated]);
 
-  /** Sends the form to the address once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
+  /** Sends the form to the address once its answers are all saved. One it shows that the server refused, or that can't be sent, keeps it. */
   async function submitTo(action: string) {
     setIsSubmitting(true);
     state.flush();
     const settled = await state.settled();
+    const { answers } = state.current();
+    const hidden = hiddenBy(nodes, answers);
+    const kept = refusedIn(visiblePages(nodes, hidden), answers, hidden, settled.refused, audience);
 
-    if (settled.state !== 'saved' || Object.keys(settled.refused).length > 0) {
+    if (settled.state !== 'saved' || kept.length > 0) {
       setIsSubmitting(false);
       return;
     }
@@ -123,6 +126,8 @@ export function useApplicationForm({
     form,
     saving,
     pages,
+    // What couldn't be saved of what the form shows, which keeps it from being sent.
+    refused: refusedIn(pages, answers, hidden, saving.refused, audience),
     now,
     changes,
     inConflict: pagesInConflict(pages, correction?.conflicts ?? []),

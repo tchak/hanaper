@@ -1,5 +1,5 @@
 import { holdsNodes, type SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answerTo, isBlank, type Shown } from './answers';
+import { type Answers, answerKey, answerTo, isBlank, repetitionOfKey, type Shown } from './answers';
 import { placed } from './visibility';
 
 /** The pages the answers don't hide, in their order. */
@@ -97,6 +97,31 @@ export function isComplete(
   now: string = latestNow(),
 ): boolean {
   return lacksOf(page, answers, hidden, refused, now).length === 0;
+}
+
+/**
+ * The keys of what the server refused to save and the pages still show: the answers to their fields, and the changes to
+ * the rows of their repetitions. What was refused in a row that is gone by now, or in a field that is hidden, is left
+ * out, and so is a row that couldn't be added: the form no longer has it.
+ */
+export function refusedIn(
+  pages: SchemaNode[],
+  answers: Answers,
+  hidden: Set<string>,
+  refused: Record<string, string>,
+  audience: SchemaNode['audience'] = 'everyone',
+): string[] {
+  const keys = Object.keys(refused);
+  if (keys.length === 0) return [];
+
+  const fields = new Set(shownFields(pages, answers, hidden, audience).map(({ node, row }) => answerKey(node.id, row)));
+  const repetitions = new Set(
+    placed(pages)
+      .filter(({ node }) => node.type === 'repetition' && !hidden.has(node.id))
+      .map(({ node }) => node.id),
+  );
+
+  return keys.filter((key) => fields.has(key) || repetitions.has(repetitionOfKey(key) ?? ''));
 }
 
 /**

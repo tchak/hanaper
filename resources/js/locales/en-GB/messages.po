@@ -4936,6 +4936,11 @@ msgstr "Your email address is confirmed."
 msgid "Your last answers weren't saved: they were submitted or discarded from elsewhere."
 msgstr "Your last answers weren't saved: they were submitted or discarded from elsewhere."
 
+#. Under a repeated group of fields, when the server refused to remove, move or put back one of its entries; it may follow why
+#: resources/js/components/application/FormNodes.tsx
+msgid "Your last change to these entries couldn't be saved. Reload the page to see them as they are."
+msgstr "Your last change to these entries couldn't be saved. Reload the page to see them as they are."
+
 #: resources/js/components/Notice.tsx
 msgid "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
 msgstr "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
