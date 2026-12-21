@@ -31,16 +31,20 @@ export interface Fillable {
   onCardShown: (card: string, element: HTMLElement) => void;
 }
 
-interface Shown {
+/** The answers with what they show, which a form that is being filled in has worked out already. */
+export interface ShownAnswers {
   answers: Answers;
   hidden: Set<string>;
   /** The numbers of the sections by their keys, for those that have one. */
   numbers: ReadonlyMap<string, string>;
+}
+
+interface Shown extends ShownAnswers {
   cardAction?: Props['cardAction'];
   fillable?: Fillable;
 }
 
-function useShown(nodes: SchemaNode[], answers: Answers): Shown {
+function useShown(nodes: SchemaNode[], answers: Answers): ShownAnswers {
   return useMemo(() => {
     const hidden = hiddenBy(nodes, answers);
 
@@ -67,18 +71,16 @@ export function AnswerSummary({ nodes, answers: sent, cardAction }: Props) {
 /** The answers as `AnswerSummary` writes them out, but for what is for the reviewers only, which is there to answer. */
 export function FillableSummary({
   nodes,
-  answers,
+  shown,
   invalid,
   fillable,
 }: {
   nodes: SchemaNode[];
-  answers: Answers;
+  shown: ShownAnswers;
   /** The ids of the pages that hold something to settle. */
   invalid: string[];
   fillable: Fillable;
 }) {
-  const shown = useShown(nodes, answers);
-
   return (
     <FormPages pages={visiblePages(nodes, shown.hidden)} invalid={invalid}>
       {(page) => <Nodes holder={page} row={null} depth={0} shown={{ ...shown, fillable }} />}
@@ -87,9 +89,7 @@ export function FillableSummary({
 }
 
 /** The answers as `AnswerSummary` writes them out, every page of the form one after the other, to be read whole. */
-export function WholeSummary({ nodes, answers }: { nodes: SchemaNode[]; answers: Answers }) {
-  const shown = useShown(nodes, answers);
-
+export function WholeSummary({ nodes, shown }: { nodes: SchemaNode[]; shown: ShownAnswers }) {
   return (
     <div className="flex flex-col gap-8">
       {visiblePages(nodes, shown.hidden).map((page) => (

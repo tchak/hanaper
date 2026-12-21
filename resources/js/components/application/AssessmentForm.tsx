@@ -73,7 +73,7 @@ export function AssessmentForm({ path, nodes, assessment }: Props) {
     <FormContext.Provider value={form}>
       <FillableSummary
         nodes={nodes}
-        answers={answers}
+        shown={form}
         invalid={withErrors.map(({ id }) => id)}
         fillable={{
           card: (nodes, row, depth) => (

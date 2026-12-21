@@ -85,7 +85,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
           <ReviewStep
             form={review}
             nodes={pages}
-            answers={answers}
+            shown={form}
             lacking={lacking}
             errors={errors}
             submission={submission}

@@ -6,8 +6,7 @@ import { Form } from 'react-aria-components';
 import { Link } from '../Link';
 import { muted } from '../styles';
 import type { SchemaNode } from '../schema/types';
-import type { Answers } from './answers';
-import { WholeSummary } from './AnswerSummary';
+import { type ShownAnswers, WholeSummary } from './AnswerSummary';
 import { type Lack, type Lacking, urlOf } from './pages';
 
 /** Whether the draft can be submitted. */
@@ -27,7 +26,7 @@ interface Props {
   /** The id of its form, which the button that submits it, under the step, names. */
   form: string;
   nodes: SchemaNode[];
-  answers: Answers;
+  shown: ShownAnswers;
   /** The pages that lack something, each with what it lacks. */
   lacking: Lacking[];
   /** Why the server refused the submission, by field. */
@@ -41,7 +40,7 @@ interface Props {
  * The step after the pages of a form, from which its draft is submitted: what its pages lack, and its answers to be
  * read whole before what can't be undone.
  */
-export function ReviewStep({ form, nodes, answers, lacking, errors, submission, onSubmit }: Props) {
+export function ReviewStep({ form, nodes, shown, lacking, errors, submission, onSubmit }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit();
@@ -62,7 +61,7 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
         )
       )}
 
-      <WholeSummary nodes={nodes} answers={answers} />
+      <WholeSummary nodes={nodes} shown={shown} />
 
       {!submission.acceptsApplications ? (
         <p className={muted}>
