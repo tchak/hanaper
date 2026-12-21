@@ -241,11 +241,13 @@ export function Written({ children }: { children: string | null }) {
     );
   }
 
-  const isLong = children.length > 200;
+  // Cut between characters: an emoji is two units of a string.
+  const characters = Array.from(children);
+  const isLong = characters.length > 200;
 
   return (
     <span className="wrap-anywhere whitespace-pre-line">
-      {isLong && !isWhole ? `${children.slice(0, 200)}… ` : children}
+      {isLong && !isWhole ? `${characters.slice(0, 200).join('')}… ` : children}
       {isLong && !isWhole && (
         <Button variant="secondary" onPress={() => setIsWhole(true)}>
           <Trans comment="Button after the beginning of a long answer, which shows all of it">Show it all</Trans>
