@@ -211,6 +211,14 @@ fn a_number_is_counted_in_the_unit_of_its_node() -> Result<(), SchemaError> {
     };
     assert_eq!(seven_centimetres.shown_as(metres), Some(Shown::Float(0.07)));
 
+    // Rounded once: to 0.5 first, it would be a whole tonne.
+    let (schema, ids) = nodes(vec![integer(Some(Unit::Tonne))])?;
+    let under_half = Answer::Integer {
+        unit: Some(Unit::Gram),
+        value: Some(499_600),
+    };
+    assert_eq!(under_half.shown_as(node(&schema, &ids[0])), Some(Shown::Integer(0)));
+
     Ok(())
 }
 

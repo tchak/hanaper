@@ -40,7 +40,9 @@ impl Answer {
                 let number = (*value)?;
 
                 match to {
-                    NodeType::Integer if ratio(*unit, node) == 1.0 => Some(Shown::Integer(number)),
+                    NodeType::Integer if units(*unit, node).is_none_or(|(from, to)| from == to) => {
+                        Some(Shown::Integer(number))
+                    }
                     _ => shown_number(number as f64, *unit, node),
                 }
             }
@@ -180,18 +182,27 @@ fn is_text(to: NodeType) -> bool {
 /// A number, counted in the node's unit. A text shows it as it was written, in the unit it was
 /// written in.
 fn shown_number(number: f64, unit: Option<Unit>, node: &Node) -> Option<Shown> {
-    let counted = || {
-        let power = 10_f64.powi(Schema::MAX_DECIMALS as i32);
-
-        (number * ratio(unit, node) * power).round() / power
-    };
-
     match node.attributes.kind.node_type() {
-        NodeType::Integer => Some(Shown::Integer(counted().round() as i64)),
-        NodeType::Float => Some(Shown::Float(counted())),
+        NodeType::Integer => Some(Shown::Integer(counted(number, unit, node, 0) as i64)),
+        NodeType::Float => Some(Shown::Float(counted(number, unit, node, Schema::MAX_DECIMALS))),
         to if is_text(to) => Some(Shown::Text(quantity(number, unit.or(node.first_unit)))),
         _ => None,
     }
+}
+
+/// The number in the node's unit, rounded once to so many decimals. It is worked out in whole
+/// numbers, as `Unit::count_in` does.
+fn counted(number: f64, unit: Option<Unit>, node: &Node, decimals: usize) -> f64 {
+    let power = |decimals: usize| 10_i128.pow(decimals as u32);
+    let (from, to) = units(unit, node).map_or((1, 1), |(from, to)| (from.ratio(), to.ratio()));
+
+    let thousandths = (number.fract() * power(Schema::MAX_DECIMALS) as f64).round() as i128;
+    let counted = (number.trunc() as i128 * power(Schema::MAX_DECIMALS) + thousandths) * i128::from(from);
+    // What the last of the decimals is worth.
+    let step = i128::from(to) * power(Schema::MAX_DECIMALS - decimals);
+    let steps = (counted.abs() * 2 + step) / (step * 2) * counted.signum();
+
+    steps as f64 / power(decimals) as f64
 }
 
 /// Whether the node counts the number exactly, in its unit and with the decimals it keeps.
@@ -202,22 +213,20 @@ fn is_counted_whole(number: f64, unit: Option<Unit>, node: &Node) -> bool {
         _ => return false,
     };
 
-    match (unit.or(node.first_unit), node.attributes.kind.unit()) {
-        (Some(from), Some(to)) if from.converts_to(to) => from
+    match units(unit, node) {
+        Some((from, to)) => from
             .count_in(number, to, decimals)
             .is_some_and(|(below, above)| below == above),
-        _ => decimals > 0 || number.fract() == 0.0,
+        None => decimals > 0 || number.fract() == 0.0,
     }
 }
 
-/// How many of the node's unit one of those the answer was written in is worth. An answer
-/// written without a unit is counted in the first the node was published with. 1 when either
-/// has none.
-fn ratio(unit: Option<Unit>, node: &Node) -> f64 {
-    match (unit.or(node.first_unit), node.attributes.kind.unit()) {
-        (Some(from), Some(to)) if from.converts_to(to) => f64::from(from.ratio()) / f64::from(to.ratio()),
-        _ => 1.0,
-    }
+/// The unit the answer was written in and that of the node, when one converts to the other. An
+/// answer written without a unit is counted in the first the node was published with.
+fn units(unit: Option<Unit>, node: &Node) -> Option<(Unit, Unit)> {
+    let (from, to) = (unit.or(node.first_unit)?, node.attributes.kind.unit()?);
+
+    from.converts_to(to).then_some((from, to))
 }
 
 // A cast to text is written in en-GB, the source locale, the way the frontend writes the same
