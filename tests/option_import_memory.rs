@@ -4,6 +4,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use app::models::Table;
 
@@ -56,6 +57,20 @@ fn open_document(rows: &str) -> Vec<u8> {
     archive.finish().expect("an archive").into_inner()
 }
 
+/// The tests take turns, for each to count what it allocates alone.
+static TURN: Mutex<()> = Mutex::new(());
+
+/// What the work gives, and the most room it took at once.
+fn measured<T>(work: impl FnOnce() -> T) -> (T, usize) {
+    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    let before = ALLOCATED.load(Ordering::Relaxed);
+    MOST.store(before, Ordering::Relaxed);
+
+    let result = work();
+
+    (result, MOST.load(Ordering::Relaxed).saturating_sub(before))
+}
+
 #[test]
 fn a_cell_takes_no_more_room_than_is_kept_of_it() {
     // A few kilobytes once packed: a cell of ten million spaces, which a hundred columns repeat.
@@ -67,13 +82,22 @@ fn a_cell_takes_no_more_room_than_is_kept_of_it() {
 
     assert!(file.len() < 16 * 1024);
 
-    let before = ALLOCATED.load(Ordering::Relaxed);
-    MOST.store(before, Ordering::Relaxed);
-
-    let table = Table::first(&file, 6).expect("a table");
-    let most = MOST.load(Ordering::Relaxed) - before;
+    let (table, most) = measured(|| Table::first(&file, 6).expect("a table"));
 
     assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
     assert_eq!(table.width(), 100);
     assert!(table.rows().all(|cells| cells.iter().all(|cell| cell == "Paris")));
+}
+
+#[test]
+fn nor_does_what_it_holds_without_showing_it() {
+    let value = "A".repeat(4 * 1024 * 1024);
+    let file = open_document(&format!(
+        r#"<table:table-row><table:table-cell office:string-value="{value}" table:number-columns-repeated="100"/></table:table-row>"#
+    ));
+
+    let (table, most) = measured(|| Table::first(&file, 6).expect("a table"));
+
+    assert!(most < 24 * 1024 * 1024, "reading the file took {most} bytes");
+    assert_eq!(table.width(), 100);
 }

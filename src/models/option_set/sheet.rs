@@ -286,6 +286,11 @@ impl OdsCell {
     }
 }
 
+/// What is read of a text that a cell holds.
+fn cut(text: &str) -> &str {
+    &text[..text.floor_char_boundary(MAX_CELL_READ)]
+}
+
 /// Reads the first sheet of the content of an OpenDocument spreadsheet. A row or a cell stands
 /// for as many as it says it is repeated: those that have nothing are only counted.
 fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadError> {
@@ -431,7 +436,8 @@ fn value(cell: &BytesStart<'_>) -> Result<Option<String>, ReadError> {
         if let Some(attribute) = attribute {
             let value = unescape(&attribute.value).map_err(|_| ReadError::Unreadable)?;
 
-            return Ok(Some(value.into_owned()));
+            // As many columns as the cell is repeated for each keep it.
+            return Ok(Some(cut(value.trim()).to_owned()));
         }
     }
 
