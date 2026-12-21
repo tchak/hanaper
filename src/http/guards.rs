@@ -31,7 +31,9 @@ impl RequestGuard for AccessTokens {
             .first()
             .await?
             .ok_or_else(invalid)?;
-        let grant = AccessGrant::find_or_fail(token.access_grant_id).await?;
+        let grant = AccessGrant::remembered(token.access_grant_id)
+            .await?
+            .ok_or_else(invalid)?;
         let user = User::find_or_fail(grant.user_id).await?;
 
         // Telling a token that is used from one that isn't doesn't need a write per request.

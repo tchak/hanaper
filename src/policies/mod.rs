@@ -43,9 +43,14 @@ async fn manages(user_id: Uuid, organization_id: Uuid) -> laravel::Result<bool> 
 /// resource. A request authenticated by a session has no grant: what the user can do is all
 /// there is to check.
 pub async fn granted(resource: Granted, needed: Permission) -> laravel::Result<bool> {
-    match AccessGrant::current().await? {
+    let Some(id) = AccessGrant::current_id() else {
+        return Ok(true);
+    };
+
+    // A grant revoked since permits nothing: it must not pass for a request that has none.
+    match AccessGrant::remembered(id).await? {
         Some(grant) => grant.permits(resource, needed).await,
-        None => Ok(true),
+        None => Ok(false),
     }
 }
 

@@ -189,6 +189,22 @@ async fn with_a_grant_what_it_does_not_permit_is_refused(_app: Application) -> l
 }
 
 #[laravel::test]
+async fn a_grant_revoked_since_permits_nothing(_app: Application) -> laravel::Result<()> {
+    let organization = Organization::factory().create().await?;
+    let grant = AccessGrant::factory()
+        .all_organizations(Permission::Write)
+        .create()
+        .await?;
+
+    laravel::context::add_hidden(AccessGrant::CONTEXT_KEY, grant.id);
+    grant.delete().await?;
+
+    assert!(!granted(managing(organization.id), Permission::Read).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_grant_to_some_repositories_manages_only_them(_app: Application) -> laravel::Result<()> {
     let organization = Organization::factory().create().await?;
     let picked = create!(Repository::factory() { organization: &organization }).await?;

@@ -136,9 +136,16 @@ impl AccessGrant {
         Ok(())
     }
 
-    /// The grant the current request was authenticated with, if a token authenticated it.
-    pub async fn current() -> laravel::Result<Option<AccessGrant>> {
-        current_grant().await
+    /// The id of the grant the current request was authenticated with, if a token authenticated
+    /// it. A job queued by such a request has it too.
+    pub fn current_id() -> Option<Uuid> {
+        laravel::context::get_hidden(Self::CONTEXT_KEY)
+    }
+
+    /// The grant as the request first read it, or none once it is revoked. The guard that
+    /// authenticates with it and the policies that ask what it permits go by the same one.
+    pub async fn remembered(id: Uuid) -> laravel::Result<Option<AccessGrant>> {
+        remembered_grant(id).await
     }
 
     /// Whether the grant lets its tokens do what is `needed` with the resource.
@@ -272,11 +279,8 @@ impl AccessGrant {
 }
 
 #[laravel::once]
-async fn current_grant() -> laravel::Result<Option<AccessGrant>> {
-    match laravel::context::get_hidden::<Uuid>(AccessGrant::CONTEXT_KEY) {
-        Some(id) => AccessGrant::find(id).await,
-        None => Ok(None),
-    }
+async fn remembered_grant(id: Uuid) -> laravel::Result<Option<AccessGrant>> {
+    AccessGrant::find(id).await
 }
 
 /// A bearer token that carries a grant until it expires.
