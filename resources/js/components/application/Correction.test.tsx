@@ -82,6 +82,9 @@ test('tells what an answer was, and gives it back', async () => {
   await expect.element(page.getByText('You changed this from:')).not.toBeInTheDocument();
   await name.fill('Ada King');
   await expect.element(page.getByText('You changed this from:')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Undo' }))
+    .toHaveAccessibleDescription('Name You changed this from: Ada');
   await page.getByRole('button', { name: 'Undo' }).click();
 
   await expect.element(name).toHaveValue('Ada');

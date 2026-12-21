@@ -16,6 +16,7 @@ import { writtenAnswer } from './summary';
 export function AnswerNote({ field, row }: { field: SchemaNode; row: string | null }) {
   const { i18n } = useLingui();
   const { correction, answers, isReadOnly, answer, revertAnswer } = useForm();
+  const id = useId();
   const isInConflict = correction?.conflicts.some(
     (conflict) => conflict.type === 'answer' && conflict.field === field.id && conflict.row === row,
   );
@@ -29,6 +30,7 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
   if (isInConflict) {
     return (
       <ConflictBox
+        label={field.label}
         actions={
           <>
             <Button variant="secondary" isDisabled={isReadOnly} onPress={() => answer(field, row, mine)}>
@@ -56,17 +58,20 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
 
   return (
     <div className="flex items-start justify-between gap-4 border-l-2 border-primary pl-3 text-sm">
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div id={id} className="flex min-w-0 flex-col gap-0.5">
         <span className={muted}>
           <Trans comment="Under a field the user corrected, above the answer it had">You changed this from:</Trans>
         </span>
         <Written>{written}</Written>
       </div>
       {!isReadOnly && (
-        <Button variant="secondary" onPress={() => revertAnswer(field, row)}>
+        <Button variant="secondary" aria-describedby={`${id}-field ${id}`} onPress={() => revertAnswer(field, row)}>
           <Trans comment="Button under a field the user corrected, which gives it back the answer it had">Undo</Trans>
         </Button>
       )}
+      <span id={`${id}-field`} hidden>
+        {field.label}
+      </span>
     </div>
   );
 }
@@ -88,6 +93,7 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
         return (
           <ConflictBox
             key={row}
+            label={repetition.label}
             actions={
               <>
                 {/* A reviewer who answered in an entry of the applicant's has no say in whether it is there. */}
@@ -116,6 +122,7 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
         return (
           <ConflictBox
             key={row}
+            label={repetition.label}
             actions={
               <>
                 <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.removeRow(repetition, row)}>
@@ -143,6 +150,7 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
           latest && (
             <ConflictBox
               key={row}
+              label={repetition.label}
               actions={
                 <>
                   <Button
@@ -247,10 +255,20 @@ export function Written({ children }: { children: string | null }) {
   );
 }
 
-function ConflictBox({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+function ConflictBox({
+  label,
+  children,
+  actions,
+}: {
+  /** The field or the repetition it is about. */
+  label: string;
+  children: ReactNode;
+  actions: ReactNode;
+}) {
   return (
     <div
       role="group"
+      aria-label={label}
       className="flex flex-col gap-3 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg"
     >
       <div className="flex flex-col gap-1">{children}</div>
