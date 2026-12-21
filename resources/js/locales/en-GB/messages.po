@@ -4352,6 +4352,10 @@ msgstr "This organisation has no teams yet."
 msgid "This passkey isn't one of yours. Try another, or use your password."
 msgstr "This passkey isn't one of yours. Try another, or use your password."
 
+#: resources/js/components/PasskeySignIn.tsx
+msgid "This passkey wasn't accepted. The page may have been open for too long, or the passkey may have been removed from your account. Try again."
+msgstr "This passkey wasn't accepted. The page may have been open for too long, or the passkey may have been removed from your account. Try again."
+
 #. {value} is the path being typed, which ends the link
 #: resources/js/components/PathField.tsx
 msgid "This path is available. Applicants will start from /start/{value}"
@@ -4572,10 +4576,6 @@ msgstr "Was shown when"
 #: resources/js/components/Form.tsx
 msgid "We couldn't check that it's you. Try again."
 msgstr "We couldn't check that it's you. Try again."
-
-#: resources/js/components/PasskeySignIn.tsx
-msgid "We don't know this passkey. It may have been removed from your account."
-msgstr "We don't know this passkey. It may have been removed from your account."
 
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "We'll send a link to this address for you to confirm it."

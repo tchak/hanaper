@@ -27,7 +27,7 @@ export function PasskeySignIn() {
   let error: string | undefined;
 
   if (errorInstance instanceof ServerError && errorInstance.status === 422) {
-    error = t`We don't know this passkey. It may have been removed from your account.`;
+    error = t`This passkey wasn't accepted. The page may have been open for too long, or the passkey may have been removed from your account. Try again.`;
   } else if (errorInstance instanceof ServerError && errorInstance.status === 429) {
     error = t`Too many attempts. Wait a minute and try again.`;
   } else if (errorInstance && !(errorInstance instanceof UserCancelledError)) {
