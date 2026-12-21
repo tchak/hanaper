@@ -41,6 +41,18 @@ In development, emails are not sent: they are written to `storage/logs/laravel.<
 
 ## In production
 
+`.env.example` is for development. In production, set at least:
+
+- `APP_ENV=production` and `APP_DEBUG=false`: an error shows its causes to anyone otherwise;
+- `APP_URL`, with `https://`;
+- `MAIL_MAILER` and `MAIL_FROM_ADDRESS`, as `log` only writes emails to the log;
+- `TRUSTED_PROXIES`, when a proxy terminates TLS in front of the app;
+- `INERTIA_SSR=false`, unless you build with `npm run build:ssr` and keep `node bootstrap/ssr/app.js` running.
+
+On each deploy, run `./redpoll migrate --force`.
+
+Emails are sent by a queue worker. Keep `./redpoll queue:work` running under a process manager, and restart it on each deploy.
+
 The app has scheduled tasks, such as deleting the sessions guests have left. Have cron run them every minute:
 
 ```cron
