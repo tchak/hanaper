@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test';
 
+import vectors from '../../../../tests/fixtures/conditions.json';
 import {
   blankRow,
   clashesOf,
@@ -16,7 +17,7 @@ import {
   withSource,
 } from './conditions';
 import { catalogue, node } from './testFixtures';
-import type { Condition, Contradiction } from './types';
+import type { Condition, Contradiction, NodeType, SchemaNode } from './types';
 
 function row(changes: Partial<RuleRow>): RuleRow {
   return { ...blankRow(0), ...changes };
@@ -73,6 +74,41 @@ describe('placementOf', () => {
     const { sources } = placementOf(nodes, { id: 'age' }, 'everyone', catalogue);
 
     expect(sources.at(-1)?.path).toEqual(['household', 'children']);
+  });
+});
+
+describe('what a node may depend on, as the server tells it', () => {
+  type Written = Pick<SchemaNode, 'id' | 'type' | 'label'> & Partial<SchemaNode>;
+  const complete = ({ id, type, children = [], ...properties }: Written): SchemaNode =>
+    node(id, type, { ...properties, children: children.map(complete) });
+  const nodes = (vectors.schema.nodes as unknown as Written[]).map(complete);
+
+  const types: NodeType[] = [
+    'text',
+    'text_long',
+    'integer',
+    'float',
+    'boolean',
+    'choice',
+    'choice_list',
+    'date',
+    'datetime',
+  ];
+  const everyField = {
+    ...catalogue,
+    fields: types.map((type) => ({ type, value_type: 'text' as const, operators: [] })),
+  };
+  const audienceOf = (id: string, among = nodes): SchemaNode['audience'] | undefined => {
+    for (const each of among) {
+      const audience = each.id === id ? each.audience : audienceOf(id, each.children);
+      if (audience) return audience;
+    }
+  };
+
+  test.each(vectors.scope)('$name', ({ target, sources }) => {
+    const placement = placementOf(nodes, { id: target }, audienceOf(target) ?? 'everyone', everyField);
+
+    expect(placement.sources.map((source) => source.node.id)).toEqual(sources);
   });
 });
 

@@ -844,7 +844,19 @@
         { "values": { "arrival": "2026-06-01T14:31" }, "holds": true },
         { "values": { "arrival": "2026-06-02T08:00" }, "holds": true },
         { "values": { "arrival": "2026-06-01T14:30" }, "holds": false },
+        { "values": { "arrival": "2026-06-01T14:30:00" }, "holds": false },
         { "values": { "arrival": "2026-05-31T23:59" }, "holds": false },
+        { "values": {}, "holds": false }
+      ]
+    },
+    {
+      "name": "a moment that is another, whether or not its seconds are written",
+      "target": "notes",
+      "condition": ["=", "node:arrival", "2026-06-01T14:30"],
+      "cases": [
+        { "values": { "arrival": "2026-06-01T14:30" }, "holds": true },
+        { "values": { "arrival": "2026-06-01T14:30:00" }, "holds": true },
+        { "values": { "arrival": "2026-06-01T14:31:00" }, "holds": false },
         { "values": {}, "holds": false }
       ]
     },
