@@ -171,6 +171,7 @@ async fn reviewers_choose_the_columns_a_view_shows(app: Application) -> laravel:
     // The table keeps its order whatever the one the columns are asked in.
     app.put(self::view(&view))
         .acting_as(&reviewer)
+        .from(&shown(&view)?)
         .json(json!({ "columns": [name, "team", "id"] }))
         .await
         .assert_redirect_to(shown(&view)?);
@@ -186,12 +187,22 @@ async fn reviewers_choose_the_columns_a_view_shows(app: Application) -> laravel:
     // The identifier names the rows, so a view shows it whether it is asked to or not.
     app.put(self::view(&view))
         .acting_as(&reviewer)
+        .from(&shown(&view)?)
         .json(json!({ "columns": ["state"] }))
         .follow_redirects()
         .await
         .assert_ok()
         .assert_inertia()
         .equals("view.columns", json!(["id", "state"]));
+
+    // The table stays on the page it is on.
+    let second_page = format!("{}&page=2", shown(&view)?);
+    app.put(self::view(&view))
+        .acting_as(&reviewer)
+        .from(&second_page)
+        .json(json!({ "columns": ["id"] }))
+        .await
+        .assert_redirect_to(&second_page);
 
     Ok(())
 }
@@ -258,6 +269,7 @@ async fn reviewers_rename_their_views(app: Application) -> laravel::Result<()> {
 
     app.put(self::view(&view))
         .acting_as(&reviewer)
+        .from(&shown(&view)?)
         .form([("name", "To approve")])
         .follow_redirects()
         .await

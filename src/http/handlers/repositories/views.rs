@@ -69,7 +69,8 @@ pub async fn update(
         Notice::ViewRenamed.flash()?;
     }
 
-    Ok(shown(&repository, &repository_view))
+    // The page the view was changed from, which may not be the first of its table.
+    Ok(Redirect::back())
 }
 
 pub async fn destroy(
