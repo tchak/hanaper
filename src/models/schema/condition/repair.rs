@@ -154,7 +154,7 @@ impl Condition {
 
     /// Counts the numbers of its rules in the units their sources have, given those they had, and
     /// tells whether there was any to count.
-    fn recount(&mut self, scope: &Scope<'_>, units: &HashMap<&NodeId, Unit>) -> bool {
+    pub(in crate::models::schema) fn recount(&mut self, scope: &Scope<'_>, units: &HashMap<&NodeId, Unit>) -> bool {
         match self {
             Condition::All(operands) | Condition::Any(operands) => {
                 let recounted: Vec<bool> = operands

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use app::models::Schema;
 use app::models::schema::{
-    AggregateSchema, Audience, Children, Condition, NodeAttributes, NodeId, NodeKind, Position, SchemaError,
+    AggregateSchema, Audience, Children, Condition, NodeAttributes, NodeId, NodeKind, Position, SchemaError, Unit,
 };
 use serde_json::json;
 
@@ -259,6 +259,44 @@ fn the_nodes_a_column_needs_are_those_that_tell_whether_it_is_shown() -> Result<
     );
     assert_eq!(aggregate.needed_for([&notes]), HashSet::from([support::page(), notes]));
     assert_eq!(aggregate.needed_for([&jobs]), HashSet::from([support::page(), jobs]));
+
+    Ok(())
+}
+
+#[test]
+fn a_removed_node_is_shown_by_its_source_in_the_unit_it_has_by_now() -> Result<(), SchemaError> {
+    let height = |unit| {
+        labelled(
+            "Height",
+            NodeKind::Float {
+                required: false,
+                positive: false,
+                min: None,
+                max: None,
+                unit: Some(unit),
+            },
+        )
+    };
+    let mut first_schema = blank();
+    let source = first_schema.add_node(height(Unit::Centimetre), first())?;
+    let condition = |number: f64| Condition::parse(&json!([">=", format!("node:{source}"), number])).ok();
+    let notes = first_schema.add_node(
+        NodeAttributes {
+            condition: condition(150.0),
+            ..text("Notes")
+        },
+        after(&source),
+    )?;
+
+    let mut latest = first_schema.clone();
+    latest.update_node(&source, height(Unit::Metre), None)?;
+    latest.remove_node(&notes, Children::Restrict)?;
+
+    let aggregate = AggregateSchema::of([&first_schema, &latest]);
+    let placed = aggregate.placed();
+    let removed = placed.iter().find(|placed| placed.node.id == notes).expect("the notes");
+
+    assert_eq!(removed.node.attributes.condition, condition(1.5));
 
     Ok(())
 }

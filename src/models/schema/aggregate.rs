@@ -3,8 +3,8 @@ use std::mem;
 
 use serde::Serialize;
 
-use super::condition::Column;
-use super::{Fillable, Node, NodeId, Placed, Schema, node_mut};
+use super::condition::{Column, Scope};
+use super::{Fillable, Node, NodeId, Placed, Schema, Unit, node_mut};
 
 /// The schemas a form went through as one, for what spans them, such as a table of applications
 /// that each answer one of them: the latest schema, along with the nodes the earlier ones had and
@@ -92,6 +92,33 @@ impl AggregateSchema {
 
         self.removed.clear();
         self.restore(&former, None, &kept);
+        self.recount(&former);
+    }
+
+    /// Counts the numbers in the conditions of the nodes that are gone in the units their sources
+    /// have by now, as those of the others were when the units changed.
+    fn recount(&mut self, former: &[Node]) {
+        let former = Placed::all(former).into_iter();
+        let units: HashMap<&NodeId, Unit> = former
+            .filter_map(|placed| Some((&placed.node.id, placed.node.attributes.kind.unit()?)))
+            .collect();
+        let placed = self.placed();
+        let mut recounted = Vec::new();
+
+        for (index, Placed { node, .. }) in placed.iter().enumerate() {
+            if let Some(mut condition) = node.attributes.condition.clone()
+                && self.removed.contains(&node.id)
+                && condition.recount(&Scope::at(&placed, index), &units)
+            {
+                recounted.push((node.id.clone(), condition));
+            }
+        }
+
+        for (id, condition) in recounted {
+            if let Ok(node) = node_mut(&mut self.nodes, &id) {
+                node.attributes.condition = Some(condition);
+            }
+        }
     }
 
     /// Puts back the nodes that are gone from among the former ones, and from what they held. One

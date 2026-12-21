@@ -1356,7 +1356,10 @@ fn only_so_many_ways_not_to_hold_are_told() -> Result<(), SchemaError> {
             form.shown_when(text(), rules.collect())
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let all_shown = all(shown.iter().map(|field| json!(["present?", form.column(*field)])).collect());
+    let all_shown = all(shown
+        .iter()
+        .map(|field| json!(["present?", form.column(*field)]))
+        .collect());
     let target = form.target.clone();
     form.show_when(&target, &all_shown)?;
 
