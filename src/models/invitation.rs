@@ -2,8 +2,10 @@ use std::future::Future;
 
 use laravel::db;
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::{Field, RuleError, ValidationRule};
+use serde_json::{Value, json};
 
 use crate::models::User;
 
@@ -242,6 +244,8 @@ pub trait Invites: Sized + Sync {
 /// An invitation to join an organization, a team or an application, sent to an email address.
 #[allow(async_fn_in_trait)]
 pub trait Invitation: Sized {
+    fn id(&self) -> Uuid;
+
     fn email(&self) -> &str;
 
     fn expires_at(&self) -> Timestamp;
@@ -262,6 +266,17 @@ pub trait Invitation: Sized {
 
     fn is_declined(&self) -> bool {
         self.declined_at().is_some()
+    }
+
+    /// What those who can invite people to the same place are told of it.
+    fn for_inviters(&self) -> Value {
+        json!({
+            "id": self.id(),
+            "email": self.email(),
+            "expires_at": self.expires_at(),
+            "expired": self.is_expired(),
+            "declined_at": self.declined_at(),
+        })
     }
 
     /// Whether the person it was sent to can still answer it.

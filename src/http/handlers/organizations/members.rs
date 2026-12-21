@@ -31,15 +31,7 @@ pub async fn index(user: Authenticated<User>, organization: Organization) -> lar
         .get()
         .await?
         .iter()
-        .map(|invitation| {
-            json!({
-                "id": invitation.id,
-                "email": invitation.email,
-                "expires_at": invitation.expires_at,
-                "expired": invitation.is_expired(),
-                "declined_at": invitation.declined_at,
-            })
-        })
+        .map(OrganizationInvitation::for_inviters)
         .collect();
 
     Ok(inertia::render(

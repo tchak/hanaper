@@ -166,6 +166,10 @@ impl OrganizationInvitation {
 }
 
 impl Invitation for OrganizationInvitation {
+    fn id(&self) -> Uuid {
+        self.id
+    }
+
     fn email(&self) -> &str {
         &self.email
     }

@@ -754,6 +754,10 @@ impl ApplicationInvitation {
 }
 
 impl Invitation for ApplicationInvitation {
+    fn id(&self) -> Uuid {
+        self.id
+    }
+
     fn email(&self) -> &str {
         &self.email
     }

@@ -97,15 +97,7 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
             .get()
             .await?
             .iter()
-            .map(|invitation| {
-                json!({
-                    "id": invitation.id,
-                    "email": invitation.email,
-                    "expires_at": invitation.expires_at,
-                    "expired": invitation.is_expired(),
-                    "declined_at": invitation.declined_at,
-                })
-            })
+            .map(TeamInvitation::for_inviters)
             .collect()
     } else {
         Vec::new()

@@ -253,6 +253,10 @@ impl TeamInvitation {
 }
 
 impl Invitation for TeamInvitation {
+    fn id(&self) -> Uuid {
+        self.id
+    }
+
     fn email(&self) -> &str {
         &self.email
     }
