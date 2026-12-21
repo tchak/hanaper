@@ -1,5 +1,4 @@
 import { type DateValue, parseDate, parseDateTime } from '@internationalized/date';
-import { Trans } from '@lingui/react/macro';
 import { CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   DatePicker as AriaDatePicker,
@@ -20,6 +19,8 @@ import {
   Popover,
   Text,
 } from 'react-aria-components';
+
+import { FieldLabel } from './FieldLabel';
 
 export interface DatePickerProps extends Omit<
   AriaDatePickerProps<DateValue>,
@@ -66,13 +67,7 @@ export function DatePicker({
       className="group flex flex-col gap-1.5"
     >
       <Label className="text-sm font-medium text-fg">
-        {props.isRequired ? (
-          label
-        ) : (
-          <Trans comment="Form field label, followed by a marker saying the field may be left empty">
-            {label} <span className="font-normal text-fg-subtle">(optional)</span>
-          </Trans>
-        )}
+        <FieldLabel label={label} isRequired={Boolean(props.isRequired)} />
       </Label>
       <Group className="flex items-center rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field ps-3 pe-1 text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-within:outline-2">
         <DateInput className="flex flex-1 flex-wrap py-2">

@@ -265,11 +265,7 @@ msgid "{invitations, plural, one {Menu, # invitation waiting for you} other {Men
 msgstr "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
 
 #. Form field label, followed by a marker saying the field may be left empty
-#. Form field label, followed by a marker saying the field may be left empty
-#. Form field label, followed by a marker saying the field may be left empty
-#: resources/js/components/DatePicker.tsx
 #: resources/js/components/FieldLabel.tsx
-#: resources/js/components/NumberField.tsx
 msgid "{label} <0>(optional)</0>"
 msgstr "{label} <0>(optional)</0>"
 

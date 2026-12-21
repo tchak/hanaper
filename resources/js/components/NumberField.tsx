@@ -1,4 +1,3 @@
-import { Trans } from '@lingui/react/macro';
 import {
   NumberField as AriaNumberField,
   type NumberFieldProps as AriaNumberFieldProps,
@@ -8,6 +7,8 @@ import {
   Label,
   Text,
 } from 'react-aria-components';
+
+import { FieldLabel } from './FieldLabel';
 
 export interface NumberFieldProps extends Omit<AriaNumberFieldProps, 'className' | 'children' | 'value' | 'onChange'> {
   label: string;
@@ -33,13 +34,7 @@ export function NumberField({ label, description, errorMessage, unit, value, onC
       className="flex flex-col gap-1.5"
     >
       <Label className="text-sm font-medium text-fg">
-        {props.isRequired ? (
-          label
-        ) : (
-          <Trans comment="Form field label, followed by a marker saying the field may be left empty">
-            {label} <span className="font-normal text-fg-subtle">(optional)</span>
-          </Trans>
-        )}
+        <FieldLabel label={label} isRequired={Boolean(props.isRequired)} />
       </Label>
       <Group className="flex items-center rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field outline-offset-0 outline-focus data-focus-within:outline-2 data-invalid:border-error">
         <Input className="min-w-0 flex-1 rounded-field bg-transparent px-3 py-2 text-sm text-fg outline-none" />
