@@ -27,26 +27,14 @@ impl RepositoryPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(
-            if manages(user.id, repository.organization_id).await? || repository.has_member(user).await? {
-                Access::allow()
-            } else {
-                Access::deny_as_not_found()
-            },
-        )
+        Self::own_people_only(user, repository).await
     }
 
     /// What the publications of a repository changed of its form is for those who build the form
     /// and for those who review what is answered to it. It tells of the nodes for the reviewers,
     /// so it isn't for applicants.
     pub async fn view_history(user: &User, repository: &Repository) -> laravel::Result<Access> {
-        Ok(
-            if manages(user.id, repository.organization_id).await? || repository.has_member(user).await? {
-                Access::allow()
-            } else {
-                Access::deny_as_not_found()
-            },
-        )
+        Self::own_people_only(user, repository).await
     }
 
     /// Only the organization's members manage a repository: its details, its state and its teams.
@@ -91,6 +79,17 @@ impl RepositoryPolicy {
 }
 
 impl RepositoryPolicy {
+    /// The members of the repository's organization and of its teams.
+    async fn own_people_only(user: &User, repository: &Repository) -> laravel::Result<Access> {
+        Ok(
+            if manages(user.id, repository.organization_id).await? || repository.has_member(user).await? {
+                Access::allow()
+            } else {
+                Access::deny_as_not_found()
+            },
+        )
+    }
+
     /// What `update` answers, narrowed to the repositories whose state allows the action.
     async fn update_when(
         user: &User,
