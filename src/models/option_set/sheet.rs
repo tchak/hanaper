@@ -1,7 +1,7 @@
 use std::io::{BufReader, Cursor, Read};
 
 use calamine::{DataRef, ExcelDateTime, Reader as _, Xlsx};
-use laravel::time::{ToSpan, civil};
+use laravel::time::{Span, civil};
 use quick_xml::escape::{resolve_xml_entity, unescape};
 use quick_xml::events::{BytesStart, Event};
 use zip::ZipArchive;
@@ -303,7 +303,8 @@ fn written(moment: &ExcelDateTime) -> String {
     // Excel has no day before 1900, and LibreOffice counts back from the one its days start at.
     if moment.as_f64() < 0.0 {
         let days = moment.as_f64().floor() as i64;
-        let date = civil::date(1899, 12, 30).checked_add(days.days());
+        let days = Span::new().try_days(days);
+        let date = days.and_then(|days| civil::date(1899, 12, 30).checked_add(days));
 
         return date.map(|date| date.to_string()).unwrap_or_default();
     }
@@ -328,7 +329,7 @@ fn written(moment: &ExcelDateTime) -> String {
 fn elapsed(days: f64) -> String {
     let seconds = (days * 86_400.0).round() as i64;
     let sign = if seconds < 0 { "-" } else { "" };
-    let seconds = seconds.abs();
+    let seconds = seconds.unsigned_abs();
     let (hours, minutes, seconds) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
 
     match seconds {

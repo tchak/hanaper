@@ -919,3 +919,19 @@ fn the_null_characters_of_a_cell_are_left_out() {
     let table = Table::read(&sheet).expect("a table");
     assert_eq!(table.rows().next().expect("a row"), ["Paris"]);
 }
+
+#[test]
+fn a_moment_out_of_reach_is_no_panic() {
+    let sheet = excel(
+        &["yyyy-mm-dd", "[h]:mm"],
+        concat!(
+            r#"<c t="inlineStr"><is><t>Paris</t></is></c>"#,
+            r#"<c s="1"><v>-99999999</v></c>"#,
+            r#"<c s="1"><v>-1e300</v></c>"#,
+            r#"<c s="2"><v>-1e300</v></c>"#,
+        ),
+    );
+
+    let table = Table::read(&sheet).expect("a table");
+    assert_eq!(table.rows().next().expect("a row")[..1], ["Paris"]);
+}
