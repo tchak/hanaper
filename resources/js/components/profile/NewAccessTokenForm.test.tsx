@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 
 import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
@@ -141,6 +141,26 @@ test('shows the token once it is created, in place of the form', async () => {
   await expect.element(page.getByText('dn_secret')).toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Create token' })).not.toBeInTheDocument();
   await expect.element(page.getByRole('link', { name: 'Done' })).toHaveAttribute('href', '/profile/tokens');
+});
+
+test('says so when the browser refuses to copy the token', async () => {
+  fakeServer();
+  alreadyConfirmed();
+  fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const refused = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('', 'NotAllowedError'));
+  onTestFinished(() => refused.mockRestore());
+  await renderInApp(<NewAccessTokenForm choices={choices} />);
+
+  await fillIn();
+  await choose('Access to organisations', 'Read');
+  await choose('Which organisations', 'All my organisations, including those I join later');
+  await create();
+  await page.getByRole('button', { name: 'Copy' }).click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent("Your browser didn't let the token be copied. Select it and copy it yourself.");
+  await expect.element(page.getByRole('button', { name: 'Copy' })).toBeVisible();
 });
 
 test('puts what the server refuses under its field', async () => {

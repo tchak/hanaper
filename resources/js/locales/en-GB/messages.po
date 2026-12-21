@@ -4543,6 +4543,10 @@ msgstr "Your application was dismissed on {date}"
 msgid "Your application was rejected on {date}"
 msgstr "Your application was rejected on {date}"
 
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Your browser didn't let the token be copied. Select it and copy it yourself."
+msgstr "Your browser didn't let the token be copied. Select it and copy it yourself."
+
 #: resources/js/components/Notice.tsx
 msgid "Your decision has been recorded."
 msgstr "Your decision has been recorded."

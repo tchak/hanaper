@@ -289,11 +289,16 @@ export function NewAccessTokenForm({ choices }: Props) {
 
 /** The token just created, to be copied before it is gone. */
 function NewToken({ token }: { token: string }) {
-  const [isCopied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<'copied' | 'refused'>();
 
-  async function copy() {
-    await navigator.clipboard.writeText(token);
-    setCopied(true);
+  // The browser refuses when the page isn't allowed the clipboard, or isn't served securely.
+  async function copyToken() {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopy('copied');
+    } catch {
+      setCopy('refused');
+    }
   }
 
   return (
@@ -305,14 +310,19 @@ function NewToken({ token }: { token: string }) {
         <code className="min-w-0 flex-1 rounded-field border border-line bg-subtle px-3 py-2 font-mono text-sm break-all">
           {token}
         </code>
-        <Button variant="secondary" onPress={() => void copy()}>
-          {isCopied ? (
+        <Button variant="secondary" onPress={() => void copyToken()}>
+          {copy === 'copied' ? (
             <Trans comment="Button that copied the new access token, once it has">Copied</Trans>
           ) : (
             <Trans comment="Button that copies the new access token">Copy</Trans>
           )}
         </Button>
       </div>
+      {copy === 'refused' && (
+        <p role="alert" className="text-sm text-error">
+          <Trans>Your browser didn't let the token be copied. Select it and copy it yourself.</Trans>
+        </p>
+      )}
       <Link href="/profile/tokens" variant="primary" className="self-start">
         <Trans comment="Link back to the list of access tokens, once a new one has been copied">Done</Trans>
       </Link>
