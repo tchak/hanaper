@@ -45,6 +45,22 @@ This repository uses [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) with a Git b
 - Undo a mistake: `jj undo` (see `jj op log`)
 - Pass `-m` (or `--no-edit`) so commands never open an interactive editor, and avoid interactive flags such as `-i`.
 
+## Parallel Workspaces
+
+When several agents change code at the same time, give each its own [jj workspace](https://docs.jj-vcs.dev/latest/working-copy/#workspaces) with `bin/workspace`. It creates the workspace in `../dn-rust-workspaces/<name>`, with a copy of `.env`, a test database name of its own and its npm packages.
+
+- Use one for each agent that edits files alongside another. Work in the main workspace when you are alone, and for agents that only read. Don't use `git worktree`, nor an agent tool's own worktree isolation, which relies on it.
+- Run four at most, or five when most of them work on the frontend: each compiles the whole application into its own `target/`. Split the work so that each agent has a different area, and avoid having two of them add migrations.
+- The agent that coordinates the others does this, from the main workspace:
+  1. Commit what the agents need to start from, then run `bin/workspace add <name>` for each. A workspace starts from the parent of `@`, without the uncommitted changes of the main one; pass a revision to start from another.
+  2. Give each agent the absolute path of its workspace, and tell it to run every command and edit every file there.
+  3. When they are done, bring their commits together with `jj rebase`, resolve the conflicts, run `npm run i18n:extract` once, then run all the checks on the result.
+  4. Run `bin/workspace remove <name>` for each. It deletes the directory and the test databases, and keeps the commits, along with any change left uncommitted. Ignored files are lost. Only remove the workspaces you created.
+- An agent in a workspace:
+  - Filters the tests while it works (`cargo test -j4 <name> -- --test-threads=4`), and runs all of them with `cargo test -j4 -- --test-threads=4` before it finishes. It passes `-j4` to `cargo clippy` too: the workspaces share the processor and the connections of one Postgres server.
+  - Commits with `jj commit -m "message"`, and only touches its own commits. If `jj` says that the working copy is stale, it runs `jj workspace update-stale`.
+  - Leaves `npm run dev` and `laravel migrate` to the main workspace: the ports and Redis are shared, and the workspace's own database is only there to name the copies the tests create.
+
 ## Conventions
 
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
