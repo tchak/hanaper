@@ -533,11 +533,15 @@ impl ApplicationChangeset {
     }
 
     /// The schema of the revision the application answers, as long as the changeset can be
-    /// written to from a view of main at the sequence. A view can't be ahead of main.
+    /// written to from a view of main at the sequence. A view can't be ahead of main, and only
+    /// that of a draft is from before anything was merged: a write left over from the draft isn't
+    /// one to what was opened since.
     async fn writable_schema(&self, application: &Application, sequence: i32) -> laravel::Result<Schema> {
         self.ensure_open().await?;
 
-        if !(0..=sequence_of(application).await?).contains(&sequence) {
+        let first = i32::from(self.kind != ChangesetKind::Draft);
+
+        if !(first..=sequence_of(application).await?).contains(&sequence) {
             invalid!(sequence => "This page is out of date: load it again.");
         }
 

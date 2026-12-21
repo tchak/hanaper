@@ -411,6 +411,20 @@ async fn owners_correct_a_submitted_application(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn a_write_left_over_from_the_draft_is_not_one_to_a_correction(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let (owner, name) = (&fixture.owner, &fixture.fields.name);
+    fixture.open(&app, owner).await;
+
+    fixture
+        .write(&app, owner, name.as_str(), json!("Ada King"), 0)
+        .await
+        .assert_invalid(&["sequence"]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn rows_are_corrected_too(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let owner = &fixture.owner;
