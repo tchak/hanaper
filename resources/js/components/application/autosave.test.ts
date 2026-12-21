@@ -121,6 +121,7 @@ describe('the answers of a form', () => {
     // Given again in the meantime, a field is sent with its last answer.
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada King' }, 0);
     await vi.advanceTimersByTimeAsync(1000);
+    expect(autosave.snapshot().state).toBe('retrying');
     await answer({ status: 'unreachable' });
     await vi.advanceTimersByTimeAsync(4999);
     expect(requests).toHaveLength(2);

@@ -177,7 +177,8 @@ export class Autosave {
       ? 'stopped'
       : this.isPaused
         ? 'paused'
-        : this.retry !== null
+        : // Also while it is sent again: it would otherwise be announced anew each time that fails.
+          this.retry !== null || (this.failures > 0 && this.hasPending())
           ? 'retrying'
           : this.hasPending()
             ? 'saving'
