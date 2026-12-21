@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{row, update};
 use laravel::str::Uuid;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
@@ -436,20 +436,27 @@ impl ApplicationChangeset {
             .delete()
             .await?;
 
-        for (on_main, data) in overlay.cleared(form).await? {
-            replaced.push(on_main.id);
-            create!(ApplicationAtom {
-                application_id: application.id,
-                changeset_id: self.id,
-                written_by_id: author.id,
-                node_id: on_main.node_id.clone(),
-                row_id: on_main.row_id.clone(),
-                kind: data.kind(),
-                data,
-                base: overlay.main.sequence,
-                replaces_id: on_main.id,
+        let cleared = overlay.cleared(form).await?;
+        replaced.extend(cleared.iter().map(|(on_main, _)| on_main.id));
+        let clearing: Vec<_> = cleared
+            .into_iter()
+            .map(|(on_main, data)| {
+                row!(ApplicationAtom {
+                    application_id: application.id,
+                    changeset_id: self.id,
+                    written_by_id: author.id,
+                    node_id: on_main.node_id.clone(),
+                    row_id: on_main.row_id.clone(),
+                    kind: data.kind(),
+                    data,
+                    base: overlay.main.sequence,
+                    replaces_id: on_main.id,
+                })
             })
-            .await?;
+            .collect();
+
+        if !clearing.is_empty() {
+            ApplicationAtom::insert(clearing).await?;
         }
 
         // In this order: main has one live atom per key at every statement.
