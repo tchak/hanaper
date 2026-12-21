@@ -40,18 +40,24 @@ pub struct Unmet {
     pub requirement: Requirement,
 }
 
-/// What the fields for everyone that the answers show don't meet, in the order of the schema,
-/// each field in the rows of its repetition in their order. Each is checked on its answer as the schema shows it, cast to the field's type and
-/// counted in its unit, as its bounds are. `now` is the time it is where the day is the furthest
+/// What the fields for the audience that the answers show don't meet, in the order of the schema,
+/// each field in the rows of its repetition in their order. Each is checked on its answer as the
+/// schema shows it, cast to the field's type and counted in its unit, as its bounds are. `now` is the time it is where the day is the furthest
 /// along (`Schema::latest_now`): the dates are civil, so none is in the future until it is
 /// everywhere. What the answers hide asks for nothing.
-pub fn unmet(schema: &Schema, answers: &impl Answered, hidden: &Hidden, now: civil::DateTime) -> Vec<Unmet> {
+pub fn unmet(
+    schema: &Schema,
+    audience: Audience,
+    answers: &impl Answered,
+    hidden: &Hidden,
+    now: civil::DateTime,
+) -> Vec<Unmet> {
     let mut unmet = Vec::new();
 
     for place in schema.placed() {
         let node = place.node;
 
-        if !node.attributes.kind.is_field() || node.attributes.audience != Audience::Everyone {
+        if !node.attributes.kind.is_field() || node.attributes.audience != audience {
             continue;
         }
 
@@ -74,17 +80,46 @@ pub fn unmet(schema: &Schema, answers: &impl Answered, hidden: &Hidden, now: civ
     unmet
 }
 
-/// Refuses a form whose answers don't meet what the schema asks of them, as `unmet` tells it, at
-/// the moment `now`. A field is refused once, by its id, however many of its rows it applies to:
+/// Refuses a form whose answers to the fields for everyone don't meet what the schema asks of
+/// them, as `unmet` tells it, at the moment `now`.
+pub fn check(schema: &Schema, form: &Form, now: civil::DateTime) -> laravel::Result<()> {
+    refuse(schema, unmet(schema, Audience::Everyone, form, form.hidden(), now))
+}
+
+/// Refuses the answers to the fields for the reviewers only that were changed, as `check` does
+/// those for everyone, but for the ones left blank: it is the decision that asks for them.
+pub fn check_review(
+    schema: &Schema,
+    form: &Form,
+    changed: &HashSet<(&NodeId, Option<&RowId>)>,
+    now: civil::DateTime,
+) -> laravel::Result<()> {
+    let mut unmet = unmet(schema, Audience::Reviewers, form, form.hidden(), now);
+    unmet.retain(|unmet| {
+        unmet.requirement != Requirement::Required && changed.contains(&(&unmet.field, unmet.row.as_ref()))
+    });
+
+    refuse(schema, unmet)
+}
+
+/// Whether a field for the reviewers only that has to be answered isn't, which an application
+/// can't be decided on without.
+pub fn lacks_review(schema: &Schema, form: &Form, now: civil::DateTime) -> bool {
+    unmet(schema, Audience::Reviewers, form, form.hidden(), now)
+        .iter()
+        .any(|unmet| unmet.requirement == Requirement::Required)
+}
+
+/// A field is refused once, by its id, however many of its rows it applies to:
 /// what is refused goes by the fields of the form, never by its rows. The form tells the rows
 /// itself, by the same rules.
-pub fn check(schema: &Schema, form: &Form, now: civil::DateTime) -> laravel::Result<()> {
+fn refuse(schema: &Schema, unmet: Vec<Unmet>) -> laravel::Result<()> {
     let placed = schema.placed();
     let fields: HashMap<&NodeId, &Node> = placed.iter().map(|place| (&place.node.id, place.node)).collect();
     let mut refused = HashSet::new();
     let mut errors = InvalidInput::new();
 
-    for unmet in unmet(schema, form, form.hidden(), now) {
+    for unmet in unmet {
         if refused.insert(unmet.field.clone()) {
             errors.add(unmet.field.to_string(), unmet.requirement.message(fields[&unmet.field]));
         }

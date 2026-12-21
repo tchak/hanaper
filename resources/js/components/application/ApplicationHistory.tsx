@@ -21,6 +21,8 @@ export type HistoryEntry = {
     }
   /** As whom it was corrected. */
   | { type: 'correction'; role: 'owner' | 'reviewer' }
+  /** The fields for the reviewers only were answered, which only the reviewers are told. */
+  | { type: 'review' }
 );
 
 /** What happened to an application, the first first. */
@@ -62,6 +64,12 @@ function HistoryItem({ entry }: { entry: HistoryEntry }) {
                 Answers corrected
               </Trans>
             )}
+          </span>
+        ) : entry.type === 'review' ? (
+          <span className="text-sm font-medium">
+            <Trans comment="In the history of an application, for its reviewers: one of them filled in the fields that only they see">
+              Fields for reviewers only answered
+            </Trans>
           </span>
         ) : (
           <>

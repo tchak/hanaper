@@ -9,9 +9,10 @@ use laravel::str::Uuid;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
-use super::changeset::{says_what_main_says, takes_corrections};
+use super::changeset::says_what_main_says;
 use super::{
-    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, Form, Key, Role, RowMarker, Shown, validation,
+    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, ChangesetKind, Form, Key, RowMarker, Shown,
+    validation,
 };
 use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
 use crate::models::{Application, Repository, RepositoryRevision, RowId, Schema, User, UserAgent};
@@ -51,6 +52,8 @@ pub enum Merge {
 /// application answers.
 pub struct Overlay<'a> {
     schema: &'a Schema,
+    /// Whom the fields the buffer is written to are for.
+    audience: Audience,
     main: Answers,
     buffer: HashMap<Key, ApplicationAtom>,
 }
@@ -66,6 +69,7 @@ impl<'a> Overlay<'a> {
 
         Ok(Overlay {
             schema,
+            audience: changeset.kind.audience(),
             main,
             buffer: buffer.into_iter().map(|atom| (super::key(&atom), atom)).collect(),
         })
@@ -87,7 +91,7 @@ impl<'a> Overlay<'a> {
         let form = self.form();
         let mut conflicts = Vec::new();
 
-        for place in self.placed_for_everyone() {
+        for place in self.placed() {
             let mut atoms: Vec<_> = self
                 .buffer
                 .values()
@@ -120,8 +124,13 @@ impl<'a> Overlay<'a> {
         let repetition = atom.node_id.clone();
 
         if marker.deleted {
+            // What was changed of the fields for another audience doesn't count: the editor isn't
+            // shown them.
+            let shown: HashSet<&NodeId> = self.placed().into_iter().map(|place| &place.node.id).collect();
             let changed_since = |other: &ApplicationAtom| {
-                other.row_id.as_ref() == Some(row) && other.since.is_some_and(|since| since > atom.base)
+                other.row_id.as_ref() == Some(row)
+                    && other.since.is_some_and(|since| since > atom.base)
+                    && shown.contains(&other.node_id)
             };
 
             return (is_replaced || self.main.atoms.values().any(changed_since)).then(|| Conflict::RowChanged {
@@ -194,14 +203,10 @@ impl<'a> Overlay<'a> {
                 atom
             });
         let form = self.with(restored).on(self.schema);
-        let everyone: HashSet<&NodeId> = self
-            .placed_for_everyone()
-            .into_iter()
-            .map(|place| &place.node.id)
-            .collect();
+        let written: HashSet<&NodeId> = self.placed().into_iter().map(|place| &place.node.id).collect();
         let values = form
             .values()
-            .filter(|(field, of, _)| *of == Some(row) && everyone.contains(field) && form.is_shown(field, *of))
+            .filter(|(field, of, _)| *of == Some(row) && written.contains(field) && form.is_shown(field, *of))
             .map(|(field, _, shown)| (field.clone(), shown.clone()))
             .collect();
 
@@ -218,11 +223,7 @@ impl<'a> Overlay<'a> {
     /// result hides; and what is in a row that is deleted, with the row itself when main never
     /// had it.
     fn kept(&self, form: &Form) -> Vec<&ApplicationAtom> {
-        let placed: HashMap<_, _> = self
-            .placed_for_everyone()
-            .into_iter()
-            .map(|place| (&place.node.id, place))
-            .collect();
+        let placed: HashMap<_, _> = self.placed().into_iter().map(|place| (&place.node.id, place)).collect();
 
         self.buffer
             .values()
@@ -326,21 +327,23 @@ impl<'a> Overlay<'a> {
         answers
     }
 
-    fn placed_for_everyone(&self) -> Vec<Placed<'_>> {
+    /// The nodes the buffer is written to.
+    fn placed(&self) -> Vec<Placed<'_>> {
         let mut placed = self.schema.placed();
-        placed.retain(|place| place.node.attributes.audience == Audience::Everyone);
+        placed.retain(|place| place.node.attributes.audience == self.audience);
 
         placed
     }
 }
 
 impl ApplicationChangeset {
-    /// Merges the correction the editor has open in the role, as the next sequence of the application. The
-    /// whole form is held to what the revision the application answers by then asks for, whatever
-    /// the correction changes of it.
-    pub async fn merge_correction(
+    /// Merges the correction or the review the editor has open, as the next sequence of the
+    /// application. A correction has the whole form held to what the revision the application
+    /// answers by then asks for, whatever it changes of it. A review only has what it changes held
+    /// to it, and may leave blank what has to be answered.
+    pub async fn merge(
         application: &Application,
-        role: Role,
+        kind: ChangesetKind,
         author: &User,
         user_agent: &UserAgent,
     ) -> laravel::Result<Merge> {
@@ -360,13 +363,13 @@ impl ApplicationChangeset {
                 .lock_for_update()
                 .first_or_fail()
                 .await?;
-            takes_corrections(&application)?;
+            kind.check_taken_by(&application)?;
 
-            let Some(correction) = ApplicationChangeset::correction_of(&application, role, author).await? else {
+            let Some(changeset) = ApplicationChangeset::open_of(&application, kind, author).await? else {
                 return Err(laravel::abort_with(409, "These changes were merged or discarded."));
             };
             let schema = application.schema().await?;
-            let overlay = Overlay::of(&application, &correction, &schema).await?;
+            let overlay = Overlay::of(&application, &changeset, &schema).await?;
 
             if !overlay.conflicts().is_empty() {
                 return Ok(Merge::InConflict);
@@ -376,15 +379,22 @@ impl ApplicationChangeset {
             let kept = overlay.kept(&form);
 
             if kept.is_empty() {
-                correction.delete().await?;
+                changeset.delete().await?;
 
                 return Ok(Merge::Unchanged);
             }
 
-            validation::check(&schema, &form, Schema::latest_now())?;
+            match kind {
+                ChangesetKind::Review => {
+                    let changed = kept.iter().map(|atom| (&atom.node_id, atom.row_id.as_ref())).collect();
+
+                    validation::check_review(&schema, &form, &changed, Schema::latest_now())?;
+                }
+                _ => validation::check(&schema, &form, Schema::latest_now())?,
+            }
             check_rows(&schema, &form)?;
 
-            correction
+            changeset
                 .merge_atoms(&application, author, user_agent, &overlay, kept, &form)
                 .await?;
 

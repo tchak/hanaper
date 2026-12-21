@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use app::models::schema::condition::Value;
-use app::models::schema::{Answered, Layout, NodeId, NodeType};
+use app::models::schema::{Answered, Audience, Layout, NodeId, NodeType};
 use app::models::validation::{Requirement, unmet};
 use app::models::{RowId, Schema};
 use laravel::time::civil;
@@ -105,7 +105,7 @@ fn the_answers_meet_what_the_schema_asks_as_the_vectors_have_it() {
         let answers = given(&vectors.schema, case);
         let hidden = vectors.schema.hidden(&answers);
 
-        let found: Vec<_> = unmet(&vectors.schema, &answers, &hidden, vectors.now)
+        let found: Vec<_> = unmet(&vectors.schema, Audience::Everyone, &answers, &hidden, vectors.now)
             .into_iter()
             .map(|unmet| (unmet.field, unmet.row, unmet.requirement))
             .collect();

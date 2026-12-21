@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type ReactNode, useId, useMemo } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef } from 'react';
 
 import { Badge } from '../Badge';
 import { Card } from '../Card';
@@ -17,6 +17,18 @@ interface Props {
   /** The pages of the form, with the nodes for the reviewers only when it is one of them who reads. */
   nodes: SchemaNode[];
   answers: SentAnswers;
+  /** What a card of what is for the reviewers only is answered from, given the key of the card. */
+  cardAction?: (card: string) => ReactNode;
+}
+
+/** What stands in the summary for what the reviewers answer in it. */
+export interface Fillable {
+  /** What a card of nodes for the reviewers only holds, in place of their answers. */
+  card: (nodes: SchemaNode[], row: string | null, depth: number) => ReactNode;
+  /** What there is to say of the rows of a repetition, ahead of them. */
+  rows: (repetition: SchemaNode) => ReactNode;
+  /** Told of each card once it is on the page. */
+  onCardShown: (card: string, element: HTMLElement) => void;
 }
 
 interface Shown {
@@ -24,6 +36,8 @@ interface Shown {
   hidden: Set<string>;
   /** The numbers of the sections by their keys, for those that have one. */
   numbers: ReadonlyMap<string, string>;
+  cardAction?: Props['cardAction'];
+  fillable?: Fillable;
 }
 
 function useShown(nodes: SchemaNode[], answers: Answers): Shown {
@@ -39,13 +53,35 @@ function useShown(nodes: SchemaNode[], answers: Answers): Shown {
  * a time as the form has them. What the answers hide is left out, as the form leaves it out, and so are the notices,
  * which were said to whoever filled it in. What is for the reviewers only is set apart in cards of its own.
  */
-export function AnswerSummary({ nodes, answers: sent }: Props) {
+export function AnswerSummary({ nodes, answers: sent, cardAction }: Props) {
   const answers = useMemo(() => answersOf(sent), [sent]);
   const shown = useShown(nodes, answers);
 
   return (
     <FormPages pages={visiblePages(nodes, shown.hidden)}>
-      {(page) => <Nodes holder={page} row={null} depth={0} shown={shown} />}
+      {(page) => <Nodes holder={page} row={null} depth={0} shown={{ ...shown, cardAction }} />}
+    </FormPages>
+  );
+}
+
+/** The answers as `AnswerSummary` writes them out, but for what is for the reviewers only, which is there to answer. */
+export function FillableSummary({
+  nodes,
+  answers,
+  invalid,
+  fillable,
+}: {
+  nodes: SchemaNode[];
+  answers: Answers;
+  /** The ids of the pages that hold something to settle. */
+  invalid: string[];
+  fillable: Fillable;
+}) {
+  const shown = useShown(nodes, answers);
+
+  return (
+    <FormPages pages={visiblePages(nodes, shown.hidden)} invalid={invalid}>
+      {(page) => <Nodes holder={page} row={null} depth={0} shown={{ ...shown, fillable }} />}
     </FormPages>
   );
 }
@@ -77,20 +113,37 @@ interface Place {
  * unless what holds them is for the reviewers too, and so in a card already.
  */
 function Nodes({ holder, ...place }: Place & { holder: SchemaNode }) {
-  const { row, shown } = place;
-  const visible = holder.children.filter(
-    (node) => node.type !== 'notice' && !shown.hidden.has(answerKey(node.id, row)),
-  );
+  const { row, depth, shown } = place;
+  const visible = holder.children.filter((node) => !shown.hidden.has(answerKey(node.id, row)));
+  const read = visible.filter((node) => node.type !== 'notice');
 
-  return runsOf(visible, (node, next) => node.audience === next.audience).map((run) =>
-    run[0].audience === holder.audience ? (
-      <Run key={run[0].id} nodes={run} {...place} />
-    ) : (
-      <ReviewersCard key={run[0].id}>
-        <Run nodes={run} {...place} />
+  return runsOf(read, (node, next) => node.audience === next.audience).map((run) => {
+    if (run[0].audience === holder.audience) return <Run key={run[0].id} nodes={run} {...place} />;
+
+    const card = answerKey(run[0].id, row);
+
+    return (
+      <ReviewersCard
+        key={run[0].id}
+        card={card}
+        action={shown.cardAction?.(card)}
+        onShown={shown.fillable?.onCardShown}
+      >
+        {shown.fillable ? shown.fillable.card(withNotices(run, visible), row, depth) : <Run nodes={run} {...place} />}
       </ReviewersCard>
-    ),
-  );
+    );
+  });
+}
+
+/** The nodes with the notices for the same audience that are next to them, which say how to answer them. */
+function withNotices(run: SchemaNode[], visible: SchemaNode[]): SchemaNode[] {
+  const isTheirs = (node: SchemaNode) =>
+    run.includes(node) || (node.type === 'notice' && node.audience === run[0].audience);
+  let [start, end] = [visible.indexOf(run[0]), visible.indexOf(run[run.length - 1])];
+  while (start > 0 && isTheirs(visible[start - 1])) start -= 1;
+  while (end < visible.length - 1 && isTheirs(visible[end + 1])) end += 1;
+
+  return visible.slice(start, end + 1).filter(isTheirs);
 }
 
 /** The nodes in their order: the fields that follow each other in a list of their own, between the others. */
@@ -123,13 +176,29 @@ function runsOf(nodes: SchemaNode[], goTogether: (node: SchemaNode, next: Schema
 }
 
 /** What the applicant never sees, set apart from what they were asked. */
-function ReviewersCard({ children }: { children: ReactNode }) {
+function ReviewersCard({
+  card,
+  action,
+  onShown,
+  children,
+}: {
+  card: string;
+  action?: ReactNode;
+  onShown?: Fillable['onCardShown'];
+  children: ReactNode;
+}) {
   const label = useId();
+  const element = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (element.current) onShown?.(card, element.current);
+  }, [card, onShown]);
 
   return (
-    <div role="group" aria-labelledby={label}>
+    // Focused when the reviewer comes to answer from it.
+    <div ref={element} role="group" aria-labelledby={label} tabIndex={-1} className="scroll-mt-4 outline-none">
       <Card tone="info" className="flex flex-col gap-4">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span id={label}>
             <Badge tone="info">
               <Trans comment="Marks an element of a form that applicants don't see: only the reviewers of their application do">
@@ -142,7 +211,8 @@ function ReviewersCard({ children }: { children: ReactNode }) {
               The applicant doesn't see this.
             </Trans>
           </span>
-        </p>
+          {action && <div className="ml-auto">{action}</div>}
+        </div>
         {children}
       </Card>
     </div>
@@ -193,6 +263,7 @@ function Container({ node, row, depth, shown }: { node: SchemaNode; row: string 
   return (
     <section className="flex flex-col gap-4">
       {heading}
+      {shown.fillable?.rows(node)}
       {rows.map((entry, index) => {
         const number = index + 1;
 

@@ -11,7 +11,7 @@ use super::ensure_of;
 use crate::http::Notice;
 use crate::http::handlers::applications::correction::correction_to_fill_in;
 use crate::http::handlers::repositories::applications;
-use crate::models::{Application, ApplicationChangeset, Organization, Repository, Role, User};
+use crate::models::{Application, ApplicationChangeset, ChangesetKind, Organization, Repository, User};
 use crate::policies::ApplicationPolicy;
 
 /// The form of an application submitted to the reviewer's team, for them to correct as one of its
@@ -26,7 +26,7 @@ pub async fn show(
     ensure_of(&repository, &application).await?;
 
     let correction = match application.can_be_corrected() {
-        true => ApplicationChangeset::correction_of(&application, Role::Reviewer, &user).await?,
+        true => ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, &user).await?,
         false => None,
     };
     let Some(correction) = correction else {
@@ -69,7 +69,7 @@ pub async fn store(
         return Ok(redirect!(applications::show, (&repository, &application)));
     }
 
-    if ApplicationChangeset::correction_of(&application, Role::Owner, &user)
+    if ApplicationChangeset::open_of(&application, ChangesetKind::OwnerCorrection, &user)
         .await?
         .is_some()
     {
@@ -78,7 +78,7 @@ pub async fn store(
         return Ok(redirect!(applications::show, (&repository, &application)));
     }
 
-    ApplicationChangeset::open_correction(&application, Role::Reviewer, &user).await?;
+    ApplicationChangeset::open(&application, ChangesetKind::ReviewerCorrection, &user).await?;
 
     Ok(redirect!(show, (&repository, &application)))
 }
@@ -92,7 +92,7 @@ pub async fn destroy(
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
-    ApplicationChangeset::discard_correction(&application, Role::Reviewer, &user).await?;
+    ApplicationChangeset::discard(&application, ChangesetKind::ReviewerCorrection, &user).await?;
 
     Notice::CorrectionDiscarded.flash()?;
 

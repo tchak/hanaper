@@ -1,4 +1,5 @@
 pub mod as_submitted;
+pub mod assessment;
 pub mod correction;
 pub mod decision;
 pub mod labels;
@@ -14,8 +15,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::http::handlers::applications::answers_for_reviewers;
 use crate::models::{
-    Answers, Application, ApplicationChangeset, ApplicationTable, Organization, Reader, Repository, RepositoryLabel,
-    RepositoryView, Role, User, ViewColumn,
+    Answers, Application, ApplicationChangeset, ApplicationTable, ChangesetKind, Organization, Reader, Repository,
+    RepositoryLabel, RepositoryView, User, ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -116,11 +117,22 @@ pub async fn index(
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     repository: Repository,
-    mut application: Application,
+    application: Application,
 ) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
+    page(&user, &repository, application, None).await
+}
+
+/// The page of an application for its reviewers. `assessment` is the review the user has open, as
+/// `review_to_fill_in` gives it, when they fill in the fields for them only.
+async fn page(
+    user: &User,
+    repository: &Repository,
+    mut application: Application,
+    assessment: Option<Value>,
+) -> laravel::Result<Page> {
     application
         .load((
             Application::submitted_by,
@@ -132,12 +144,9 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
     let answers = Answers::main(&application).await?.on(&schema);
-    // It can have been corrected, and a publication can have moved it to another revision.
-    let changed_since_submitted = answers.sequence() > 1
-        || application.submitted_repository_revision_id != Some(application.repository_revision_id);
 
     let has_correction = application.can_be_corrected()
-        && ApplicationChangeset::correction_of(&application, Role::Reviewer, &user)
+        && ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, user)
             .await?
             .is_some();
 
@@ -153,7 +162,7 @@ pub async fn show(
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
                 "team": application.team.as_ref().map(|team| &team.name),
                 "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
-                "changed_since_submitted": changed_since_submitted,
+                "changed_since_submitted": application.has_changed_since_submitted().await?,
             }),
             // What the reviewer can mark the application with.
             labels => RepositoryLabel::in_order(repository.labels())
@@ -166,8 +175,14 @@ pub async fn show(
                 "nodes": schema.nodes(),
                 "answers": answers_for_reviewers(&answers, &schema),
             }),
-            // Each change of its state and each correction sent, the first first.
+            // Each change of its state and each changeset merged, the first first.
             history => application.history(Reader::Reviewer).await?,
+            // What the reviewer has open of the fields for them only, while they fill them in.
+            assessment,
+            // Whether they have some, which nobody else sees until it is submitted.
+            has_assessment => ApplicationChangeset::open_of(&application, ChangesetKind::Review, user)
+                .await?
+                .is_some(),
             // Whether the reviewer has a correction open, which nobody else sees until it is sent.
             has_correction,
             // Where the reviewer can take the application from the state it is in.

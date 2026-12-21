@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
+import type { ComponentProps } from 'react';
 
 import { Button } from '../Button';
 import { ConfirmDialog } from '../ConfirmDialog';
@@ -22,10 +23,12 @@ interface Props {
   can: ReviewMoves;
   /** Whether the reviewer has corrections they haven't sent, which the start of the review discards. */
   hasCorrection: boolean;
+  /** What the answers of the application lack, and whether the reviewer has some they haven't submitted. */
+  decision: Pick<ComponentProps<typeof DecisionDialog>, 'missing' | 'problems' | 'hasAssessment'>;
 }
 
 /** The buttons that move an application through its review. */
-export function ReviewActions({ path, email, can, hasCorrection }: Props) {
+export function ReviewActions({ path, email, can, hasCorrection, decision }: Props) {
   const { t } = useLingui();
 
   return (
@@ -70,7 +73,7 @@ export function ReviewActions({ path, email, can, hasCorrection }: Props) {
           )}
         </Form>
       )}
-      {can.decide && <DecisionDialog action={`${path}/decision`} email={email} />}
+      {can.decide && <DecisionDialog action={`${path}/decision`} email={email} {...decision} />}
       {can.reopen_review && (
         <ConfirmDialog
           trigger={

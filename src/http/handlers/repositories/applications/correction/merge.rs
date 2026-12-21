@@ -2,7 +2,7 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::repositories::applications::{self, ensure_of};
-use crate::models::{Application, ApplicationChangeset, Merge, Repository, Role, User, UserAgent};
+use crate::models::{Application, ApplicationChangeset, ChangesetKind, Merge, Repository, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
 /// Merges the correction the reviewer has open, which its owners then see. What its answers lack
@@ -16,7 +16,7 @@ pub async fn store(
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
-    if ApplicationChangeset::correction_of(&application, Role::Reviewer, &user)
+    if ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, &user)
         .await?
         .is_none()
     {
@@ -25,7 +25,7 @@ pub async fn store(
         return Ok(redirect!(applications::show, (&repository, &application)));
     }
 
-    match ApplicationChangeset::merge_correction(&application, Role::Reviewer, &user, &user_agent).await? {
+    match ApplicationChangeset::merge(&application, ChangesetKind::ReviewerCorrection, &user, &user_agent).await? {
         Merge::Merged => Notice::CorrectionSent.flash()?,
         Merge::Unchanged => Notice::CorrectionUnchanged.flash()?,
         Merge::InConflict => {

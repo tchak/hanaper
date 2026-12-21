@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::applications;
 use crate::models::schema::NodeId;
-use crate::models::{Application, Role, RowRef, User};
+use crate::models::{Application, ChangesetKind, RowRef, User};
 use crate::policies::ApplicationPolicy;
 
 /// A row the client adds to a repetition, named by the lid it made for it.
@@ -51,7 +51,7 @@ pub async fn store(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    add(&application, Role::Owner, &user, input).await
+    add(&application, ChangesetKind::OwnerCorrection, &user, input).await
 }
 
 /// Moves, deletes or restores a row, and tells the client its id.
@@ -63,7 +63,7 @@ pub async fn update(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    change(&application, Role::Owner, &user, &params, input).await
+    change(&application, ChangesetKind::OwnerCorrection, &user, &params, input).await
 }
 
 /// Takes back what the owner's correction changed of a row, and what it wrote in it.
@@ -74,17 +74,17 @@ pub async fn destroy(
 ) -> laravel::Result<StatusCode> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    revert(&application, Role::Owner, &user, &params).await
+    revert(&application, ChangesetKind::OwnerCorrection, &user, &params).await
 }
 
 /// Adds a row to the editor's buffer: see `ApplicationChangeset::add_row`.
 pub(crate) async fn add(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     input: NewRow,
 ) -> laravel::Result<Json<Value>> {
-    let id = applications::write_to_open(application, role, editor, Some(input.sequence), async |open| {
+    let id = applications::write_to_open(application, kind, editor, Some(input.sequence), async |open| {
         open.add_row(editor, &input.repetition, input.lid, input.position, input.sequence)
             .await
     })
@@ -96,14 +96,14 @@ pub(crate) async fn add(
 /// Moves, deletes or restores a row in the editor's buffer: see `ApplicationChangeset::change_row`.
 pub(crate) async fn change(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     params: &RowParams,
     input: RowChange,
 ) -> laravel::Result<Json<Value>> {
     let row = params.row()?;
 
-    let id = applications::write_to_open(application, role, editor, Some(input.sequence), async |open| {
+    let id = applications::write_to_open(application, kind, editor, Some(input.sequence), async |open| {
         open.change_row(editor, &row, input.position, input.deleted, input.sequence)
             .await
     })
@@ -115,13 +115,13 @@ pub(crate) async fn change(
 /// Takes back what the editor's buffer changed of a row, and what it wrote in it.
 pub(crate) async fn revert(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     params: &RowParams,
 ) -> laravel::Result<StatusCode> {
     let row = params.row()?;
 
-    applications::write_to_open(application, role, editor, None, async |open| {
+    applications::write_to_open(application, kind, editor, None, async |open| {
         open.revert_row(&row).await
     })
     .await?;

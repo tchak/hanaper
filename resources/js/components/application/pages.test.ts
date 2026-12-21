@@ -6,6 +6,7 @@ import type { Answers, Shown } from './answers';
 import {
   isComplete,
   lacksOf,
+  lacksForDecision,
   latestNow,
   pageIn,
   refusalsByKey,
@@ -161,5 +162,29 @@ describe('the refusals of a submission', () => {
     ];
 
     expect(refusalsByKey({ child: 'Answer it.', name: 'Answer it.' }, unmet)).toEqual({ 'child:rccc': 'Answer it.' });
+  });
+});
+
+describe('what a decision lacks', () => {
+  const score = node('score', 'integer', { audience: 'reviewers', required: true, max: 10 });
+  const form = [node('about', 'page', { children: [node('name', 'text', { required: true }), score] })];
+  const found = (values: Parameters<typeof answers>[0]) => {
+    const { missing, problems } = lacksForDecision(form, answers(values), new Set());
+    const told = (lacking: typeof missing) =>
+      lacking.flatMap(({ lacks }) => lacks.map(({ field, lacks: what }) => [field.id, what]));
+
+    return { missing: told(missing), problems: told(problems) };
+  };
+
+  test('is what the reviewers have to answer, the rest being only told', () => {
+    expect(found({})).toEqual({ missing: [['score', 'required']], problems: [['name', 'required']] });
+    expect(found({ name: { type: 'text', value: 'Ada' }, score: { type: 'integer', value: 11 } })).toEqual({
+      missing: [],
+      problems: [['score', 'max']],
+    });
+  });
+
+  test('is nothing an applicant is asked for', () => {
+    expect(lacksOf(form[0], answers({}), new Set()).map(({ field }) => field.id)).toEqual(['name']);
   });
 });

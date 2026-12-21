@@ -1,7 +1,7 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
-    ChangesetKind, FieldKey, Form, Reader, Repository, Role, RowId, RowRef, TeamMembership, User, UserAgent,
+    ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowRef, TeamMembership, User, UserAgent,
 };
 use laravel::model::create;
 use laravel::str;
@@ -1043,7 +1043,7 @@ async fn only_owners_correct_and_only_once_submitted(app: Application) -> larave
         .await
         .assert_redirect_to(format!("/applications/{}", draft.id));
     assert!(
-        ApplicationChangeset::correction_of(&draft, Role::Owner, &stranger)
+        ApplicationChangeset::open_of(&draft, ChangesetKind::OwnerCorrection, &stranger)
             .await?
             .is_none()
     );
@@ -1390,12 +1390,12 @@ async fn an_owner_who_reviews_too_corrects_as_one_at_a_time(app: Application) ->
         .flash("notice", "correction_open_as_owner")
         .equals("has_correction", false);
     assert!(
-        ApplicationChangeset::open_correction(&fixture.application, Role::Reviewer, both)
+        ApplicationChangeset::open(&fixture.application, ChangesetKind::ReviewerCorrection, both)
             .await
             .is_err()
     );
 
-    ApplicationChangeset::discard_correction(&fixture.application, Role::Owner, both).await?;
+    ApplicationChangeset::discard(&fixture.application, ChangesetKind::OwnerCorrection, both).await?;
     fixture.open_as_reviewer(&app, both).await;
     let refused = app.post(fixture.path("/correction")).acting_as(both).await;
     refused.assert_redirect_to(fixture.path(""));

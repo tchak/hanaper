@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::http::handlers::applications::fields::FieldParams;
 use crate::http::handlers::applications::fields::options::{self, Asked};
 use crate::http::handlers::repositories::applications::ensure_of;
+use crate::models::schema::Audience;
 use crate::models::{Application, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -18,5 +19,5 @@ pub async fn index(
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
-    options::found(&application, &params, asked).await
+    options::found(&application, Audience::Everyone, &params, asked).await
 }

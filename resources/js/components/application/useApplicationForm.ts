@@ -1,0 +1,155 @@
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+
+import type { SharedProps } from '../../types';
+import type { ChoiceOption, SchemaNode } from '../schema/types';
+import { answerKey, type SentAnswers } from './answers';
+import { changesOf, pagesInConflict, type SentCorrection } from './changes';
+import type { FormContextValue } from './FormContext';
+import { FormState, formOf } from './formState';
+import { shownNumbers } from './numbers';
+import { latestNow, refusalsByKey, type Unmet, unmetIn, visiblePages } from './pages';
+import { send } from './send';
+import { hiddenBy } from './visibility';
+
+export interface FormOptions {
+  /** The address the answers are saved under. */
+  path: string;
+  /** The pages of the form, with the nodes for the reviewers only when it is one of them who answers those. */
+  nodes: SchemaNode[];
+  answers: SentAnswers;
+  listed: Record<string, ChoiceOption[]>;
+  fewOptions: number;
+  maxRows: number;
+  /** What is changed of an application that is submitted: a correction, or a review. */
+  correction?: SentCorrection;
+  /** Whom the fields that are answered are for. */
+  audience?: SchemaNode['audience'];
+}
+
+/** The answers of a form as they are given and saved, with what its fields and what sends it go by. */
+export function useApplicationForm({
+  path,
+  nodes,
+  answers: sent,
+  listed,
+  fewOptions,
+  maxRows,
+  correction: sentCorrection,
+  audience = 'everyone',
+}: FormOptions) {
+  const { auth, errors } = usePage<SharedProps>().props;
+  // The server that renders the page serves everyone, and is no tab to keep a form in.
+  const state = import.meta.env.SSR
+    ? new FormState(path, sent, send, sentCorrection)
+    : formOf(auth.user?.id ?? null, path, sent, send, sentCorrection);
+  const { answers, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
+  const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
+  const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
+  const main = correction?.main;
+  const hiddenInMain = useMemo(() => (main ? hiddenBy(nodes, main) : new Set<string>()), [nodes, main]);
+  const changes = useMemo(() => (main ? changesOf(nodes, main, answers) : []), [nodes, main, answers]);
+  const pages = visiblePages(nodes, hidden);
+  const now = latestNow();
+  const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now, audience));
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const isReceived = state.receive(sent, sentCorrection);
+    // The server showed the form to someone who can write to it, as once they are signed in again.
+    state.reopen();
+    if (isReceived) return;
+
+    // What the server showed came ahead of the answers on their way to it: it is asked again once it has them.
+    let isLeft = false;
+    state.flush();
+    void state.settled().then((settled) => {
+      if (!isLeft && settled.state === 'saved') router.reload();
+    });
+
+    return () => {
+      isLeft = true;
+    };
+  }, [state, sent, sentCorrection]);
+  useFlushedOnLeaving(state);
+
+  // What became of the form is told by the page loaded again, as once it was submitted meanwhile.
+  useEffect(() => {
+    if (saving.isOutdated) router.reload();
+  }, [saving.isOutdated]);
+
+  /** Sends the form to the address once its answers are all saved. One the server refused, or that can't be sent, keeps it. */
+  async function submitTo(action: string) {
+    setIsSubmitting(true);
+    state.flush();
+    const settled = await state.settled();
+
+    if (settled.state !== 'saved' || Object.keys(settled.refused).length > 0) {
+      setIsSubmitting(false);
+      return;
+    }
+
+    router.post(action, {}, { onFinish: () => setIsSubmitting(false) });
+  }
+
+  const form: FormContextValue = {
+    path,
+    audience,
+    answers,
+    hidden,
+    numbers,
+    refused: saving.refused,
+    invalid,
+    listed,
+    fewOptions,
+    maxRows,
+    // Once the server takes no more answers, what is given would be lost.
+    isReadOnly: saving.state === 'stopped',
+    answer: (field, row, shown, options) => state.answer(field, row, shown, options),
+    flush: () => state.flush(),
+    addRow: (repetition) => state.addRow(repetition, crypto.randomUUID()),
+    moveRow: (repetition, index, by) => state.moveRow(repetition, index, by),
+    removeRow: (repetition, key) => state.removeRow(repetition, key),
+    restoreRow: (repetition, row) => state.restoreRow(repetition, row),
+    correction,
+    hiddenInMain,
+    revertAnswer: (field, row) => state.revertAnswer(field, row),
+    revertRow: (repetition, row) => state.revertRow(repetition, row),
+    restoreDeletedRow: (conflict) => state.restoreDeletedRow(conflict),
+    placeRow: (repetition, row, position) => state.placeRow(repetition, row, position),
+  };
+
+  return {
+    form,
+    saving,
+    pages,
+    now,
+    changes,
+    inConflict: pagesInConflict(pages, correction?.conflicts ?? []),
+    errors,
+    isInvalid: ({ field, row }: Unmet) => answerKey(field, row) in invalid,
+    submitTo,
+    isSubmitting,
+  };
+}
+
+/**
+ * Sends what is still being typed when the page is left, or the tab hidden. What is on its way when the user goes to
+ * another page of the app is still saved, and the tab still warns before it is closed on it: the form outlives its
+ * page.
+ */
+function useFlushedOnLeaving(state: FormState) {
+  useEffect(() => {
+    const hide = () => {
+      if (document.visibilityState === 'hidden') state.flush();
+    };
+    const stopListening = router.on('before', () => state.flush());
+
+    document.addEventListener('visibilitychange', hide);
+
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      stopListening();
+    };
+  }, [state]);
+}

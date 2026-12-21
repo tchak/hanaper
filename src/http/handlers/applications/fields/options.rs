@@ -26,19 +26,20 @@ pub async fn index(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    found(&application, &params, asked).await
+    found(&application, Audience::Everyone, &params, asked).await
 }
 
-/// The options that are asked for of a choice for everyone.
+/// The options that are asked for of a choice for the audience.
 pub(crate) async fn found(
     application: &Application,
+    audience: Audience,
     params: &FieldParams,
     asked: Asked,
 ) -> laravel::Result<Json<Value>> {
     let schema = application.schema().await?;
     let node = schema
         .node(&params.field)
-        .filter(|node| node.attributes.audience == Audience::Everyone)
+        .filter(|node| node.attributes.audience == audience)
         .or_abort(404)?;
     let options = node.attributes.kind.options().or_abort(404)?;
 

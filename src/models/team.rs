@@ -7,7 +7,8 @@ use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::InvitedToTeam;
 use crate::models::{
-    Application, ApplicationChangeset, Invitation, Invites, Organization, Repository, Role, User, UserEmail, invitation,
+    Application, ApplicationChangeset, ChangesetKind, Invitation, Invites, Organization, Repository, User, UserEmail,
+    invitation,
 };
 
 #[model]
@@ -49,8 +50,8 @@ impl Team {
             .await
     }
 
-    /// Removes the member, unless they are the last one of a team that a repository relies on. The
-    /// corrections they haven't sent go with what let them open them.
+    /// Removes the member, unless they are the last one of a team that a repository relies on. What
+    /// they have open as a reviewer goes with what let them open it.
     pub async fn remove_member(&self, membership: TeamMembership) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Whatever decides if these repositories keep their reviewers waits here: publishing
@@ -63,7 +64,7 @@ impl Team {
                 .await?;
 
             // So does making it the default team of a repository it was assigned to since, and
-            // opening a correction as one of its members.
+            // opening a changeset as one of its members.
             self.locked().await?;
 
             let last = !self
@@ -79,26 +80,26 @@ impl Team {
                 ));
             }
 
-            self.discard_corrections_of(membership.user_id).await?;
+            self.discard_open_of(membership.user_id).await?;
 
             membership.delete().await
         })
         .await
     }
 
-    /// Discards the corrections the member has open to the applications submitted to the team,
+    /// Discards what the member has open as a reviewer of the applications submitted to the team,
     /// with the team locked, which keeps them from opening another. The applications are locked in
     /// the order of their ids, for the writes under way to be done.
-    async fn discard_corrections_of(&self, member: Uuid) -> laravel::Result<()> {
+    async fn discard_open_of(&self, member: Uuid) -> laravel::Result<()> {
         let theirs = || {
-            ApplicationChangeset::open_corrections_as(Role::Reviewer)
+            ApplicationChangeset::all_open(&ChangesetKind::OF_REVIEWERS)
                 .filter(ApplicationChangeset::author_id.eq(member))
                 .has_where(ApplicationChangeset::application, Application::team_id.eq(self.id))
         };
-        let corrected: Vec<Uuid> = theirs().pluck(ApplicationChangeset::application_id).await?;
+        let written_to: Vec<Uuid> = theirs().pluck(ApplicationChangeset::application_id).await?;
 
         Application::query()
-            .filter(Application::id.is_in(corrected))
+            .filter(Application::id.is_in(written_to))
             .order_by(Application::id)
             .lock_for_update()
             .get()

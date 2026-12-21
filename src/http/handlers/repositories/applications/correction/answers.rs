@@ -2,7 +2,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::applications::answers::{self, AnswerInput, AnswerParams};
 use crate::http::handlers::repositories::applications::ensure_of;
-use crate::models::{Application, Repository, Role, User};
+use crate::models::{Application, ChangesetKind, Repository, User};
 use crate::policies::ApplicationPolicy;
 
 /// Writes the answer to a field to the reviewer's correction.
@@ -16,7 +16,7 @@ pub async fn update(
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
-    answers::write(&application, Role::Reviewer, &user, &params, input).await
+    answers::write(&application, ChangesetKind::ReviewerCorrection, &user, &params, input).await
 }
 
 /// Takes back what the reviewer's correction changed of the answer to a field.
@@ -29,5 +29,5 @@ pub async fn destroy(
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
-    answers::revert(&application, Role::Reviewer, &user, &params).await
+    answers::revert(&application, ChangesetKind::ReviewerCorrection, &user, &params).await
 }

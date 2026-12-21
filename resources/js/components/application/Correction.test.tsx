@@ -148,7 +148,7 @@ test('has the user choose between their answer and the latest before it is sent'
   await expect.element(send).toBeDisabled();
 
   await page.getByRole('button', { name: 'Previous' }).click();
-  await expect.element(page.getByText('This answer was changed since you corrected it. The latest is:')).toBeVisible();
+  await expect.element(page.getByText('Somebody else changed this answer meanwhile. The latest is:')).toBeVisible();
   await page.getByRole('button', { name: 'Keep mine' }).click();
   await expect
     .poll(() => requests.map(({ url, data }) => [url, data]))

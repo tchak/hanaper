@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::InvitedToApplication;
 use crate::models::{
-    ApplicationChangeset, ApplicationLabel, Invitation, Invites, Organization, Repository, RepositoryLabel,
-    RepositoryRevision, Role, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
+    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, Organization, Repository,
+    RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
+    validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -186,7 +187,7 @@ impl Application {
             }
 
             // Their correction goes with what let them open it.
-            ApplicationChangeset::open_corrections_as(Role::Owner)
+            ApplicationChangeset::all_open(&[ChangesetKind::OwnerCorrection])
                 .filter(ApplicationChangeset::application_id.eq(self.id))
                 .filter(ApplicationChangeset::author_id.eq(ownership.user_id))
                 .delete()
@@ -358,7 +359,10 @@ impl Application {
                 ));
             }
 
-            ApplicationChangeset::discard_corrections_of(&current).await?;
+            ApplicationChangeset::all_open(&ChangesetKind::CORRECTIONS)
+                .filter(ApplicationChangeset::application_id.eq(self.id))
+                .delete()
+                .await?;
 
             let review_started_at: Timestamp = laravel::now().into();
 
@@ -411,9 +415,34 @@ impl Application {
         self.state == ApplicationState::UnderReview
     }
 
+    /// Whether a field for the reviewers only that has to be answered isn't, on main as it is now.
+    /// An application can't be decided on until each is.
+    pub async fn lacks_review(&self) -> laravel::Result<bool> {
+        let schema = self.schema().await?;
+        let form = Answers::main(self).await?.on(&schema);
+
+        Ok(validation::lacks_review(&schema, &form, Schema::latest_now()))
+    }
+
+    /// Whether the answers or the form can have changed since the application was submitted: it was
+    /// corrected, or a publication moved it to another revision. What the reviewers answered in
+    /// the fields for them only is no change to it.
+    pub async fn has_changed_since_submitted(&self) -> laravel::Result<bool> {
+        if self.submitted_repository_revision_id != Some(self.repository_revision_id) {
+            return Ok(true);
+        }
+
+        ApplicationChangeset::query()
+            .filter(ApplicationChangeset::application_id.eq(self.id))
+            .filter(ApplicationChangeset::kind.is_in(ChangesetKind::CORRECTIONS))
+            .filter(ApplicationChangeset::sequence.is_not_null())
+            .exists()
+            .await
+    }
+
     /// Ends the review of the application with the decision, in the name of the user, for the
     /// reason given. A decision is only made on an application under review, and only an approval
-    /// goes without a reason.
+    /// goes without a reason. None is while the reviewers have a field left to answer.
     pub async fn decide(
         &mut self,
         decision: Decision,
@@ -428,6 +457,13 @@ impl Application {
                 return Err(laravel::abort_with(
                     409,
                     "Only an application under review can be approved, rejected or dismissed.",
+                ));
+            }
+
+            if current.lacks_review().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "An application can't be decided on until the reviewers have answered what they have to.",
                 ));
             }
 

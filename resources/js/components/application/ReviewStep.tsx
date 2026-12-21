@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Form } from 'react-aria-components';
 
 import { Link } from '../Link';
@@ -8,7 +8,7 @@ import { muted } from '../styles';
 import type { SchemaNode } from '../schema/types';
 import type { Answers } from './answers';
 import { WholeSummary } from './AnswerSummary';
-import { type Lack, urlOf } from './pages';
+import { type Lack, type Lacking, urlOf } from './pages';
 
 /** Whether the draft can be submitted. */
 export interface Submission {
@@ -29,7 +29,7 @@ interface Props {
   nodes: SchemaNode[];
   answers: Answers;
   /** The pages that lack something, each with what it lacks. */
-  lacking: { page: SchemaNode; lacks: Lack[] }[];
+  lacking: Lacking[];
   /** Why the server refused the submission, by field. */
   errors: Record<string, string>;
   submission: Submission;
@@ -81,13 +81,22 @@ export function ReviewStep({ form, nodes, answers, lacking, errors, submission, 
 }
 
 /** The pages that lack something, each with what it lacks and a link to it. */
-export function LackingPages({ lacking, errors }: Pick<Props, 'lacking' | 'errors'>) {
+export function LackingPages({
+  lacking,
+  errors,
+  heading,
+}: Pick<Props, 'lacking' | 'errors'> & {
+  /** What the list is of, for one that isn't of what a form lacks before it is submitted. */
+  heading?: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-3 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
       <h3 className="font-medium">
-        <Trans comment="Heading of the list of the pages of an application form that still lack answers, before it is submitted">
-          Some pages are not complete
-        </Trans>
+        {heading ?? (
+          <Trans comment="Heading of the list of the pages of an application form that still lack answers, before it is submitted">
+            Some pages are not complete
+          </Trans>
+        )}
       </h3>
       <ul className="flex flex-col gap-3">
         {lacking.map(({ page, lacks }) => (

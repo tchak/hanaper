@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, ApplicationInvitation, Form, OptionSet, Reader, Repository,
-    RepositoryPath, Role, Schema, User,
+    Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
+    Repository, RepositoryPath, Schema, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -105,7 +105,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     }
     .on(&schema);
     let has_correction = application.can_be_corrected()
-        && ApplicationChangeset::correction_of(&application, Role::Owner, &user)
+        && ApplicationChangeset::open_of(&application, ChangesetKind::OwnerCorrection, &user)
             .await?
             .is_some();
     let reason = application.decision_reason().await?;
@@ -154,26 +154,26 @@ pub(crate) async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel:
     Ok(json!({
         "nodes": schema.for_everyone(),
         "answers": answers_for_everyone(answers, schema),
-        "listed": listed_options(schema).await?,
+        "listed": listed_options(schema, Audience::Everyone).await?,
         "few_options": FEW_OPTIONS,
         "max_rows": NodeKind::MAX_ROWS,
     }))
 }
 
-/// Writes to what the editor has open: for an owner, the draft, and their correction once the
-/// application is submitted. `sequence` is that of main as the page that sends the write was shown it, if it says:
-/// 0 is a draft's. When nothing is open any longer, the page is told why once it is loaded again:
-/// another tab or another owner submitted the draft, or the correction was sent, discarded, or
-/// ended by the start of a review.
+/// Writes to what the editor has open of the kind, which for an owner is the draft until the
+/// application is submitted. `sequence` is that of main as the page that sends the write was shown
+/// it, if it says: 0 is a draft's. When nothing is open any longer, the page is told why once it is
+/// loaded again: another tab or another owner submitted the draft, or what was open was sent,
+/// discarded, or ended by the start of a review.
 pub(crate) async fn write_to_open<T>(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     sequence: Option<i32>,
     write: impl AsyncFnOnce(ApplicationChangeset) -> laravel::Result<T>,
 ) -> laravel::Result<T> {
     let written = async {
-        let open = ApplicationChangeset::open_to(application, role, editor)
+        let open = ApplicationChangeset::open_to(application, kind, editor)
             .await?
             .ok_or_else(|| laravel::abort_with(409, "This application can no longer be written to."))?;
 
@@ -184,15 +184,37 @@ pub(crate) async fn write_to_open<T>(
     if written.is_err() {
         let current = application.fresh().await?.or_abort(404)?;
 
-        if ApplicationChangeset::open_to(&current, role, editor).await?.is_none() {
-            match sequence {
-                Some(0) => Notice::SubmittedMeanwhile.flash()?,
+        if ApplicationChangeset::open_to(&current, kind, editor).await?.is_none() {
+            match (kind, sequence) {
+                (ChangesetKind::Review, _) => Notice::AssessmentClosedMeanwhile.flash()?,
+                (_, Some(0)) => Notice::SubmittedMeanwhile.flash()?,
                 _ => Notice::CorrectionClosedMeanwhile.flash()?,
             }
         }
     }
 
     written
+}
+
+/// What a reviewer answers the fields for them only with, as their page takes it: main with what
+/// their review changes over it, what it is held against, and the options of the choices that are
+/// shown whole.
+pub(crate) async fn review_to_fill_in(
+    application: &Application,
+    review: &ApplicationChangeset,
+) -> laravel::Result<Value> {
+    let schema = application.schema().await?;
+    let overlay = Overlay::of(application, review, &schema).await?;
+
+    Ok(json!({
+        "id": review.id,
+        "answers": answers_for_reviewers(&overlay.form(), &schema),
+        "main": answers_for_reviewers(&overlay.main(), &schema),
+        "conflicts": overlay.conflicts(),
+        "listed": listed_options(&schema, Audience::Reviewers).await?,
+        "few_options": FEW_OPTIONS,
+        "max_rows": NodeKind::MAX_ROWS,
+    }))
 }
 
 /// The answers to the fields for everyone, which their owners can see, by the field's id and, for
@@ -243,15 +265,15 @@ fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
     json!({ "sequence": answers.sequence(), "values": values, "rows": rows })
 }
 
-/// All the options of the choices for everyone that leave few enough of them to an option set to
-/// be shown whole, by the choice's id. Those a choice lists itself come with it.
-async fn listed_options(schema: &Schema) -> laravel::Result<BTreeMap<&NodeId, Vec<ChoiceOption>>> {
+/// All the options of the choices for the audience that leave few enough of them to an option set
+/// to be shown whole, by the choice's id. Those a choice lists itself come with it.
+async fn listed_options(schema: &Schema, audience: Audience) -> laravel::Result<BTreeMap<&NodeId, Vec<ChoiceOption>>> {
     let listed = OptionSet::listed(schema.option_sets(), FEW_OPTIONS).await?;
 
     Ok(schema
         .placed()
         .into_iter()
-        .filter(|place| place.node.attributes.audience == Audience::Everyone)
+        .filter(|place| place.node.attributes.audience == audience)
         .filter_map(|place| {
             let set = place.node.attributes.kind.option_set()?;
 

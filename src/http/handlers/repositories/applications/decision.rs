@@ -35,6 +35,12 @@ pub async fn store(
         return changed_meanwhile();
     }
 
+    if application.lacks_review().await? {
+        Notice::DecisionLacksAnswers.flash()?;
+
+        return Ok(Redirect::back());
+    }
+
     application
         .decide(input.decision, input.reason.as_deref(), &user, &user_agent)
         .await?;

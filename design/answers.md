@@ -15,14 +15,14 @@ own, comes with its tests, and leaves the app working.
 | 3     | Submission as the first merge          | done  |
 | 4a    | Merging and conflicts                  | done  |
 | 4b    | The corrections of reviewers           | done  |
-| 4c    | The fields for reviewers only          | next  |
-| 5     | Fills                                  |       |
+| 4c    | The fields for reviewers only          | done  |
+| 5     | Fills                                  | next  |
 | 6     | History                                |       |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 4c, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
+The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
 
 ## Done
 
@@ -225,6 +225,50 @@ writes, the conflicts, the last step and the merge.
 - `Application::history` tells of them too. Applicants are told that a reviewer corrected their
   answers, but not which one, as for the changes of state. Reviewers are told who.
 
+### 4c: The fields for reviewers only
+
+`review`: the reviewers answer the fields for them only, in the cards the page of the application
+shows them in. The PDF shows them too.
+
+- **The review mode** is the page of the application with the fields of these cards as a form, and the
+  rest read-only as before (`AssessmentForm`, on the same `Repositories/Application`). The button of
+  each card enters it, at that card: the address names it (`?page=…&card=…`).
+  - A reviewer has one `review` open on an application, which all the cards write to. One bar holds
+    Submit and Discard for all of them, the cards being spread over the pages of the form.
+  - There is no last step. What changed and what is in conflict is shown under each field. The bar
+    counts the changes, and links to the pages that hold a conflict or a refused answer. A conflict
+    keeps the `review` from being submitted.
+  - It is "Discard" and not "Dismiss", which is a decision.
+  - It shows main under the `review`, and not the correction its reviewer may have open.
+  - Outside the mode, the page shows main, and tells a reviewer with a `review` open that it isn't
+    submitted.
+- `useApplicationForm` holds the state of a form, and `FormNodes` shows its fields. `ApplicationForm`
+  and `AssessmentForm` are both made of them.
+- The routes are under `/repositories/{repository}/applications/{application}/assessment`, laid out as
+  those of the corrections: `/review` starts the review of an application and cancels it.
+- It can be written to and merged in any state from submission on. A decided application keeps the
+  revision it was decided on.
+- `ChangesetKind` tells what is opened, written to, merged and discarded, in place of the `Role` of
+  4b, which only the history keeps. `ChangesetKind::audience` is whom the fields it is written to are
+  for: the writes, the conflicts and what the merge keeps go by it. The form is sent all the answers,
+  as the conditions of these fields can read those for everyone.
+- The merge validates the fields the `review` changes, and doesn't ask for the required ones
+  (`validation::check_review`).
+- **Rows.** In a repetition for everyone, a `review` writes to the fields of the rows, but doesn't add,
+  move, delete or restore any. It does in a repetition for reviewers only.
+  - A row that main deleted while a `review` wrote in it can only be left removed. Putting it back
+    would be a change to the form.
+  - A row that a correction deletes goes even if a `review` changed its fields for reviewers only since:
+    the author of the correction isn't shown them.
+- Removing a member of the team discards their `review` with their `reviewer_correction` (4b). The
+  start of the review leaves it.
+- **Deciding** is refused while a required field for reviewers only is unanswered on main
+  (`Application::lacks_review`). The dialog lists these fields in place of the decisions. It shows the
+  other problems as warnings, and a `review` that the reviewer who decides hasn't submitted.
+- `changed_since_submitted` goes by the corrections merged and the revision, and not by the sequence
+  of main, which a `review` raises.
+- The history tells the reviewers of the `review`s merged, and the applicants nothing of them.
+
 ### 7a: Answers in the reviewers' table
 
 - The node columns of a view show what main answers, read from the live atoms and projected on the
@@ -259,45 +303,9 @@ writes, the conflicts, the last step and the merge.
   does (`cellText`).
 - The browser tests give React Stately's virtualizer an empty `process.env`
   (`testing/setup.ts`), which it reads to tell Node from a browser.
-- The fields for reviewers only get their columns with 4c, which sends them.
+- The fields for reviewers only have their columns too.
 
 ## To do
-
-### 4c: The fields for reviewers only
-
-`review`: the reviewers answer the fields for them only, which the page and the PDF already show them,
-read-only, in cards of their own.
-
-- **The review mode** is the page of the application with the fields of these cards as a form, and the
-  rest read-only as before. The button of each card enters it, at that card.
-  - A reviewer has one `review` open on an application, which all the cards write to. One bar holds
-    Submit and Discard for all of them, the cards being spread over the pages of the form.
-  - There is no last step. What changed and what is in conflict is shown under each field, and the
-    bar counts them. A conflict keeps the `review` from being submitted.
-  - It is "Discard" and not "Dismiss", which is a decision.
-  - It shows main under the `review`, and not the correction its reviewer may have open.
-- Its routes need a name of their own: `/review` starts the review of an application and cancels it.
-- It can be written to and merged in any state from submission on. A decided application keeps the
-  revision it was decided on: the form goes through that revision, and is not moved to the latest.
-- The writes, the conflicts and what the merge keeps go by the audience the kind of the changeset
-  writes to, where 4a has only the fields for everyone (`placed`, `Overlay::placed_for_everyone`).
-  The conditions of these fields can read those for everyone, so the form is sent all the answers.
-- The merge validates the fields the `review` changes, and doesn't ask for the required ones.
-- **Rows.** In a repetition for everyone, a `review` writes to the fields of the rows, but doesn't add,
-  move, delete or restore any. It does in a repetition for reviewers only.
-  - A row that main deleted while a `review` wrote in it can only be left removed. Putting it back
-    would be a change to the form.
-  - A row that a correction deletes goes even if a `review` changed its fields for reviewers only since:
-    the author of the correction isn't shown them. `Overlay::conflict_of_row` now counts every atom
-    of the row.
-- Removing a member of the team discards their `review` with their `reviewer_correction` (4b). The
-  start of the review leaves it.
-- **Deciding** is refused while a required field for reviewers only is unanswered on main. The other
-  problems are shown as warnings, and so is a `review` that the reviewer who decides hasn't submitted.
-- `changed_since_submitted` goes by the sequence of main, which a `review` raises. It is to go by the
-  corrections merged and the revision.
-- The history tells the reviewers of the `review`s merged, and the applicants nothing of them.
-- The fields for reviewers only get their columns in the table (7a), which this phase sends them.
 
 ### 5: Fills
 
@@ -337,7 +345,7 @@ read-only, in cards of their own.
   already tells of its corrections (4a), but not what is in them.
 - An owner's leaves out the fields for reviewers only, and the atoms a fill across audiences added
   to their changesets.
-- Small enough to be folded into 4c.
+- The history of an application tells the reviewers of the `review`s merged too (4c).
 
 ### 7b: Filtering
 

@@ -25,7 +25,7 @@ pub use access_grant::{
 };
 pub use answers::{
     Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, Conflict, FieldKey,
-    Form, Merge, Overlay, Role, RowMarker, RowRef, Shown, validation,
+    Form, Merge, Overlay, RowMarker, RowRef, Shown, validation,
 };
 pub use application::{
     Application, ApplicationInvitation, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision,

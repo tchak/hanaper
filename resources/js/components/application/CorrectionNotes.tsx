@@ -45,7 +45,7 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
         }
       >
         <p>
-          <Trans>This answer was changed since you corrected it. The latest is:</Trans>
+          <Trans>Somebody else changed this answer meanwhile. The latest is:</Trans>
         </p>
         <Written>{written}</Written>
       </ConflictBox>
@@ -73,7 +73,7 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
 
 /** The conflicts over the rows of a repetition, each to be settled one way or the other. */
 export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
-  const { correction, answers, hiddenInMain, isReadOnly, ...form } = useForm();
+  const { audience, correction, answers, hiddenInMain, isReadOnly, ...form } = useForm();
 
   return correction?.conflicts.map((conflict) => {
     if (conflict.type === 'answer' || conflict.repetition !== repetition.id) return null;
@@ -90,11 +90,14 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
             key={row}
             actions={
               <>
-                <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.restoreDeletedRow(conflict)}>
-                  <Trans comment="Button that puts back an entry somebody else removed while the user changed it">
-                    Put it back
-                  </Trans>
-                </Button>
+                {/* A reviewer who answered in an entry of the applicant's has no say in whether it is there. */}
+                {repetition.audience === audience && (
+                  <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.restoreDeletedRow(conflict)}>
+                    <Trans comment="Button that puts back an entry somebody else removed while the user changed it">
+                      Put it back
+                    </Trans>
+                  </Button>
+                )}
                 <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.revertRow(repetition, row)}>
                   <Trans comment="Button that accepts that an entry the user changed was removed by somebody else">
                     Leave it removed

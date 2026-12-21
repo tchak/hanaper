@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::http::Notice;
 use crate::http::handlers::applications::{self, answers_for_everyone, form_to_fill_in};
-use crate::models::{Application, ApplicationChangeset, Overlay, Repository, Role, User};
+use crate::models::{Application, ApplicationChangeset, ChangesetKind, Overlay, Repository, User};
 use crate::policies::ApplicationPolicy;
 
 /// The form of a submitted application, for one of its owners to correct: main as it is now with
@@ -15,7 +15,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     user.authorize(ApplicationPolicy::view, &application).await?;
 
     let correction = match application.can_be_corrected() {
-        true => ApplicationChangeset::correction_of(&application, Role::Owner, &user).await?,
+        true => ApplicationChangeset::open_of(&application, ChangesetKind::OwnerCorrection, &user).await?,
         false => None,
     };
     let Some(correction) = correction else {
@@ -69,7 +69,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, application: Applic
         return Ok(redirect!(applications::show, &application));
     }
 
-    if ApplicationChangeset::correction_of(&application, Role::Reviewer, &user)
+    if ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, &user)
         .await?
         .is_some()
     {
@@ -78,7 +78,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, application: Applic
         return Ok(redirect!(applications::show, &application));
     }
 
-    ApplicationChangeset::open_correction(&application, Role::Owner, &user).await?;
+    ApplicationChangeset::open(&application, ChangesetKind::OwnerCorrection, &user).await?;
 
     Ok(redirect!(show, &application))
 }
@@ -87,7 +87,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, application: Applic
 pub async fn destroy(Authenticated(user): Authenticated<User>, application: Application) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    ApplicationChangeset::discard_correction(&application, Role::Owner, &user).await?;
+    ApplicationChangeset::discard(&application, ChangesetKind::OwnerCorrection, &user).await?;
 
     Notice::CorrectionDiscarded.flash()?;
 

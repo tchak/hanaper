@@ -5,12 +5,19 @@ import { fakeServer, renderInApp } from '../../testing/app';
 import { ReviewActions } from './ReviewActions';
 
 const path = '/repositories/grant/applications/ada';
+const decision = { missing: [], problems: [], hasAssessment: false };
 const none = { start_review: false, cancel_review: false, decide: false, reopen_review: false };
 
 test('takes the decision back for the reason given', async () => {
   const requests = fakeServer();
   await renderInApp(
-    <ReviewActions path={path} email="ada@example.com" can={{ ...none, reopen_review: true }} hasCorrection={false} />,
+    <ReviewActions
+      path={path}
+      email="ada@example.com"
+      can={{ ...none, reopen_review: true }}
+      hasCorrection={false}
+      decision={decision}
+    />,
   );
 
   await page.getByRole('button', { name: 'Reopen review' }).click();
@@ -25,7 +32,13 @@ test('takes the decision back for the reason given', async () => {
 test('asks before the review discards the corrections the reviewer has not sent', async () => {
   const requests = fakeServer();
   await renderInApp(
-    <ReviewActions path={path} email="ada@example.com" can={{ ...none, start_review: true }} hasCorrection />,
+    <ReviewActions
+      path={path}
+      email="ada@example.com"
+      can={{ ...none, start_review: true }}
+      hasCorrection
+      decision={decision}
+    />,
   );
 
   await page.getByRole('button', { name: 'Start review' }).click();

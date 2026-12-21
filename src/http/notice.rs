@@ -34,6 +34,14 @@ pub enum Notice {
     /// A correction can't be opened: the user, who is both, has one open as an owner, or as a reviewer.
     CorrectionOpenAsOwner,
     CorrectionOpenAsReviewer,
+    /// What a reviewer answered in the fields for the reviewers only was put on the application.
+    AssessmentSubmitted,
+    AssessmentUnchanged,
+    AssessmentDiscarded,
+    AssessmentInConflict,
+    AssessmentClosedMeanwhile,
+    /// A decision was refused: a field for the reviewers only that has to be answered isn't.
+    DecisionLacksAnswers,
     ReviewStarted,
     ReviewCancelled,
     ApplicationDecided,

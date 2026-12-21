@@ -123,6 +123,11 @@ msgstr "{count, plural, =0 {No members} one {# member} other {# members}}"
 msgid "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}"
 msgstr "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}"
 
+#. In the bar from which a reviewer submits what they answered in the fields for the reviewers only
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "{count, plural, one {# change to submit} other {# changes to submit}}"
+msgstr "{count, plural, one {# change to submit} other {# changes to submit}}"
+
 #. Starts the summary of the changes a publication made to a form, as in '2 elements added, 1 removed and 3 changed'
 #: resources/js/components/schema/ChangeSummary.tsx
 msgid "{count, plural, one {# element added} other {# elements added}}"
@@ -281,6 +286,12 @@ msgstr "{label}, from column {number}"
 #: resources/js/components/schema/FilledFields.tsx
 msgid "{label}, from the column “{header}”"
 msgstr "{label}, from the column “{header}”"
+
+#. Why a repeated group of fields was refused, as in: Children: A repetition holds 100 rows at most.
+#. placeholder {0}: errors[id]
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "{label}: {0}"
+msgstr "{label}: {0}"
 
 #. Why a repeated group of fields was refused, as in: Children: A repetition holds 100 rows at most.
 #: resources/js/components/application/CorrectionStep.tsx
@@ -631,7 +642,7 @@ msgid "Add an element after {label}"
 msgstr "Add an element after {label}"
 
 #. Button under a repeated group of fields, such as children, that adds one more entry
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "Add an entry"
 msgstr "Add an entry"
 
@@ -770,7 +781,7 @@ msgstr "Add view"
 
 #. Marks an element of a form that the changes being published add to it
 #. Marks an entry of a repeated group of fields that the user's corrections add
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Added"
 msgstr "Added"
@@ -875,7 +886,9 @@ msgstr "and"
 msgid "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
 msgstr "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
 
+#. Button on a card of fields for the reviewers only, which lets the reviewer fill them in
 #. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
+#: resources/js/components/application/AssessmentForm.tsx
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "Answer"
 msgstr "Answer"
@@ -1268,6 +1281,11 @@ msgstr "Confirming with a passkey didn't work. Try again, or use your password."
 msgid "Content"
 msgstr "Content"
 
+#. Button on a card of fields for the reviewers only, which goes on with the answers the reviewer hasn't submitted
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Continue answering"
+msgstr "Continue answering"
+
 #. Link at the top of a submitted application's page to the corrections the user has started
 #: resources/js/components/application/CorrectionButton.tsx
 msgid "Continue corrections"
@@ -1491,7 +1509,10 @@ msgid "Description removed"
 msgstr "Description removed"
 
 #. Button that confirms the corrections to an application are given up
+#. Button that confirms what a reviewer answered in the fields for the reviewers only is given up
 #. Button that gives up the corrections the user hasn't sent
+#. Button that gives up what a reviewer answered in the fields for the reviewers only, and didn't submit
+#: resources/js/components/application/AssessmentForm.tsx
 #: resources/js/components/application/CorrectionForm.tsx
 msgid "Discard"
 msgstr "Discard"
@@ -1510,6 +1531,10 @@ msgstr "Discard the changes"
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Discard the list"
 msgstr "Discard the list"
+
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Discard your changes?"
+msgstr "Discard your changes?"
 
 #: resources/js/components/application/CorrectionForm.tsx
 msgid "Discard your corrections?"
@@ -1647,14 +1672,14 @@ msgstr "Enter your password to continue."
 
 #. Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back
 #. placeholder {0}: removed.number
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "Entry {0} removed."
 msgstr "Entry {0} removed."
 
 #. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
 #. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
 #: resources/js/components/application/AnswerSummary.tsx
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "Entry {number} of {count}"
 msgstr "Entry {number} of {count}"
 
@@ -1692,6 +1717,11 @@ msgstr "Fields"
 #: resources/js/components/schema/FilledFields.tsx
 msgid "Fields filled in from the option"
 msgstr "Fields filled in from the option"
+
+#. In the history of an application, for its reviewers: one of them filled in the fields that only they see
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Fields for reviewers only answered"
+msgstr "Fields for reviewers only answered"
 
 #. Heading above the columns of an imported file, each with the field of the form it fills in
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -2372,7 +2402,7 @@ msgstr "Move {label} up"
 #. Button that moves an entry of a repeated group of fields down
 #. Tooltip of the button on an element of a form that moves it after the next one
 #. Tooltip of the button that moves an option of a choice field after the next one
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move down"
@@ -2422,7 +2452,7 @@ msgstr "Move page {label} later"
 #. Button that moves an entry of a repeated group of fields up
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move up"
@@ -2526,8 +2556,12 @@ msgstr "No application has been submitted to your teams yet."
 msgid "No changes to the form."
 msgstr "No changes to the form."
 
+#: resources/js/components/Notice.tsx
+msgid "No decision was made: some fields for reviewers only have to be answered first."
+msgstr "No decision was made: some fields for reviewers only have to be answered first."
+
 #. Under the heading of a repeated group of fields, such as children, while it has no entry
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "No entries yet."
 msgstr "No entries yet."
 
@@ -2597,7 +2631,7 @@ msgid "No longer takes several options"
 msgstr "No longer takes several options"
 
 #. Next to the disabled button that adds an entry to a repeated group of fields, once it is full
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "No more than {maxRows} entries can be added."
 msgstr "No more than {maxRows} entries can be added."
 
@@ -2773,6 +2807,10 @@ msgstr "Only the repositories I pick to review"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Only those I pick"
 msgstr "Only those I pick"
+
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Only you see your changes until you submit them."
+msgstr "Only you see your changes until you submit them."
 
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
@@ -3159,7 +3197,7 @@ msgstr "Remembered it? <0>Sign in</0>"
 #. Tooltip of the button that removes an option of a choice field
 #. Tooltip of the button that removes an option of a choice field
 #. Tooltip of the button that removes one of the rules that show an element of a form
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 #: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/profile/Passkeys.tsx
 #: resources/js/components/RemoveMemberButton.tsx
@@ -3199,7 +3237,7 @@ msgid "Remove element"
 msgstr "Remove element"
 
 #. Tooltip of the button that removes an entry of a repeated group of fields, as entry 2
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "Remove entry {number}"
 msgstr "Remove entry {number}"
 
@@ -3433,10 +3471,12 @@ msgstr "Review as teams"
 msgid "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
 msgstr "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
 
+#. Breadcrumb of the page where a reviewer fills in the fields that only the reviewers see
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
 #: resources/js/components/application/AnswerSummary.tsx
 #: resources/js/components/schema/NodeBadges.tsx
+#: resources/js/pages/Repositories/Application.tsx
 msgid "Reviewers only"
 msgstr "Reviewers only"
 
@@ -3612,6 +3652,11 @@ msgstr "since {closedOn}"
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
 
+#. Heading of the list of what is wrong with the answers of an application, which a reviewer can decide on all the same
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Some answers don't meet what the form asks for"
+msgstr "Some answers don't meet what the form asks for"
+
 #. Above the rules that show an element of a form, any of which is enough, when no answers meet some of them, such as an age below zero: a form can't be published with such rules
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Some of these rules can never be met."
@@ -3620,6 +3665,16 @@ msgstr "Some of these rules can never be met."
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "Some of what you changed was changed meanwhile"
 msgstr "Some of what you changed was changed meanwhile"
+
+#. Followed by links to the pages of the form where the reviewer has to choose between their answers and somebody else's
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Some of what you changed was changed meanwhile. Choose what to keep on:"
+msgstr "Some of what you changed was changed meanwhile. Choose what to keep on:"
+
+#. Followed by links to the pages of the form that hold answers the server refused
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Some of your answers have to be corrected on:"
+msgstr "Some of your answers have to be corrected on:"
 
 #. Heading of the list of the pages of an application form that still lack answers, before it is submitted
 #: resources/js/components/application/ReviewStep.tsx
@@ -3630,6 +3685,10 @@ msgstr "Some pages are not complete"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
 msgstr "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Somebody else changed this answer meanwhile. The latest is:"
+msgstr "Somebody else changed this answer meanwhile. The latest is:"
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Something that tells you what uses it, like \"Back office export\"."
@@ -3709,7 +3768,9 @@ msgid "Submission"
 msgstr "Submission"
 
 #. Button at the end of an application form that sends it, as for a job or a grant
+#. Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see
 #: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/AssessmentForm.tsx
 msgid "Submit"
 msgstr "Submit"
 
@@ -3994,7 +4055,7 @@ msgid "The end of the link applicants start from, as in /start/research-grant"
 msgstr "The end of the link applicants start from, as in /start/research-grant"
 
 #. Under a repeated group of fields, when the server refused the entry just added without saying why
-#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "The entry couldn't be added."
 msgstr "The entry couldn't be added."
 
@@ -4227,6 +4288,11 @@ msgstr "There is no other team in {organizationName} to assign."
 msgid "There is nowhere else to move it."
 msgstr "There is nowhere else to move it."
 
+#. Heading of the list of the fields for the reviewers only that are left blank, without which they can't approve, reject or dismiss an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "These fields for reviewers only have to be answered before a decision"
+msgstr "These fields for reviewers only have to be answered before a decision"
+
 #. {organizationName} is the organisation's name
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
@@ -4253,10 +4319,6 @@ msgstr "They get an invitation by email, and own the application with you once t
 #: resources/js/components/application/AnswerField.tsx
 msgid "This answer couldn't be saved."
 msgstr "This answer couldn't be saved."
-
-#: resources/js/components/application/CorrectionNotes.tsx
-msgid "This answer was changed since you corrected it. The latest is:"
-msgstr "This answer was changed since you corrected it. The latest is:"
 
 #: resources/js/components/application/ReviewStep.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
@@ -4399,8 +4461,8 @@ msgstr "Under review"
 
 #. Button that puts back the entry of a repeated group of fields that was just removed
 #. Button under a field the user corrected, which gives it back the answer it had
-#: resources/js/components/application/ApplicationForm.tsx
 #: resources/js/components/application/CorrectionNotes.tsx
+#: resources/js/components/application/FormNodes.tsx
 msgid "Undo"
 msgstr "Undo"
 
@@ -4558,6 +4620,10 @@ msgstr "What it holds will no longer depend on its condition."
 msgid "What to do with it"
 msgstr "What to do with it"
 
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "What you changed in the fields for reviewers only will be lost, on every page. The application will stay as it is."
+msgstr "What you changed in the fields for reviewers only will be lost, on every page. The application will stay as it is."
+
 #: resources/js/components/application/CorrectionForm.tsx
 msgid "What you changed will be lost, and the application will stay as it is."
 msgstr "What you changed will be lost, and the application will stay as it is."
@@ -4675,6 +4741,14 @@ msgstr "You don't own any application yet. The access you give here reaches the 
 msgid "You have accepted the invitation."
 msgstr "You have accepted the invitation."
 
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "You have answers in the fields for reviewers only that you haven't submitted. They don't count towards the decision."
+msgstr "You have answers in the fields for reviewers only that you haven't submitted. They don't count towards the decision."
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "You have answers in the fields for reviewers only that you haven't submitted. What is below is the application without them, as the other reviewers see it."
+msgstr "You have answers in the fields for reviewers only that you haven't submitted. What is below is the application without them, as the other reviewers see it."
+
 #: resources/js/components/application/ReviewActions.tsx
 msgid "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."
 msgstr "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."
@@ -4707,6 +4781,7 @@ msgstr "You have no access tokens."
 msgid "You have not started any application yet."
 msgstr "You have not started any application yet."
 
+#: resources/js/components/application/AssessmentForm.tsx
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "You haven't changed anything yet."
 msgstr "You haven't changed anything yet."
@@ -4752,6 +4827,23 @@ msgstr "Your account has as many passkeys as it can hold. Remove one first."
 msgid "Your account has been created. We've sent you a link to confirm your email address."
 msgstr "Your account has been created. We've sent you a link to confirm your email address."
 
+#. Accessible name of the bar from which a reviewer submits what they answered for the reviewers only
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Your answers"
+msgstr "Your answers"
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers changed nothing, so there was nothing to submit."
+msgstr "Your answers changed nothing, so there was nothing to submit."
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers have been submitted. The other reviewers can now see them."
+msgstr "Your answers have been submitted. The other reviewers can now see them."
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
+msgstr "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
+
 #: resources/js/components/Notice.tsx
 msgid "Your application has been started."
 msgstr "Your application has been started."
@@ -4785,6 +4877,10 @@ msgstr "Your browser didn't let the token be copied. Select it and copy it yours
 msgid "Your changes"
 msgstr "Your changes"
 
+#: resources/js/components/Notice.tsx
+msgid "Your changes have been discarded."
+msgstr "Your changes have been discarded."
+
 #: resources/js/pages/Repositories/ApplicationCorrection.tsx
 msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
 msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
@@ -4816,6 +4912,10 @@ msgstr "Your decision has been recorded."
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."
 msgstr "Your email address is confirmed."
+
+#: resources/js/components/Notice.tsx
+msgid "Your last answers weren't saved: they were submitted or discarded from elsewhere."
+msgstr "Your last answers weren't saved: they were submitted or discarded from elsewhere."
 
 #: resources/js/components/Notice.tsx
 msgid "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."

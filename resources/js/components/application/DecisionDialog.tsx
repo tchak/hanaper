@@ -9,6 +9,8 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Form } from '../Form';
 import { TextField } from '../TextField';
+import type { Lacking } from './pages';
+import { LackingPages } from './ReviewStep';
 
 export type Decision = 'approved' | 'rejected' | 'dismissed';
 
@@ -64,13 +66,19 @@ interface Props {
   action: string;
   /** The address of the applicant, who the application is named after. */
   email: string;
+  /** What the reviewers have to answer first, which holds the decision back. */
+  missing: Lacking[];
+  /** What else the form asks for that the answers don't meet, which doesn't. */
+  problems: Lacking[];
+  /** Whether the reviewer has answers they haven't submitted, which don't count. */
+  hasAssessment: boolean;
 }
 
 /**
  * Ends the review of an application, in two steps: what the decision is, then why. Going back to the first keeps the
  * reason, for a reviewer who changes their mind about the decision.
  */
-export function DecisionDialog({ action, email }: Props) {
+export function DecisionDialog({ action, email, missing, problems, hasAssessment }: Props) {
   const { t } = useLingui();
   const [decision, setDecision] = useState<Decision | null>(null);
   const [reason, setReason] = useState('');
@@ -152,8 +160,41 @@ export function DecisionDialog({ action, email }: Props) {
           </Form>
         ) : (
           <>
+            {hasAssessment && (
+              <p
+                role="note"
+                className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg"
+              >
+                <Trans>
+                  You have answers in the fields for reviewers only that you haven't submitted. They don't count towards
+                  the decision.
+                </Trans>
+              </p>
+            )}
+            {missing.length > 0 && (
+              <LackingPages
+                lacking={missing}
+                errors={{}}
+                heading={
+                  <Trans comment="Heading of the list of the fields for the reviewers only that are left blank, without which they can't approve, reject or dismiss an application">
+                    These fields for reviewers only have to be answered before a decision
+                  </Trans>
+                }
+              />
+            )}
+            {missing.length === 0 && problems.length > 0 && (
+              <LackingPages
+                lacking={problems}
+                errors={{}}
+                heading={
+                  <Trans comment="Heading of the list of what is wrong with the answers of an application, which a reviewer can decide on all the same">
+                    Some answers don't meet what the form asks for
+                  </Trans>
+                }
+              />
+            )}
             <div className="flex flex-col gap-3">
-              {choices.map(({ decision, icon: Icon, tone, title, description }) => (
+              {(missing.length > 0 ? [] : choices).map(({ decision, icon: Icon, tone, title, description }) => (
                 <AriaButton
                   key={decision}
                   className={card}

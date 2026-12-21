@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::http::handlers::applications;
-use crate::models::{Application, FieldKey, Role, User};
+use crate::models::{Application, ChangesetKind, FieldKey, User};
 use crate::policies::ApplicationPolicy;
 
 /// The answer to a field, as the client sends it each time the field changes.
@@ -38,7 +38,7 @@ pub async fn update(
 ) -> laravel::Result<StatusCode> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    write(&application, Role::Owner, &user, &params, input).await
+    write(&application, ChangesetKind::OwnerCorrection, &user, &params, input).await
 }
 
 /// Takes back what the owner's correction changed of the answer to a field.
@@ -49,20 +49,20 @@ pub async fn destroy(
 ) -> laravel::Result<StatusCode> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    revert(&application, Role::Owner, &user, &params).await
+    revert(&application, ChangesetKind::OwnerCorrection, &user, &params).await
 }
 
 /// Writes the answer to a field to the editor's buffer: see `ApplicationChangeset::write_answer`.
 pub(crate) async fn write(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     params: &AnswerParams,
     input: AnswerInput,
 ) -> laravel::Result<StatusCode> {
     let field = params.key()?;
 
-    applications::write_to_open(application, role, editor, Some(input.sequence), async |open| {
+    applications::write_to_open(application, kind, editor, Some(input.sequence), async |open| {
         open.write_answer(editor, &field, input.value, input.sequence).await
     })
     .await?;
@@ -73,13 +73,13 @@ pub(crate) async fn write(
 /// Takes back what the editor's buffer changed of the answer to a field.
 pub(crate) async fn revert(
     application: &Application,
-    role: Role,
+    kind: ChangesetKind,
     editor: &User,
     params: &AnswerParams,
 ) -> laravel::Result<StatusCode> {
     let field = params.key()?;
 
-    applications::write_to_open(application, role, editor, None, async |open| {
+    applications::write_to_open(application, kind, editor, None, async |open| {
         open.revert_answer(&field).await
     })
     .await?;

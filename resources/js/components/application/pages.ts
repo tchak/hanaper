@@ -68,11 +68,12 @@ export function lacksOf(
   hidden: Set<string>,
   refused: Record<string, string> = {},
   now: string = latestNow(),
+  audience: SchemaNode['audience'] = 'everyone',
 ): Lack[] {
-  const unmet = unmetIn([page], answers, hidden, now);
+  const unmet = unmetIn([page], answers, hidden, now, audience);
   const lacks = new Map<string, Lack>();
 
-  for (const { node, row } of shownFields([page], answers, hidden)) {
+  for (const { node, row } of shownFields([page], answers, hidden, audience)) {
     const requirement =
       answerKey(node.id, row) in refused
         ? 'saving'
@@ -110,24 +111,63 @@ export function refusalsByKey(errors: Record<string, string>, unmet: Unmet[]): R
 }
 
 /**
- * What the fields for everyone that the answers show don't meet, as the server tells it when the form is submitted:
+ * What the fields for the audience that the answers show don't meet, as the server tells it when the form is submitted:
  * in the order of the schema, each field in the rows of its repetition in their order. Each is checked on its answer
  * as it is shown, counted in its unit as its bounds are. A switch answers once it is on, and a text once it holds more
  * than spaces. `now` is the time it is where the day is the furthest along (`latestNow`). What the answers hide asks
  * for nothing.
  */
-export function unmetIn(nodes: SchemaNode[], answers: Answers, hidden: Set<string>, now: string): Unmet[] {
-  return shownFields(nodes, answers, hidden).flatMap(({ node, row }) => {
+export function unmetIn(
+  nodes: SchemaNode[],
+  answers: Answers,
+  hidden: Set<string>,
+  now: string,
+  audience: SchemaNode['audience'] = 'everyone',
+): Unmet[] {
+  return shownFields(nodes, answers, hidden, audience).flatMap(({ node, row }) => {
     const requirement = unmetBy(node, answerTo(answers, node, row), now);
 
     return requirement ? [{ field: node.id, row, requirement }] : [];
   });
 }
 
-/** The fields for everyone that the answers show, in each row of their repetition. */
-function shownFields(nodes: SchemaNode[], answers: Answers, hidden: Set<string>) {
+/** What the fields of a page lack, for a page that lacks something. */
+export interface Lacking {
+  page: SchemaNode;
+  lacks: Lack[];
+}
+
+/**
+ * What the answers of an application under review lack for a decision: `missing` holds it back, the fields for the
+ * reviewers only that have to be answered, and `problems` is only told, whatever else the form asks for.
+ */
+export function lacksForDecision(
+  nodes: SchemaNode[],
+  answers: Answers,
+  hidden: Set<string>,
+  now: string = latestNow(),
+): { missing: Lacking[]; problems: Lacking[] } {
+  const lacking = (isKept: (lack: Lack) => boolean) =>
+    visiblePages(nodes, hidden)
+      .map((page) => ({
+        page,
+        lacks: (['everyone', 'reviewers'] as const)
+          .flatMap((audience) => lacksOf(page, answers, hidden, {}, now, audience))
+          .filter(isKept),
+      }))
+      .filter(({ lacks }) => lacks.length > 0);
+  const isMissing = ({ field, lacks }: Lack) => field.audience === 'reviewers' && lacks === 'required';
+
+  return { missing: lacking(isMissing), problems: lacking((lack) => !isMissing(lack)) };
+}
+
+/** The fields for the audience that the answers show, in each row of their repetition. */
+function shownFields(nodes: SchemaNode[], answers: Answers, hidden: Set<string>, audience: SchemaNode['audience']) {
   return placed(nodes)
-    .filter(({ node }) => !holdsNodes(node) && node.type !== 'notice' && node.audience !== 'reviewers')
+    .filter(
+      ({ node }) =>
+        !holdsNodes(node) && node.type !== 'notice' && (node.audience === 'reviewers') === (audience === 'reviewers'),
+    )
     .flatMap(({ node, repetition }) =>
       (repetition ? (answers.rows[repetition.id] ?? []).map((row) => row.key) : [null]).map((row) => ({ node, row })),
     )

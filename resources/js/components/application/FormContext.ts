@@ -8,6 +8,8 @@ import type { FormView } from './formState';
 export interface FormContextValue {
   /** The address the answers are saved under, and the options of the choices searched. */
   path: string;
+  /** Whom the fields that are answered are for. */
+  audience: SchemaNode['audience'];
   answers: Answers;
   /** The keys of the nodes the answers hide. */
   hidden: Set<string>;

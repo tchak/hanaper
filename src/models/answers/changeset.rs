@@ -30,28 +30,41 @@ pub enum ChangesetKind {
     Review,
 }
 
-/// As whom an editor corrects an application that is submitted. Someone can be both.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Owner,
-    /// A member of the team the application was submitted to.
-    Reviewer,
-}
+impl ChangesetKind {
+    /// The corrections, whoever makes them.
+    pub const CORRECTIONS: [ChangesetKind; 2] = [ChangesetKind::OwnerCorrection, ChangesetKind::ReviewerCorrection];
 
-impl Role {
-    /// What their corrections are.
-    pub fn correction(self) -> ChangesetKind {
+    /// What a member of the team the application was submitted to has open as one.
+    pub const OF_REVIEWERS: [ChangesetKind; 2] = [ChangesetKind::ReviewerCorrection, ChangesetKind::Review];
+
+    /// Whom the fields it is written to are for. It holds no answer to any other but those its
+    /// merge adds.
+    pub fn audience(self) -> Audience {
         match self {
-            Role::Owner => ChangesetKind::OwnerCorrection,
-            Role::Reviewer => ChangesetKind::ReviewerCorrection,
+            ChangesetKind::Draft | ChangesetKind::OwnerCorrection | ChangesetKind::ReviewerCorrection => {
+                Audience::Everyone
+            }
+            ChangesetKind::Review => Audience::Reviewers,
         }
     }
 
-    pub fn other(self) -> Role {
+    /// Whether the application can be written to so in the state it is in.
+    pub fn is_taken_by(self, application: &Application) -> bool {
         match self {
-            Role::Owner => Role::Reviewer,
-            Role::Reviewer => Role::Owner,
+            ChangesetKind::Draft => application.can_be_submitted(),
+            ChangesetKind::OwnerCorrection | ChangesetKind::ReviewerCorrection => application.can_be_corrected(),
+            ChangesetKind::Review => application.submitted_at.is_some(),
+        }
+    }
+
+    /// Refuses what the application doesn't take in the state it is in.
+    pub(super) fn check_taken_by(self, application: &Application) -> laravel::Result<()> {
+        match self.is_taken_by(application) {
+            true => Ok(()),
+            false => Err(laravel::abort_with(
+                409,
+                "This can't be changed in the state the application is in.",
+            )),
         }
     }
 }
@@ -113,30 +126,34 @@ impl ApplicationChangeset {
             .await
     }
 
-    /// What the editor writes to: for an owner, the draft until the application is submitted, then,
-    /// for a reviewer as well, the correction they have open, for as long as it can be corrected.
+    /// What the editor writes to: what they have open of the kind, for as long as the application
+    /// takes it, or the draft in place of an owner's correction until the application is submitted.
     pub async fn open_to(
         application: &Application,
-        role: Role,
+        kind: ChangesetKind,
         editor: &User,
     ) -> laravel::Result<Option<ApplicationChangeset>> {
-        match (application.state, role) {
-            (ApplicationState::Draft, Role::Owner) => ApplicationChangeset::open_draft_of(application).await,
-            _ if application.can_be_corrected() => ApplicationChangeset::correction_of(application, role, editor).await,
+        match (application.state, kind) {
+            (ApplicationState::Draft, ChangesetKind::OwnerCorrection) => {
+                ApplicationChangeset::open_draft_of(application).await
+            }
+            _ if kind.is_taken_by(application) => ApplicationChangeset::open_of(application, kind, editor).await,
             _ => Ok(None),
         }
     }
 
-    /// Opens a correction of the editor's to an application that is submitted, or gives back the
-    /// one they have open. Someone who is both an owner and a reviewer has one open at a time, as
-    /// the one or the other.
-    pub async fn open_correction(
+    /// Opens a correction or a review of the editor's to an application that is submitted, or
+    /// gives back the one of the kind they have open. Someone who is both an owner and a reviewer
+    /// has one correction open at a time, as the one or the other.
+    pub async fn open(
         application: &Application,
-        role: Role,
+        kind: ChangesetKind,
         editor: &User,
     ) -> laravel::Result<ApplicationChangeset> {
+        let is_reviewers = ChangesetKind::OF_REVIEWERS.contains(&kind);
+
         db::transaction(async |_| {
-            if role == Role::Reviewer {
+            if is_reviewers {
                 // The removal of a member waits here, and is waited for: it discards what they have
                 // open as a reviewer. The team is locked before the application, as it does.
                 application.team().shared_lock().first_or_fail().await?;
@@ -149,75 +166,56 @@ impl ApplicationChangeset {
                 .lock_for_update()
                 .first_or_fail()
                 .await?;
-            takes_corrections(&application)?;
+            kind.check_taken_by(&application)?;
 
-            let has_role = match role {
-                Role::Owner => application.is_owned_by(editor).await?,
-                Role::Reviewer => application.is_reviewed_by(editor).await?,
+            let has_role = match is_reviewers {
+                true => application.is_reviewed_by(editor).await?,
+                false => application.is_owned_by(editor).await?,
             };
             if !has_role {
                 return Err(laravel::abort(404));
             }
-            if let Some(open) = ApplicationChangeset::correction_of(&application, role, editor).await? {
+            if let Some(open) = ApplicationChangeset::open_of(&application, kind, editor).await? {
                 return Ok(open);
             }
-            if ApplicationChangeset::correction_of(&application, role.other(), editor)
-                .await?
-                .is_some()
-            {
-                return Err(laravel::abort_with(
-                    409,
-                    "An application can't be corrected as an owner and as a reviewer at once.",
-                ));
+            if ChangesetKind::CORRECTIONS.contains(&kind) {
+                refuse_second_correction(&application, editor).await?;
             }
 
             create!(ApplicationChangeset {
                 application: &application,
                 author: editor,
-                kind: role.correction(),
+                kind,
             })
             .await
         })
         .await
     }
 
-    /// The correction the editor has open in the role.
-    pub async fn correction_of(
+    /// What the editor has open of the kind.
+    pub async fn open_of(
         application: &Application,
-        role: Role,
+        kind: ChangesetKind,
         editor: &User,
     ) -> laravel::Result<Option<ApplicationChangeset>> {
-        ApplicationChangeset::open_corrections_as(role)
+        ApplicationChangeset::all_open(&[kind])
             .filter(ApplicationChangeset::application_id.eq(application.id))
             .filter(ApplicationChangeset::author_id.eq(editor.id))
             .first()
             .await
     }
 
-    /// The corrections that are open, of every application, made in the role. Deleting one
-    /// discards it with what was written in it. It is for whoever holds its application locked: a
-    /// write under way would otherwise be lost without its editor being told.
-    pub fn open_corrections_as(role: Role) -> db::Builder<ApplicationChangeset> {
+    /// The changesets of the kinds that are open, of every application. Deleting one discards it
+    /// with what was written in it. It is for whoever holds its application locked: a write under
+    /// way would otherwise be lost without its editor being told.
+    pub fn all_open(kinds: &[ChangesetKind]) -> db::Builder<ApplicationChangeset> {
         ApplicationChangeset::query()
-            .filter(ApplicationChangeset::kind.eq(role.correction()))
+            .filter(ApplicationChangeset::kind.is_in(kinds.iter().copied()))
             .filter(ApplicationChangeset::sequence.is_null())
     }
 
-    /// Discards the corrections of the application that are open, whoever makes them, with the
-    /// application locked.
-    pub async fn discard_corrections_of(application: &Application) -> laravel::Result<()> {
-        for role in [Role::Owner, Role::Reviewer] {
-            ApplicationChangeset::open_corrections_as(role)
-                .filter(ApplicationChangeset::application_id.eq(application.id))
-                .delete()
-                .await?;
-        }
-
-        Ok(())
-    }
-
-    /// Discards the correction the editor has open in the role, if any.
-    pub async fn discard_correction(application: &Application, role: Role, editor: &User) -> laravel::Result<()> {
+    /// Discards what the editor has open of the kind, if anything.
+    pub async fn discard(application: &Application, kind: ChangesetKind, editor: &User) -> laravel::Result<()> {
         db::transaction(async |_| {
             let application = Application::query()
                 .filter(Application::id.eq(application.id))
@@ -225,7 +223,7 @@ impl ApplicationChangeset {
                 .first_or_fail()
                 .await?;
 
-            ApplicationChangeset::open_corrections_as(role)
+            ApplicationChangeset::all_open(&[kind])
                 .filter(ApplicationChangeset::application_id.eq(application.id))
                 .filter(ApplicationChangeset::author_id.eq(editor.id))
                 .delete()
@@ -329,7 +327,7 @@ impl ApplicationChangeset {
             let application = self.locked_application(Lock::Shared).await?;
             let schema = self.writable_schema(&application, sequence).await?;
             // A node that is no field is refused by `Answer::sent`.
-            let Some(place) = placed(&schema, &field.node) else {
+            let Some(place) = placed(&schema, &field.node, self.kind.audience()) else {
                 return Err(laravel::abort_with(404, "The form has no such field."));
             };
 
@@ -367,8 +365,8 @@ impl ApplicationChangeset {
                 return Ok(added.row_id.expect("a marker names its row"));
             }
 
-            let is_repetition =
-                placed(&schema, repetition).is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
+            let is_repetition = placed(&schema, repetition, self.kind.audience())
+                .is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
             if !is_repetition {
                 return Err(laravel::abort_with(404, "The form has no such repetition."));
             }
@@ -430,8 +428,8 @@ impl ApplicationChangeset {
             let schema = self.writable_schema(&application, sequence).await?;
             let marker = self.marker_of(row).await?;
             let id = marker.row_id.clone().expect("a marker names its row");
-            let place =
-                placed(&schema, &marker.node_id).filter(|place| place.node.attributes.kind == NodeKind::Repetition);
+            let place = placed(&schema, &marker.node_id, self.kind.audience())
+                .filter(|place| place.node.attributes.kind == NodeKind::Repetition);
             let AtomData::Row(mut changed) = marker.data else {
                 unreachable!("a marker holds a row");
             };
@@ -653,24 +651,30 @@ enum Lock {
     Exclusive,
 }
 
-/// The node of the schema an editor writes to, where it is: one for everyone, which is all
-/// that the draft holds.
-fn placed<'a>(schema: &'a Schema, node: &NodeId) -> Option<Placed<'a>> {
+/// The node of the schema an editor writes to, where it is, if it is for the audience.
+fn placed<'a>(schema: &'a Schema, node: &NodeId, audience: Audience) -> Option<Placed<'a>> {
     schema
         .placed()
         .into_iter()
         .find(|place| place.node.id == *node)
-        .filter(|place| place.node.attributes.audience == Audience::Everyone)
+        .filter(|place| place.node.attributes.audience == audience)
 }
 
-/// Refuses to correct an application that isn't waiting for its review.
-pub(super) fn takes_corrections(application: &Application) -> laravel::Result<()> {
-    match application.can_be_corrected() {
-        true => Ok(()),
-        false => Err(laravel::abort_with(
+/// Refuses a correction to an editor who has another open, as an owner or as a reviewer: the two
+/// would hold the same fields.
+async fn refuse_second_correction(application: &Application, editor: &User) -> laravel::Result<()> {
+    let has_another = ApplicationChangeset::all_open(&ChangesetKind::CORRECTIONS)
+        .filter(ApplicationChangeset::application_id.eq(application.id))
+        .filter(ApplicationChangeset::author_id.eq(editor.id))
+        .exists()
+        .await?;
+
+    match has_another {
+        true => Err(laravel::abort_with(
             409,
-            "Only an application that is submitted, and not under review yet, can be corrected.",
+            "An application can't be corrected as an owner and as a reviewer at once.",
         )),
+        false => Ok(()),
     }
 }
 

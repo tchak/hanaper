@@ -1,13 +1,25 @@
+import type { ComponentProps } from 'react';
 import { expect, test } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 
 import { fakeServer, renderInApp } from '../../testing/app';
+import type { SchemaNode } from '../schema/types';
 import { DecisionDialog } from './DecisionDialog';
+import type { Lacking } from './pages';
 
 const action = '/repositories/grant/applications/ada/decision';
 
-async function open() {
-  await renderInApp(<DecisionDialog action={action} email="ada@example.com" />);
+async function open(props: Partial<ComponentProps<typeof DecisionDialog>> = {}) {
+  await renderInApp(
+    <DecisionDialog
+      action={action}
+      email="ada@example.com"
+      missing={[]}
+      problems={[]}
+      hasAssessment={false}
+      {...props}
+    />,
+  );
   await page.getByRole('button', { name: 'Make a decision' }).click();
 }
 
@@ -67,4 +79,35 @@ test('starts again from the choice once closed', async () => {
   await page.getByRole('button', { name: 'Approve' }).click();
 
   await expect.element(page.getByRole('textbox', { name: 'Reason (optional)' })).toHaveValue('');
+});
+
+const node = (id: string, type: SchemaNode['type'], label: string): SchemaNode => ({
+  id,
+  type,
+  label,
+  description: null,
+  audience: 'reviewers',
+  edits: 0,
+  children: [],
+});
+const lacking: Lacking[] = [
+  {
+    page: node('about', 'page', 'About you'),
+    lacks: [{ field: node('score', 'integer', 'Score'), lacks: 'required', rows: 1 }],
+  },
+];
+
+test('leaves nothing to decide until the reviewers have answered what they have to', async () => {
+  await open({ missing: lacking });
+
+  await expect.element(page.getByText('Score: has to be answered')).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+});
+
+test('tells what else is wrong, and what is not submitted, without holding the decision back', async () => {
+  await open({ problems: lacking, hasAssessment: true });
+
+  await expect.element(page.getByText("Some answers don't meet what the form asks for")).toBeVisible();
+  await expect.element(page.getByText(/that you haven't submitted/)).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 });

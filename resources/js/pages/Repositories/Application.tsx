@@ -1,11 +1,16 @@
+import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useMemo } from 'react';
 
 import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationHistory, type HistoryEntry } from '../../components/application/ApplicationHistory';
-import type { SentAnswers } from '../../components/application/answers';
+import { answersOf, type SentAnswers } from '../../components/application/answers';
+import { AssessmentButton, AssessmentForm, type SentAssessment } from '../../components/application/AssessmentForm';
 import { CorrectionButton } from '../../components/application/CorrectionButton';
+import { lacksForDecision, pageIn, visiblePages } from '../../components/application/pages';
 import { ReviewActions, type ReviewMoves } from '../../components/application/ReviewActions';
+import { hiddenBy } from '../../components/application/visibility';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
@@ -39,8 +44,12 @@ interface Props {
     nodes: SchemaNode[];
     answers: SentAnswers;
   };
-  /** Each change of the application's state and each correction sent, the first first. */
+  /** Each change of the application's state, each correction sent and each review submitted, the first first. */
   history: HistoryEntry[];
+  /** What the reviewer has open of the fields for the reviewers only, while they fill them in. */
+  assessment: SentAssessment | null;
+  /** Whether they have some, which nobody else sees until they submit it. */
+  has_assessment: boolean;
   /** Whether the reviewer has corrections they haven't sent, which nobody else sees. */
   has_correction: boolean;
   can: ReviewMoves & {
@@ -57,13 +66,22 @@ export default function Application({
   labels,
   form,
   history,
+  assessment,
+  has_assessment: hasAssessment,
   has_correction: hasCorrection,
   can,
 }: Props) {
   const { t, i18n } = useLingui();
+  const { url } = usePage();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
   const path = `/repositories/${repository.id}/applications/${application.id}`;
+  const { hidden, lacks } = useMemo(() => {
+    const answers = answersOf(form.answers);
+    const hidden = hiddenBy(form.nodes, answers);
+
+    return { hidden, lacks: lacksForDecision(form.nodes, answers, hidden) };
+  }, [form]);
 
   return (
     <AppLayout
@@ -78,7 +96,20 @@ export default function Application({
           <Breadcrumb href={`/repositories/${repository.id}/applications`} isName>
             {repository.name}
           </Breadcrumb>
-          <Breadcrumb isName>{email}</Breadcrumb>
+          {assessment ? (
+            <Breadcrumb href={path} isName>
+              {email}
+            </Breadcrumb>
+          ) : (
+            <Breadcrumb isName>{email}</Breadcrumb>
+          )}
+          {assessment && (
+            <Breadcrumb>
+              <Trans comment="Breadcrumb of the page where a reviewer fills in the fields that only the reviewers see">
+                Reviewers only
+              </Trans>
+            </Breadcrumb>
+          )}
         </Breadcrumbs>
       }
     >
@@ -95,8 +126,16 @@ export default function Application({
           </h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ReviewActions path={path} email={email} can={can} hasCorrection={hasCorrection} />
-          {can.correct && (
+          {!assessment && (
+            <ReviewActions
+              path={path}
+              email={email}
+              can={can}
+              hasCorrection={hasCorrection}
+              decision={{ ...lacks, hasAssessment }}
+            />
+          )}
+          {!assessment && can.correct && (
             <CorrectionButton path={`${path}/correction`} hasCorrection={hasCorrection} variant="secondary" />
           )}
           <ApplicationLabelsMenu action={`${path}/labels`} labels={labels} chosen={application.labels} />
@@ -108,7 +147,16 @@ export default function Application({
         </div>
       </div>
 
-      {can.correct && hasCorrection && (
+      {!assessment && hasAssessment && (
+        <p role="note" className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg">
+          <Trans>
+            You have answers in the fields for reviewers only that you haven't submitted. What is below is the
+            application without them, as the other reviewers see it.
+          </Trans>
+        </p>
+      )}
+
+      {!assessment && can.correct && hasCorrection && (
         <p role="note" className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg">
           <Trans>
             You have corrections that you haven't sent. What is below is the application without them, as everyone else
@@ -156,7 +204,22 @@ export default function Application({
           </Trans>
         </p>
       )}
-      <AnswerSummary nodes={form.nodes} answers={form.answers} />
+      {assessment ? (
+        <AssessmentForm path={`${path}/assessment`} nodes={form.nodes} assessment={assessment} />
+      ) : (
+        <AnswerSummary
+          nodes={form.nodes}
+          answers={form.answers}
+          cardAction={(card) => (
+            <AssessmentButton
+              path={`${path}/assessment`}
+              page={pageIn(url, visiblePages(form.nodes, hidden))?.id}
+              card={card}
+              hasAssessment={hasAssessment}
+            />
+          )}
+        />
+      )}
     </AppLayout>
   );
 }

@@ -257,6 +257,24 @@ pub fn routes(route: &mut Router) {
                         route.delete("/rows/{row}", rows::destroy);
                     });
                 });
+            resource!(repositories::applications::assessment::{show, store, destroy})
+                .single()
+                .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
+            route
+                .prefix("/repositories/{repository}/applications/{application}/assessment")
+                .group(|route| {
+                    use repositories::applications::assessment::{answers, fields, merge, rows};
+
+                    route.post("/merge", merge::store).middleware(throttle_corrections());
+                    route.get("/fields/{field}/options", fields::options::index);
+                    route.middleware(throttle_writes()).group(|route| {
+                        route.put("/answers/{answer}", answers::update);
+                        route.delete("/answers/{answer}", answers::destroy);
+                        route.post("/rows", rows::store);
+                        route.put("/rows/{row}", rows::update);
+                        route.delete("/rows/{row}", rows::destroy);
+                    });
+                });
             resource!(repositories::applications::pdf::{show})
                 .single()
                 .middleware(throttle_pdfs());
@@ -321,7 +339,7 @@ fn throttle_writes() -> Throttle {
         .bucket("application-writes")
 }
 
-/// Opening a correction, discarding it and sending it share the limit. Each one sent is added to the
+/// Opening a correction or a review, discarding it and sending it share the limit. Each one sent is added to the
 /// history of the application's answers.
 fn throttle_corrections() -> Throttle {
     Throttle::per_minute(20).and(Limit::per_day(300)).bucket("corrections")

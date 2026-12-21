@@ -190,7 +190,7 @@
   block(breakable: false, below: 0.9em, {
     text(weight: "medium", if entry.type == "correction" {
       if entry.role == "reviewer" [Answers corrected by a reviewer] else [Answers corrected]
-    } else [
+    } else if entry.type == "review" [Fields for reviewers only answered] else [
       #states.at(entry.from_state) → #states.at(entry.to_state)
     ])
     linebreak()
