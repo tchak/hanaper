@@ -230,16 +230,17 @@ page therefore shows two things:
 
 `GET /oauth/authorize` checks the request in this order:
 
-1. **Steps that show an error page and never redirect:**
+1. **Sign-in:** a user who isn't signed in goes to sign-in, and comes back to the same URL. It comes
+   first, so that a guest never makes the server fetch a client's document.
+2. **Steps that show an error page and never redirect:**
    - `client_id` is a valid document, or a registered app;
    - `redirect_uri` is one of its own.
-2. **Steps that redirect with an error** (`invalid_request`, `invalid_scope`, `unsupported_response_type`),
+3. **Steps that redirect with an error** (`invalid_request`, `invalid_scope`, `unsupported_response_type`),
    with `state` and `iss`:
    - `response_type=code`;
    - a `code_challenge` with `code_challenge_method=S256`;
    - a `resource` that is one of Redpoll's two;
    - scopes that are all known.
-3. **Sign-in:** a user who isn't signed in goes to sign-in, and comes back to the same URL.
 4. **The page itself**, `OAuth/Authorize`:
    - the client, as above;
    - the kinds asked for, each in the fieldset of the token form, its access capped at the scope;
@@ -268,7 +269,8 @@ therefore can't be posted with parameters it didn't show.
 - It is sent with `Referrer-Policy: no-referrer`, so the code in the redirect isn't leaked onward.
 
 A grant whose code is never exchanged has no tokens. It goes with the daily task that already
-forgets grants left empty by expired tokens.
+forgets grants left empty by expired tokens. That task has to leave the grants created in the last
+hour, or it would delete one whose code is about to be exchanged: a code lasts 60 seconds.
 
 ## Tokens
 
@@ -310,7 +312,9 @@ A registered app authenticates every request with its secret, and only it does: 
   thief and the client both, and the user signs in again.
 - The last refresh token of a grant counts as its "last used" in the profile.
 
-**Rate limit:** `Throttle::per_minute(30)` per IP.
+**Rate limit:** `Throttle::per_minute(30)` per IP for the clients without a secret. A registered app
+that gave the right one has a higher limit of its own, per `client_id`: its server refreshes the
+tokens of all its users from one address.
 
 ### `POST /api/oauth/revoke`
 
@@ -600,13 +604,14 @@ bait of phishing.
   - required at the token and revocation endpoints for a registered app, never accepted for
     another client.
 - **Rate limits:** on the token endpoint, consent and document fetches, as on the token form. Failed
-  client authentication counts per `client_id` as well as per IP.
+  client authentication counts per `client_id` and IP together, and never has a request refused whose
+  secret is right: the `client_id` is public, and anybody could shut an app out with it otherwise.
 
 ## Phases
 
 | Phase | What |
 |---|---|
-| 1 | Authorization server for the CLI: metadata, first-party client, consent, codes, token and refresh, revocation, audiences in the guard, 401 challenges, profile list, email |
+| 1 | Authorization server for the CLI: metadata, first-party client, consent, codes, token and refresh, revocation, audiences in the guard, 401 challenges, profile list, email, the daily task leaving recent grants |
 | 2 | Third-party clients: fetching and caching client metadata documents, the consent page's client line, loopback warnings |
 | 3 | Web apps: registering apps on an organisation, client secrets, client authentication at the token and revocation endpoints, one grant per user and app, renewal by use |
 | 4 | MCP: the `/mcp` endpoint once the framework has it, its resource metadata, `insufficient_scope` step-up through `granted()` |
