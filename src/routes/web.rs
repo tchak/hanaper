@@ -50,7 +50,7 @@ pub fn routes(route: &mut Router) {
         route.get("/verify-email", email_verifications::create);
         route
             .post("/verify-email", email_verifications::store)
-            .middleware(Throttle::per_minute(6).bucket("verification-resend"));
+            .middleware(throttle_confirmations("verification-resend"));
         route
             .get("/verify-email/{id}/{hash}", email_verifications::show)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
@@ -67,7 +67,7 @@ pub fn routes(route: &mut Router) {
             .post("/profile/emails", profile::emails::store)
             .precognitive()
             .middleware(
-                ThrottleForm::new(Throttle::per_minute(6).bucket("email-add"))
+                ThrottleForm::new(throttle_confirmations("email-add"))
                     .checks(Throttle::per_minute(20).and(Limit::per_hour(60)).bucket("email-checks")),
             );
         route.delete("/profile/emails/{user_email}", profile::emails::destroy);
@@ -76,7 +76,7 @@ pub fn routes(route: &mut Router) {
                 "/profile/emails/{user_email}/verification",
                 profile::emails::verification::store,
             )
-            .middleware(Throttle::per_minute(6).bucket("email-confirmation-resend"));
+            .middleware(throttle_confirmations("email-confirmation-resend"));
         route
             .get(
                 "/profile/emails/{user_email}/verification",
@@ -323,6 +323,11 @@ pub fn routes(route: &mut Router) {
 /// teams and applications share the limit.
 fn throttle_invitations() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
+}
+
+/// Asking to confirm an address writes to it, and it may be somebody else's.
+fn throttle_confirmations(bucket: &'static str) -> Throttle {
+    Throttle::per_minute(6).and(Limit::per_hour(20)).bucket(bucket)
 }
 
 /// Publishing a repository and closing it share the limit. Each is added to the log of its
