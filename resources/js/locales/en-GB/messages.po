@@ -22,6 +22,11 @@ msgstr " · Expires on {expiresOn}"
 msgid "(has errors)"
 msgstr "(has errors)"
 
+#. After the title of a tab, for screen readers, when something in it has to be corrected
+#: resources/js/components/Tabs.tsx
+msgid "(to correct)"
+msgstr "(to correct)"
+
 #. What deleting a label of a repository does; {labelName} is the label's name
 #. placeholder {0}: label.applications_count
 #: resources/js/pages/Repositories/Labels.tsx

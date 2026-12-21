@@ -9,7 +9,8 @@ import { failingServer, fakeServer, renderInApp, slowServer } from '../../testin
 import Schema from '../../pages/Repositories/Schema';
 
 const button = (name: string) => page.getByRole('button', { name });
-const tab = (name: string) => page.getByRole('tab', { name });
+/** A tab by its title, whether or not something in it has to be corrected. */
+const tab = (name: string) => page.getByRole('tab', { name: new RegExp(`^${name}( \\(to correct\\))?$`) });
 
 /** A form of a single page that holds the nodes. */
 const onPage = (nodes: SchemaNode[]) => [node('page', 'page', { children: nodes })];
@@ -285,7 +286,7 @@ test('an element whose condition can never be met is marked, and opens on what k
   await expect.element(page.getByText(/^1 element has a condition that can never be met/)).toBeVisible();
 
   await button('Properties of notes').click();
-  await page.getByRole('tab', { name: 'Condition' }).click();
+  await tab('Condition').click();
 
   await expect.element(page.getByText("Rule 1 can never be met. age doesn't take such an answer.")).toBeVisible();
 });

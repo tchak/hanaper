@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import {
   Tab as AriaTab,
@@ -46,7 +47,17 @@ export function Tab({ id, isInvalid = false, children }: TabProps) {
       className="-mb-px flex cursor-default items-center gap-1.5 border-b-2 border-transparent px-1 pb-3 text-sm font-medium text-fg-muted outline-offset-2 outline-focus data-focus-visible:outline-2 data-hovered:text-fg data-selected:border-primary data-selected:text-primary"
     >
       {children}
-      {isInvalid && <span aria-hidden className="size-1.5 rounded-full bg-error" />}
+      {isInvalid && (
+        <>
+          <span aria-hidden className="size-1.5 rounded-full bg-error" />
+          <span className="sr-only">
+            {' '}
+            <Trans comment="After the title of a tab, for screen readers, when something in it has to be corrected">
+              (to correct)
+            </Trans>
+          </span>
+        </>
+      )}
     </AriaTab>
   );
 }

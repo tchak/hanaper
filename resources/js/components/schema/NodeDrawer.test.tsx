@@ -15,7 +15,8 @@ import type { NeverMet, NodeType, SchemaNode } from './types';
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 const field = (name: string) => page.getByRole('textbox', { name });
-const tab = (name: string) => page.getByRole('tab', { name });
+/** A tab by its title, whether or not something in it has to be corrected. */
+const tab = (name: string) => page.getByRole('tab', { name: new RegExp(`^${name}( \\(to correct\\))?$`) });
 const toggle = (name: string) => page.getByText(name).click();
 
 async function pick(select: RegExp, option: string) {
