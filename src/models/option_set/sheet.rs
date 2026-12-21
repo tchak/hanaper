@@ -373,7 +373,10 @@ fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadE
                         repeated, text, value, ..
                     }) = cell.take()
                     {
-                        let text = Some(text).filter(|text| !text.trim().is_empty()).or(value);
+                        // A row of blank cells has to be told from others here: `Rows::put` keeps
+                        // none of them, and the row may be repeated without end.
+                        let is_filled = |text: &String| !text.trim().is_empty();
+                        let text = Some(text).filter(is_filled).or(value).filter(is_filled);
 
                         if let Some(text) = text {
                             let last = column.saturating_add(repeated).min(Table::MAX_COLUMNS);
@@ -386,12 +389,14 @@ fn read_ods(content: impl std::io::BufRead, rows: &mut Rows) -> Result<(), ReadE
                 }
                 "table:table-row" => {
                     for copy in 0..row_repeated {
-                        if row_cells.is_empty() || rows.is_full_before(row + copy + 1) {
+                        let number = row.saturating_add(copy).saturating_add(1);
+
+                        if row_cells.is_empty() || rows.is_full_before(number) {
                             break;
                         }
 
                         for (column, text) in &row_cells {
-                            rows.put(row + copy + 1, *column, text)?;
+                            rows.put(number, *column, text)?;
                         }
                     }
 

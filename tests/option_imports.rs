@@ -869,3 +869,16 @@ async fn only_managers_import_options(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn a_blank_row_repeated_without_end_is_passed_over() {
+    for blank in ["", " "] {
+        let file = open_document(&format!(
+            r#"<table:table-row table:number-rows-repeated="18446744073709551615"><table:table-cell office:string-value="{blank}"/></table:table-row>
+<table:table-row><table:table-cell><text:p>Paris</text:p></table:table-cell></table:table-row>"#
+        ));
+
+        let table = Table::read(&file).expect("a table");
+        assert_eq!(table.rows().collect::<Vec<_>>(), [["Paris"]]);
+    }
+}
