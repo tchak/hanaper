@@ -89,17 +89,6 @@ export function lacksOf(
   return [...lacks.values()];
 }
 
-/** Whether a page is filled in: see `lacksOf`. */
-export function isComplete(
-  page: SchemaNode,
-  answers: Answers,
-  hidden: Set<string>,
-  refused: Record<string, string> = {},
-  now: string = latestNow(),
-): boolean {
-  return lacksOf(page, answers, hidden, refused, now).length === 0;
-}
-
 /**
  * The keys of what the server refused to save and the pages still show: the answers to their fields, and the changes to
  * the rows of their repetitions. What was refused in a row that is gone by now, or in a field that is hidden, is left

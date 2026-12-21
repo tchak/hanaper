@@ -4,7 +4,6 @@ import vectors from '../../../../tests/fixtures/validation.json';
 import type { SchemaNode } from '../schema/types';
 import type { Answers, Shown } from './answers';
 import {
-  isComplete,
   lacksOf,
   lacksForDecision,
   latestNow,
@@ -42,6 +41,9 @@ describe('the page shown', () => {
     expect(urlOf('/applications/app', 'one')).toBe('/applications/app?page=one');
   });
 });
+
+/** Whether the page lacks nothing. */
+const isComplete = (...asked: Parameters<typeof lacksOf>) => lacksOf(...asked).length === 0;
 
 describe('a page', () => {
   const page = node('page', 'page', {
