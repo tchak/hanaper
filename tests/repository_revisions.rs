@@ -88,7 +88,7 @@ async fn a_repository_is_born_with_a_draft_revision(app: Application) -> laravel
     let revisions = repository.revisions().get().await?;
 
     assert_eq!(revisions.len(), 1);
-    assert!(revisions[0].is_draft());
+    assert_eq!(revisions[0].published_at, None);
     assert_eq!(revisions[0].schema, Schema::default());
     assert_eq!(repository.draft_revision().first_or_fail().await?.id, revisions[0].id);
     assert!(repository.published_revision().first().await?.is_none());
@@ -120,7 +120,7 @@ async fn publishing_a_repository_publishes_its_draft_revision(app: Application) 
     assert!(repository.published_at.is_some());
     assert_eq!(published.published_at, repository.published_at);
     assert_ne!(draft.id, first.id);
-    assert!(draft.is_draft());
+    assert_eq!(draft.published_at, None);
     assert_eq!(repository.revisions().count().await?, 2);
 
     Ok(())
@@ -380,7 +380,7 @@ async fn reopening_a_repository_publishes_the_changes_to_its_form(app: Applicati
         first.published_at
     );
     assert_eq!(repository.revisions().count().await?, 3);
-    assert!(repository.draft_revision().first_or_fail().await?.is_draft());
+    assert_eq!(repository.draft_revision().first_or_fail().await?.published_at, None);
 
     Ok(())
 }

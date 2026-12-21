@@ -1081,10 +1081,6 @@ pub struct RepositoryRevision {
 }
 
 impl RepositoryRevision {
-    pub fn is_draft(&self) -> bool {
-        self.published_at.is_none()
-    }
-
     /// What keeps its schema from being published, as of `Schema::latest_now`: a condition is not
     /// told never to hold while an applicant somewhere can get it to. They are looked for away
     /// from the threads that answer requests: a form whose nodes all depend on each other may
