@@ -245,6 +245,17 @@ test('goes on with the other answers when the server fails one', async () => {
   await expect.element(page.getByText('All answers saved')).not.toBeInTheDocument();
 });
 
+test('tells by a switch why the server refused it', async () => {
+  fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/member`, () => ({ status: 500, data: '' }));
+  await renderInApp(<Form />);
+
+  const member = page.getByRole('switch', { name: 'Already a member' });
+  await member.click({ force: true });
+
+  await expect.element(member).toHaveAccessibleDescription(/This answer couldn't be saved\./);
+});
+
 test('takes back a row the server refused, with what was typed in it', async () => {
   const requests = fakeServer();
   fakeEndpoint(`/applications/${app}/rows`, async () => {

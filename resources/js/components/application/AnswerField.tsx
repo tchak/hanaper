@@ -97,7 +97,9 @@ export function AnswerField({ field, row }: { field: SchemaNode; row: string | n
       return (
         <Switch
           description={common.description}
+          isRequired={common.isRequired}
           isInvalid={common.isInvalid}
+          errorMessage={common.errorMessage}
           isReadOnly={isReadOnly}
           isSelected={shown?.type === 'boolean' && shown.value}
           onChange={(isSelected) => set({ type: 'boolean', value: isSelected })}

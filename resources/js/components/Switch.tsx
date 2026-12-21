@@ -5,10 +5,12 @@ export interface SwitchProps extends Omit<SwitchFieldProps, 'className' | 'child
   children: ReactNode;
   /** Said under the switch: what it does, or why it can't be changed. */
   description?: ReactNode;
+  /** What is wrong with it, shown while `isInvalid` is set. */
+  errorMessage?: string;
 }
 
 /** A setting that is on or off. Disabled, it still shows which. */
-export function Switch({ children, description, ...props }: SwitchProps) {
+export function Switch({ children, description, errorMessage, ...props }: SwitchProps) {
   return (
     <SwitchField validationBehavior="aria" {...props} className="flex flex-col gap-1.5">
       <SwitchButton className="group relative flex items-center gap-2 text-sm text-fg data-disabled:text-fg-muted">
@@ -22,7 +24,7 @@ export function Switch({ children, description, ...props }: SwitchProps) {
           {description}
         </Text>
       )}
-      <FieldError className="text-sm text-error" />
+      <FieldError className="text-sm text-error">{errorMessage}</FieldError>
     </SwitchField>
   );
 }
