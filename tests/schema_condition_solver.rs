@@ -1342,3 +1342,28 @@ fn a_node_is_told_by_the_answers_its_audience_can_count_on() -> Result<(), Schem
 
     Ok(())
 }
+
+#[test]
+fn only_so_many_ways_not_to_hold_are_told() -> Result<(), SchemaError> {
+    let mut form = Form::of([bounded(false, Some(1), Some(3))])?;
+    let number = form.column(0);
+
+    // Each can be shown, but never the three of them.
+    let shown = (1..=3)
+        .map(|other| {
+            let rules = iter::once(json!("or")).chain((0..12).map(|_| json!(["!=", number, other])));
+
+            form.shown_when(text(), rules.collect())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let all_shown = all(shown.iter().map(|field| json!(["present?", form.column(*field)])).collect());
+    let target = form.target.clone();
+    form.show_when(&target, &all_shown)?;
+
+    let told = form.schema.never_holding(now());
+
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].contradictions.len(), 20);
+
+    Ok(())
+}

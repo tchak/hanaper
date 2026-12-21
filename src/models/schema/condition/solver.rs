@@ -296,9 +296,13 @@ impl<'a> Search<'a> {
     /// nodes depend on each other.
     const MAX_LOOKS: usize = 10_000;
 
+    /// How many contradictions are told of a condition: there may be as many as there are ways to
+    /// read its `or`s, which multiply.
+    const MAX_TOLD: usize = 20;
+
     /// What keeps the node from ever being shown: none when it can be. A node is as good as
     /// shown while one of the ways it has to be has no field asked for what it can't be, so
-    /// every way it has is told with the fields that end it.
+    /// every way it has is told with the fields that end it, up to `MAX_TOLD`.
     fn contradictions(self) -> Vec<Contradiction> {
         // Without a condition, a node is shown whenever what holds it is, which is looked at
         // there.
@@ -363,7 +367,7 @@ impl<'a> Search<'a> {
             held.take_back(before);
 
             for contradiction in found {
-                if !all.contains(&contradiction) {
+                if all.len() < Self::MAX_TOLD && !all.contains(&contradiction) {
                     all.push(contradiction);
                 }
             }
