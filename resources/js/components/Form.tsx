@@ -5,7 +5,10 @@ import { FormValidationContext } from 'react-aria-components';
 
 import { useIdentityConfirmation } from './ConfirmIdentity';
 
-export interface FormProps extends Omit<ComponentProps<typeof InertiaForm>, 'children' | 'className'> {
+export interface FormProps extends Omit<
+  ComponentProps<typeof InertiaForm>,
+  'children' | 'className' | 'onInput' | 'ref'
+> {
   /** The errors are for what the server refuses that isn't a field's: a field shows its own. */
   children: ReactNode | ((state: { processing: boolean; errors: Partial<Record<string, string>> }) => ReactNode);
   className?: string;
