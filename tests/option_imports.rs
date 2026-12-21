@@ -882,3 +882,32 @@ fn a_blank_row_repeated_without_end_is_passed_over() {
         assert_eq!(table.rows().collect::<Vec<_>>(), [["Paris"]]);
     }
 }
+
+#[test]
+fn a_line_is_told_by_its_number_whatever_ends_the_others() {
+    for (text, line) in [
+        ("Paris\nLyon\nParis", 3),
+        ("Paris\r\nLyon\r\nParis\r\n", 3),
+        ("Paris\n\n\nParis", 4),
+        ("Paris\r\n\r\n\r\nParis", 4),
+    ] {
+        let table = Table::read(text.as_bytes()).expect("a table");
+        let columns = Columns {
+            has_header: false,
+            ..columns(0, None)
+        };
+
+        assert_eq!(
+            table.options(columns),
+            Err(ReadError::Lines {
+                problems: vec![LineProblem::SameLabel {
+                    line,
+                    first: 1,
+                    label: "Paris".to_owned(),
+                }],
+                others: 0,
+            }),
+            "{text:?}"
+        );
+    }
+}

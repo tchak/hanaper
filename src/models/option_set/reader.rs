@@ -389,7 +389,14 @@ fn records(text: &str, delimiter: u8) -> impl Iterator<Item = (u64, Vec<String>)
         .into_records()
         .map_while(Result::ok)
         .map(|record| {
-            let line = record.position().map_or(0, csv::Position::line);
+            let line = record.position().map_or(0, |position| {
+                // It is where the row before ends: the rest of its line end comes first, then the
+                // lines that have nothing.
+                let ahead = text.as_bytes()[position.byte() as usize..].iter();
+                let ends = ahead.take_while(|byte| matches!(byte, b'\r' | b'\n'));
+
+                position.line() + ends.filter(|byte| **byte == b'\n').count() as u64
+            });
 
             (
                 line,
