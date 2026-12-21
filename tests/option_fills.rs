@@ -728,3 +728,32 @@ async fn an_applicant_is_sent_whole_the_option_sets_that_have_few_options(app: A
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_applicant_is_not_told_what_a_choice_fills_in(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns { town, .. } = towns(&app, &fixture).await?;
+
+    fixture
+        .repository
+        .publish(&fixture.manager, &UserAgent::new("Firefox"))
+        .await?;
+    let owner = User::factory().create().await?;
+    let application = app::models::Application::start(&fixture.repository, &owner).await?;
+
+    let fills = |nodes: &[Node]| -> Vec<Fill> {
+        let town = nodes[0].children.iter().find(|node| node.id == town);
+
+        match town.and_then(|town| town.attributes.kind.options()) {
+            Some(ChoiceOptions::OptionSet { fills, .. }) => fills.clone(),
+            _ => panic!("the town is a choice of an option set"),
+        }
+    };
+    let schema = application.schema().await?;
+
+    // They may be for the reviewers only.
+    assert_eq!(fills(schema.nodes()).len(), 2);
+    assert_eq!(fills(&schema.for_everyone()), []);
+
+    Ok(())
+}

@@ -508,15 +508,26 @@ impl Schema {
     }
 
     /// Its pages as the applicants are shown them: without the nodes for the reviewers only, nor
-    /// what they hold.
+    /// what they hold, nor what a choice fills in, which may name them.
     pub fn for_everyone(&self) -> Vec<Node> {
         fn keep(nodes: &[Node]) -> Vec<Node> {
             nodes
                 .iter()
                 .filter(|node| node.attributes.audience == Audience::Everyone)
-                .map(|node| Node {
-                    children: keep(&node.children),
-                    ..node.clone()
+                .map(|node| {
+                    let mut attributes = node.attributes.clone();
+
+                    if let Some(ChoiceOptions::OptionSet { fills, .. }) = attributes.kind.options_mut() {
+                        fills.clear();
+                    }
+
+                    Node {
+                        id: node.id.clone(),
+                        edits: node.edits,
+                        first_unit: node.first_unit,
+                        attributes,
+                        children: keep(&node.children),
+                    }
                 })
                 .collect()
         }
