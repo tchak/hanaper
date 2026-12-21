@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { folded } from '../../text';
 import { useAnswer } from '../../useAnswer';
 import { Button } from '../Button';
 import { Checkbox, CheckboxGroup } from '../CheckboxGroup';
@@ -113,9 +114,7 @@ function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedPr
   const found =
     options === null
       ? (!hasFailed && answer?.data.options) || []
-      : options.filter((option) =>
-          option.label.toLocaleLowerCase(i18n.locale).includes(search.trim().toLocaleLowerCase(i18n.locale)),
-        );
+      : options.filter((option) => folded(option.label, i18n.locale).includes(folded(search.trim(), i18n.locale)));
   const named = (option: ChoiceOption) => ({ id: option.id, name: option.label });
 
   return (
