@@ -25,6 +25,8 @@ export function NumberField({ label, description, errorMessage, unit, value, onC
   return (
     <AriaNumberField
       validationBehavior="aria"
+      // Scrolling the page with the pointer over the field would change the number.
+      isWheelDisabled
       {...props}
       value={value ?? Number.NaN}
       onChange={(number) => onChange(Number.isNaN(number) ? null : number)}
