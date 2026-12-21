@@ -1,4 +1,4 @@
-use app::models::schema::{Audience, NodeAttributes, NodeId, NodeKind, NoticeLevel, Position};
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, NoticeLevel, Position};
 use app::models::{
     Application as Submission, ApplicationChangeset, ApplicationDocument, Decision, FieldKey, LabelColor, Reader,
     Repository, RepositoryLabel, RowRef, Team, User, UserAgent,
@@ -276,7 +276,7 @@ async fn the_document_writes_the_answers_out_under_their_questions(_app: Applica
         data["pages"][0]["blocks"],
         json!([
             { "type": "field", "label": "Name", "answer": "Ada" },
-            { "type": "section", "label": "Address", "blocks": [
+            { "type": "section", "number": "1.", "label": "Address", "blocks": [
                 { "type": "field", "label": "Street", "answer": "1 Analytical Row\nLondon" },
                 { "type": "field", "label": "City", "answer": null },
             ] },
@@ -289,6 +289,97 @@ async fn the_document_writes_the_answers_out_under_their_questions(_app: Applica
     assert_eq!(data["state"], "rejected");
     assert_eq!(data["decision"]["reason"], "The budget is spent.");
     assert!(document.render().await?.starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+/// The number and the label of each section, in their order, with those they hold.
+fn numbered(blocks: &Value) -> Vec<String> {
+    let blocks = blocks.as_array().expect("a list of blocks");
+
+    blocks
+        .iter()
+        .flat_map(|block| match block["type"].as_str() {
+            Some("section") => {
+                let number = block["number"].as_str().unwrap_or("-");
+                let own = format!("{number} {}", block["label"].as_str().expect("a label"));
+
+                std::iter::once(own).chain(numbered(&block["blocks"])).collect()
+            }
+            Some("repetition") => block["entries"]
+                .as_array()
+                .expect("the entries")
+                .iter()
+                .flat_map(numbered)
+                .collect(),
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
+#[laravel::test]
+async fn the_document_numbers_the_sections_it_shows(_app: Application) -> laravel::Result<()> {
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+    let children = repository
+        .edit_schema(|schema| {
+            let page = schema.nodes()[0].id.clone();
+            let name = support::labelled(schema, "Name");
+            let section = |label: &str| attributes(label, NodeKind::Section);
+            let within = |parent: &NodeId| Position {
+                parent: Some(parent.clone()),
+                after: None,
+            };
+
+            let hidden = NodeAttributes {
+                condition: Condition::parse(&json!(["blank?", format!("node:{name}")])).ok(),
+                ..section("Anonymous")
+            };
+            let hidden = schema.add_node(hidden, after_in(&page, &name))?;
+            schema.add_node(text("Why"), within(&hidden))?;
+            let contact = schema.add_node(section("Contact"), after_in(&page, &hidden))?;
+            let address = schema.add_node(section("Address"), within(&contact))?;
+            schema.add_node(text("Street"), within(&address))?;
+            let children = schema.add_node(
+                attributes("Children", NodeKind::Repetition),
+                after_in(&contact, &address),
+            )?;
+            let school = schema.add_node(section("School"), within(&children))?;
+            schema.add_node(text("Class"), within(&school))?;
+
+            let next = Position {
+                parent: None,
+                after: Some(page.clone()),
+            };
+            let next = schema.add_node(attributes("Next", NodeKind::Page), next)?;
+            let project = schema.add_node(section("Project"), within(&next))?;
+            schema.add_node(text("Title"), within(&project))?;
+
+            Ok::<_, app::models::schema::SchemaError>(children)
+        })
+        .await?;
+    repository
+        .publish(&User::factory().create().await?, &UserAgent::new("Firefox"))
+        .await?;
+
+    let applicant = User::factory().create().await?;
+    let mut application = Submission::start(&repository, &applicant).await?;
+    support::answer_name(&application, &applicant).await?;
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    for position in ["a0", "a1"] {
+        draft
+            .add_row(&applicant, &children, str::uuid(), position.to_owned(), 0)
+            .await?;
+    }
+    application.submit(&applicant, &UserAgent::new("Firefox")).await?;
+
+    let data = serde_json::to_value(ApplicationDocument::of(&application, Reader::Applicant).await?)?;
+
+    // The section the name hides isn't counted, and each child starts again from 1.
+    assert_eq!(
+        numbered(&data["pages"][0]["blocks"]),
+        ["1. Contact", "1.1. Address", "1. School", "1. School"]
+    );
+    assert_eq!(numbered(&data["pages"][1]["blocks"]), ["2. Project"]);
 
     Ok(())
 }
@@ -306,7 +397,7 @@ async fn the_document_groups_the_fields_for_the_reviewers_only_for_them(_app: Ap
         blocks[3],
         json!({ "type": "reviewers", "blocks": [
             { "type": "field", "label": "Note", "answer": null },
-            { "type": "section", "label": "Assessment", "blocks": [
+            { "type": "section", "number": null, "label": "Assessment", "blocks": [
                 { "type": "field", "label": "Verdict", "answer": null },
             ] },
         ] })

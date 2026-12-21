@@ -97,3 +97,22 @@ test('puts what is for the reviewers only in cards, one for those that follow ea
   // The section is in the card of the note, and gets none of its own.
   expect(cards.elements().map(termsOf)).toEqual([['Note', 'Score'], ['Verdict']]);
 });
+
+test('numbers the sections but for those for the reviewers only', async () => {
+  const audience = 'reviewers';
+  const form = [
+    node('page', 'page', {
+      children: [
+        node('contact', 'section', { label: 'Contact', children: [node('address', 'section', { label: 'Address' })] }),
+        node('assessment', 'section', { label: 'Assessment', audience }),
+        node('project', 'section', { label: 'Project' }),
+      ],
+    }),
+  ];
+
+  await renderInApp(<AnswerSummary nodes={form} answers={{ sequence: 1, values: {}, rows: {} }} />);
+
+  for (const name of ['1. Contact', '1.1. Address', 'Assessment', '2. Project']) {
+    await expect.element(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+});

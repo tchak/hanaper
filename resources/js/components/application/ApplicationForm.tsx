@@ -7,12 +7,14 @@ import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { muted } from '../styles';
 import type { SharedProps } from '../../types';
+import { SectionNumber } from '../schema/SectionNumber';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
 import { answerKey, type Row, type SentAnswers } from './answers';
 import { FormContext, type FormContextValue, useForm } from './FormContext';
 import { FormPages } from './FormPages';
 import { FormState, formOf } from './formState';
+import { shownNumbers } from './numbers';
 import { lacksOf, latestNow, REVIEW, refusalsByKey, unmetIn, visiblePages } from './pages';
 import { isSubmittable, ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
@@ -43,6 +45,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     : formOf(auth.user?.id ?? null, application, sent, send);
   const { answers, saving } = useSyncExternalStore(state.subscribe, state.current, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
+  const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
   const pages = visiblePages(nodes, hidden);
   const now = latestNow();
   const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now));
@@ -82,6 +85,7 @@ export function ApplicationForm({ application, nodes, answers: sent, listed, few
     application,
     answers,
     hidden,
+    numbers,
     refused: saving.refused,
     invalid,
     listed,
@@ -154,7 +158,7 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
     case 'section':
       return (
         <section className="flex flex-col gap-6 border-l-2 border-line pl-4">
-          <Heading node={node} depth={depth} />
+          <Heading node={node} row={row} depth={depth} />
           <Nodes nodes={node.children} row={row} depth={depth + 1} />
         </section>
       );
@@ -179,12 +183,16 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
   }
 }
 
-function Heading({ node, depth }: { node: SchemaNode; depth: number }) {
+function Heading({ node, row, depth }: { node: SchemaNode; row: string | null; depth: number }) {
+  const { numbers } = useForm();
   const Tag = depth === 0 ? 'h3' : 'h4';
 
   return (
     <header className="flex flex-col gap-1">
-      <Tag className="font-medium text-fg">{node.label}</Tag>
+      <Tag className="font-medium text-fg">
+        <SectionNumber number={numbers.get(answerKey(node.id, row))} />
+        {node.label}
+      </Tag>
       {node.description && <p className={`${muted} whitespace-pre-line`}>{node.description}</p>}
     </header>
   );
@@ -203,7 +211,7 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
 
   return (
     <section className="flex flex-col gap-4">
-      <Heading node={repetition} depth={depth} />
+      <Heading node={repetition} row={null} depth={depth} />
       {rows.map((row, index) => {
         const number = index + 1;
         const heading = `${id}-${row.key}`;

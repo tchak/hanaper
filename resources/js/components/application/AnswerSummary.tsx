@@ -4,9 +4,11 @@ import { type ReactNode, useId, useMemo } from 'react';
 import { Badge } from '../Badge';
 import { Card } from '../Card';
 import { muted } from '../styles';
+import { SectionNumber } from '../schema/SectionNumber';
 import { holdsNodes, type SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answersOf, answerTo, type SentAnswers } from './answers';
 import { FormPages } from './FormPages';
+import { shownNumbers } from './numbers';
 import { visiblePages } from './pages';
 import { writtenAnswer } from './summary';
 import { hiddenBy } from './visibility';
@@ -20,6 +22,16 @@ interface Props {
 interface Shown {
   answers: Answers;
   hidden: Set<string>;
+  /** The numbers of the sections by their keys, for those that have one. */
+  numbers: ReadonlyMap<string, string>;
+}
+
+function useShown(nodes: SchemaNode[], answers: Answers): Shown {
+  return useMemo(() => {
+    const hidden = hiddenBy(nodes, answers);
+
+    return { answers, hidden, numbers: shownNumbers(nodes, answers, hidden) };
+  }, [nodes, answers]);
 }
 
 /**
@@ -29,7 +41,7 @@ interface Shown {
  */
 export function AnswerSummary({ nodes, answers: sent }: Props) {
   const answers = useMemo(() => answersOf(sent), [sent]);
-  const shown = { answers, hidden: useMemo(() => hiddenBy(nodes, answers), [nodes, answers]) };
+  const shown = useShown(nodes, answers);
 
   return (
     <FormPages pages={visiblePages(nodes, shown.hidden)}>
@@ -40,7 +52,7 @@ export function AnswerSummary({ nodes, answers: sent }: Props) {
 
 /** The answers as `AnswerSummary` writes them out, every page of the form one after the other, to be read whole. */
 export function WholeSummary({ nodes, answers }: { nodes: SchemaNode[]; answers: Answers }) {
-  const shown = { answers, hidden: useMemo(() => hiddenBy(nodes, answers), [nodes, answers]) };
+  const shown = useShown(nodes, answers);
 
   return (
     <div className="flex flex-col gap-8">
@@ -159,7 +171,12 @@ function Answer({ field, row, answers }: { field: SchemaNode; row: string | null
 
 function Container({ node, row, depth, shown }: { node: SchemaNode; row: string | null; depth: number; shown: Shown }) {
   const Heading = depth === 0 ? 'h3' : 'h4';
-  const heading = <Heading className="font-medium text-fg">{node.label}</Heading>;
+  const heading = (
+    <Heading className="font-medium text-fg">
+      <SectionNumber number={shown.numbers.get(answerKey(node.id, row))} />
+      {node.label}
+    </Heading>
+  );
 
   if (node.type !== 'repetition') {
     return (

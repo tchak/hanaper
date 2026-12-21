@@ -66,23 +66,17 @@ struct DocumentPage {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Block {
     /// None for a field left blank.
-    Field {
-        label: String,
-        answer: Option<String>,
-    },
+    Field { label: String, answer: Option<String> },
+    /// Its number is none when it is for the reviewers only: see `Numbering`.
     Section {
+        number: Option<String>,
         label: String,
         blocks: Vec<Block>,
     },
     /// The blocks of each of its live rows, in their order.
-    Repetition {
-        label: String,
-        entries: Vec<Vec<Block>>,
-    },
+    Repetition { label: String, entries: Vec<Vec<Block>> },
     /// The blocks for the reviewers only that follow each other among those for everyone.
-    Reviewers {
-        blocks: Vec<Block>,
-    },
+    Reviewers { blocks: Vec<Block> },
 }
 
 #[derive(Debug, Serialize)]
@@ -128,12 +122,13 @@ impl ApplicationDocument {
             Reader::Applicant => schema.for_everyone(),
             Reader::Reviewer => schema.nodes().to_vec(),
         };
+        let mut numbering = Numbering::default();
         let pages = nodes
             .iter()
             .filter(|page| answers.is_shown(&page.id, None))
             .map(|page| DocumentPage {
                 label: page.attributes.label.clone(),
-                blocks: blocks(page, None, &answers),
+                blocks: blocks(page, None, &answers, &mut numbering),
             })
             .collect();
 
@@ -201,9 +196,34 @@ impl ApplicationDocument {
     }
 }
 
+/// Numbers the sections a document shows as the page's summary does, such as `2.1.` for the first
+/// section in the second one: from one page to the next, and from 1 again in each row of a
+/// repetition. Those for the reviewers only have none, for applicants not to find numbers missing.
+#[derive(Default)]
+struct Numbering {
+    /// The number of the section it is in, if any.
+    prefix: String,
+    last: usize,
+}
+
+impl Numbering {
+    fn next(&mut self) -> String {
+        self.last += 1;
+
+        format!("{}{}.", self.prefix, self.last)
+    }
+
+    fn within(number: &str) -> Numbering {
+        Numbering {
+            prefix: number.to_owned(),
+            last: 0,
+        }
+    }
+}
+
 /// What the page or the container holds, in its order, in the row for a repetition, without what
 /// the answers hide nor the notices, which were said to whoever filled the form in.
-fn blocks(holder: &Node, row: Option<&RowId>, answers: &Form) -> Vec<Block> {
+fn blocks(holder: &Node, row: Option<&RowId>, answers: &Form, numbering: &mut Numbering) -> Vec<Block> {
     let shown: Vec<&Node> = holder
         .children
         .iter()
@@ -214,7 +234,7 @@ fn blocks(holder: &Node, row: Option<&RowId>, answers: &Form) -> Vec<Block> {
     shown
         .chunk_by(|node, next| node.attributes.audience == next.attributes.audience)
         .flat_map(|run| {
-            let blocks = run.iter().map(|node| block(node, row, answers)).collect();
+            let blocks = run.iter().map(|node| block(node, row, answers, numbering)).collect();
 
             // What a container for the reviewers holds is for them too, and is told so once.
             match (holder.attributes.audience, run[0].attributes.audience) {
@@ -225,20 +245,26 @@ fn blocks(holder: &Node, row: Option<&RowId>, answers: &Form) -> Vec<Block> {
         .collect()
 }
 
-fn block(node: &Node, row: Option<&RowId>, answers: &Form) -> Block {
+fn block(node: &Node, row: Option<&RowId>, answers: &Form, numbering: &mut Numbering) -> Block {
     let label = node.attributes.label.clone();
 
     match &node.attributes.kind {
-        NodeKind::Section => Block::Section {
-            label,
-            blocks: blocks(node, row, answers),
-        },
+        NodeKind::Section => {
+            let number = (node.attributes.audience == Audience::Everyone).then(|| numbering.next());
+            let mut inside = Numbering::within(number.as_deref().unwrap_or_default());
+
+            Block::Section {
+                number,
+                label,
+                blocks: blocks(node, row, answers, &mut inside),
+            }
+        }
         NodeKind::Repetition => Block::Repetition {
             label,
             entries: answers
                 .rows(&node.id)
                 .iter()
-                .map(|row| blocks(node, Some(row), answers))
+                .map(|row| blocks(node, Some(row), answers, &mut Numbering::default()))
                 .collect(),
         },
         kind => Block::Field {

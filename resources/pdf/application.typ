@@ -71,7 +71,12 @@
       above: 1.2em,
       below: 1.2em,
       {
-        heading(level: calc.min(depth, 4), outlined: false, item.label)
+        heading(level: calc.min(depth, 4), outlined: false, {
+          if item.number != none {
+            text(fill: muted, item.number + " ")
+          }
+          item.label
+        })
         blocks(item.blocks, depth + 1)
       },
     )

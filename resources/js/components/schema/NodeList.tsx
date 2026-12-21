@@ -12,6 +12,7 @@ import { MoveNodeMenu } from './MoveNodeMenu';
 import { NodeBadges } from './NodeBadges';
 import { nodeTypes } from './nodeTypes';
 import { RemoveNodeDialog } from './RemoveNodeDialog';
+import { SectionNumber } from './SectionNumber';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
 import { count, holdsNodes, type Place, type SchemaNode, within } from './types';
 import { symbolOf } from './units';
@@ -77,7 +78,7 @@ interface CardProps extends Omit<Props, 'nodes'> {
 
 /**
  * The card of a node. There can be hundreds, so it is only drawn again for a change to its node or to those right
- * around it: what depends on the rest of the schema is left to components of their own, such as `SectionNumber`.
+ * around it: what depends on the rest of the schema is left to components of their own, such as `NodeNumber`.
  */
 const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, parent, place }: CardProps) {
   const { t, i18n } = useLingui();
@@ -110,7 +111,7 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
           </span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere">
-              <SectionNumber node={node} />
+              <NodeNumber node={node} />
               {label}
             </span>
             <NodeBadges node={node} />
@@ -263,10 +264,8 @@ const NodeCard = memo(function NodeCard({ node, previous, beforePrevious, next, 
 });
 
 /** The number of the node, if it is a section that has one. A change anywhere ahead of it in the schema can change it. */
-function SectionNumber({ node }: { node: SchemaNode }) {
-  const number = useSchema().numbers.get(node.id);
-
-  return number && <span className="text-fg-muted tabular-nums">{number} </span>;
+function NodeNumber({ node }: { node: SchemaNode }) {
+  return <SectionNumber number={useSchema().numbers.get(node.id)} />;
 }
 
 const cardClassName = 'flex flex-col gap-3 rounded-box border border-line bg-surface p-4';

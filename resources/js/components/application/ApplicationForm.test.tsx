@@ -129,6 +129,25 @@ test('shows the fields that the answers call for, as they are given', async () =
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: true });
 });
 
+test('numbers the sections it shows, again as the answers call for more', async () => {
+  fakeServer();
+  const nodes = [
+    node('page', 'page', {
+      children: [
+        node('member', 'boolean', { label: 'Already a member' }),
+        node('membership', 'section', { label: 'Membership', condition: ['=', 'node:member', true] }),
+        node('project', 'section', { label: 'Project' }),
+      ],
+    }),
+  ];
+  await renderInApp(<Form nodes={nodes} />);
+
+  await expect.element(page.getByRole('heading', { name: '1. Project', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+  await expect.element(page.getByRole('heading', { name: '1. Membership', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: '2. Project', exact: true })).toBeVisible();
+});
+
 test('adds a row, and saves its fields by the lid it made for it', async () => {
   const requests = fakeServer();
   await renderInApp(<Form />);

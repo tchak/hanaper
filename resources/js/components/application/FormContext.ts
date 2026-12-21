@@ -8,6 +8,8 @@ export interface FormContextValue {
   answers: Answers;
   /** The keys of the nodes the answers hide. */
   hidden: Set<string>;
+  /** The numbers of the sections by their keys, for those that have one. */
+  numbers: ReadonlyMap<string, string>;
   /** Why the server refused the last answer to a field, by the field's key, or a row added, by its repetition. */
   refused: Record<string, string>;
   /** Why the server refused to submit the form, by the keys of the fields, in the rows the form's own rules tell. */
