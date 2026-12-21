@@ -3000,6 +3000,11 @@ msgstr "Paths"
 msgid "Paths of {name}"
 msgstr "Paths of {name}"
 
+#. Said by screen readers after the name of a button, while what it sent is on its way
+#: resources/js/components/Button.tsx
+msgid "pending"
+msgstr "pending"
+
 #. Unit a number field of a form can be given: its answers are percentages
 #: resources/js/components/schema/units.ts
 msgid "Percent"

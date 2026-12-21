@@ -1,4 +1,10 @@
-import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
+import { useLingui } from '@lingui/react/macro';
+import {
+  Button as AriaButton,
+  type ButtonProps as AriaButtonProps,
+  composeRenderProps,
+  ProgressBar,
+} from 'react-aria-components';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -20,6 +26,26 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
   className?: string;
 }
 
-export function Button({ variant, className, ...props }: ButtonProps) {
-  return <AriaButton {...props} className={buttonClassName(variant, className)} />;
+export function Button({ variant, className, children, ...props }: ButtonProps) {
+  const { t } = useLingui();
+
+  return (
+    <AriaButton {...props} className={buttonClassName(variant, className)}>
+      {composeRenderProps(children, (children) => (
+        <>
+          {children}
+          {props.isPending && (
+            <ProgressBar
+              isIndeterminate
+              aria-label={t({
+                comment: 'Said by screen readers after the name of a button, while what it sent is on its way',
+                message: 'pending',
+              })}
+              className="sr-only"
+            />
+          )}
+        </>
+      ))}
+    </AriaButton>
+  );
 }
