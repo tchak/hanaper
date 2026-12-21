@@ -46,6 +46,13 @@ describe('a condition', () => {
     ).toBe(true);
     expect(
       conditionHolds(
+        ['=', 'node:age'],
+        (id) => fields.get(id),
+        () => null,
+      ),
+    ).toBe(true);
+    expect(
+      conditionHolds(
         ['=', 'node:gone', 1],
         (id) => fields.get(id),
         () => null,

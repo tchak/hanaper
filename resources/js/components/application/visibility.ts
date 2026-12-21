@@ -96,10 +96,11 @@ function isResolved(condition: Condition, fieldOf: (id: string) => Pick<SchemaNo
     return operands.every((operand) => isResolved(operand, fieldOf));
   }
 
-  const [operator, source] = condition as ConditionRule;
+  const [operator, source, ...values] = condition as ConditionRule;
+  const isComplete = operator === 'blank?' || operator === 'present?' || values.length > 0;
   const field = source?.startsWith('node:') ? fieldOf(source.slice('node:'.length)) : undefined;
 
-  return operator !== null && field !== undefined && (operators[field.type] ?? []).includes(operator);
+  return operator !== null && isComplete && field !== undefined && (operators[field.type] ?? []).includes(operator);
 }
 
 function holds(
