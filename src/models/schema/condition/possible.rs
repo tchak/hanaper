@@ -368,7 +368,9 @@ impl Stepped for civil::DateTime {
 /// to is counted in thousandths exactly: see `is_countable`.
 fn counted(number: f64, decimals: usize) -> (i64, i64) {
     let power = |decimals: usize| 10_i64.pow(decimals as u32);
-    let thousandths = (number * power(Schema::MAX_DECIMALS) as f64).round() as i64;
+    // The whole part is exact as it is: only the decimals have to be rounded.
+    let decimal = (number.fract() * power(Schema::MAX_DECIMALS) as f64).round() as i64;
+    let thousandths = number.trunc() as i64 * power(Schema::MAX_DECIMALS) + decimal;
     let step = power(Schema::MAX_DECIMALS - decimals);
     let below = thousandths.div_euclid(step);
 

@@ -848,6 +848,19 @@ fn height(node_type: NodeType, counted_in: Unit) -> NodeAttributes {
 }
 
 #[test]
+fn a_large_whole_number_is_counted_exactly() {
+    let number = 100_000_000_000_001.0;
+
+    assert_eq!(Unit::Millimetre.count_in(number, Unit::Millimetre, 0), Some((number, number)));
+    assert_eq!(
+        Unit::Centimetre.count_in(number, Unit::Millimetre, 0),
+        Some((number * 10.0, number * 10.0))
+    );
+    assert_eq!(Unit::Metre.count_in(0.07, Unit::Centimetre, 0), Some((7.0, 7.0)));
+    assert_eq!(Unit::Metre.count_in(-1.5, Unit::Centimetre, 0), Some((-150.0, -150.0)));
+}
+
+#[test]
 fn a_rule_counts_its_number_in_the_unit_its_source_is_given() -> Result<(), SchemaError> {
     use NodeType::{Float, Integer};
     use Unit::{Centimetre, Metre};

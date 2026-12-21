@@ -254,6 +254,16 @@ fn an_integer_is_compared_to_a_number_with_decimals_as_to_those_around_it() {
 }
 
 #[test]
+fn a_large_whole_number_is_one_an_integer_can_be() {
+    let siret = 82_345_678_901_235.0;
+    let kind = integer(false, None, None);
+
+    assert!(hold_together(&kind, &[number(Eq, siret)]));
+    assert!(hold_together(&kind, &[number(GtEq, siret), number(LtEq, siret)]));
+    assert!(!hold_together(&kind, &[number(Eq, siret), number(NotEq, siret)]));
+}
+
+#[test]
 fn a_number_keeps_to_its_bounds() {
     let age = integer(false, Some(0), Some(5));
     let rate = float(false, Some(0.5), Some(1.5));
