@@ -524,6 +524,21 @@ describe('the condition of a node', () => {
     expect(requests[0].data).not.toHaveProperty('condition');
   });
 
+  test('gives the focus to the rule that takes the place of the one removed', async () => {
+    const age = node('age', 'integer');
+    const notes = node('notes', 'text', {
+      condition: ['or', ['=', 'node:age', 1], ['=', 'node:age', 2], ['=', 'node:age', 3]],
+    });
+    await open(editing(notes), [age, notes]);
+    await tab('Condition').click();
+
+    button('Remove rule 2').element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(button('Remove rule 3')).not.toBeInTheDocument();
+    await expect.poll(() => document.activeElement?.closest('fieldset')).not.toBeNull();
+  });
+
   test('tells under its rules what keeps them from ever being met, until it is changed', async () => {
     const age = node('age', 'integer');
     const notes = node('notes', 'text', { condition: ['and', ['>=', 'node:age', 65], ['<', 'node:age', 18]] });

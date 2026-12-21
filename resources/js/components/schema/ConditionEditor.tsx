@@ -29,6 +29,7 @@ import { nodeTypes } from './nodeTypes';
 import { OptionPicker } from './OptionPicker';
 import { type ConditionValue, type NeverMet, type Operator, type SchemaNode, setKey } from './types';
 import { symbolOf } from './units';
+import { useRemovalFocus } from './useRemovalFocus';
 
 interface Props {
   value: ConditionForm;
@@ -57,6 +58,8 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
   const { rows, combinator } = value;
   const clashes = neverMet ? clashesOf(neverMet) : [];
   const lookup: SourceLookup = (id) => nodes.get(id);
+
+  const list = useRemovalFocus(rows.map((row) => row.key));
 
   function setRow(index: number, row: RuleRow) {
     onChange({ ...value, rows: rows.map((current, at) => (at === index ? row : current)) }, index);
@@ -134,58 +137,60 @@ export function ConditionEditor({ value, onChange, placement, nodes, catalogue, 
           <legend className="sr-only">
             <Trans comment="Heading above the rules that show an element of a form">Rules</Trans>
           </legend>
-          {rows.map((row, index) => (
-            <div key={row.key} className="grid grid-cols-[5.5rem_1fr] items-start gap-2">
-              {index === 1 ? (
-                <Select
-                  label={t({
-                    comment:
-                      'Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them',
-                    message: 'How the rules are joined',
-                  })}
-                  isLabelHidden
-                  selectedKey={combinator}
-                  onSelectionChange={(key) => onChange({ ...value, combinator: key === 'or' ? 'or' : 'and' })}
-                  options={[
-                    { id: 'and', name: combinatorName('and') },
-                    { id: 'or', name: combinatorName('or') },
-                  ]}
+          <div ref={list} className="flex flex-col gap-3">
+            {rows.map((row, index) => (
+              <div key={row.key} className="grid grid-cols-[5.5rem_1fr] items-start gap-2">
+                {index === 1 ? (
+                  <Select
+                    label={t({
+                      comment:
+                        'Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them',
+                      message: 'How the rules are joined',
+                    })}
+                    isLabelHidden
+                    selectedKey={combinator}
+                    onSelectionChange={(key) => onChange({ ...value, combinator: key === 'or' ? 'or' : 'and' })}
+                    options={[
+                      { id: 'and', name: combinatorName('and') },
+                      { id: 'or', name: combinatorName('or') },
+                    ]}
+                  />
+                ) : (
+                  <span className="px-3 py-2 text-sm text-fg-muted">
+                    {index === 0 ? (
+                      <Trans comment="To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds">
+                        When
+                      </Trans>
+                    ) : (
+                      combinatorName(combinator)
+                    )}
+                  </span>
+                )}
+                <Rule
+                  row={row}
+                  position={index + 1}
+                  onChange={(next) => setRow(index, next)}
+                  onRemove={
+                    rows.length > 1 ? () => onChange({ ...value, rows: rows.filter((_, at) => at !== index) }) : null
+                  }
+                  placement={placement}
+                  nodes={nodes}
+                  catalogue={catalogue}
+                  decimals={decimals}
+                  error={errors[`condition.${index}`]}
+                  clashes={clashes.filter((clash) => clash.rows.includes(index))}
                 />
-              ) : (
-                <span className="px-3 py-2 text-sm text-fg-muted">
-                  {index === 0 ? (
-                    <Trans comment="To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds">
-                      When
-                    </Trans>
-                  ) : (
-                    combinatorName(combinator)
-                  )}
-                </span>
-              )}
-              <Rule
-                row={row}
-                position={index + 1}
-                onChange={(next) => setRow(index, next)}
-                onRemove={
-                  rows.length > 1 ? () => onChange({ ...value, rows: rows.filter((_, at) => at !== index) }) : null
-                }
-                placement={placement}
-                nodes={nodes}
-                catalogue={catalogue}
-                decimals={decimals}
-                error={errors[`condition.${index}`]}
-                clashes={clashes.filter((clash) => clash.rows.includes(index))}
-              />
-            </div>
-          ))}
-          <Button
-            variant="secondary"
-            className="self-start"
-            isDisabled={rows.length >= catalogue.max_rules}
-            onPress={() => onChange({ ...value, rows: [...rows, blankRow(nextKey(rows))] })}
-          >
-            <Trans comment="Button that adds a rule to those that show an element of a form">Add rule</Trans>
-          </Button>
+              </div>
+            ))}
+            <Button
+              variant="secondary"
+              className="self-start"
+              isDisabled={rows.length >= catalogue.max_rules}
+              onPress={() => onChange({ ...value, rows: [...rows, blankRow(nextKey(rows))] })}
+            >
+              <Trans comment="Button that adds a rule to those that show an element of a form">Add rule</Trans>
+            </Button>
+          </div>
         </fieldset>
       )}
     </>
