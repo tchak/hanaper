@@ -323,12 +323,28 @@ describe('retyped', () => {
   });
 });
 
+test('the decimals of the bounds come back with those of the number, unless the bounds were changed', () => {
+  const number = data('float', { bounded: true, min: 0.5, max: 9.5 });
+  const whole = retyped(number, 'integer');
+
+  expect(retyped(whole, 'float')).toMatchObject({ min: 0.5, max: 9.5 });
+  expect(retyped({ ...whole, min: 2 }, 'float')).toMatchObject({ min: 2, max: 9 });
+});
+
 describe('countedIn', () => {
   test('counts the bounds in a unit of the same dimension, within the range they were in', () => {
     const number = data('integer', { unit: 'cm', min: 150, max: 250 });
 
     expect(countedIn(number, 'm', ratios, limits)).toMatchObject({ unit: 'm', min: 2, max: 2 });
     expect(countedIn({ ...number, kind: 'float' }, 'm', ratios, limits)).toMatchObject({ min: 1.5, max: 2.5 });
+  });
+
+  test('gives the bounds back in the unit they were in, unless they were changed', () => {
+    const number = data('integer', { unit: 'cm', min: 150, max: 250 });
+    const metres = countedIn(number, 'm', ratios, limits);
+
+    expect(countedIn(metres, 'cm', ratios, limits)).toMatchObject({ unit: 'cm', min: 150, max: 250 });
+    expect(countedIn({ ...metres, max: 3 }, 'cm', ratios, limits)).toMatchObject({ min: 200, max: 300 });
   });
 
   test('leaves a bound that is not set out', () => {

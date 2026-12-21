@@ -42,6 +42,9 @@ export interface OptionRow {
   value: string;
 }
 
+/** The bounds of a number, and what they are counted in. */
+type Bounds = Pick<NodeFormData, 'unit' | 'min' | 'max'>;
+
 /** The properties of a node as they are edited. */
 export interface NodeFormData {
   kind: NodeType;
@@ -57,6 +60,8 @@ export interface NodeFormData {
   positive: boolean;
   /** What a number and its bounds are counted in, if anything. */
   unit: Unit | null;
+  /** What the bounds were before another unit or another type rounded them, which going back to it gives again. */
+  rounded: { from: Bounds; to: Bounds } | null;
   /** The bounds of a date, written out: `2024-05-10`, or `2024-05-10T14:30:00` with a time. */
   earliest: string | null;
   latest: string | null;
@@ -127,6 +132,7 @@ export function initialData(target: DrawerTarget): NodeFormData {
     positive: node?.positive ?? false,
     // A number that was turned into a text goes back to the unit it was published with.
     unit: node?.unit ?? (target.mode === 'edit' ? target.publishedUnit : null),
+    rounded: null,
     earliest: typeof node?.min === 'string' ? node.min : null,
     latest: typeof node?.max === 'string' ? node.max : null,
     past: node?.past ?? false,
@@ -159,6 +165,7 @@ export function forAudience(current: NodeFormData, audience: SchemaNode['audienc
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
   const {
     bounded: _bounded,
+    rounded: _rounded,
     options,
     import: staged,
     import_mode,
@@ -233,18 +240,36 @@ export function pickableUnits(target: DrawerTarget, units: UnitRatio[]): { units
     : { units, isOptional: true };
 }
 
+/** The bounds of the number before they were rounded, unless they were changed since. */
+function boundsBefore({ unit, min, max, rounded }: NodeFormData): Bounds {
+  const isAsRounded = rounded?.to.unit === unit && rounded.to.min === min && rounded.to.max === max;
+
+  return isAsRounded ? rounded.from : { unit, min, max };
+}
+
+/** The bounds of the number as its type writes them: with decimals, they are again what they were before. */
+function castBounds(current: NodeFormData, kind: NodeType): Partial<NodeFormData> {
+  const from = boundsBefore(current);
+
+  if (kind === 'float') return from.unit === current.unit ? from : {};
+  if (kind !== 'integer') return {};
+
+  // An integer keeps within the bounds the decimal number had, even when it was of another type in between.
+  const to = {
+    unit: current.unit,
+    min: current.min === null ? null : Math.ceil(current.min),
+    max: current.max === null ? null : Math.floor(current.max),
+  };
+
+  return { ...to, rounded: { from, to } };
+}
+
 /** The properties once the node is given another type. */
 export function retyped(current: NodeFormData, kind: NodeType): NodeFormData {
   const next = {
     ...current,
     kind,
-    // An integer keeps within the bounds the decimal number had, even when it was of another type in between.
-    ...(kind === 'integer'
-      ? {
-          min: current.min === null ? null : Math.ceil(current.min),
-          max: current.max === null ? null : Math.floor(current.max),
-        }
-      : {}),
+    ...castBounds(current, kind),
     ...castDates(current, kind),
     // A choice needs at least one option.
     options: hasOptions(kind) && current.options.length === 0 ? [blankOption(0)] : current.options,
@@ -266,7 +291,8 @@ export function countedIn(
   units: UnitRatio[],
   limits: Pick<SchemaLimits, 'decimals'>,
 ): NodeFormData {
-  const from = ratioOf(units, current.unit);
+  const before = boundsBefore(current);
+  const from = ratioOf(units, before.unit);
   const to = ratioOf(units, unit);
 
   if (!from || !to || from.dimension !== to.dimension) return { ...current, unit };
@@ -275,7 +301,9 @@ export function countedIn(
   const counted = (bound: number | null, round: 'up' | 'down') =>
     bound === null ? null : convert(bound, from, to, { precision: limits.decimals, decimals, round });
 
-  return { ...current, unit, min: counted(current.min, 'up'), max: counted(current.max, 'down') };
+  const bounds = { unit, min: counted(before.min, 'up'), max: counted(before.max, 'down') };
+
+  return { ...current, ...bounds, rounded: { from: before, to: bounds } };
 }
 
 export function ratioOf(units: UnitRatio[], unit: Unit | null): UnitRatio | undefined {
