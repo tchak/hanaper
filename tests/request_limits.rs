@@ -56,3 +56,24 @@ async fn a_node_takes_as_much_as_its_options_do(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_answer_takes_as_much_as_its_field_does(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let repository = Repository::factory().with_form().create().await?;
+    let application = app::models::Application::start(&repository, &owner).await?;
+    let name = support::labelled(&application.schema().await?, "Name");
+
+    let write = async |length: usize| {
+        app.put(format!("/applications/{}/answers/{name}", application.id))
+            .acting_as(&owner)
+            .header("accept", "application/json")
+            .json(json!({ "value": "é".repeat(length), "sequence": 0 }))
+            .await
+    };
+
+    write(100_000).await.assert_no_content();
+    write(100_001).await.assert_unprocessable();
+
+    Ok(())
+}

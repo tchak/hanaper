@@ -10,6 +10,10 @@ use crate::http::handlers::{
 };
 use crate::http::middleware::ThrottleForm;
 
+/// The largest answer there is, in bytes: the 100,000 characters of `NodeKind::MAX_TEXT_LENGTH`, of
+/// up to 4 bytes each, and what is sent around them.
+const MAX_ANSWER: usize = 512 * 1024;
+
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
 
@@ -142,7 +146,7 @@ pub fn routes(route: &mut Router) {
         resource!(applications::pdf::{show})
             .single()
             .middleware(throttle_pdfs());
-        route.middleware(throttle_writes()).group(|route| {
+        route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
             resource!(applications::answers::{update, destroy});
             resource!(applications::rows::{store, update, destroy});
         });
@@ -258,7 +262,7 @@ pub fn routes(route: &mut Router) {
 
                     route.post("/merge", merge::store).middleware(throttle_corrections());
                     route.get("/fields/{field}/options", fields::options::index);
-                    route.middleware(throttle_writes()).group(|route| {
+                    route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
                         route.put("/answers/{answer}", answers::update);
                         route.delete("/answers/{answer}", answers::destroy);
                         route.post("/rows", rows::store);
@@ -276,7 +280,7 @@ pub fn routes(route: &mut Router) {
 
                     route.post("/merge", merge::store).middleware(throttle_corrections());
                     route.get("/fields/{field}/options", fields::options::index);
-                    route.middleware(throttle_writes()).group(|route| {
+                    route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
                         route.put("/answers/{answer}", answers::update);
                         route.delete("/answers/{answer}", answers::destroy);
                         route.post("/rows", rows::store);
