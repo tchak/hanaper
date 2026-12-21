@@ -1,3 +1,4 @@
+import { trimmed } from '../../text';
 import { holdsNodes, type SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answerTo, isBlank, repetitionOfKey, type Shown } from './answers';
 import { placed } from './visibility';
@@ -210,7 +211,9 @@ function unmetBy(field: SchemaNode, shown: Shown | null, now: string): Requireme
 
   switch (shown.type) {
     case 'text':
-      return field.max_length != null && Array.from(shown.value).length > field.max_length ? 'max_length' : null;
+      return field.max_length != null && Array.from(trimmed(shown.value)).length > field.max_length
+        ? 'max_length'
+        : null;
     case 'integer':
     case 'float': {
       const [min, max] = [field.min, field.max].map((bound) => (typeof bound === 'number' ? bound : null));

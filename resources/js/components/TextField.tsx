@@ -9,6 +9,7 @@ import {
   TextArea,
 } from 'react-aria-components';
 
+import { trimmed } from '../text';
 import { FieldLabel } from './FieldLabel';
 
 const control =
@@ -51,11 +52,11 @@ export function TextField({
 
 /**
  * How many characters there are of how many there can be. They are counted as the server counts them, a character
- * for each code point: an emoji is one, which is two to `String.length`.
+ * for each code point, without the spaces around them: an emoji is one, which is two to `String.length`.
  */
 function Count({ value, most }: { value: string; most: number }) {
   const { i18n } = useLingui();
-  const count = Array.from(value).length;
+  const count = Array.from(trimmed(value)).length;
   const [typed, limit] = [i18n.number(count), i18n.number(most)];
 
   return (

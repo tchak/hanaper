@@ -56,6 +56,8 @@ const lines = (changes: Change[]) =>
   });
 
 test('two answers are the same when they say the same', () => {
+  expect(saysTheSame({ type: 'text', value: 'Ada' }, { type: 'text', value: 'Ada ' })).toBe(true);
+  expect(saysTheSame({ type: 'text', value: ' ' }, null)).toBe(true);
   const list = (...ids: string[]): Shown => ({
     type: 'choice_list',
     value: ids.map((id) => ({ id, label: id, value: null })),

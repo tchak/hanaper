@@ -1,5 +1,6 @@
+import { trimmed } from '../../text';
 import { holdsNodes, type SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answerTo, type Row, type SentAnswers, type Shown } from './answers';
+import { type Answers, answerKey, answerTo, isBlank, type Row, type SentAnswers, type Shown } from './answers';
 import { hiddenBy, placed } from './visibility';
 
 /** Something the latest version has by now that isn't what the user was shown when they changed it. */
@@ -44,6 +45,8 @@ function said(shown: Shown | null): string {
       return shown.value.length === 0 ? 'null' : JSON.stringify(shown.value.map((option) => option.id).sort());
     case 'boolean':
       return shown.value ? 'true' : 'null';
+    case 'text':
+      return isBlank(shown.value) ? 'null' : JSON.stringify(trimmed(shown.value));
     default:
       return JSON.stringify(shown.value);
   }
