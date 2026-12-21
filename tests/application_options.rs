@@ -1,5 +1,5 @@
 use app::models::schema::NodeId;
-use app::models::{self, Cells, ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
+use app::models::{self, Cells, ImportedOption, OptionSet, Organization, Repository, TeamMembership, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -111,6 +111,35 @@ async fn only_the_owners_search_the_options_of_the_fields_for_everyone(app: Appl
         .acting_as(&for_reviewers.owner)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_searches_the_options_of_the_form_they_correct(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture(&app, "everyone").await?;
+    fixture
+        .application
+        .submit(&fixture.owner, &UserAgent::new("Firefox"))
+        .await?;
+    let reviewer = User::factory().create().await?;
+    let team = fixture.application.team().first_or_fail().await?;
+    create!(TeamMembership {
+        team: &team,
+        user: &reviewer
+    })
+    .await?;
+    let repository = fixture.application.repository().await?;
+    let options = format!(
+        "/repositories/{}/applications/{}/correction/fields/{}/options?search=town%2010",
+        repository.id, fixture.application.id, fixture.town
+    );
+
+    let response = app.get(&options).acting_as(&reviewer).await;
+    response.assert_ok();
+    assert_eq!(labels(&response.json()), ["Town 10", "Town 100", "Town 101"]);
+
+    app.get(&options).acting_as(&fixture.owner).await.assert_not_found();
 
     Ok(())
 }

@@ -1,0 +1,100 @@
+pub mod answers;
+pub mod fields;
+pub mod merge;
+pub mod rows;
+
+use laravel::inertia::{self, props};
+use laravel::prelude::*;
+use serde_json::json;
+
+use super::ensure_of;
+use crate::http::Notice;
+use crate::http::handlers::applications::correction::correction_to_fill_in;
+use crate::http::handlers::repositories::applications;
+use crate::models::{Application, ApplicationChangeset, Organization, Repository, Role, User};
+use crate::policies::ApplicationPolicy;
+
+/// The form of an application submitted to the reviewer's team, for them to correct as one of its
+/// owners would: the fields for the reviewers only are left out. Without a correction open, there
+/// is only the application to show.
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    mut application: Application,
+) -> laravel::Result<Response> {
+    user.authorize(ApplicationPolicy::review, &application).await?;
+    ensure_of(&repository, &application).await?;
+
+    let correction = match application.can_be_corrected() {
+        true => ApplicationChangeset::correction_of(&application, Role::Reviewer, &user).await?,
+        false => None,
+    };
+    let Some(correction) = correction else {
+        return Ok(redirect!(applications::show, (&repository, &application)).into_response());
+    };
+
+    application.load(Application::submitted_by).await?;
+
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
+    let (form, correction) = correction_to_fill_in(&application, &correction).await?;
+
+    Ok(inertia::render(
+        "Repositories/ApplicationCorrection",
+        props! {
+            repository => json!({ "id": repository.id, "name": repository.name }),
+            organization => json!({ "name": organization.name }),
+            application => json!({
+                "id": application.id,
+                "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
+            }),
+            form,
+            correction,
+        },
+    )
+    .into_response())
+}
+
+/// Opens a correction, or goes on with the one that is open.
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    application: Application,
+) -> laravel::Result<Redirect> {
+    user.authorize(ApplicationPolicy::review, &application).await?;
+    ensure_of(&repository, &application).await?;
+
+    if !application.can_be_corrected() {
+        Notice::ReviewStartedMeanwhile.flash()?;
+
+        return Ok(redirect!(applications::show, (&repository, &application)));
+    }
+
+    if ApplicationChangeset::correction_of(&application, Role::Owner, &user)
+        .await?
+        .is_some()
+    {
+        Notice::CorrectionOpenAsOwner.flash()?;
+
+        return Ok(redirect!(applications::show, (&repository, &application)));
+    }
+
+    ApplicationChangeset::open_correction(&application, Role::Reviewer, &user).await?;
+
+    Ok(redirect!(show, (&repository, &application)))
+}
+
+/// Discards the correction, which leaves the application as it is.
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    application: Application,
+) -> laravel::Result<Redirect> {
+    user.authorize(ApplicationPolicy::review, &application).await?;
+    ensure_of(&repository, &application).await?;
+
+    ApplicationChangeset::discard_correction(&application, Role::Reviewer, &user).await?;
+
+    Notice::CorrectionDiscarded.flash()?;
+
+    Ok(redirect!(applications::show, (&repository, &application)))
+}

@@ -30,6 +30,32 @@ pub enum ChangesetKind {
     Review,
 }
 
+/// As whom an editor corrects an application that is submitted. Someone can be both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Owner,
+    /// A member of the team the application was submitted to.
+    Reviewer,
+}
+
+impl Role {
+    /// What their corrections are.
+    pub fn correction(self) -> ChangesetKind {
+        match self {
+            Role::Owner => ChangesetKind::OwnerCorrection,
+            Role::Reviewer => ChangesetKind::ReviewerCorrection,
+        }
+    }
+
+    pub fn other(self) -> Role {
+        match self {
+            Role::Owner => Role::Reviewer,
+            Role::Reviewer => Role::Owner,
+        }
+    }
+}
+
 /// What an editor writes to an application, a field at a time. While it is open it is their
 /// buffer, which only holds what they changed. Merged, it is put on main, takes the next
 /// sequence of the application, and stays as the record of the merge.
@@ -87,20 +113,35 @@ impl ApplicationChangeset {
             .await
     }
 
-    /// What the owner writes to: the draft until the application is submitted, then the correction
-    /// they have open, for as long as it can be corrected.
-    pub async fn open_to(application: &Application, owner: &User) -> laravel::Result<Option<ApplicationChangeset>> {
-        match application.state {
-            ApplicationState::Draft => ApplicationChangeset::open_draft_of(application).await,
-            _ if application.can_be_corrected() => ApplicationChangeset::correction_of(application, owner).await,
+    /// What the editor writes to: for an owner, the draft until the application is submitted, then,
+    /// for a reviewer as well, the correction they have open, for as long as it can be corrected.
+    pub async fn open_to(
+        application: &Application,
+        role: Role,
+        editor: &User,
+    ) -> laravel::Result<Option<ApplicationChangeset>> {
+        match (application.state, role) {
+            (ApplicationState::Draft, Role::Owner) => ApplicationChangeset::open_draft_of(application).await,
+            _ if application.can_be_corrected() => ApplicationChangeset::correction_of(application, role, editor).await,
             _ => Ok(None),
         }
     }
 
-    /// Opens a correction of the owner's to an application that is submitted, or gives back the
-    /// one they have open.
-    pub async fn open_correction(application: &Application, owner: &User) -> laravel::Result<ApplicationChangeset> {
+    /// Opens a correction of the editor's to an application that is submitted, or gives back the
+    /// one they have open. Someone who is both an owner and a reviewer has one open at a time, as
+    /// the one or the other.
+    pub async fn open_correction(
+        application: &Application,
+        role: Role,
+        editor: &User,
+    ) -> laravel::Result<ApplicationChangeset> {
         db::transaction(async |_| {
+            if role == Role::Reviewer {
+                // The removal of a member waits here, and is waited for: it discards what they have
+                // open as a reviewer. The team is locked before the application, as it does.
+                application.team().shared_lock().first_or_fail().await?;
+            }
+
             // The start of a review waits here, and is waited for: it discards the corrections. So
             // is the removal of an owner, which discards theirs.
             let application = Application::query()
@@ -110,46 +151,73 @@ impl ApplicationChangeset {
                 .await?;
             takes_corrections(&application)?;
 
-            if !application.is_owned_by(owner).await? {
+            let has_role = match role {
+                Role::Owner => application.is_owned_by(editor).await?,
+                Role::Reviewer => application.is_reviewed_by(editor).await?,
+            };
+            if !has_role {
                 return Err(laravel::abort(404));
             }
-            if let Some(open) = ApplicationChangeset::correction_of(&application, owner).await? {
+            if let Some(open) = ApplicationChangeset::correction_of(&application, role, editor).await? {
                 return Ok(open);
+            }
+            if ApplicationChangeset::correction_of(&application, role.other(), editor)
+                .await?
+                .is_some()
+            {
+                return Err(laravel::abort_with(
+                    409,
+                    "An application can't be corrected as an owner and as a reviewer at once.",
+                ));
             }
 
             create!(ApplicationChangeset {
                 application: &application,
-                author: owner,
-                kind: ChangesetKind::OwnerCorrection,
+                author: editor,
+                kind: role.correction(),
             })
             .await
         })
         .await
     }
 
-    /// The correction the owner has open.
+    /// The correction the editor has open in the role.
     pub async fn correction_of(
         application: &Application,
-        owner: &User,
+        role: Role,
+        editor: &User,
     ) -> laravel::Result<Option<ApplicationChangeset>> {
-        ApplicationChangeset::open_corrections_of(application)
-            .filter(ApplicationChangeset::author_id.eq(owner.id))
+        ApplicationChangeset::open_corrections_as(role)
+            .filter(ApplicationChangeset::application_id.eq(application.id))
+            .filter(ApplicationChangeset::author_id.eq(editor.id))
             .first()
             .await
     }
 
-    /// The corrections its owners have open. Deleting one discards it with what was written in it.
-    /// It is for whoever holds the application locked: a write under way would otherwise be lost
-    /// without its editor being told.
-    pub fn open_corrections_of(application: &Application) -> db::Builder<ApplicationChangeset> {
+    /// The corrections that are open, of every application, made in the role. Deleting one
+    /// discards it with what was written in it. It is for whoever holds its application locked: a
+    /// write under way would otherwise be lost without its editor being told.
+    pub fn open_corrections_as(role: Role) -> db::Builder<ApplicationChangeset> {
         ApplicationChangeset::query()
-            .filter(ApplicationChangeset::application_id.eq(application.id))
-            .filter(ApplicationChangeset::kind.eq(ChangesetKind::OwnerCorrection))
+            .filter(ApplicationChangeset::kind.eq(role.correction()))
             .filter(ApplicationChangeset::sequence.is_null())
     }
 
-    /// Discards the correction the owner has open, if any.
-    pub async fn discard_correction(application: &Application, owner: &User) -> laravel::Result<()> {
+    /// Discards the corrections of the application that are open, whoever makes them, with the
+    /// application locked.
+    pub async fn discard_corrections_of(application: &Application) -> laravel::Result<()> {
+        for role in [Role::Owner, Role::Reviewer] {
+            ApplicationChangeset::open_corrections_as(role)
+                .filter(ApplicationChangeset::application_id.eq(application.id))
+                .delete()
+                .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Discards the correction the editor has open in the role, if any.
+    pub async fn discard_correction(application: &Application, role: Role, editor: &User) -> laravel::Result<()> {
         db::transaction(async |_| {
             let application = Application::query()
                 .filter(Application::id.eq(application.id))
@@ -157,8 +225,9 @@ impl ApplicationChangeset {
                 .first_or_fail()
                 .await?;
 
-            ApplicationChangeset::open_corrections_of(&application)
-                .filter(ApplicationChangeset::author_id.eq(owner.id))
+            ApplicationChangeset::open_corrections_as(role)
+                .filter(ApplicationChangeset::application_id.eq(application.id))
+                .filter(ApplicationChangeset::author_id.eq(editor.id))
                 .delete()
                 .await?;
 

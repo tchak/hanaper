@@ -4,6 +4,7 @@ import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationHistory, type HistoryEntry } from '../../components/application/ApplicationHistory';
 import type { SentAnswers } from '../../components/application/answers';
+import { CorrectionButton } from '../../components/application/CorrectionButton';
 import { ReviewActions, type ReviewMoves } from '../../components/application/ReviewActions';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
@@ -38,13 +39,27 @@ interface Props {
     nodes: SchemaNode[];
     answers: SentAnswers;
   };
-  /** Each change of the application's state and each correction its owners sent, the first first. */
+  /** Each change of the application's state and each correction sent, the first first. */
   history: HistoryEntry[];
-  can: ReviewMoves;
+  /** Whether the reviewer has corrections they haven't sent, which nobody else sees. */
+  has_correction: boolean;
+  can: ReviewMoves & {
+    /** Whether the answers can be corrected: until the review of the application starts. */
+    correct: boolean;
+  };
 }
 
 /** An application submitted to one of the reviewer's teams, with its answers as they are now. */
-export default function Application({ repository, organization, application, labels, form, history, can }: Props) {
+export default function Application({
+  repository,
+  organization,
+  application,
+  labels,
+  form,
+  history,
+  has_correction: hasCorrection,
+  can,
+}: Props) {
   const { t, i18n } = useLingui();
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
@@ -80,7 +95,10 @@ export default function Application({ repository, organization, application, lab
           </h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ReviewActions path={path} email={email} can={can} />
+          <ReviewActions path={path} email={email} can={can} hasCorrection={hasCorrection} />
+          {can.correct && (
+            <CorrectionButton path={`${path}/correction`} hasCorrection={hasCorrection} variant="secondary" />
+          )}
           <ApplicationLabelsMenu action={`${path}/labels`} labels={labels} chosen={application.labels} />
           <Link variant="secondary" href={`${path}/pdf`} download>
             <Trans comment="Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves">
@@ -89,6 +107,15 @@ export default function Application({ repository, organization, application, lab
           </Link>
         </div>
       </div>
+
+      {can.correct && hasCorrection && (
+        <p role="note" className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg">
+          <Trans>
+            You have corrections that you haven't sent. What is below is the application without them, as everyone else
+            sees it.
+          </Trans>
+        </p>
+      )}
 
       <Card>
         <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">

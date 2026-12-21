@@ -6,7 +6,8 @@ import type { Conflict } from './changes';
 import type { FormView } from './formState';
 
 export interface FormContextValue {
-  application: string;
+  /** The address the answers are saved under, and the options of the choices searched. */
+  path: string;
   answers: Answers;
   /** The keys of the nodes the answers hide. */
   hidden: Set<string>;

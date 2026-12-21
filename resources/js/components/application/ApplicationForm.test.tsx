@@ -66,7 +66,8 @@ function Form({
 }) {
   return (
     <ApplicationForm
-      application={app}
+      path={`/applications/${app}`}
+      action={`/applications/${app}/submission`}
       nodes={nodes}
       answers={answers}
       listed={{}}

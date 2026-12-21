@@ -5,10 +5,10 @@ import { type ApplicationState, ApplicationStateBadge } from '../ApplicationStat
 import { Card } from '../Card';
 import { muted } from '../styles';
 
-/** Something that happened to an application: a change of its state, or corrections its owners sent. */
+/** Something that happened to an application: a change of its state, or corrections that were sent. */
 export type HistoryEntry = {
   id: string;
-  /** The email address of who did it, if anyone did. The applicant isn't told who changed the state. */
+  /** The email address of who did it, if anyone did. The applicant isn't told which reviewer did something. */
   user?: string;
   at: string;
 } & (
@@ -19,7 +19,8 @@ export type HistoryEntry = {
       /** Why the reviewer made it, which is addressed to the applicant. */
       reason: string | null;
     }
-  | { type: 'correction' }
+  /** As whom it was corrected. */
+  | { type: 'correction'; role: 'owner' | 'reviewer' }
 );
 
 /** What happened to an application, the first first. */
@@ -52,9 +53,15 @@ function HistoryItem({ entry }: { entry: HistoryEntry }) {
       <div className="flex flex-wrap items-center gap-2">
         {entry.type === 'correction' ? (
           <span className="text-sm font-medium">
-            <Trans comment="In the history of an application: one of its owners sent corrections to it, once it was submitted">
-              Answers corrected
-            </Trans>
+            {entry.role === 'reviewer' ? (
+              <Trans comment="In the history of an application: one of its reviewers corrected the applicant's answers">
+                Answers corrected by a reviewer
+              </Trans>
+            ) : (
+              <Trans comment="In the history of an application: one of its owners sent corrections to it, once it was submitted">
+                Answers corrected
+              </Trans>
+            )}
           </span>
         ) : (
           <>

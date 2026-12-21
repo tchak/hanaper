@@ -2,7 +2,7 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::applications;
-use crate::models::{Application, ApplicationChangeset, Merge, User, UserAgent};
+use crate::models::{Application, ApplicationChangeset, Merge, Role, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
 /// Merges the correction the owner has open, which the reviewers then see. What its answers lack
@@ -14,7 +14,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
-    if ApplicationChangeset::correction_of(&application, &user)
+    if ApplicationChangeset::correction_of(&application, Role::Owner, &user)
         .await?
         .is_none()
     {
@@ -23,7 +23,7 @@ pub async fn store(
         return Ok(redirect!(applications::show, &application));
     }
 
-    match ApplicationChangeset::merge_correction(&application, &user, &user_agent).await? {
+    match ApplicationChangeset::merge_correction(&application, Role::Owner, &user, &user_agent).await? {
         Merge::Merged => Notice::CorrectionSent.flash()?,
         Merge::Unchanged => Notice::CorrectionUnchanged.flash()?,
         Merge::InConflict => {

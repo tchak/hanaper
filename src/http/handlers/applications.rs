@@ -18,7 +18,7 @@ use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, Form, OptionSet, Reader, Repository,
-    RepositoryPath, Schema, User,
+    RepositoryPath, Role, Schema, User,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -105,7 +105,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     }
     .on(&schema);
     let has_correction = application.can_be_corrected()
-        && ApplicationChangeset::correction_of(&application, &user)
+        && ApplicationChangeset::correction_of(&application, Role::Owner, &user)
             .await?
             .is_some();
     let reason = application.decision_reason().await?;
@@ -150,7 +150,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
 
 /// The form as its page takes it: the nodes for everyone, their answers, and the options of the
 /// choices that are shown whole.
-async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel::Result<Value> {
+pub(crate) async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel::Result<Value> {
     Ok(json!({
         "nodes": schema.for_everyone(),
         "answers": answers_for_everyone(answers, schema),
@@ -160,19 +160,20 @@ async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel::Result<Val
     }))
 }
 
-/// Writes to what the owner has open: the draft, or their correction once the application is
-/// submitted. `sequence` is that of main as the page that sends the write was shown it, if it says:
+/// Writes to what the editor has open: for an owner, the draft, and their correction once the
+/// application is submitted. `sequence` is that of main as the page that sends the write was shown it, if it says:
 /// 0 is a draft's. When nothing is open any longer, the page is told why once it is loaded again:
 /// another tab or another owner submitted the draft, or the correction was sent, discarded, or
 /// ended by the start of a review.
-async fn write_to_open<T>(
+pub(crate) async fn write_to_open<T>(
     application: &Application,
-    owner: &User,
+    role: Role,
+    editor: &User,
     sequence: Option<i32>,
     write: impl AsyncFnOnce(ApplicationChangeset) -> laravel::Result<T>,
 ) -> laravel::Result<T> {
     let written = async {
-        let open = ApplicationChangeset::open_to(application, owner)
+        let open = ApplicationChangeset::open_to(application, role, editor)
             .await?
             .ok_or_else(|| laravel::abort_with(409, "This application can no longer be written to."))?;
 
@@ -183,7 +184,7 @@ async fn write_to_open<T>(
     if written.is_err() {
         let current = application.fresh().await?.or_abort(404)?;
 
-        if ApplicationChangeset::open_to(&current, owner).await?.is_none() {
+        if ApplicationChangeset::open_to(&current, role, editor).await?.is_none() {
             match sequence {
                 Some(0) => Notice::SubmittedMeanwhile.flash()?,
                 _ => Notice::CorrectionClosedMeanwhile.flash()?,

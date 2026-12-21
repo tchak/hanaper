@@ -23,17 +23,22 @@ impl ApplicationPolicy {
 
     /// The members of the team an application was submitted to review it, once it is submitted.
     pub async fn review(user: &User, application: &Application) -> laravel::Result<Access> {
-        let reviews = Application::query()
-            .filter(Application::id.eq(application.id))
-            .filter(Application::submitted_to_team_of(user))
-            .exists()
-            .await?;
-
-        Ok(if reviews {
+        Ok(if application.is_reviewed_by(user).await? {
             Access::allow()
         } else {
             Access::deny_as_not_found()
         })
+    }
+
+    /// Whoever can have something of theirs to write to: its owners and its reviewers. The handler
+    /// tells as which of them.
+    pub async fn edit(user: &User, application: &Application) -> laravel::Result<Access> {
+        let access = Self::view(user, application).await?;
+
+        match access.allowed() {
+            true => Ok(access),
+            false => Self::review(user, application).await,
+        }
     }
 
     /// An owner writes the answers of a draft.

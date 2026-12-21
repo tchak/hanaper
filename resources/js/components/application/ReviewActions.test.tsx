@@ -9,7 +9,9 @@ const none = { start_review: false, cancel_review: false, decide: false, reopen_
 
 test('takes the decision back for the reason given', async () => {
   const requests = fakeServer();
-  await renderInApp(<ReviewActions path={path} email="ada@example.com" can={{ ...none, reopen_review: true }} />);
+  await renderInApp(
+    <ReviewActions path={path} email="ada@example.com" can={{ ...none, reopen_review: true }} hasCorrection={false} />,
+  );
 
   await page.getByRole('button', { name: 'Reopen review' }).click();
   await page.getByRole('textbox', { name: 'Reason' }).fill('Decided too soon.');
@@ -18,4 +20,17 @@ test('takes the decision back for the reason given', async () => {
   await expect
     .poll(() => requests)
     .toMatchObject([{ method: 'delete', url: `${path}/decision`, data: { reason: 'Decided too soon.' } }]);
+});
+
+test('asks before the review discards the corrections the reviewer has not sent', async () => {
+  const requests = fakeServer();
+  await renderInApp(
+    <ReviewActions path={path} email="ada@example.com" can={{ ...none, start_review: true }} hasCorrection />,
+  );
+
+  await page.getByRole('button', { name: 'Start review' }).click();
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Discard and start review' }).click();
+
+  await expect.poll(() => requests).toMatchObject([{ method: 'post', url: `${path}/review` }]);
 });

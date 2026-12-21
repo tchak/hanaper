@@ -1,4 +1,5 @@
 pub mod as_submitted;
+pub mod correction;
 pub mod decision;
 pub mod labels;
 pub mod pdf;
@@ -13,8 +14,8 @@ use serde_json::{Value, json};
 use crate::http::Notice;
 use crate::http::handlers::applications::answers_for_reviewers;
 use crate::models::{
-    Answers, Application, ApplicationTable, Organization, Reader, Repository, RepositoryLabel, RepositoryView, User,
-    ViewColumn,
+    Answers, Application, ApplicationChangeset, ApplicationTable, Organization, Reader, Repository, RepositoryLabel,
+    RepositoryView, Role, User, ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -131,9 +132,14 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
     let answers = Answers::main(&application).await?.on(&schema);
-    // Its owners can have corrected it, and a publication can have moved it to another revision.
+    // It can have been corrected, and a publication can have moved it to another revision.
     let changed_since_submitted = answers.sequence() > 1
         || application.submitted_repository_revision_id != Some(application.repository_revision_id);
+
+    let has_correction = application.can_be_corrected()
+        && ApplicationChangeset::correction_of(&application, Role::Reviewer, &user)
+            .await?
+            .is_some();
 
     Ok(inertia::render(
         "Repositories/Application",
@@ -162,12 +168,15 @@ pub async fn show(
             }),
             // Each change of its state and each correction sent, the first first.
             history => application.history(Reader::Reviewer).await?,
+            // Whether the reviewer has a correction open, which nobody else sees until it is sent.
+            has_correction,
             // Where the reviewer can take the application from the state it is in.
             can => json!({
                 "start_review": application.can_be_put_under_review(),
                 "cancel_review": application.can_have_its_review_cancelled(),
                 "decide": application.can_be_decided_on(),
                 "reopen_review": application.can_be_reopened(),
+                "correct": application.can_be_corrected(),
             }),
         },
     ))

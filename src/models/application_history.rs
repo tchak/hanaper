@@ -3,7 +3,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::models::{
-    Application, ApplicationChangeset, ApplicationState, ApplicationTransition, ChangesetKind, Reader, User,
+    Application, ApplicationChangeset, ApplicationState, ApplicationTransition, ChangesetKind, Reader, Role, User,
 };
 
 /// Something that happened to an application, as a reader is told of it.
@@ -27,14 +27,14 @@ pub enum HistoryEvent {
         /// Why the reviewer made it, which every reader is told.
         reason: Option<String>,
     },
-    /// An owner sent corrections to the answers.
-    Correction,
+    /// An owner or a reviewer sent corrections to the answers.
+    Correction { role: Role },
 }
 
 impl Application {
-    /// The changes of its state and the corrections its owners sent, the first first. An applicant
-    /// isn't told who changed its state, the reviewers staying behind their team, but is told which
-    /// of its owners corrected it.
+    /// The changes of its state and the corrections that were sent, the first first. An applicant
+    /// isn't told which reviewer changed its state or corrected it, the reviewers staying behind
+    /// their team, but is told which of its owners corrected it.
     pub async fn history(&self, reader: Reader) -> laravel::Result<Vec<HistoryEntry>> {
         let email = |user: &Option<User>| user.as_ref().map(|user| user.email.clone());
 
@@ -46,7 +46,7 @@ impl Application {
             .await?;
         let corrections = ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.id))
-            .filter(ApplicationChangeset::kind.eq(ChangesetKind::OwnerCorrection))
+            .filter(ApplicationChangeset::kind.is_in([Role::Owner, Role::Reviewer].map(Role::correction)))
             .filter(ApplicationChangeset::sequence.is_not_null())
             .with(ApplicationChangeset::author)
             .order_by(ApplicationChangeset::sequence)
@@ -69,10 +69,18 @@ impl Application {
                 at: transition.created_at,
             })
             .chain(corrections.iter().filter_map(|correction| {
+                let role = match correction.kind {
+                    ChangesetKind::ReviewerCorrection => Role::Reviewer,
+                    _ => Role::Owner,
+                };
+
                 Some(HistoryEntry {
                     id: correction.id,
-                    event: HistoryEvent::Correction,
-                    user: email(&correction.author),
+                    event: HistoryEvent::Correction { role },
+                    user: match (reader, role) {
+                        (Reader::Applicant, Role::Reviewer) => None,
+                        _ => email(&correction.author),
+                    },
                     at: correction.merged_at?,
                 })
             }))

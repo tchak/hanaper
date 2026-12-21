@@ -26,6 +26,8 @@ const notices: Record<string, MessageDescriptor> = {
   correction_in_conflict: msg`Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again.`,
   correction_closed_meanwhile: msg`Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started.`,
   review_started_meanwhile: msg`The review of this application has started, so it can no longer be corrected.`,
+  correction_open_as_owner: msg`You are already correcting this application as one of its owners. Send or discard those corrections first.`,
+  correction_open_as_reviewer: msg`You are already correcting this application as one of its reviewers. Send or discard those corrections first.`,
   review_started: msg`The application is now under review.`,
   review_cancelled: msg`The review has been cancelled. The application is submitted again.`,
   application_decided: msg`Your decision has been recorded.`,
@@ -86,6 +88,8 @@ const refusals = new Set([
   'correction_in_conflict',
   'correction_closed_meanwhile',
   'review_started_meanwhile',
+  'correction_open_as_owner',
+  'correction_open_as_reviewer',
   'application_changed_meanwhile',
 ]);
 

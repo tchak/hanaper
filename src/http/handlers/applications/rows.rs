@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::applications;
 use crate::models::schema::NodeId;
-use crate::models::{Application, RowRef, User};
+use crate::models::{Application, Role, RowRef, User};
 use crate::policies::ApplicationPolicy;
 
 /// A row the client adds to a repetition, named by the lid it made for it.
 #[laravel::input]
-#[validate(authorize(ApplicationPolicy::view, route))]
+#[validate(authorize(ApplicationPolicy::edit, route))]
 pub struct NewRow {
     repetition: NodeId,
     lid: Uuid,
@@ -23,7 +23,7 @@ pub struct NewRow {
 
 /// A row moved, deleted or restored.
 #[laravel::input]
-#[validate(authorize(ApplicationPolicy::view, route))]
+#[validate(authorize(ApplicationPolicy::edit, route))]
 pub struct RowChange {
     position: Option<String>,
     deleted: Option<bool>,
@@ -43,19 +43,15 @@ impl RowParams {
     }
 }
 
-/// Adds a row, and tells the client its id.
+/// Adds a row to the draft or to the owner's correction, and tells the client its id.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     application: Application,
     Valid(input): Valid<NewRow>,
 ) -> laravel::Result<Json<Value>> {
-    let id = applications::write_to_open(&application, &user, Some(input.sequence), async |open| {
-        open.add_row(&user, &input.repetition, input.lid, input.position, input.sequence)
-            .await
-    })
-    .await?;
+    user.authorize(ApplicationPolicy::view, &application).await?;
 
-    Ok(Json(json!({ "id": id })))
+    add(&application, Role::Owner, &user, input).await
 }
 
 /// Moves, deletes or restores a row, and tells the client its id.
@@ -65,10 +61,50 @@ pub async fn update(
     Params(params): Params<RowParams>,
     Valid(input): Valid<RowChange>,
 ) -> laravel::Result<Json<Value>> {
+    user.authorize(ApplicationPolicy::view, &application).await?;
+
+    change(&application, Role::Owner, &user, &params, input).await
+}
+
+/// Takes back what the owner's correction changed of a row, and what it wrote in it.
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    application: Application,
+    Params(params): Params<RowParams>,
+) -> laravel::Result<StatusCode> {
+    user.authorize(ApplicationPolicy::view, &application).await?;
+
+    revert(&application, Role::Owner, &user, &params).await
+}
+
+/// Adds a row to the editor's buffer: see `ApplicationChangeset::add_row`.
+pub(crate) async fn add(
+    application: &Application,
+    role: Role,
+    editor: &User,
+    input: NewRow,
+) -> laravel::Result<Json<Value>> {
+    let id = applications::write_to_open(application, role, editor, Some(input.sequence), async |open| {
+        open.add_row(editor, &input.repetition, input.lid, input.position, input.sequence)
+            .await
+    })
+    .await?;
+
+    Ok(Json(json!({ "id": id })))
+}
+
+/// Moves, deletes or restores a row in the editor's buffer: see `ApplicationChangeset::change_row`.
+pub(crate) async fn change(
+    application: &Application,
+    role: Role,
+    editor: &User,
+    params: &RowParams,
+    input: RowChange,
+) -> laravel::Result<Json<Value>> {
     let row = params.row()?;
 
-    let id = applications::write_to_open(&application, &user, Some(input.sequence), async |open| {
-        open.change_row(&user, &row, input.position, input.deleted, input.sequence)
+    let id = applications::write_to_open(application, role, editor, Some(input.sequence), async |open| {
+        open.change_row(editor, &row, input.position, input.deleted, input.sequence)
             .await
     })
     .await?;
@@ -77,16 +113,18 @@ pub async fn update(
 }
 
 /// Takes back what the editor's buffer changed of a row, and what it wrote in it.
-pub async fn destroy(
-    Authenticated(user): Authenticated<User>,
-    application: Application,
-    Params(params): Params<RowParams>,
+pub(crate) async fn revert(
+    application: &Application,
+    role: Role,
+    editor: &User,
+    params: &RowParams,
 ) -> laravel::Result<StatusCode> {
-    user.authorize(ApplicationPolicy::view, &application).await?;
-
     let row = params.row()?;
 
-    applications::write_to_open(&application, &user, None, async |open| open.revert_row(&row).await).await?;
+    applications::write_to_open(application, role, editor, None, async |open| {
+        open.revert_row(&row).await
+    })
+    .await?;
 
     Ok(StatusCode::NO_CONTENT)
 }

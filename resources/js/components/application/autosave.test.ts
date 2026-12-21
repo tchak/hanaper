@@ -36,7 +36,7 @@ afterEach(() => {
 describe('the answers of a form', () => {
   test('are sent one after the other, in the order they were given', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app' });
+    const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'add_row', repetition: 'children', lid: 'lid-1', position: 'a0' }, 0);
     autosave.write({ kind: 'answer', key: 'name:lid-1', value: 'Ada' }, 0);
@@ -52,7 +52,7 @@ describe('the answers of a form', () => {
 
   test('that are typed are sent once the typing stops, or the field is left', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app', pause: 500 });
+    const autosave = new Autosave({ send, path: '/applications/app', pause: 500 });
 
     autosave.write({ kind: 'answer', key: 'name', value: 'A' }, 0, { isTyped: true });
     await vi.advanceTimersByTimeAsync(300);
@@ -72,7 +72,7 @@ describe('the answers of a form', () => {
 
   test('go by the last one given to a field while the others wait', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app' });
+    const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'answer', key: 'colour', value: 'red' }, 0);
     autosave.write({ kind: 'answer', key: 'colour', value: 'blue' }, 0);
@@ -86,7 +86,7 @@ describe('the answers of a form', () => {
 
   test('that change a row add up while they wait', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app' });
+    const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
     autosave.write({ kind: 'change_row', row: 'rbbb', position: 'a1' }, 0);
@@ -98,7 +98,7 @@ describe('the answers of a form', () => {
 
   test('are sent again, in the same order, until they reach the server', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app', retries: [1000, 5000] });
+    const autosave = new Autosave({ send, path: '/applications/app', retries: [1000, 5000] });
 
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
     autosave.write({ kind: 'answer', key: 'age', value: 36 }, 0);
@@ -121,7 +121,7 @@ describe('the answers of a form', () => {
 
   test('that a field refuses are told by the field, until one is saved', async () => {
     const { send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app' });
+    const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'answer', key: 'age', value: 3.5 }, 0);
     await answer({ status: 'refused', error: 'The answer has to be a whole number.' });
@@ -139,7 +139,7 @@ describe('the answers of a form', () => {
 
   test('stop once the form can no longer be written to', async () => {
     const { requests, send, answer } = server();
-    const autosave = new Autosave({ send, application: 'app' });
+    const autosave = new Autosave({ send, path: '/applications/app' });
 
     autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
     autosave.write({ kind: 'answer', key: 'age', value: 36 }, 0);
@@ -156,7 +156,9 @@ describe('the answers of a form', () => {
 });
 
 test('a write names the sequence its form was read at', () => {
-  expect(requestFor('app', { write: { kind: 'change_row', row: 'lid-1', deleted: false }, sequence: 4 })).toEqual({
+  expect(
+    requestFor('/applications/app', { write: { kind: 'change_row', row: 'lid-1', deleted: false }, sequence: 4 }),
+  ).toEqual({
     method: 'put',
     url: '/applications/app/rows/lid-1',
     data: { deleted: false, sequence: 4 },
@@ -168,7 +170,7 @@ test('a row the server refused is told by its repetition, and the writes to it a
   const refusedWrites: string[] = [];
   const autosave: Autosave = new Autosave({
     send,
-    application: 'app',
+    path: '/applications/app',
     onRefused: (write) => {
       refusedWrites.push(write.kind);
       autosave.drop((later) => later.kind === 'answer' && later.key === 'name:lid-1');
@@ -191,7 +193,7 @@ test('a row the server refused is told by its repetition, and the writes to it a
 
 test('writes wait once the session ended, and go on once the form is shown again', async () => {
   const { requests, send, answer } = server();
-  const autosave = new Autosave({ send, application: 'app' });
+  const autosave = new Autosave({ send, path: '/applications/app' });
 
   autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
   await answer({ status: 'paused' });
@@ -210,7 +212,7 @@ test('writes wait once the session ended, and go on once the form is shown again
 
 test('writes that were stopped go on once the form is shown again', async () => {
   const { requests, send, answer } = server();
-  const autosave = new Autosave({ send, application: 'app' });
+  const autosave = new Autosave({ send, path: '/applications/app' });
 
   autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
   await answer({ status: 'stopped', error: 'This action is unauthorized.' });

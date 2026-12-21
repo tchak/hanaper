@@ -182,13 +182,15 @@
   text(fill: muted)[The form has nothing to answer.]
 }
 
-// Each change of its state, the first first.
+// Each change of its state and each correction sent, the first first.
 
 #heading(level: 2)[History]
 
 #for entry in data.history {
   block(breakable: false, below: 0.9em, {
-    text(weight: "medium", if entry.type == "correction" [Answers corrected] else [
+    text(weight: "medium", if entry.type == "correction" {
+      if entry.role == "reviewer" [Answers corrected by a reviewer] else [Answers corrected]
+    } else [
       #states.at(entry.from_state) → #states.at(entry.to_state)
     ])
     linebreak()

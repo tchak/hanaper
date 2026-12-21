@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::mail::InvitedToApplication;
 use crate::models::{
     ApplicationChangeset, ApplicationLabel, Invitation, Invites, Organization, Repository, RepositoryLabel,
-    RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
+    RepositoryRevision, Role, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -186,7 +186,8 @@ impl Application {
             }
 
             // Their correction goes with what let them open it.
-            ApplicationChangeset::open_corrections_of(self)
+            ApplicationChangeset::open_corrections_as(Role::Owner)
+                .filter(ApplicationChangeset::application_id.eq(self.id))
                 .filter(ApplicationChangeset::author_id.eq(ownership.user_id))
                 .delete()
                 .await?;
@@ -194,6 +195,15 @@ impl Application {
             ownership.delete().await
         })
         .await
+    }
+
+    /// Whether the user is in the team the application was submitted to.
+    pub async fn is_reviewed_by(&self, user: &User) -> laravel::Result<bool> {
+        Application::query()
+            .filter(Application::id.eq(self.id))
+            .filter(Application::submitted_to_team_of(user))
+            .exists()
+            .await
     }
 
     pub async fn is_owned_by(&self, user: &User) -> laravel::Result<bool> {
@@ -336,7 +346,7 @@ impl Application {
     }
 
     /// Puts a submitted application under review, in the name of the user. The corrections its
-    /// owners haven't sent are discarded.
+    /// owners and its reviewers haven't sent are discarded.
     pub async fn start_review(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = self.locked().await?;
@@ -348,7 +358,7 @@ impl Application {
                 ));
             }
 
-            ApplicationChangeset::open_corrections_of(&current).delete().await?;
+            ApplicationChangeset::discard_corrections_of(&current).await?;
 
             let review_started_at: Timestamp = laravel::now().into();
 

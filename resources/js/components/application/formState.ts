@@ -34,7 +34,7 @@ export class FormState {
   private readonly listeners = new Set<() => void>();
 
   constructor(
-    application: string,
+    path: string,
     sent: SentAnswers,
     send: (request: Request) => Promise<Outcome>,
     correction: SentCorrection | null = null,
@@ -47,7 +47,7 @@ export class FormState {
     };
     this.autosave = new Autosave({
       send,
-      application,
+      path,
       onChange: (saving) => this.update({ ...this.view, saving }),
       onRefused: (write) => this.refused(write),
     });
@@ -288,12 +288,12 @@ function watch(): void {
 }
 
 /**
- * The form of the application, kept since the tab first showed it to the user: with what the server sent then, the
+ * The form of the application, whose answers are saved under the path, kept since the tab first showed it to the user: with what the server sent then, the
  * first time. Each correction has a form of its own. Those kept for another user are forgotten.
  */
 export function formOf(
   user: string | null,
-  application: string,
+  path: string,
   sent: SentAnswers,
   send: (request: Request) => Promise<Outcome>,
   correction: SentCorrection | null = null,
@@ -301,11 +301,11 @@ export function formOf(
   if (user !== keptFor) forgetForms();
   keptFor = user;
 
-  const kept = correction?.id ?? application;
+  const kept = correction?.id ?? path;
   const known = forms.get(kept);
   if (known) return known;
 
-  const form = new FormState(application, sent, send, correction);
+  const form = new FormState(path, sent, send, correction);
   forms.set(kept, form);
   watch();
 

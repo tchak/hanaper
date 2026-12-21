@@ -105,10 +105,10 @@ interface SearchedProps {
 }
 
 function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedProps) {
-  const { application } = useForm();
+  const { path } = useForm();
   const { i18n } = useLingui();
   const [search, setSearch] = useState('');
-  const url = `/applications/${application}/fields/${field.id}/options?${new URLSearchParams({ search })}`;
+  const url = `${path}/fields/${field.id}/options?${new URLSearchParams({ search })}`;
   const { answer, hasFailed } = useAnswer<{ options: ChoiceOption[] }>(options === null ? url : null);
   const found =
     options === null

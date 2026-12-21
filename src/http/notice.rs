@@ -31,6 +31,9 @@ pub enum Notice {
     CorrectionClosedMeanwhile,
     /// A correction can't be opened: the review of the application started since the page was shown.
     ReviewStartedMeanwhile,
+    /// A correction can't be opened: the user, who is both, has one open as an owner, or as a reviewer.
+    CorrectionOpenAsOwner,
+    CorrectionOpenAsReviewer,
     ReviewStarted,
     ReviewCancelled,
     ApplicationDecided,

@@ -17,7 +17,7 @@ mod sent;
 pub mod validation;
 
 pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, RowMarker};
-pub use changeset::{ApplicationChangeset, ChangesetKind};
+pub use changeset::{ApplicationChangeset, ChangesetKind, Role};
 pub use merge::{Conflict, Merge, Overlay};
 pub use projection::Shown;
 pub use sent::{FieldKey, RowRef};

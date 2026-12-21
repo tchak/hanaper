@@ -26,6 +26,15 @@ pub async fn index(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
+    found(&application, &params, asked).await
+}
+
+/// The options that are asked for of a choice for everyone.
+pub(crate) async fn found(
+    application: &Application,
+    params: &FieldParams,
+    asked: Asked,
+) -> laravel::Result<Json<Value>> {
     let schema = application.schema().await?;
     let node = schema
         .node(&params.field)

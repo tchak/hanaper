@@ -65,7 +65,8 @@ interface Entry {
 
 export interface AutosaveOptions {
   send: (request: Request) => Promise<Outcome>;
-  application: string;
+  /** The address the answers are saved under. */
+  path: string;
   onChange?: (snapshot: Snapshot) => void;
   /** Told of a write the server refused, before anything else is sent. */
   onRefused?: (write: Write) => void;
@@ -193,7 +194,7 @@ export class Autosave {
 
     const [entry] = this.queue.splice(index, 1);
     this.sending = entry;
-    const outcome = await this.options.send(requestFor(this.options.application, entry.queued));
+    const outcome = await this.options.send(requestFor(this.options.path, entry.queued));
     this.sending = null;
 
     switch (outcome.status) {
@@ -314,26 +315,24 @@ function merged(earlier: Queued, later: Queued): Queued {
   return later;
 }
 
-/** The request that makes the write to the application. */
-export function requestFor(application: string, { write, sequence }: Queued): Request {
-  const base = `/applications/${application}`;
-
+/** The request that makes the write, under the address the answers are saved under. */
+export function requestFor(path: string, { write, sequence }: Queued): Request {
   switch (write.kind) {
     case 'answer':
-      return { method: 'put', url: `${base}/answers/${write.key}`, data: { sequence, value: write.value } };
+      return { method: 'put', url: `${path}/answers/${write.key}`, data: { sequence, value: write.value } };
     case 'add_row': {
       const { repetition, lid, position } = write;
 
-      return { method: 'post', url: `${base}/rows`, data: { repetition, lid, position, sequence } };
+      return { method: 'post', url: `${path}/rows`, data: { repetition, lid, position, sequence } };
     }
     case 'change_row': {
       const { row, kind: _, ...change } = write;
 
-      return { method: 'put', url: `${base}/rows/${row}`, data: { ...change, sequence } };
+      return { method: 'put', url: `${path}/rows/${row}`, data: { ...change, sequence } };
     }
     case 'revert_answer':
-      return { method: 'delete', url: `${base}/answers/${write.key}`, data: {} };
+      return { method: 'delete', url: `${path}/answers/${write.key}`, data: {} };
     case 'revert_row':
-      return { method: 'delete', url: `${base}/rows/${write.row}`, data: {} };
+      return { method: 'delete', url: `${path}/rows/${write.row}`, data: {} };
   }
 }

@@ -6,12 +6,11 @@ import { ApplicationDecision, type Decision } from '../../components/application
 import { ApplicationHistory, type HistoryEntry } from '../../components/application/ApplicationHistory';
 import { ApplicationForm } from '../../components/application/ApplicationForm';
 import type { SentAnswers } from '../../components/application/answers';
+import { CorrectionButton } from '../../components/application/CorrectionButton';
 import { REVIEW, urlOf } from '../../components/application/pages';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
-import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
@@ -120,24 +119,9 @@ export default function Show({
                 </Trans>
               </Link>
             )}
-            {can.correct &&
-              (hasCorrection ? (
-                <Link variant="primary" href={`/applications/${application.id}/correction`}>
-                  <Trans comment="Link at the top of a submitted application's page to the corrections the user has started">
-                    Continue corrections
-                  </Trans>
-                </Link>
-              ) : (
-                <Form action={`/applications/${application.id}/correction`} method="post">
-                  {({ processing }) => (
-                    <Button type="submit" isPending={processing}>
-                      <Trans comment="Button at the top of a submitted application's page that lets the applicant change its answers">
-                        Make corrections
-                      </Trans>
-                    </Button>
-                  )}
-                </Form>
-              ))}
+            {can.correct && (
+              <CorrectionButton path={`/applications/${application.id}/correction`} hasCorrection={hasCorrection} />
+            )}
             {can.write && (
               <Link variant="secondary" href={urlOf(url, REVIEW)}>
                 <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
@@ -197,7 +181,8 @@ export default function Show({
 
         {can.write ? (
           <ApplicationForm
-            application={application.id}
+            path={`/applications/${application.id}`}
+            action={`/applications/${application.id}/submission`}
             nodes={form.nodes}
             answers={form.answers}
             listed={form.listed}

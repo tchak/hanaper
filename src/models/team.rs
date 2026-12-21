@@ -6,7 +6,9 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::InvitedToTeam;
-use crate::models::{Application, Invitation, Invites, Organization, Repository, User, UserEmail, invitation};
+use crate::models::{
+    Application, ApplicationChangeset, Invitation, Invites, Organization, Repository, Role, User, UserEmail, invitation,
+};
 
 #[model]
 pub struct Team {
@@ -47,7 +49,8 @@ impl Team {
             .await
     }
 
-    /// Removes the member, unless they are the last one of a team that a repository relies on.
+    /// Removes the member, unless they are the last one of a team that a repository relies on. The
+    /// corrections they haven't sent go with what let them open them.
     pub async fn remove_member(&self, membership: TeamMembership) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Whatever decides if these repositories keep their reviewers waits here: publishing
@@ -59,7 +62,8 @@ impl Team {
                 .get()
                 .await?;
 
-            // So does making it the default team of a repository it was assigned to since.
+            // So does making it the default team of a repository it was assigned to since, and
+            // opening a correction as one of its members.
             self.locked().await?;
 
             let last = !self
@@ -75,9 +79,34 @@ impl Team {
                 ));
             }
 
+            self.discard_corrections_of(membership.user_id).await?;
+
             membership.delete().await
         })
         .await
+    }
+
+    /// Discards the corrections the member has open to the applications submitted to the team,
+    /// with the team locked, which keeps them from opening another. The applications are locked in
+    /// the order of their ids, for the writes under way to be done.
+    async fn discard_corrections_of(&self, member: Uuid) -> laravel::Result<()> {
+        let theirs = || {
+            ApplicationChangeset::open_corrections_as(Role::Reviewer)
+                .filter(ApplicationChangeset::author_id.eq(member))
+                .has_where(ApplicationChangeset::application, Application::team_id.eq(self.id))
+        };
+        let corrected: Vec<Uuid> = theirs().pluck(ApplicationChangeset::application_id).await?;
+
+        Application::query()
+            .filter(Application::id.is_in(corrected))
+            .order_by(Application::id)
+            .lock_for_update()
+            .get()
+            .await?;
+
+        theirs().delete().await?;
+
+        Ok(())
     }
 
     /// Whether the team has to keep a member, because it is the default team of a repository

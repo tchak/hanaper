@@ -28,7 +28,7 @@ test('is kept for its application, with the answers given since the server sent 
   const again = formOf('ada', application, sent(0, 'Ada'), send);
   expect(again).toBe(form);
   expect(again.current().answers.values.name).toEqual({ type: 'text', value: 'Ada King' });
-  expect(formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), send)).not.toBe(form);
+  expect(formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), send)).not.toBe(form);
 });
 
 test('takes the answers the server sends once they are of a later sequence', () => {
@@ -46,7 +46,7 @@ test('takes the answers the server sends once they are of a later sequence', () 
 
 test('writes rows and their changes with the sequence its answers were read at', async () => {
   const { requests, send } = server();
-  const form = formOf('ada', crypto.randomUUID(), { ...sent(4, 'Ada'), rows: {} }, send);
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, { ...sent(4, 'Ada'), rows: {} }, send);
 
   form.addRow({ id: 'children' }, 'lid-1');
   form.addRow({ id: 'children' }, 'lid-2');
@@ -66,7 +66,7 @@ test('writes rows and their changes with the sequence its answers were read at',
 
 test('has unsaved answers until they are saved, unless the form was stopped', async () => {
   let outcome: Outcome = { status: 'paused' };
-  const form = formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), async () => outcome);
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async () => outcome);
 
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -105,7 +105,12 @@ test('writes the rows that make room for one moved between two of the same posit
     { id: 'rccc', position: 'a1' },
     { id: 'rddd', position: 'a1' },
   ];
-  const form = formOf('ada', crypto.randomUUID(), { ...sent(4, 'Ada'), rows: { children: rows } }, send);
+  const form = formOf(
+    'ada',
+    `/applications/${crypto.randomUUID()}`,
+    { ...sent(4, 'Ada'), rows: { children: rows } },
+    send,
+  );
 
   form.moveRow({ id: 'children' }, 0, 1);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -117,7 +122,7 @@ test('writes the rows that make room for one moved between two of the same posit
 test('settles once what is on its way is saved, or kept from the server', async () => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   let outcome: Outcome = { status: 'saved' };
-  const form = formOf('ada', crypto.randomUUID(), sent(0, 'Ada'), async () => (await held, outcome));
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async () => (await held, outcome));
 
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' }, { isTyped: true });
   form.flush();
@@ -154,7 +159,7 @@ function correcting(conflicts: Conflict[] = [], rows = children) {
     rows: { children: rows },
   };
   const correction: SentCorrection = { id: crypto.randomUUID(), main, conflicts };
-  const form = formOf('ada', 'app', answers, send, correction);
+  const form = formOf('ada', '/applications/app', answers, send, correction);
 
   return {
     form,
@@ -174,9 +179,9 @@ test('keeps a form for each correction, apart from the draft of the application'
   const { send } = server();
   const { form, main, correction } = correcting();
 
-  expect(formOf('ada', 'app', main, send, correction)).toBe(form);
-  expect(formOf('ada', 'app', main, send)).not.toBe(form);
-  expect(formOf('ada', 'app', main, send, { ...correction, id: 'another' })).not.toBe(form);
+  expect(formOf('ada', '/applications/app', main, send, correction)).toBe(form);
+  expect(formOf('ada', '/applications/app', main, send)).not.toBe(form);
+  expect(formOf('ada', '/applications/app', main, send, { ...correction, id: 'another' })).not.toBe(form);
 });
 
 test('gives up what was changed of an answer for that of the latest version', async () => {

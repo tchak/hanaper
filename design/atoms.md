@@ -307,13 +307,13 @@ its `base` up to date, or drop the deletion.
 
 ### Locks
 
-What changes the answers, or who can, takes its locks in one order: the team, the repository, the
+What changes the answers, or who can, takes its locks in one order: the repository, the team, the
 application, and several applications in the order of their ids. None takes them in another, and
 a write takes only the application, so none waits on another in a circle.
 
 | What                          | Locks, in order                                                         |
 |-------------------------------|-------------------------------------------------------------------------|
-| Removing a member of a team   | the team, its repositories, the applications in the order of their ids  |
+| Removing a member of a team   | its repositories, the team, the applications in the order of their ids  |
 | Opening a reviewer's buffer   | the team the application was submitted to, in share, then the application |
 | Opening an owner's correction | the application                                                         |
 | Submitting                    | the repository, then the application                                    |

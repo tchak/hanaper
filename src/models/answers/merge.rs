@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::changeset::{says_what_main_says, takes_corrections};
 use super::{
-    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, Form, Key, RowMarker, Shown, validation,
+    Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, Form, Key, Role, RowMarker, Shown, validation,
 };
 use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
 use crate::models::{Application, Repository, RepositoryRevision, RowId, Schema, User, UserAgent};
@@ -335,11 +335,12 @@ impl<'a> Overlay<'a> {
 }
 
 impl ApplicationChangeset {
-    /// Merges the correction the owner has open, as the next sequence of the application. The
+    /// Merges the correction the editor has open in the role, as the next sequence of the application. The
     /// whole form is held to what the revision the application answers by then asks for, whatever
     /// the correction changes of it.
     pub async fn merge_correction(
         application: &Application,
+        role: Role,
         author: &User,
         user_agent: &UserAgent,
     ) -> laravel::Result<Merge> {
@@ -361,7 +362,7 @@ impl ApplicationChangeset {
                 .await?;
             takes_corrections(&application)?;
 
-            let Some(correction) = ApplicationChangeset::correction_of(&application, author).await? else {
+            let Some(correction) = ApplicationChangeset::correction_of(&application, role, author).await? else {
                 return Err(laravel::abort_with(409, "These changes were merged or discarded."));
             };
             let schema = application.schema().await?;

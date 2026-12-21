@@ -26,7 +26,10 @@ import { send } from './send';
 import { hiddenBy, placed } from './visibility';
 
 interface Props {
-  application: string;
+  /** The address the answers are saved under. */
+  path: string;
+  /** The address the form is submitted to, or the correction sent to. */
+  action: string;
   /** The pages of the form, without the nodes for the reviewers. */
   nodes: SchemaNode[];
   answers: SentAnswers;
@@ -44,7 +47,8 @@ interface Props {
  * and submit it from. Once the application is submitted, it is the form of a correction, which tells what it changes.
  */
 export function ApplicationForm({
-  application,
+  path,
+  action,
   nodes,
   answers: sent,
   listed,
@@ -57,8 +61,8 @@ export function ApplicationForm({
   const { auth, errors } = usePage<SharedProps>().props;
   // The server that renders the page serves everyone, and is no tab to keep a form in.
   const state = import.meta.env.SSR
-    ? new FormState(application, sent, send, sentCorrection)
-    : formOf(auth.user?.id ?? null, application, sent, send, sentCorrection);
+    ? new FormState(path, sent, send, sentCorrection)
+    : formOf(auth.user?.id ?? null, path, sent, send, sentCorrection);
   const { answers, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
@@ -113,9 +117,7 @@ export function ApplicationForm({
       return;
     }
 
-    const path = correction ? 'correction/merge' : 'submission';
-
-    router.post(`/applications/${application}/${path}`, {}, { onFinish: () => setIsSubmitting(false) });
+    router.post(action, {}, { onFinish: () => setIsSubmitting(false) });
   }
 
   function finalStep(): FinalStep | undefined {
@@ -185,7 +187,7 @@ export function ApplicationForm({
   }
 
   const form: FormContextValue = {
-    application,
+    path,
     answers,
     hidden,
     numbers,

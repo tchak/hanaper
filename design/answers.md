@@ -14,15 +14,15 @@ own, comes with its tests, and leaves the app working.
 | 2b    | The form                               | done  |
 | 3     | Submission as the first merge          | done  |
 | 4a    | Merging and conflicts                  | done  |
-| 4b    | The corrections of reviewers           | next  |
-| 4c    | The fields for reviewers only          |       |
+| 4b    | The corrections of reviewers           | done  |
+| 4c    | The fields for reviewers only          | next  |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 4b, 4c, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
+The order is 4c, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
 
 ## Done
 
@@ -185,6 +185,46 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - The form isn't checked to be on the latest published revision before it is shown: a publication and
   a reopening both move the pending applications already, so the guard would never act.
 
+### 4b: The corrections of reviewers
+
+`reviewer_correction`: a reviewer corrects the fields for everyone as an owner does, on the same form,
+which leaves out the fields for reviewers only. What 4a built is reused whole: the form, the queue of
+writes, the conflicts, the last step and the merge.
+
+- "Make corrections" on the reviewer's page of the application, while it is submitted, opens a page of
+  its own (`Repositories/ApplicationCorrection`). Both pages are made of `CorrectionForm.tsx`.
+- `Role`, an owner or a reviewer, tells as whom a correction is opened, written to, merged and
+  discarded.
+- The routes are under `/repositories/{repository}/applications/{application}/correction`, the writes
+  to the answers and the rows and the options of the choices included, and go by
+  `ApplicationPolicy::review`. The route tells which buffer a write goes to. `ApplicationForm` is given
+  the address its answers are saved under (`path`) and the one it is sent to (`action`).
+- The inputs of the writes are shared, and authorize by `ApplicationPolicy::edit`, which lets both roles
+  through. Each handler then authorizes its own.
+- Someone who is both an owner and a reviewer has one correction open at a time, by the index of 4a.
+  They are told so when they open the second (`CorrectionOpenAsOwner`, `CorrectionOpenAsReviewer`).
+- **Opening a reviewer's buffer** locks the team the application was submitted to (`FOR SHARE`),
+  then the application (`FOR UPDATE`), then checks that the user is still in the team. The team,
+  not the repository: a team goes on reviewing what was submitted to it from a repository it was
+  since unassigned from, which removing one of its members doesn't lock.
+- The corrections of both roles still open are discarded when the review starts. A reviewer who starts
+  it with a correction of their own open is asked to confirm. Those of the others go without a
+  warning.
+- A buffer goes with the role it was opened in, and only that one: removing an owner discards their
+  `owner_correction`, and a reviewer leaving the team loses their `reviewer_correction`, without a
+  warning or a notice.
+  - `Team::remove_member` locks the repositories of the team, then the team (`FOR UPDATE`), as it did.
+    It then locks, in the order of their ids, the applications submitted to the team on which the
+    member has a buffer open as a reviewer, and deletes these buffers, their atoms going with them,
+    then the membership. An opening either is done before, and its buffer is found, or comes after,
+    and finds the user out of the team.
+  - A write under way holds the application in share, so the discard waits for it. One that comes
+    after is refused, its author being no reviewer any longer.
+  - Every way of taking a role away goes through this. `remove_member` is the only one so far:
+    leaving the organisation leaves the teams as they are.
+- `Application::history` tells of them too. Applicants are told that a reviewer corrected their
+  answers, but not which one, as for the changes of state. Reviewers are told who.
+
 ### 7a: Answers in the reviewers' table
 
 - The node columns of a view show what main answers, read from the live atoms and projected on the
@@ -222,45 +262,6 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
 - The fields for reviewers only get their columns with 4c, which sends them.
 
 ## To do
-
-### 4b: The corrections of reviewers
-
-`reviewer_correction`: a reviewer corrects the fields for everyone as an owner does, on the same form,
-which leaves out the fields for reviewers only. What 4a built is reused whole: the form, the queue of
-writes, the conflicts, the last step and the merge.
-
-- "Make corrections" on the reviewer's page of the application, while it is submitted, opens a page of
-  its own.
-- The routes are under `/repositories/{repository}/applications/{application}/correction`, the writes
-  to the answers and the rows and the options of the choices included, and go by
-  `ApplicationPolicy::review`. The route tells which buffer a write goes to. `autosave.ts`,
-  `ChoiceField.tsx` and `ApplicationForm.tsx` take the address they send to rather than build that of
-  the owners.
-- Someone who is both an owner and a reviewer has one correction open at a time, by the index of 4a.
-  They are told so when they open the second, rather than shown an error.
-- **Opening a reviewer's buffer** locks the team the application was submitted to (`FOR SHARE`),
-  then the application (`FOR UPDATE`), then checks that the user is still in the team. The team,
-  not the repository: a team goes on reviewing what was submitted to it from a repository it was
-  since unassigned from, which removing one of its members doesn't lock.
-- The corrections of both kinds still open are discarded when the review starts. A reviewer who starts
-  it with a correction of their own open is asked to confirm. Those of the others go without a
-  warning.
-- A buffer goes with the role it was opened in, and only that one: removing an owner discards their
-  `owner_correction`, and a reviewer leaving the team loses their `reviewer_correction`, without a
-  warning or a notice.
-  - `Team::remove_member` locks the team (`FOR UPDATE`) before its repositories, as it locks them
-    now, and deletes the membership. It then locks, in the order of their ids, the applications
-    submitted to the team on which the member has a buffer open as a reviewer, and deletes these
-    buffers, their atoms going with them. An opening either is done before, and its buffer is
-    found, or comes after, and finds the user out of the team.
-  - A write under way holds the application in share, so the discard waits for it, and a write
-    that comes after finds its changeset gone: a 409, rather than a key that no longer points at
-    anything.
-  - Every way of taking a role away goes through this. `remove_member` is the only one so far:
-    leaving the organisation leaves the teams as they are. Removing an owner discards their
-    `owner_correction` since 4a.
-- `Application::history` tells of them too. Applicants are told that the reviewers corrected their
-  answers, but not which one did, as for the changes of state. Reviewers are told who.
 
 ### 4c: The fields for reviewers only
 

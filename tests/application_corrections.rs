@@ -1,7 +1,7 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
-    ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowRef, TeamMembership, User, UserAgent,
+    ChangesetKind, FieldKey, Form, Reader, Repository, Role, RowId, RowRef, TeamMembership, User, UserAgent,
 };
 use laravel::model::create;
 use laravel::str;
@@ -246,9 +246,62 @@ impl Fixture {
     async fn corrections(&self) -> laravel::Result<Vec<ApplicationChangeset>> {
         ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.application.id))
-            .filter(ApplicationChangeset::kind.eq(ChangesetKind::OwnerCorrection))
+            .filter(ApplicationChangeset::kind.ne(ChangesetKind::Draft))
             .order_by(ApplicationChangeset::sequence)
             .get()
+            .await
+    }
+}
+
+impl Fixture {
+    /// The address of the application for its reviewers.
+    fn reviewed(&self, rest: &str) -> String {
+        format!(
+            "/repositories/{}/applications/{}{rest}",
+            self.repository.id, self.application.id
+        )
+    }
+
+    /// Adds the user to the team the application was submitted to.
+    async fn enrol(&self, user: &User) -> laravel::Result<TeamMembership> {
+        let team = self.application.team().first_or_fail().await?;
+
+        create!(TeamMembership { team: &team, user }).await
+    }
+
+    async fn reviewer(&self) -> laravel::Result<User> {
+        let reviewer = User::factory().create().await?;
+        self.enrol(&reviewer).await?;
+
+        Ok(reviewer)
+    }
+
+    async fn open_as_reviewer(&self, app: &Application, reviewer: &User) {
+        app.post(self.reviewed("/correction"))
+            .acting_as(reviewer)
+            .await
+            .assert_redirect_to(self.reviewed("/correction"));
+    }
+
+    async fn write_as_reviewer(
+        &self,
+        app: &Application,
+        reviewer: &User,
+        key: &str,
+        value: Value,
+        sequence: i32,
+    ) -> TestResponse {
+        app.put(self.reviewed(&format!("/correction/answers/{key}")))
+            .acting_as(reviewer)
+            .header("accept", "application/json")
+            .json(json!({ "value": value, "sequence": sequence }))
+            .await
+    }
+
+    async fn send_as_reviewer(&self, app: &Application, reviewer: &User) -> TestResponse {
+        app.post(self.reviewed("/correction/merge"))
+            .acting_as(reviewer)
+            .from(&self.reviewed("/correction?page=review-and-submit"))
             .await
     }
 }
@@ -989,7 +1042,11 @@ async fn only_owners_correct_and_only_once_submitted(app: Application) -> larave
         .acting_as(&stranger)
         .await
         .assert_redirect_to(format!("/applications/{}", draft.id));
-    assert!(ApplicationChangeset::correction_of(&draft, &stranger).await?.is_none());
+    assert!(
+        ApplicationChangeset::correction_of(&draft, Role::Owner, &stranger)
+            .await?
+            .is_none()
+    );
 
     Ok(())
 }
@@ -1050,6 +1107,407 @@ async fn the_history_tells_of_the_corrections_that_were_sent(app: Application) -
     let data = serde_json::to_value(&document)?;
     assert_eq!(data["history"][1]["type"], "correction");
     assert_eq!(data["history"][1]["by"], other);
+    assert!(document.render().await?.starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reviewers_correct_a_submitted_application_as_its_owners_do(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let Fields {
+        name, children, child, ..
+    } = &fixture.fields;
+
+    // Without a correction open, there is only the application to show.
+    app.get(fixture.reviewed("/correction"))
+        .acting_as(&reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed(""));
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    // A second press goes on with the one that is open.
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    assert_eq!(fixture.corrections().await?.len(), 1);
+
+    fixture
+        .write_as_reviewer(&app, &reviewer, name.as_str(), json!("Ada Lovelace"), 1)
+        .await
+        .assert_no_content();
+    let added: Value = app
+        .post(fixture.reviewed("/correction/rows"))
+        .acting_as(&reviewer)
+        .header("accept", "application/json")
+        .json(json!({ "repetition": children, "lid": str::uuid(), "position": "a2", "sequence": 1 }))
+        .await
+        .assert_ok()
+        .json();
+    let ralph: RowId = serde_json::from_value(added["id"].clone())?;
+    fixture
+        .write_as_reviewer(&app, &reviewer, &format!("{child}:{ralph}"), json!("Ralph"), 1)
+        .await
+        .assert_no_content();
+    app.put(fixture.reviewed(&format!("/correction/rows/{}", fixture.byron)))
+        .acting_as(&reviewer)
+        .header("accept", "application/json")
+        .json(json!({ "deleted": true, "sequence": 1 }))
+        .await
+        .assert_ok();
+    // One change of each kind is taken back.
+    fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.number.as_str(), json!("43"), 1)
+        .await
+        .assert_no_content();
+    for rest in [
+        format!("/correction/answers/{}", fixture.fields.number),
+        format!("/correction/rows/{}", fixture.byron),
+    ] {
+        app.delete(fixture.reviewed(&rest))
+            .acting_as(&reviewer)
+            .header("accept", "application/json")
+            .await
+            .assert_no_content();
+    }
+
+    app.get(fixture.reviewed("/correction"))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/ApplicationCorrection")
+        .equals("application.submitted_by", &fixture.owner.email)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada Lovelace")
+        .equals(&format!("correction.main.values.{name}.value"), "Ada")
+        .has_count(&format!("form.answers.rows.{children}"), 3)
+        .has_count("correction.conflicts", 0)
+        // The fields for the reviewers only aren't part of it.
+        .satisfies("form", |form: Value| {
+            !form.to_string().contains(fixture.fields.note.as_str())
+        });
+    // Nor can they be written to.
+    fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.note.as_str(), json!("Late"), 1)
+        .await
+        .assert_not_found();
+
+    // Nobody else sees it until it is sent.
+    let another = fixture.reviewer().await?;
+    for viewer in [&reviewer, &another] {
+        app.get(fixture.reviewed(""))
+            .acting_as(viewer)
+            .await
+            .assert_inertia()
+            .equals("can.correct", true)
+            .equals("has_correction", viewer.id == reviewer.id)
+            .equals(&format!("form.answers.values.{name}.value"), "Ada");
+    }
+
+    let sent = fixture.send_as_reviewer(&app, &reviewer).await;
+    sent.assert_redirect_to(fixture.reviewed(""));
+    app.get(fixture.reviewed(""))
+        .acting_as(&reviewer)
+        .with_cookies_from(&sent)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_sent")
+        .equals("has_correction", false);
+    app.get(fixture.path(""))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals(&format!("form.answers.values.{name}.value"), "Ada Lovelace")
+        .has_count(&format!("form.answers.rows.{children}"), 3);
+
+    let [correction] = &fixture.corrections().await?[..] else {
+        panic!("one correction");
+    };
+    assert_eq!(correction.kind, ChangesetKind::ReviewerCorrection);
+    assert_eq!(correction.sequence, Some(2));
+    assert_eq!(correction.author_id, Some(reviewer.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_owner_and_a_reviewer_settle_what_both_changed(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let name = &fixture.fields.name;
+
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture
+        .write_as_reviewer(&app, &reviewer, name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_no_content();
+    fixture
+        .corrected(&app, &fixture.owner, name.as_str(), json!("Ada Lovelace"))
+        .await?;
+
+    fixture
+        .send_as_reviewer(&app, &reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed("/correction?page=review-and-submit"));
+    app.get(fixture.reviewed("/correction"))
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .satisfies(
+            "correction.conflicts",
+            has_conflicts(json!([{ "type": "answer", "field": name, "row": null }])),
+        );
+    fixture
+        .write_as_reviewer(&app, &reviewer, name.as_str(), json!("Ada King"), 2)
+        .await
+        .assert_no_content();
+    fixture
+        .send_as_reviewer(&app, &reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed(""));
+
+    assert_eq!(fixture.answer(name, None).await?, Some("Ada King".to_owned()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_start_of_a_review_ends_the_corrections_of_reviewers(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let (reviewer, another) = (fixture.reviewer().await?, fixture.reviewer().await?);
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture.open_as_reviewer(&app, &another).await;
+    fixture.open(&app, &fixture.owner).await;
+
+    fixture.application.start_review(&another, &browser()).await?;
+    assert!(fixture.corrections().await?.is_empty());
+
+    let refused = fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.name.as_str(), json!("Ada King"), 1)
+        .await;
+    refused.assert_status(409);
+    app.get(fixture.reviewed(""))
+        .acting_as(&reviewer)
+        .with_cookies_from(&refused)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_closed_meanwhile")
+        .equals("can.correct", false)
+        .equals("has_correction", false);
+    for path in ["/correction", "/correction/merge"] {
+        app.post(fixture.reviewed(path))
+            .acting_as(&reviewer)
+            .await
+            .assert_redirect_to(fixture.reviewed(""));
+    }
+    assert!(fixture.corrections().await?.is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_discards_their_own_correction_only(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let (reviewer, another) = (fixture.reviewer().await?, fixture.reviewer().await?);
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture.open_as_reviewer(&app, &another).await;
+
+    app.delete(fixture.reviewed("/correction"))
+        .acting_as(&reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed(""));
+
+    let left = fixture.corrections().await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].author_id, Some(another.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_goes_with_the_role_it_was_opened_in(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let team = fixture.application.team().first_or_fail().await?;
+    let reviewer = User::factory().create().await?;
+    let membership = fixture.enrol(&reviewer).await?;
+    let staying = fixture.reviewer().await?;
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture.open_as_reviewer(&app, &staying).await;
+    fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_no_content();
+    // An owner who reviews the application too, with a correction as the one, then as the other.
+    let owner_membership = fixture.enrol(&fixture.owner).await?;
+    fixture.open(&app, &fixture.owner).await;
+    fixture.enrol(&fixture.other).await?;
+    fixture.open_as_reviewer(&app, &fixture.other).await;
+    let ownership = fixture
+        .application
+        .ownerships()
+        .filter(ApplicationOwnership::user_id.eq(fixture.other.id))
+        .first_or_fail()
+        .await?;
+
+    team.remove_member(membership).await?;
+    team.remove_member(owner_membership).await?;
+    fixture.application.remove_owner(ownership).await?;
+
+    let mut left: Vec<_> = fixture
+        .corrections()
+        .await?
+        .into_iter()
+        .map(|correction| (correction.author_id, correction.kind))
+        .collect();
+    let mut expected = vec![
+        (Some(staying.id), ChangesetKind::ReviewerCorrection),
+        (Some(fixture.owner.id), ChangesetKind::OwnerCorrection),
+        (Some(fixture.other.id), ChangesetKind::ReviewerCorrection),
+    ];
+    left.sort_by_key(|(author, _)| *author);
+    expected.sort_by_key(|(author, _)| *author);
+    assert_eq!(left, expected);
+    fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.name.as_str(), json!("Ada"), 1)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_owner_who_reviews_too_corrects_as_one_at_a_time(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let both = &fixture.owner;
+    fixture.enrol(both).await?;
+
+    fixture.open(&app, both).await;
+    let refused = app.post(fixture.reviewed("/correction")).acting_as(both).await;
+    refused.assert_redirect_to(fixture.reviewed(""));
+    app.get(fixture.reviewed(""))
+        .acting_as(both)
+        .with_cookies_from(&refused)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_open_as_owner")
+        .equals("has_correction", false);
+    assert!(
+        ApplicationChangeset::open_correction(&fixture.application, Role::Reviewer, both)
+            .await
+            .is_err()
+    );
+
+    ApplicationChangeset::discard_correction(&fixture.application, Role::Owner, both).await?;
+    fixture.open_as_reviewer(&app, both).await;
+    let refused = app.post(fixture.path("/correction")).acting_as(both).await;
+    refused.assert_redirect_to(fixture.path(""));
+    app.get(fixture.path(""))
+        .acting_as(both)
+        .with_cookies_from(&refused)
+        .await
+        .assert_inertia()
+        .flash("notice", "correction_open_as_reviewer")
+        .equals("has_correction", false);
+    // What is written as an owner doesn't go to the correction they have open as a reviewer.
+    fixture
+        .write(&app, both, fixture.fields.name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_status(409);
+    assert_eq!(fixture.corrections().await?.len(), 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_reviewers_correct_as_reviewers(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let stranger = User::factory().create().await?;
+    let elsewhere = Repository::factory().published().create().await?;
+    fixture.open_as_reviewer(&app, &reviewer).await;
+
+    let name = &fixture.fields.name;
+    let addressed_elsewhere = format!(
+        "/repositories/{}/applications/{}/correction",
+        elsewhere.id, fixture.application.id
+    );
+    for (user, path) in [
+        (&fixture.owner, fixture.reviewed("/correction")),
+        (&stranger, fixture.reviewed("/correction")),
+        // The reviewer, through a repository the application isn't of.
+        (&reviewer, addressed_elsewhere),
+    ] {
+        let written = json!({ "value": "Eve", "sequence": 1 });
+        let row = json!({ "deleted": true, "sequence": 1 });
+        let added = json!({
+            "repetition": fixture.fields.children,
+            "lid": str::uuid(),
+            "position": "a5",
+            "sequence": 1,
+        });
+        for request in [
+            app.get(&path),
+            app.post(&path),
+            app.delete(&path),
+            app.post(format!("{path}/merge")),
+            app.put(format!("{path}/answers/{name}")).json(written),
+            app.delete(format!("{path}/answers/{name}")),
+            app.post(format!("{path}/rows")).json(added),
+            app.put(format!("{path}/rows/{}", fixture.byron)).json(row),
+            app.delete(format!("{path}/rows/{}", fixture.byron)),
+            app.get(format!("{path}/fields/{name}/options")),
+        ] {
+            request.acting_as(user).await.assert_not_found();
+        }
+    }
+    assert_eq!(fixture.corrections().await?.len(), 1);
+
+    // Nor do the reviewers write as its owners.
+    fixture
+        .write(&app, &reviewer, name.as_str(), json!("Eve"), 1)
+        .await
+        .assert_not_found();
+    fixture
+        .change_row(&app, &reviewer, &fixture.byron, json!({ "deleted": true }), 1)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_history_tells_the_applicants_of_a_reviewer_but_not_which(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture
+        .write_as_reviewer(&app, &reviewer, fixture.fields.name.as_str(), json!("Ada King"), 1)
+        .await
+        .assert_no_content();
+    app.travel(1.minute());
+    fixture
+        .send_as_reviewer(&app, &reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed(""));
+
+    for (page, viewer, by) in [
+        (fixture.path(""), &fixture.owner, Value::Null),
+        (fixture.reviewed(""), &reviewer, json!(reviewer.email)),
+    ] {
+        app.get(&page)
+            .acting_as(viewer)
+            .await
+            .assert_inertia()
+            .satisfies("history", |history: Value| {
+                let told = &history[1];
+
+                json!([told["type"], told["role"], told["user"]]) == json!(["correction", "reviewer", by])
+            });
+    }
+
+    let application = fixture.application.fresh().await?.expect("the application exists");
+    let document = ApplicationDocument::of(&application, Reader::Applicant).await?;
+    let data = serde_json::to_value(&document)?;
+    assert_eq!(data["history"][1]["role"], "reviewer");
+    assert_eq!(data["history"][1]["by"], Value::Null);
     assert!(document.render().await?.starts_with(b"%PDF-"));
 
     Ok(())

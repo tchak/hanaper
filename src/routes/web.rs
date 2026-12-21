@@ -141,18 +141,10 @@ pub fn routes(route: &mut Router) {
         resource!(applications::pdf::{show})
             .single()
             .middleware(throttle_pdfs());
-        // Saved as they are typed in, a field at a time: a write a second or so while typing, which
-        // the client sends again later when it is throttled.
-        route
-            .middleware(
-                Throttle::per_minute(120)
-                    .and(Limit::per_day(10_000))
-                    .bucket("application-writes"),
-            )
-            .group(|route| {
-                resource!(applications::answers::{update, destroy});
-                resource!(applications::rows::{store, update, destroy});
-            });
+        route.middleware(throttle_writes()).group(|route| {
+            resource!(applications::answers::{update, destroy});
+            resource!(applications::rows::{store, update, destroy});
+        });
         resource!(applications::fields::options::{index});
 
         route.middleware(RequireVerifiedEmail).group(|route| {
@@ -247,6 +239,24 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .middleware(throttle_reviews());
             resource!(repositories::applications::as_submitted::{show}).single();
+            resource!(repositories::applications::correction::{show, store, destroy})
+                .single()
+                .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
+            route
+                .prefix("/repositories/{repository}/applications/{application}/correction")
+                .group(|route| {
+                    use repositories::applications::correction::{answers, fields, merge, rows};
+
+                    route.post("/merge", merge::store).middleware(throttle_corrections());
+                    route.get("/fields/{field}/options", fields::options::index);
+                    route.middleware(throttle_writes()).group(|route| {
+                        route.put("/answers/{answer}", answers::update);
+                        route.delete("/answers/{answer}", answers::destroy);
+                        route.post("/rows", rows::store);
+                        route.put("/rows/{row}", rows::update);
+                        route.delete("/rows/{row}", rows::destroy);
+                    });
+                });
             resource!(repositories::applications::pdf::{show})
                 .single()
                 .middleware(throttle_pdfs());
@@ -300,6 +310,15 @@ fn throttle_invitations() -> Throttle {
 /// transitions, and a publication keeps a copy of its whole form.
 fn throttle_publications() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(200)).bucket("publications")
+}
+
+/// The answers of a form are saved as they are typed in, a field at a time: a write a second or so
+/// while typing, which the client sends again later when it is throttled. Applicants and reviewers
+/// share the limit.
+fn throttle_writes() -> Throttle {
+    Throttle::per_minute(120)
+        .and(Limit::per_day(10_000))
+        .bucket("application-writes")
 }
 
 /// Opening a correction, discarding it and sending it share the limit. Each one sent is added to the

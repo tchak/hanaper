@@ -49,10 +49,19 @@ beforeEach(() => {
 
 const review = () => history.replaceState(history.state, '', `${location.pathname}?page=review-and-submit`);
 
-function Correction({ answers = main, conflicts = [] }: { answers?: SentAnswers; conflicts?: Conflict[] }) {
+function Correction({
+  answers = main,
+  conflicts = [],
+  path = '/applications/app',
+}: {
+  answers?: SentAnswers;
+  conflicts?: Conflict[];
+  path?: string;
+}) {
   return (
     <ApplicationForm
-      application="app"
+      path={path}
+      action="/applications/app/correction/merge"
       nodes={pages}
       answers={answers}
       listed={{}}
@@ -181,4 +190,14 @@ test('has the user settle an entry they removed that was changed meanwhile', asy
 
   await expect.element(page.getByRole('textbox', { name: 'First name (optional)' }).first()).toHaveValue('Byron');
   await expect.poll(() => sent(requests)).toEqual(['delete /applications/app/rows/rb']);
+});
+
+test('saves the corrections of a reviewer at the address of their own', async () => {
+  const requests = fakeServer();
+  const path = '/repositories/grant/applications/app/correction';
+  await renderInApp(<Correction path={path} />);
+
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Ada King');
+
+  await expect.poll(() => sent(requests)).toEqual([`put ${path}/answers/name`]);
 });

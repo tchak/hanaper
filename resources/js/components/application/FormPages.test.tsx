@@ -35,7 +35,8 @@ beforeEach(() => {
 function Form() {
   return (
     <ApplicationForm
-      application={app}
+      path={`/applications/${app}`}
+      action={`/applications/${app}/submission`}
       nodes={pages}
       answers={empty}
       listed={{}}

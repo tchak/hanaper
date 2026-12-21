@@ -885,6 +885,11 @@ msgstr "Answer"
 msgid "Answers corrected"
 msgstr "Answers corrected"
 
+#. In the history of an application: one of its reviewers corrected the applicant's answers
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Answers corrected by a reviewer"
+msgstr "Answers corrected by a reviewer"
+
 #. Switch in the properties of a field of a form: applicants have to fill the field in
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "Applicants have to fill it in"
@@ -1264,7 +1269,7 @@ msgid "Content"
 msgstr "Content"
 
 #. Link at the top of a submitted application's page to the corrections the user has started
-#: resources/js/pages/Applications/Show.tsx
+#: resources/js/components/application/CorrectionButton.tsx
 msgid "Continue corrections"
 msgstr "Continue corrections"
 
@@ -1282,8 +1287,10 @@ msgstr "Copy"
 msgid "Copy your token now: you won't be able to see it again."
 msgstr "Copy your token now: you won't be able to see it again."
 
+#. Breadcrumb of the page where a reviewer corrects the application they review
 #. Breadcrumb of the page where an applicant corrects the application they submitted
 #: resources/js/pages/Applications/Correction.tsx
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
 msgid "Corrections"
 msgstr "Corrections"
 
@@ -1292,6 +1299,12 @@ msgstr "Corrections"
 #: resources/js/pages/Applications/Correction.tsx
 msgid "Corrections to {name}"
 msgstr "Corrections to {name}"
+
+#. Heading of the page where a reviewer corrects the application they review; {email} is the applicant's address
+#. Title of the page where a reviewer corrects the application they review; {email} is the applicant
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
+msgid "Corrections to the application from {email}"
+msgstr "Corrections to the application from {email}"
 
 #. What is wrong with the answer to a field of an application form, which the server refused to save
 #: resources/js/components/application/ReviewStep.tsx
@@ -1478,10 +1491,15 @@ msgid "Description removed"
 msgstr "Description removed"
 
 #. Button that confirms the corrections to an application are given up
-#. Button that gives up the corrections an applicant hasn't sent
-#: resources/js/pages/Applications/Correction.tsx
+#. Button that gives up the corrections the user hasn't sent
+#: resources/js/components/application/CorrectionForm.tsx
 msgid "Discard"
 msgstr "Discard"
+
+#. Button that confirms the review of an application starts, which discards the reviewer's corrections
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Discard and start review"
+msgstr "Discard and start review"
 
 #. Button that gives up what was changed and removed of the options of a choice field, before the field is saved
 #: resources/js/components/schema/SetOptionsEditor.tsx
@@ -1493,7 +1511,7 @@ msgstr "Discard the changes"
 msgid "Discard the list"
 msgstr "Discard the list"
 
-#: resources/js/pages/Applications/Correction.tsx
+#: resources/js/components/application/CorrectionForm.tsx
 msgid "Discard your corrections?"
 msgstr "Discard your corrections?"
 
@@ -2213,8 +2231,8 @@ msgstr "Make a decision"
 msgid "Make canonical"
 msgstr "Make canonical"
 
-#. Button at the top of a submitted application's page that lets the applicant change its answers
-#: resources/js/pages/Applications/Show.tsx
+#. Button at the top of a submitted application's page that lets the user, an applicant or a reviewer, change its answers
+#: resources/js/components/application/CorrectionButton.tsx
 msgid "Make corrections"
 msgstr "Make corrections"
 
@@ -3642,9 +3660,14 @@ msgid "Start a new application"
 msgstr "Start a new application"
 
 #. Button that puts a submitted application under review
+#. Button that puts a submitted application under review
 #: resources/js/components/application/ReviewActions.tsx
 msgid "Start review"
 msgstr "Start review"
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Start the review without your corrections?"
+msgstr "Start the review without your corrections?"
 
 #. Label next to the day the user started an application
 #: resources/js/pages/Applications/Show.tsx
@@ -4535,9 +4558,9 @@ msgstr "What it holds will no longer depend on its condition."
 msgid "What to do with it"
 msgstr "What to do with it"
 
-#: resources/js/pages/Applications/Correction.tsx
-msgid "What you changed will be lost, and your application will stay as it is."
-msgstr "What you changed will be lost, and your application will stay as it is."
+#: resources/js/components/application/CorrectionForm.tsx
+msgid "What you changed will be lost, and the application will stay as it is."
+msgstr "What you changed will be lost, and the application will stay as it is."
 
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."
@@ -4615,6 +4638,14 @@ msgstr "Yes"
 msgid "You"
 msgstr "You"
 
+#: resources/js/components/Notice.tsx
+msgid "You are already correcting this application as one of its owners. Send or discard those corrections first."
+msgstr "You are already correcting this application as one of its owners. Send or discard those corrections first."
+
+#: resources/js/components/Notice.tsx
+msgid "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
+msgstr "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
+
 #: resources/js/pages/Organizations/Index.tsx
 msgid "You are not a member of any organisation yet."
 msgstr "You are not a member of any organisation yet."
@@ -4643,6 +4674,14 @@ msgstr "You don't own any application yet. The access you give here reaches the 
 #: resources/js/components/Notice.tsx
 msgid "You have accepted the invitation."
 msgstr "You have accepted the invitation."
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."
+msgstr "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "You have corrections that you haven't sent. What is below is the application without them, as everyone else sees it."
+msgstr "You have corrections that you haven't sent. What is below is the application without them, as everyone else sees it."
 
 #: resources/js/pages/Applications/Show.tsx
 msgid "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
@@ -4745,6 +4784,10 @@ msgstr "Your browser didn't let the token be copied. Select it and copy it yours
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "Your changes"
 msgstr "Your changes"
+
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
+msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
+msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
 
 #: resources/js/pages/Applications/Correction.tsx
 msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."

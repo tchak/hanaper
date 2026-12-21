@@ -20,15 +20,39 @@ interface Props {
   /** The address of the applicant, who the application is named after. */
   email: string;
   can: ReviewMoves;
+  /** Whether the reviewer has corrections they haven't sent, which the start of the review discards. */
+  hasCorrection: boolean;
 }
 
 /** The buttons that move an application through its review. */
-export function ReviewActions({ path, email, can }: Props) {
+export function ReviewActions({ path, email, can, hasCorrection }: Props) {
   const { t } = useLingui();
 
   return (
     <>
-      {can.start_review && (
+      {can.start_review && hasCorrection && (
+        <ConfirmDialog
+          trigger={
+            <Button>
+              <Trans comment="Button that puts a submitted application under review">Start review</Trans>
+            </Button>
+          }
+          title={t`Start the review without your corrections?`}
+          confirmLabel={t({
+            comment:
+              "Button that confirms the review of an application starts, which discards the reviewer's corrections",
+            message: 'Discard and start review',
+          })}
+          action={`${path}/review`}
+          method="post"
+        >
+          <Trans>
+            You have corrections that you haven't sent. Starting the review discards them. To keep them, send them
+            first.
+          </Trans>
+        </ConfirmDialog>
+      )}
+      {can.start_review && !hasCorrection && (
         <Form action={`${path}/review`} method="post">
           {({ processing }) => (
             <Button type="submit" isPending={processing}>
