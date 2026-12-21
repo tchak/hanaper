@@ -309,9 +309,26 @@ impl Repository {
     }
 
     /// Deletes the repository. The paths that were published stay with the organization,
-    /// released, while a draft's path that never was goes with it.
+    /// released, while a draft's path that never was goes with it. One that was published, or
+    /// applied to, since it was read is refused.
     pub async fn delete_and_release_paths(self) -> laravel::Result<()> {
         db::transaction(async |_| {
+            let current = self.locked().await?;
+
+            if current.has_applications().await? {
+                return Err(laravel::abort_with(
+                    409,
+                    "A repository that has applications can't be deleted.",
+                ));
+            }
+
+            if !current.can_be_deleted() {
+                return Err(laravel::abort_with(
+                    409,
+                    "A published repository can't be deleted. Close it first.",
+                ));
+            }
+
             for path in self.paths().get().await? {
                 path.let_go().await?;
             }

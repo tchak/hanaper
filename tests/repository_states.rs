@@ -1,7 +1,8 @@
 use app::models::schema::{Audience, NodeAttributes, NodeKind};
 use app::models::{Organization, Repository, RepositoryState, RepositoryTransition, Team, User, UserAgent};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 use crate::support;
 
@@ -377,6 +378,30 @@ async fn a_published_repository_cannot_be_deleted(app: Application) -> laravel::
             .assert_redirect();
 
         app.assert_model_missing(repository).await;
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repository_is_deleted_as_it_is_now(app: Application) -> laravel::Result<()> {
+    let applicant = User::factory().create().await?;
+
+    // Each of them changed after the request read it.
+    let published = Repository::factory().create().await?;
+    let mut current = fresh(&published).await?;
+    update!(current {
+        state: RepositoryState::Published
+    })
+    .await?;
+    let applied_to = Repository::factory().create().await?;
+    app::models::Application::start(&applied_to, &applicant).await?;
+
+    for repository in [published, applied_to] {
+        let id = repository.id;
+
+        assert!(repository.delete_and_release_paths().await.is_err());
+        app.assert_database_has("repositories", json!({ "id": id })).await;
     }
 
     Ok(())
