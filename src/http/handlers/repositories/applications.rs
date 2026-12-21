@@ -1,3 +1,4 @@
+pub mod as_submitted;
 pub mod decision;
 pub mod labels;
 pub mod pdf;
@@ -130,6 +131,9 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
     let answers = Answers::main(&application).await?.on(&schema);
+    // Its owners can have corrected it, and a publication can have moved it to another revision.
+    let changed_since_submitted = answers.sequence() > 1
+        || application.submitted_repository_revision_id != Some(application.repository_revision_id);
     let history: Vec<_> = application
         .transitions()
         .with(ApplicationTransition::user)
@@ -161,6 +165,7 @@ pub async fn show(
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
                 "team": application.team.as_ref().map(|team| &team.name),
                 "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
+                "changed_since_submitted": changed_since_submitted,
             }),
             // What the reviewer can mark the application with.
             labels => RepositoryLabel::in_order(repository.labels())

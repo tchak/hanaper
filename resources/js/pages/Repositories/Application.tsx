@@ -27,6 +27,8 @@ interface Props {
     team: string;
     /** What reviewers marked the application with, in the order they put the labels on it. */
     labels: Label[];
+    /** Whether its answers or its form can have changed since it was submitted. */
+    changed_since_submitted: boolean;
   };
   /** The labels of the repository, which the application can be marked with. */
   labels: Label[];
@@ -119,6 +121,14 @@ export default function Application({ repository, organization, application, lab
 
       <ApplicationHistory transitions={history} />
 
+      {application.changed_since_submitted && (
+        <p className={muted}>
+          <Trans>
+            This application or its form has changed since it was submitted.{' '}
+            <Link href={`${path}/as-submitted`}>See it as it was submitted</Link>.
+          </Trans>
+        </p>
+      )}
       <AnswerSummary nodes={form.nodes} answers={form.answers} />
     </AppLayout>
   );

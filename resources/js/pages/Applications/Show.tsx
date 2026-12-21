@@ -24,8 +24,6 @@ interface Props {
     submitted_at: string | null;
     /** The name of the team the application was submitted to, which reviews it. */
     team: string | null;
-    /** Whether the application as it was submitted can differ from what is shown, which it then has a page of. */
-    can_differ_from_submitted: boolean;
   };
   /** The repository the application was made to. */
   repository: {
@@ -166,17 +164,7 @@ export default function Show({ application, repository, organization, form, deci
             }}
           />
         ) : (
-          <>
-            {application.can_differ_from_submitted && (
-              <p className={muted}>
-                <Trans>
-                  The form has changed since this application was submitted.{' '}
-                  <Link href={`/applications/${application.id}/as-submitted`}>See it as it was submitted</Link>.
-                </Trans>
-              </p>
-            )}
-            <AnswerSummary nodes={form.nodes} answers={form.answers} />
-          </>
+          <AnswerSummary nodes={form.nodes} answers={form.answers} />
         )}
       </div>
     </AppLayout>

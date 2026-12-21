@@ -1,8 +1,9 @@
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
-    self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
-    Repository, RowId, RowRef, Shown, Team, User, UserAgent,
+    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, AtomData, ChangesetKind, FieldKey,
+    Repository, RowId, RowRef, Shown, Team, TeamMembership, User, UserAgent,
 };
+use laravel::model::{create, update};
 use laravel::str;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -521,20 +522,42 @@ async fn the_owners_are_thanked_once_the_application_is_submitted(app: Applicati
     Ok(())
 }
 
+fn reviewed(fixture: &Fixture) -> String {
+    format!(
+        "/repositories/{}/applications/{}",
+        fixture.repository.id, fixture.application.id
+    )
+}
+
+fn as_submitted(fixture: &Fixture) -> String {
+    format!("{}/as-submitted", reviewed(fixture))
+}
+
+/// A member of the team the application is submitted to.
+async fn reviewer(fixture: &Fixture) -> laravel::Result<User> {
+    let reviewer = User::factory().create().await?;
+    create!(TeamMembership {
+        team: &fixture.team,
+        user: &reviewer
+    })
+    .await?;
+
+    Ok(reviewer)
+}
+
 #[laravel::test]
-async fn the_application_as_submitted_is_kept_apart_from_what_it_answers_now(app: Application) -> laravel::Result<()> {
+async fn reviewers_see_the_application_as_submitted_once_its_form_changed(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
+    let reviewer = reviewer(&fixture).await?;
     let name = fixture.fields.name.clone();
     write(&fixture, &name, json!("Ada")).await?;
     submit(&app, &fixture).await.assert_redirect();
 
-    app.get(show(&fixture.application))
-        .acting_as(&fixture.owner)
+    app.get(reviewed(&fixture))
+        .acting_as(&reviewer)
         .await
         .assert_inertia()
-        .equals("can.write", false)
-        .equals(&format!("form.answers.values.{name}.value"), "Ada")
-        .equals("application.can_differ_from_submitted", false);
+        .equals("application.changed_since_submitted", false);
 
     let email = fixture
         .repository
@@ -543,22 +566,120 @@ async fn the_application_as_submitted_is_kept_apart_from_what_it_answers_now(app
     let manager = User::factory().create().await?;
     fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
 
+    app.get(reviewed(&fixture))
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .equals("application.changed_since_submitted", true);
+
+    let never_names_the_email = |nodes: Value| !nodes.to_string().contains(email.as_str());
+    app.get(as_submitted(&fixture))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/ApplicationAsSubmitted")
+        .equals("application.submitted_by", fixture.owner.email.as_str())
+        .satisfies("form.nodes", never_names_the_email)
+        .equals("form.answers.sequence", 1)
+        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reviewers_see_the_application_as_submitted_once_it_was_corrected(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = reviewer(&fixture).await?;
+    let name = &fixture.fields.name;
+    write(&fixture, name, json!("Ada")).await?;
+    submit(&app, &fixture).await.assert_redirect();
+    correct(&fixture, name, "Ada Lovelace").await?;
+
+    let shown = format!("form.answers.values.{name}.value");
     app.get(show(&fixture.application))
         .acting_as(&fixture.owner)
         .await
         .assert_inertia()
-        .equals("application.can_differ_from_submitted", true);
-
-    let never_names_the_email = |nodes: Value| !nodes.to_string().contains(email.as_str());
-    app.get(format!("/applications/{}/as-submitted", fixture.application.id))
-        .acting_as(&fixture.owner)
+        .equals(&shown, "Ada Lovelace");
+    app.get(reviewed(&fixture))
+        .acting_as(&reviewer)
         .await
-        .assert_ok()
         .assert_inertia()
-        .component("Applications/AsSubmitted")
-        .satisfies("form.nodes", never_names_the_email)
-        .equals("form.answers.sequence", 1)
-        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+        .equals("application.changed_since_submitted", true)
+        .equals(&shown, "Ada Lovelace");
+    app.get(as_submitted(&fixture))
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .equals(&shown, "Ada");
+
+    Ok(())
+}
+
+/// Puts another answer on main, as the merge of an owner's correction will.
+async fn correct(fixture: &Fixture, field: &NodeId, value: &str) -> laravel::Result<()> {
+    let application = fixture.application.fresh().await?.expect("the application exists");
+    let correction = create!(ApplicationChangeset {
+        application: &application,
+        author: &fixture.owner,
+        kind: ChangesetKind::OwnerCorrection,
+        sequence: 2,
+        repository_revision_id: application.repository_revision_id,
+        merged_at: laravel::now(),
+        user_agent: "Firefox",
+    })
+    .await?;
+    let mut submitted = ApplicationAtom::query()
+        .filter(ApplicationAtom::application_id.eq(application.id))
+        .filter(ApplicationAtom::node_id.eq(field))
+        .first_or_fail()
+        .await?;
+    update!(submitted { until: 2 }).await?;
+
+    let data = AtomData::Value(Answer::Text {
+        value: Some(value.to_owned()),
+    });
+    create!(ApplicationAtom {
+        application_id: application.id,
+        changeset_id: correction.id,
+        node_id: field.clone(),
+        kind: data.kind(),
+        data,
+        since: 2,
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_reviewers_see_the_application_as_submitted(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = reviewer(&fixture).await?;
+    write(&fixture, &fixture.fields.name, json!("Ada")).await?;
+
+    // Not before it is submitted.
+    app.get(as_submitted(&fixture))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    submit(&app, &fixture).await.assert_redirect();
+
+    for user in [&fixture.owner, &User::factory().create().await?] {
+        app.get(as_submitted(&fixture)).acting_as(user).await.assert_not_found();
+    }
+
+    // Nor through another repository.
+    let other = Repository::factory().published().create().await?;
+    app.get(format!(
+        "/repositories/{}/applications/{}/as-submitted",
+        other.id, fixture.application.id
+    ))
+    .acting_as(&reviewer)
+    .await
+    .assert_not_found();
 
     Ok(())
 }

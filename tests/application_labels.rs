@@ -267,13 +267,11 @@ async fn applicants_never_see_the_labels_of_their_application(app: Application) 
     let owner = application.ownerships().first_or_fail().await?.user_id;
     let owner = User::find_or_fail(owner).await?;
 
-    for page in ["", "/as-submitted"] {
-        app.get(format!("/applications/{}{page}", application.id))
-            .acting_as(&owner)
-            .await
-            .assert_ok()
-            .assert_dont_see("Suspicious");
-    }
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_dont_see("Suspicious");
 
     Ok(())
 }

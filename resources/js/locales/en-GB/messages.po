@@ -331,11 +331,6 @@ msgstr "{name} will be deleted. This can't be undone."
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} will be published again, along with the changes made to its form since it was last published."
 
-#. Title of the page of an application as it was sent, before the form changed
-#: resources/js/pages/Applications/AsSubmitted.tsx
-msgid "{name}, as submitted"
-msgstr "{name}, as submitted"
-
 #. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
@@ -876,12 +871,18 @@ msgid "Application"
 msgstr "Application"
 
 #. Heading of the page of an application a reviewer reads; {email} is the applicant's address
+#. Heading of the page of an application a reviewer reads; {email} is the applicant's address
 #. Title of the page of an application a reviewer reads, as for a job or a grant; {email} is the applicant
 #: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
 msgid "Application from {email}"
 msgstr "Application from {email}"
 
-#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Title of the page where a reviewer reads an application as it was first sent, before any change; {email} is the applicant
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
+msgid "Application from {email}, as submitted"
+msgstr "Application from {email}, as submitted"
+
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
@@ -890,7 +891,6 @@ msgstr "Application from {email}"
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
-#: resources/js/pages/Applications/AsSubmitted.tsx
 #: resources/js/pages/Applications/Index.tsx
 #: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Applications/Show.tsx
@@ -932,8 +932,8 @@ msgstr "Approved"
 msgid "Area"
 msgstr "Area"
 
-#. Breadcrumb of the page of an application as it was sent, before the form changed
-#: resources/js/pages/Applications/AsSubmitted.tsx
+#. Breadcrumb of the page where a reviewer reads an application as it was first sent, before any change
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
 msgid "As submitted"
 msgstr "As submitted"
 
@@ -3727,9 +3727,9 @@ msgstr "The answers already given will lose their time."
 msgid "The applicant doesn't see this."
 msgstr "The applicant doesn't see this."
 
-#: resources/js/pages/Applications/AsSubmitted.tsx
-msgid "The application as it was submitted on {submittedOn}, before the form changed."
-msgstr "The application as it was submitted on {submittedOn}, before the form changed."
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
+msgid "The application as it was submitted on {submittedAt}, before anything changed."
+msgstr "The application as it was submitted on {submittedAt}, before anything changed."
 
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "The application is accepted."
@@ -3834,10 +3834,6 @@ msgstr "The entry couldn't be added."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The first row names the columns"
 msgstr "The first row names the columns"
-
-#: resources/js/pages/Applications/Show.tsx
-msgid "The form has changed since this application was submitted. <0>See it as it was submitted</0>."
-msgstr "The form has changed since this application was submitted. <0>See it as it was submitted</0>."
 
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
@@ -4089,6 +4085,10 @@ msgstr "This answer couldn't be saved."
 #: resources/js/components/application/ReviewStep.tsx
 msgid "This application can't be submitted yet: the repository has no team to review it."
 msgstr "This application can't be submitted yet: the repository has no team to review it."
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "This application or its form has changed since it was submitted. <0>See it as it was submitted</0>."
+msgstr "This application or its form has changed since it was submitted. <0>See it as it was submitted</0>."
 
 #: resources/js/components/Notice.tsx
 msgid "This application was submitted meanwhile, so your last changes weren't saved."

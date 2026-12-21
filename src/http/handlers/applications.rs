@@ -1,5 +1,4 @@
 pub mod answers;
-pub mod as_submitted;
 pub mod fields;
 pub mod invitations;
 pub mod owners;
@@ -133,10 +132,6 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "created_at": application.created_at,
                 "submitted_at": application.submitted_at,
                 "team": application.team.as_ref().map(|team| &team.name),
-                // The application as it was submitted can differ from what is shown: once a
-                // publication moved it to another revision.
-                "can_differ_from_submitted": application.submitted_repository_revision_id
-                    .is_some_and(|revision| revision != application.repository_revision_id),
             }),
             repository => json!({
                 "name": repository.name,

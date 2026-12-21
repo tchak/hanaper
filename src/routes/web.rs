@@ -129,7 +129,6 @@ pub fn routes(route: &mut Router) {
         );
         resource!(applications::{index, show});
         resource!(applications::submission::{show, store}).single();
-        resource!(applications::as_submitted::{show}).single();
         resource!(applications::pdf::{show})
             .single()
             .middleware(throttle_pdfs());
@@ -238,6 +237,7 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::applications::decision::{store, destroy})
                 .single()
                 .middleware(throttle_reviews());
+            resource!(repositories::applications::as_submitted::{show}).single();
             resource!(repositories::applications::pdf::{show})
                 .single()
                 .middleware(throttle_pdfs());
