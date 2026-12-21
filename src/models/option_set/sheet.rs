@@ -212,6 +212,10 @@ fn read_xlsx(bytes: &[u8], rows: &mut Rows) -> Result<(), ReadError> {
             break;
         }
 
+        if column as usize >= Table::MAX_COLUMNS {
+            continue;
+        }
+
         let format = cells.styles().get(style).and_then(|style| style.number_format.as_ref());
         let format = format.and_then(|format| Digits::of(&format.format_code));
 
@@ -272,8 +276,9 @@ fn kept(number: f64) -> f64 {
 /// A cell of an Excel file as text, a number as it is held.
 fn text(value: &DataRef<'_>) -> String {
     match value {
-        DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),
-        DataRef::SharedString(text) => (*text).to_owned(),
+        DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => cut(text).to_owned(),
+        // Which any number of cells may refer to.
+        DataRef::SharedString(text) => cut(text).to_owned(),
         DataRef::Int(number) => number.to_string(),
         DataRef::Float(number) => number.to_string(),
         DataRef::Bool(true) => "TRUE".to_owned(),
