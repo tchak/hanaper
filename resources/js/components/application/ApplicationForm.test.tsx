@@ -359,6 +359,20 @@ test('puts back the row last removed, with what it held', async () => {
     ]);
 });
 
+test('gives the focus to the button that puts back each entry that is removed', async () => {
+  fakeServer();
+  const rows = ['rbbb', 'rccc'].map((id, index) => ({ id, position: `a${index}` }));
+  await renderInApp(<Form answers={{ ...empty, rows: { children: rows } }} />);
+  const undo = page.getByRole('button', { name: 'Undo' });
+
+  await page.getByRole('button', { name: 'Remove' }).first().click();
+  await expect.element(undo).toHaveFocus();
+  await page.getByRole('button', { name: 'Remove' }).click();
+
+  await expect.element(page.getByText('No entries yet.')).toBeVisible();
+  await expect.element(undo).toHaveFocus();
+});
+
 test('saves a date typed in once the typing stops, and not each date on the way', async () => {
   const requests = fakeServer();
   const answers: SentAnswers = { sequence: 3, values: { born: { type: 'date', value: '2020-05-10' } }, rows: {} };

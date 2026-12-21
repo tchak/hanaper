@@ -172,7 +172,8 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
       )}
       <RemovedRows repetition={repetition} lastRemoved={lastRemoved} />
       {removed && !isReadOnly && (
-        <div className="flex flex-wrap items-center gap-3">
+        // Another for each entry, for its button to get the focus again.
+        <div key={removed.row.key} className="flex flex-wrap items-center gap-3">
           <p id={`${id}-removed`} className={muted}>
             <Trans comment="Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back">
               Entry {removed.number} removed.
