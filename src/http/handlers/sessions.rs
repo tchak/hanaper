@@ -1,5 +1,7 @@
 pub mod passkeys;
 
+use std::net::{IpAddr, Ipv6Addr};
+
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
@@ -26,9 +28,9 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> laravel::Result<Redirect> {
-    // What an address is allowed to get wrong about an account: a few passwords in a row, and not
+    // What a network is allowed to get wrong about an account: a few passwords in a row, and not
     // many more by trying again every minute.
-    let who = format!("{}|{}", input.email, input.request().ip());
+    let who = format!("{}|{}", input.email, network_of(input.request().ip()));
     let failures = [
         (format!("signin:{who}"), Limit::per_minute(5)),
         (format!("signin-hourly:{who}"), Limit::per_hour(20)),
@@ -54,6 +56,19 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> larave
     }
 
     start(&user).await
+}
+
+/// The part of an address that whoever holds it can't change at will: a connection is given a whole
+/// /64 of IPv6 addresses, and picks any of them.
+fn network_of(address: IpAddr) -> IpAddr {
+    match address {
+        IpAddr::V6(address) => {
+            let [a, b, c, d, ..] = address.segments();
+
+            Ipv6Addr::new(a, b, c, d, 0, 0, 0, 0).into()
+        }
+        address => address,
+    }
 }
 
 /// Sends a user who has just come in to the page they were after. Without one they start on their

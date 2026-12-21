@@ -1,3 +1,5 @@
+use std::net::Ipv6Addr;
+
 use app::http::handlers::{applications, organizations, repositories, sessions, teams};
 use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
@@ -54,6 +56,35 @@ async fn repeated_failed_signins_are_throttled(app: Application) -> laravel::Res
         .await
         .assert_too_many_requests()
         .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn failed_signins_add_up_across_an_ipv6_network(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { password: "correct horse" }).await?;
+    let from = |host: u16| Ipv6Addr::new(0x2001, 0xdb8, 0, 1, 0, 0, 0, host);
+
+    for host in 1..=5 {
+        app.post("/signin")
+            .with_ip(from(host))
+            .form([("email", user.email.as_str()), ("password", "wrong horse")])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    app.post("/signin")
+        .with_ip(from(6))
+        .form([("email", user.email.as_str()), ("password", "correct horse")])
+        .await
+        .assert_too_many_requests();
+
+    // Another network isn't held to it.
+    app.post("/signin")
+        .with_ip(Ipv6Addr::new(0x2001, 0xdb8, 0, 2, 0, 0, 0, 1))
+        .form([("email", user.email.as_str()), ("password", "correct horse")])
+        .await
+        .assert_authenticated_as(&user);
 
     Ok(())
 }
