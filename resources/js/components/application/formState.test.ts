@@ -42,6 +42,10 @@ test('takes the answers the server sends once they are of a later sequence', () 
 
   expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
   expect(seen).toEqual(['changed']);
+
+  // As the browser's history has them.
+  expect(form.receive(sent(0, 'Ada'))).toBe(true);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
 });
 
 test('writes rows and their changes with the sequence its answers were read at', async () => {

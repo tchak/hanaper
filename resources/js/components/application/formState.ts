@@ -58,7 +58,8 @@ export class FormState {
    * answers are yet to be saved, which they don't have: it tells so, for them to be asked for again later.
    */
   receive(sent: SentAnswers, correction: SentCorrection | null = null): boolean {
-    if (sent.sequence === this.sequence) return true;
+    // Going back in the browser's history shows the page as it was, with answers older than those that are kept.
+    if (sent.sequence <= this.sequence) return true;
     if (this.autosave.hasPending()) return false;
 
     this.sequence = sent.sequence;
