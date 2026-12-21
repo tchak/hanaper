@@ -70,6 +70,19 @@ describe('the answers of a form', () => {
     expect(requests).toHaveLength(2);
   });
 
+  test('are only told of when their saving stands otherwise', async () => {
+    const { send, answer } = server();
+    const seen: string[] = [];
+    const autosave = new Autosave({ send, path: '/applications/app', onChange: ({ state }) => seen.push(state) });
+
+    autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
+    await answer();
+    autosave.flush();
+    autosave.flush();
+
+    expect(seen).toEqual(['saving', 'saved']);
+  });
+
   test('go by the last one given to a field while the others wait', async () => {
     const { requests, send, answer } = server();
     const autosave = new Autosave({ send, path: '/applications/app' });

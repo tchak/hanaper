@@ -88,6 +88,7 @@ export class Autosave {
   private isOutdated = false;
   private isPaused = false;
   private isDiscarded = false;
+  private told: Snapshot | null = null;
   private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
     Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
 
@@ -263,8 +264,19 @@ export class Autosave {
     }, delay);
   }
 
+  /** Tells how the saving stands, unless it stands as it was last told: the form would render again for nothing. */
   private changed(): void {
-    this.options.onChange?.(this.snapshot());
+    const { told } = this;
+    const next = this.snapshot();
+    const isTold =
+      told?.state === next.state &&
+      told.refused === next.refused &&
+      told.stopped === next.stopped &&
+      told.isOutdated === next.isOutdated;
+    if (isTold) return;
+
+    this.told = next;
+    this.options.onChange?.(next);
   }
 }
 
