@@ -22,7 +22,7 @@
 
     {% if reason %}
         <p>The reviewers gave this reason:</p>
-        {% call mail.panel() %}{{ reason }}{% endcall %}
+        {% call mail.panel() %}{% for line in reason | lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
     {% endif %}
 
     {{ mail.button("See your application", url) }}
