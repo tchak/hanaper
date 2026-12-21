@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
@@ -38,7 +38,10 @@ export function useApplicationForm({
   correction: sentCorrection,
   audience = 'everyone',
 }: FormOptions) {
-  const { auth, errors } = usePage<SharedProps>().props;
+  const {
+    url,
+    props: { auth, errors },
+  } = usePage<SharedProps>();
   // The server that renders the page serves everyone, and is no tab to keep a form in.
   const state = import.meta.env.SSR
     ? new FormState(path, sent, send, sentCorrection)
@@ -53,6 +56,16 @@ export function useApplicationForm({
   const now = latestNow();
   const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now, audience));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // The step the form is shown at, while it is.
+  const step = useRef<string | null>(null);
+
+  useEffect(() => {
+    step.current = url;
+
+    return () => {
+      step.current = null;
+    };
+  }, [url]);
 
   useEffect(() => {
     const isReceived = state.receive(sent, sentCorrection);
@@ -82,12 +95,15 @@ export function useApplicationForm({
   async function submitTo(action: string) {
     setIsSubmitting(true);
     state.flush();
+    const [from, submitted] = [step.current, state.current().answers];
     const settled = await state.settled();
     const { answers } = state.current();
+    // That can take as long as the connection is lost: whoever left the step or went on answering no longer submits.
+    const isGivenUp = step.current !== from || answers !== submitted;
     const hidden = hiddenBy(nodes, answers);
     const kept = refusedIn(visiblePages(nodes, hidden), answers, hidden, settled.refused, audience);
 
-    if (settled.state !== 'saved' || kept.length > 0) {
+    if (isGivenUp || settled.state !== 'saved' || kept.length > 0) {
       setIsSubmitting(false);
       return;
     }

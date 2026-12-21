@@ -429,6 +429,24 @@ test('submits once every answer is saved', async () => {
     ]);
 });
 
+test('no longer submits, once its answers are saved, a form that its applicant went back to', async () => {
+  const requests = fakeServer();
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  fakeEndpoint(`/applications/${app}/answers/name`, async () => (await held, { status: 204, data: null }));
+  await renderInApp(<Form nodes={short} />);
+
+  await page.getByRole('textbox', { name: 'Name' }).fill('Ada');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('button', { name: 'Previous' }).click();
+  await expect.element(page.getByRole('textbox', { name: 'Name' })).toBeVisible();
+  release();
+  await expect.element(page.getByText('All answers saved')).toBeVisible();
+  await pause(50);
+
+  expect(requests).toEqual([]);
+});
+
 test('submits nothing on the click that goes to the review step, which brings the button that submits', async () => {
   const requests = fakeServer();
   await renderInApp(<Form nodes={short} answers={{ ...empty, values: { name: { type: 'text', value: 'Ada' } } }} />);
