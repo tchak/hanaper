@@ -33,6 +33,8 @@ interface Props {
   picked: SelectOption[];
   search: string;
   onSearchChange: (search: string) => void;
+  /** Whether what the search finds is yet to come: the options are then those of an earlier one. */
+  isSearching?: boolean;
   /** Why the search found nothing to tell of, when it failed. */
   failure?: ReactNode;
   description?: string;
@@ -57,6 +59,7 @@ export function SearchSelect({
   picked,
   search,
   onSearchChange,
+  isSearching = false,
   failure,
   description,
   isRequired,
@@ -88,8 +91,8 @@ export function SearchSelect({
       value={selectionMode === 'multiple' ? value.filter((id) => shown.has(id)) : (value[0] ?? null)}
       onChange={pick}
       onOpenChange={(isOpen) => isOpen || onSearchChange('')}
-      // It doesn't open on an empty list otherwise, and what failed would never be told.
-      allowsEmptyCollection={Boolean(failure)}
+      // It doesn't open on an empty list otherwise, as before the first options come, or when they never do.
+      allowsEmptyCollection={Boolean(failure) || isSearching}
       isRequired={isRequired}
       isDisabled={isDisabled}
       isInvalid={isInvalid}
@@ -117,28 +120,39 @@ export function SearchSelect({
       <FieldError className="text-sm text-error">{errorMessage}</FieldError>
       <Popover className="flex min-w-(--trigger-width) flex-col rounded-control border border-line bg-surface p-1 shadow-lg">
         <Autocomplete inputValue={search} onInputChange={onSearchChange}>
-          <SearchField
-            autoFocus
-            aria-label={t({
-              comment: 'Accessible name of the field that searches a long list of options to pick from',
-              message: 'Search',
-            })}
-            className="p-1"
+          {/* Enter would pick what an earlier search found. */}
+          <div
+            onKeyDownCapture={(event) => {
+              if (event.key !== 'Enter' || !isSearching) return;
+
+              event.preventDefault();
+              event.stopPropagation();
+            }}
           >
-            <Input
-              placeholder={t({
-                comment: 'Placeholder of the field that searches a long list of options to pick from',
-                message: 'Search…',
+            <SearchField
+              autoFocus
+              aria-label={t({
+                comment: 'Accessible name of the field that searches a long list of options to pick from',
+                message: 'Search',
               })}
-              className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
-            />
-          </SearchField>
+              className="p-1"
+            >
+              <Input
+                placeholder={t({
+                  comment: 'Placeholder of the field that searches a long list of options to pick from',
+                  message: 'Search…',
+                })}
+                className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
+              />
+            </SearchField>
+          </div>
           {failure && <div className="px-3 py-1.5">{failure}</div>}
           <ListBox
             items={items}
             className="max-h-60 overflow-auto outline-none"
             renderEmptyState={() =>
-              !failure && (
+              !failure &&
+              !isSearching && (
                 <p className="px-3 py-1.5 text-sm text-fg-subtle">
                   <Trans comment="Shown in a long list of options to pick from, when none has what was searched for">
                     No option found.

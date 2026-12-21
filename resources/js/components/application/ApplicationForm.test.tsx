@@ -140,6 +140,31 @@ test('searches the options again once the connection is back', async () => {
   await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
 });
 
+test('picks none of the options of an earlier search', async () => {
+  const requests = fakeServer();
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
+    const search = new URL(url as string, location.href).searchParams.get('search') ?? '';
+    await pause(search === '' ? 200 : 0);
+
+    return Response.json({ options: options('Ain', 'Ardèche', 'Lyon').filter(({ id }) => id.includes(search)) });
+  });
+  onTestFinished(() => spy.mockRestore());
+  const town = node('town', 'choice', { label: 'Town', options: { source: 'set', id: 'towns' } as never });
+  await renderInApp(<Form nodes={[node('page', 'page', { children: [town] })]} />);
+
+  // It opens before there is anything to pick from.
+  await page.getByRole('button', { name: /Town/ }).click();
+  await expect.element(page.getByRole('searchbox')).toHaveFocus();
+  await expect.element(page.getByText('No option found.')).not.toBeInTheDocument();
+  await expect.element(page.getByRole('option', { name: 'Ain' })).toBeVisible();
+  await userEvent.keyboard('{ArrowDown}ly{Enter}');
+  await expect.element(page.getByRole('option', { name: 'Ain' })).not.toBeInTheDocument();
+  expect(requests).toEqual([]);
+
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await expect.poll(() => requests.map(({ data }) => data)).toEqual([{ sequence: 3, value: 'lyon' }]);
+});
+
 test('shows the fields that the answers call for, as they are given', async () => {
   const requests = fakeServer();
   await renderInApp(<Form />);

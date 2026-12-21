@@ -132,6 +132,7 @@ function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedPr
       picked={picked.map(named)}
       search={search}
       onSearchChange={setSearch}
+      isSearching={options === null && !hasFailed && answer?.url !== url}
       failure={hasFailed && <OptionsUnavailable />}
     />
   );

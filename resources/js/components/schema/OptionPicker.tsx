@@ -33,8 +33,9 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
   // What the options picked since the form was opened are called, which the page wasn't told.
   const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
   const url = `/repositories/${repositoryId}/nodes/${nodeId}/options`;
+  const searched = `${url}?${new URLSearchParams({ search })}`;
 
-  const { answer, hasFailed } = useAnswer<Found>(`${url}?${new URLSearchParams({ search })}`);
+  const { answer, hasFailed } = useAnswer<Found>(searched);
   // What an earlier search found says nothing of one that failed.
   const found = (!hasFailed && answer?.data.options) || [];
   const unnamed = value.filter((id) => !(id in saved) && !(id in pickedNames));
@@ -60,6 +61,7 @@ export function OptionPicker({ label, selectionMode, nodeId, setId, value, onCha
       picked={value.map((id) => ({ id, name: names[id] ?? '…' }))}
       search={search}
       onSearchChange={setSearch}
+      isSearching={!hasFailed && answer?.url !== searched}
       failure={hasFailed && <OptionsUnavailable />}
     />
   );
