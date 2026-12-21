@@ -697,6 +697,48 @@ describe('importing the options of a choice', () => {
     });
   });
 
+  test('tells what the server refuses of the options the form lists', async () => {
+    fakeServer();
+    fakeEndpoint(imports, () => ({
+      status: 422,
+      data: { errors: { 'listed.0.label': ['The label is too long.'], node: ['The element is no longer a choice.'] } },
+    }));
+    await open(adding('choice'));
+
+    await tab('Options').click();
+    await field('Label').fill('Town');
+    await button('Import a list').click();
+    await field('Options').fill('Paris');
+    await importButton().click();
+
+    await expect.element(page.getByText('Town: The label is too long.')).toBeVisible();
+    await expect.element(page.getByText('The element is no longer a choice.')).toBeVisible();
+  });
+
+  test('takes nothing of an import that was cancelled while it was under way', async () => {
+    fakeServer();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const imported = fakeEndpoint(imports, async () => {
+      await promise;
+
+      return { data: staged };
+    });
+    await open(adding('choice'));
+
+    await tab('Options').click();
+    await field('Label').fill('Lille');
+    await button('Import a list').click();
+    await field('Options').fill('Paris');
+    await importButton().click();
+    await expect.poll(() => imported).toHaveLength(1);
+    await page.getByRole('dialog', { name: 'Import options' }).getByRole('button', { name: 'Cancel' }).click();
+    resolve();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.element(field('Label')).toHaveValue('Lille');
+    expect(page.getByText(/^3 options/).elements()).toHaveLength(0);
+  });
+
   test('shows the last file that was picked, whichever is read first', async () => {
     const { promise: isLate, resolve: answerFirst } = Promise.withResolvers<void>();
     const previewOf = (town: string) => ({

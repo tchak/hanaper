@@ -1,6 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -19,7 +19,9 @@ import {
   type ListedOption,
   type StagedImport,
 } from './optionImport';
+import { OptionRefusals } from './OptionRefusals';
 import { useSchemaEditor } from './SchemaEditorContext';
+import { refusalsAt } from './setEdits';
 
 interface Props {
   /** The choice that takes the options, when it is one of the form already. */
@@ -79,9 +81,14 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
   // What the server refuses of the file that was picked last, whose answer may come ahead of that to another.
   const [unread, setUnread] = useState<Refusals>({});
   const lastPicked = useRef<File | null>(null);
+  // Not once the dialog is closed, which may be while the options are being read.
+  const isOpen = useRef(false);
   const reading = useHttp<Record<string, never>, FilePreview>();
   const importing = useHttp<Record<string, never>, StagedImport>();
   const refusals: Refusals = { ...unread, ...importing.errors };
+  const refusedOptions = (listed ?? []).flatMap(({ label, value }, place) =>
+    refusalsAt(`listed.${place}`, firstOf(refusals)).map((message) => ({ label: label || value, message })),
+  );
   const columns = preview ? columnsOf(preview, hasHeader) : [];
   const columnName = (index: number, header: string | null) => {
     const number = index + 1;
@@ -98,6 +105,14 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
   const otherColumns = columns.filter(({ index }) => index !== labelColumn && index !== valueColumn);
   const fills = heldFills(otherColumns, fillTargets ?? [], picked);
   const isReady = source === 'text' ? text.trim() !== '' : preview !== null;
+
+  useEffect(() => {
+    isOpen.current = true;
+
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   async function read(picked: File) {
     lastPicked.current = picked;
@@ -153,7 +168,7 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
       const staged = await importing.withAllErrors().post(`/repositories/${repositoryId}/option-imports`);
 
       // A file that was picked meanwhile is the one to import.
-      if (staged && lastPicked.current === file) {
+      if (staged && isOpen.current && lastPicked.current === file) {
         onImport(staged);
         onClose();
       }
@@ -298,6 +313,8 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
           <Messages messages={refusals.file} />
         </TabPanel>
       </Tabs>
+      <OptionRefusals refusals={refusedOptions} />
+      <Messages messages={withoutField(refusals)} />
       {hasFailed && (
         <p role="alert" className="text-sm text-error">
           <Trans>The list couldn't be read. Check that the file isn't too large, then try again.</Trans>
@@ -385,6 +402,24 @@ function FillPicker({ columns, nameOf, targets, picked, onChange }: FillPickerPr
       )}
     </fieldset>
   );
+}
+
+/** The first thing the server refuses of each field. */
+function firstOf(refusals: Refusals): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(refusals).flatMap(([field, messages]) => {
+      const [first] = [messages ?? []].flat();
+
+      return first === undefined ? [] : [[field, first]];
+    }),
+  );
+}
+
+/** What the server refuses that is told neither under a field nor of an option the form lists. */
+function withoutField(refusals: Refusals): string[] {
+  return Object.entries(refusals)
+    .filter(([field]) => !['text', 'file', 'fills'].includes(field) && !field.startsWith('listed.'))
+    .flatMap(([, messages]) => messages ?? []);
 }
 
 /** What the server refuses of a list or of a file: each line that has something wrong is told of. */
