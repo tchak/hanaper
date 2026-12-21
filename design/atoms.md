@@ -176,11 +176,12 @@ that are still open when the review starts are discarded with the transition.
   from draft to submitted. The owner who submits becomes its author: the one who answers for it,
   if not the only one who wrote in it.
 - A changeset is merged by its author, so who merged is not kept apart.
-- **Afterwards**: each editor has at most one open changeset of each kind of their own. A write
-  goes to the one its field's audience calls for, so a reviewer's corrections to the form and
-  their changes to the fields for reviewers only are two buffers, merged apart. They merge each
-  themselves, or discard it. A fill that crosses audiences is the exception: the merge of its
-  choice makes it, in the changeset of the choice (see "Fills").
+- **Afterwards**: each editor has at most one open changeset of each kind of their own. A
+  reviewer's corrections to the form and their changes to the fields for reviewers only are made
+  in two places, each with a buffer of its own, merged apart. A write names the one it goes to,
+  which refuses a field of the other audience. They merge each themselves, or discard it. A fill
+  that crosses audiences is the exception: the merge of its choice makes it, in the changeset of
+  the choice (see "Fills").
 - A changeset is open until it is merged, which gives it its sequence. Discarding one deletes it
   with its atoms: nothing is kept of a buffer that was never merged.
 - A buffer doesn't outlast what its author opened it as. An owner who stops being one loses
@@ -191,7 +192,8 @@ that are still open when the review starts are discarded with the transition.
   how a buffer opened meanwhile, or written to, is not missed.
 - A buffer is not meant to last. One that is discarded from under its author, at the start of a
   review or with their role, goes without a warning to whoever causes it and without a notice
-  to its author.
+  to its author. Only a reviewer who starts the review with a correction of their own open is
+  asked to confirm.
 - Writing to a buffer upserts its atom in place, so a buffer keeps no history of its own.
 - An atom says what main says when it says the same on its field as it is now as the live main
   atom of its key, whatever type, unit or labels each was written with: its value, its `filled`,
@@ -240,10 +242,11 @@ repository locked in share and then the application, the revision being read onc
    - **By row**, which the keys don't tell, a row's marker and what the row holds each having
      their own:
      - a value or an item doesn't go into a row that main has deleted, unless the buffer restores
-       the row;
+       the row, which a `review` can't do to a row of a repetition for everyone;
      - the deletion of a row doesn't go over what main changed in it since: none of the row's
        atoms has a `since` above the `base` of the deletion, which is the row as its editor was
-       shown it.
+       shown it. A correction leaves out the atoms of the fields for reviewers only, which its
+       author isn't shown: the deletion goes over them.
 3. Validate the result as the current revision reads it. What is validated goes by the kind of
    the changeset: a `draft` and a correction of either kind answer for the fields for everyone,
    and a `review` for the fields for reviewers only that it changes. None is refused for a field
@@ -297,9 +300,10 @@ keeps theirs, which points `replaces_id` at the new atom, or drops it. Keeping i
 again from a view that is up to date.
 
 The conflicts of a row are resolved the same two ways. Of what they wrote in a row that main
-deleted, the editor restores the row, or drops it. Of a row they deleted that changed on main,
-they are shown what changed and delete it again, which brings its `base` up to date, or drop the
-deletion.
+deleted, the editor restores the row, or drops it. In a `review`, what was written in a row of a
+repetition for everyone can only be dropped: restoring the row would change the form. Of a row
+they deleted that changed on main, they are shown what changed and delete it again, which brings
+its `base` up to date, or drop the deletion.
 
 ### Locks
 
@@ -332,7 +336,8 @@ merged.
   only check.
 - Nothing else holds it back: not what the current revision refuses of the fields for everyone,
   which no one can correct once the review has started, nor of the other fields for reviewers
-  only. The reviewer is shown these problems when deciding, as a warning.
+  only. The reviewer is shown these problems when deciding, as a warning, and told of their own
+  `review` if they have one open.
 - The rule holds when the decision is taken, and not afterwards: a `review` merged later can
   clear a field the decision asked for.
 
@@ -342,7 +347,7 @@ merged.
 |-----------------------|---------------------------------------------------------------------------------|
 | Main now              | `since is not null and until is null`                                           |
 | Main as of sequence N | `since <= N and (until is null or until > N)`                                   |
-| An editor's view      | main now, with the atoms of their open changesets in place of those with the same key |
+| An editor's view      | main now, with the atoms of the changeset they write to in place of those with the same key |
 | History of a field    | the atoms of its key with a `since`, in that order, each with its writer and its changeset |
 | History of the merges | the changesets with a sequence, in that order: those of a kind for the history of a flow |
 

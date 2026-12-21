@@ -14,14 +14,15 @@ own, comes with its tests, and leaves the app working.
 | 2b    | The form                               | done  |
 | 3     | Submission as the first merge          | done  |
 | 4a    | Merging and conflicts                  | done  |
-| 4b    | The kinds of changesets and their life | next  |
+| 4b    | The corrections of reviewers           | next  |
+| 4c    | The fields for reviewers only          |       |
 | 5     | Fills                                  |       |
 | 6     | History                                |       |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 4b, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
+The order is 4b, 4c, then 5 and 6. Phase 7b can be done at any point. Phase 8 comes last.
 
 ## Done
 
@@ -218,30 +219,39 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   does (`cellText`).
 - The browser tests give React Stately's virtualizer an empty `process.env`
   (`testing/setup.ts`), which it reads to tell Node from a browser.
-- The fields for reviewers only get their columns with 4b, which sends them.
+- The fields for reviewers only get their columns with 4c, which sends them.
 
 ## To do
 
-### 4b: The kinds of changesets and their life
+### 4b: The corrections of reviewers
 
-- `reviewer_correction` and `review`. A write goes to the buffer that the audience of its field
-  calls for, so a reviewer has up to two open, merged apart.
-- One open changeset per editor and kind. Someone who is both an owner and a reviewer is refused a
-  second correction, by the index of 4a.
+`reviewer_correction`: a reviewer corrects the fields for everyone as an owner does, on the same form,
+which leaves out the fields for reviewers only. What 4a built is reused whole: the form, the queue of
+writes, the conflicts, the last step and the merge.
+
+- "Make corrections" on the reviewer's page of the application, while it is submitted, opens a page of
+  its own.
+- The routes are under `/repositories/{repository}/applications/{application}/correction`, the writes
+  to the answers and the rows and the options of the choices included, and go by
+  `ApplicationPolicy::review`. The route tells which buffer a write goes to. `autosave.ts`,
+  `ChoiceField.tsx` and `ApplicationForm.tsx` take the address they send to rather than build that of
+  the owners.
+- Someone who is both an owner and a reviewer has one correction open at a time, by the index of 4a.
+  They are told so when they open the second, rather than shown an error.
 - **Opening a reviewer's buffer** locks the team the application was submitted to (`FOR SHARE`),
   then the application (`FOR UPDATE`), then checks that the user is still in the team. The team,
   not the repository: a team goes on reviewing what was submitted to it from a repository it was
   since unassigned from, which removing one of its members doesn't lock.
-- What each state of the application lets be written and merged: corrections while submitted, a
-  `review` from submission on. The corrections still open are discarded when the review starts.
-- A decided application keeps the revision it was decided on: the form of a `review` written to it
-  goes through that revision, and is not moved to the latest.
-- A buffer goes with the role it was opened in: an owner removed, or a reviewer leaving the team,
-  loses theirs, without a warning or a notice.
+- The corrections of both kinds still open are discarded when the review starts. A reviewer who starts
+  it with a correction of their own open is asked to confirm. Those of the others go without a
+  warning.
+- A buffer goes with the role it was opened in, and only that one: removing an owner discards their
+  `owner_correction`, and a reviewer leaving the team loses their `reviewer_correction`, without a
+  warning or a notice.
   - `Team::remove_member` locks the team (`FOR UPDATE`) before its repositories, as it locks them
     now, and deletes the membership. It then locks, in the order of their ids, the applications
-    submitted to the team on which the member has a `reviewer_correction` or a `review` open, and
-    deletes them, their atoms going with them. An opening either is done before, and its buffer is
+    submitted to the team on which the member has a buffer open as a reviewer, and deletes these
+    buffers, their atoms going with them. An opening either is done before, and its buffer is
     found, or comes after, and finds the user out of the team.
   - A write under way holds the application in share, so the discard waits for it, and a write
     that comes after finds its changeset gone: a 409, rather than a key that no longer points at
@@ -249,11 +259,44 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   - Every way of taking a role away goes through this. `remove_member` is the only one so far:
     leaving the organisation leaves the teams as they are. Removing an owner discards their
     `owner_correction` since 4a.
-- The page and the PDF already show a reviewer the fields for reviewers only and their answers on
-  main, read-only, those that follow each other in a card of their own. What is left is to write to
-  them.
+- `Application::history` tells of them too. Applicants are told that the reviewers corrected their
+  answers, but not which one did, as for the changes of state. Reviewers are told who.
+
+### 4c: The fields for reviewers only
+
+`review`: the reviewers answer the fields for them only, which the page and the PDF already show them,
+read-only, in cards of their own.
+
+- **The review mode** is the page of the application with the fields of these cards as a form, and the
+  rest read-only as before. The button of each card enters it, at that card.
+  - A reviewer has one `review` open on an application, which all the cards write to. One bar holds
+    Submit and Discard for all of them, the cards being spread over the pages of the form.
+  - There is no last step. What changed and what is in conflict is shown under each field, and the
+    bar counts them. A conflict keeps the `review` from being submitted.
+  - It is "Discard" and not "Dismiss", which is a decision.
+  - It shows main under the `review`, and not the correction its reviewer may have open.
+- Its routes need a name of their own: `/review` starts the review of an application and cancels it.
+- It can be written to and merged in any state from submission on. A decided application keeps the
+  revision it was decided on: the form goes through that revision, and is not moved to the latest.
+- The writes, the conflicts and what the merge keeps go by the audience the kind of the changeset
+  writes to, where 4a has only the fields for everyone (`placed`, `Overlay::placed_for_everyone`).
+  The conditions of these fields can read those for everyone, so the form is sent all the answers.
+- The merge validates the fields the `review` changes, and doesn't ask for the required ones.
+- **Rows.** In a repetition for everyone, a `review` writes to the fields of the rows, but doesn't add,
+  move, delete or restore any. It does in a repetition for reviewers only.
+  - A row that main deleted while a `review` wrote in it can only be left removed. Putting it back
+    would be a change to the form.
+  - A row that a correction deletes goes even if a `review` changed its fields for reviewers only since:
+    the author of the correction isn't shown them. `Overlay::conflict_of_row` now counts every atom
+    of the row.
+- Removing a member of the team discards their `review` with their `reviewer_correction` (4b). The
+  start of the review leaves it.
 - **Deciding** is refused while a required field for reviewers only is unanswered on main. The other
-  problems are shown as warnings.
+  problems are shown as warnings, and so is a `review` that the reviewer who decides hasn't submitted.
+- `changed_since_submitted` goes by the sequence of main, which a `review` raises. It is to go by the
+  corrections merged and the revision.
+- The history tells the reviewers of the `review`s merged, and the applicants nothing of them.
+- The fields for reviewers only get their columns in the table (7a), which this phase sends them.
 
 ### 5: Fills
 
@@ -293,7 +336,7 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   already tells of its corrections (4a), but not what is in them.
 - An owner's leaves out the fields for reviewers only, and the atoms a fill across audiences added
   to their changesets.
-- Small enough to be folded into 4b.
+- Small enough to be folded into 4c.
 
 ### 7b: Filtering
 
