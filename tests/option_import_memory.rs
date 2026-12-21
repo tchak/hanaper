@@ -126,3 +126,21 @@ fn nor_do_the_styles_of_an_excel_file() {
         assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
     }
 }
+
+#[test]
+fn a_file_unpacks_to_no_more_than_it_says() {
+    let mut file = open_document(&"<table:table-row/>".repeat(50_000));
+    let size = |file: &[u8], at: usize| u32::from_le_bytes(file[at..at + 4].try_into().expect("a size"));
+
+    // The size of `content.xml`, ahead of the file and in the list the archive ends with.
+    for (signature, offset, name) in [(b"PK\x03\x04", 22, 30), (b"PK\x01\x02", 24, 46)] {
+        let at = (0..file.len())
+            .find(|at| file[*at..].starts_with(signature) && file[at + name..].starts_with(b"content.xml"))
+            .expect("the header of the content");
+
+        assert!(size(&file, at + offset) > 500_000);
+        file[at + offset..at + offset + 4].copy_from_slice(&600_u32.to_le_bytes());
+    }
+
+    assert_eq!(Table::first(&file, 6), Err(ReadError::Unreadable));
+}
