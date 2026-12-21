@@ -109,6 +109,14 @@ impl<'a> Overlay<'a> {
             atoms.sort_by(|one, other| one.row_id.cmp(&other.row_id));
 
             for atom in atoms {
+                // Each answer written in a row that main deleted would tell of the same conflict.
+                let is_told = conflicts.iter().any(
+                    |conflict| matches!(conflict, Conflict::RowDeleted { row, .. } if Some(row) == atom.row_id.as_ref()),
+                );
+                if is_told {
+                    continue;
+                }
+
                 let conflict = match (&atom.data, &atom.row_id) {
                     (AtomData::Row(marker), Some(row)) if form.is_shown(&atom.node_id, None) => {
                         self.conflict_of_row(atom, marker, row)
@@ -117,10 +125,7 @@ impl<'a> Overlay<'a> {
                     _ => None,
                 };
 
-                // Each answer written in a row that main deleted tells of the same conflict.
-                if let Some(conflict) = conflict.filter(|conflict| !conflicts.contains(conflict)) {
-                    conflicts.push(conflict);
-                }
+                conflicts.extend(conflict);
             }
         }
 
