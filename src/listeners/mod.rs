@@ -55,8 +55,9 @@ pub async fn create_primary_email(event: Event<Created<User>>) -> laravel::Resul
 }
 
 /// Every owner of an application hears of each change of its state, from a worker. Each email is
-/// queued on its own, so a failed delivery is retried without sending the others again.
-#[listener(queued)]
+/// queued on its own, so a failed delivery is retried without sending the others again. Only when
+/// this fails in between may its next try write again to those it had come to.
+#[listener(queued, tries = 3, backoff = 1.minutes())]
 pub async fn notify_application_owners(event: Event<Created<ApplicationTransition>>) -> laravel::Result<()> {
     let transition = &event.model;
     let application = transition.application().first_or_fail().await?;
