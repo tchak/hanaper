@@ -92,7 +92,8 @@ pub fn routes(route: &mut Router) {
         route.get("/profile/confirmation", profile::confirmation::show);
         route
             .post("/profile/confirmation", profile::confirmation::store)
-            .middleware(Throttle::per_minute(6).bucket("confirmation"));
+            // As many tries as signing in gives: it is the same password that would be guessed.
+            .middleware(Throttle::per_minute(6).and(Limit::per_hour(20)).bucket("confirmation"));
         route
             .get(
                 "/profile/confirmation/passkey/options",
