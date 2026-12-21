@@ -241,7 +241,8 @@ impl ApplicationChangeset {
     /// Merges the draft as the first sequence of the application, in the transaction that submits
     /// it, with the application locked: `application` is as it is once locked, on the revision it
     /// answers by then. The fields for everyone are held to what the revision asks of them, and
-    /// what the draft wrote that the result hides is not merged. The owner who submits becomes
+    /// what the draft wrote that the revision doesn't ask its owners, or that the result hides, is
+    /// not merged. The owner who submits becomes
     /// its author. A draft is merged even when it is empty: sequence 1 is the application as it
     /// was submitted.
     pub async fn merge_draft(
@@ -257,7 +258,7 @@ impl ApplicationChangeset {
             .on(&schema);
 
         validation::check(&schema, &form, Schema::latest_now())?;
-        self.clear_hidden(&form).await?;
+        self.clear_unasked(&schema, &form).await?;
 
         let sequence = sequence_of(application).await? + 1;
 
@@ -274,12 +275,19 @@ impl ApplicationChangeset {
         Ok(())
     }
 
-    /// Deletes what the draft wrote that the form hides, which goes by the atoms rather than by
-    /// what the form shows of the live rows, and the rows the draft deleted with what was written
+    /// Deletes what the draft wrote to the nodes the schema no longer has or keeps to the reviewers
+    /// by now, what it wrote that the form hides, which goes by the atoms rather than by what the
+    /// form shows of the live rows, and the rows the draft deleted with what was written
     /// in them. Every row of the draft was added by it, so a deleted one was never on main, and
     /// restoring it later would bring back what was thrown away.
-    async fn clear_hidden(&self, form: &Form) -> laravel::Result<()> {
+    async fn clear_unasked(&self, schema: &Schema, form: &Form) -> laravel::Result<()> {
         let atoms = self.atoms().get().await?;
+        let asked: HashSet<&NodeId> = schema
+            .placed()
+            .into_iter()
+            .filter(|place| place.node.attributes.audience == self.kind.audience())
+            .map(|place| &place.node.id)
+            .collect();
         let deleted_rows: HashSet<&RowId> = atoms
             .iter()
             .filter_map(|atom| match (&atom.data, &atom.row_id) {
@@ -298,7 +306,7 @@ impl ApplicationChangeset {
                 };
                 let is_in_deleted_row = atom.row_id.as_ref().is_some_and(|row| deleted_rows.contains(row));
 
-                is_in_deleted_row || !form.is_shown(&atom.node_id, row)
+                !asked.contains(&atom.node_id) || is_in_deleted_row || !form.is_shown(&atom.node_id, row)
             })
             .map(|atom| atom.id)
             .collect();

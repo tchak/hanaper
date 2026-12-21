@@ -662,3 +662,59 @@ async fn only_reviewers_see_the_application_as_submitted(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_answer_to_a_field_since_kept_to_the_reviewers_is_not_submitted(_app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+    let risk = |audience, required| NodeAttributes {
+        label: "Risk level".to_owned(),
+        description: None,
+        audience,
+        condition: None,
+        kind: NodeKind::Text {
+            required,
+            max_length: None,
+        },
+    };
+    let browser = UserAgent::new("Firefox");
+    let (name, field) = repository
+        .edit_schema(|schema| {
+            let name = support::labelled(schema, "Name");
+            let place = Position {
+                parent: Some(support::page()),
+                after: Some(name.clone()),
+            };
+
+            Ok((name, schema.add_node(risk(Audience::Everyone, false), place)?))
+        })
+        .await?;
+    repository.publish(&owner, &browser).await?;
+
+    let application = models::Application::start(&repository, &owner).await?;
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    for (node, value) in [(&name, "Ada"), (&field, "None at all")] {
+        let key = FieldKey {
+            node: node.clone(),
+            row: None,
+        };
+        draft.write_answer(&owner, &key, Some(json!(value)), 0).await?;
+    }
+
+    repository
+        .edit_schema(|schema| {
+            schema
+                .update_node(&field, risk(Audience::Reviewers, true), None)
+                .map(|_| ())
+        })
+        .await?;
+    repository.publish(&owner, &browser).await?;
+    let mut application = application.fresh().await?.expect("the application exists");
+    application.submit(&owner, &browser).await?;
+
+    let answers = Answers::main(&application).await?.on(&application.schema().await?);
+    assert_eq!(answers.value(&field, None), None);
+    assert!(application.lacks_review().await?);
+
+    Ok(())
+}
