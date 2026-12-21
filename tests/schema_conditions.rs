@@ -851,7 +851,10 @@ fn height(node_type: NodeType, counted_in: Unit) -> NodeAttributes {
 fn a_large_whole_number_is_counted_exactly() {
     let number = 100_000_000_000_001.0;
 
-    assert_eq!(Unit::Millimetre.count_in(number, Unit::Millimetre, 0), Some((number, number)));
+    assert_eq!(
+        Unit::Millimetre.count_in(number, Unit::Millimetre, 0),
+        Some((number, number))
+    );
     assert_eq!(
         Unit::Centimetre.count_in(number, Unit::Millimetre, 0),
         Some((number * 10.0, number * 10.0))

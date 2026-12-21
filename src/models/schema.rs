@@ -361,7 +361,7 @@ pub enum SchemaError {
     #[error("There is no other page for what the page holds to go to.")]
     #[status(409)]
     NoOtherPage,
-    #[error("Sections can be nested 3 levels deep, and 1 level deep in a repetition.")]
+    #[error("Sections can be nested {max} levels deep, and {repeated} level deep in a repetition.", max = Schema::MAX_SECTION_DEPTH, repeated = Schema::MAX_REPEATED_SECTION_DEPTH)]
     #[status(409)]
     TooDeep,
     #[error("A schema can hold {max} nodes.", max = Schema::MAX_NODES)]
