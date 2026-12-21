@@ -5,13 +5,13 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::teams;
-use crate::models::{Team, TeamInvitation, User};
+use crate::models::{Invites, Team, TeamInvitation, User};
 use crate::policies::TeamPolicy;
 
 pub async fn destroy(user: Authenticated<User>, team: Team, invitation: TeamInvitation) -> laravel::Result<Redirect> {
     user.authorize(TeamPolicy::update, &team).await?;
 
-    invitation.delete().await?;
+    team.cancel(&invitation).await?;
 
     Notice::InvitationCancelled.flash()?;
 

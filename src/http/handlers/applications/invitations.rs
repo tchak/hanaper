@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::http::Notice;
 use crate::http::handlers::applications::owners;
-use crate::models::{Application, ApplicationInvitation, User};
+use crate::models::{Application, ApplicationInvitation, Invites, User};
 use crate::policies::ApplicationPolicy;
 
 pub async fn destroy(
@@ -15,7 +15,7 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::manage_owners, &application).await?;
 
-    invitation.delete().await?;
+    application.cancel(&invitation).await?;
 
     Notice::InvitationCancelled.flash()?;
 

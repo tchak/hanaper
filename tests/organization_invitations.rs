@@ -1,6 +1,6 @@
 use app::http::handlers::organizations;
 use app::models::{
-    Invitation, Organization, OrganizationInvitation, OrganizationMembership, TeamInvitation, User, UserEmail,
+    Invitation, Invites, Organization, OrganizationInvitation, OrganizationMembership, TeamInvitation, User, UserEmail,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -161,6 +161,20 @@ async fn accepting_leaves_what_was_sent_to_an_unconfirmed_address(app: Applicati
 
     app.assert_model_missing(&invitation).await;
     app.assert_model_exists(&other).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_accepted_meanwhile_cannot_be_cancelled(_app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let organization = Organization::factory().create().await?;
+    let invitation =
+        create!(OrganizationInvitation::factory() { organization: &organization, email: "taylor@example.com" }).await?;
+
+    organization.accept(&invitation, &taylor).await?;
+
+    assert!(organization.cancel(&invitation).await.is_err());
 
     Ok(())
 }

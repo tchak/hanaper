@@ -211,6 +211,23 @@ pub trait Invites: Sized + Sync {
         .await
     }
 
+    /// Withdraws the invitation, unless it was answered or cancelled since it was loaded: whoever
+    /// cancels it is not to be told that they did when the person joined.
+    async fn cancel(&self, invitation: &Self::Invitation) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            self.lock().await?;
+
+            match self.invitations_to(&[invitation.email().to_owned()]).await?.pop() {
+                Some(invitation) => invitation.withdraw().await,
+                None => Err(laravel::abort_with(
+                    409,
+                    "This invitation was answered or cancelled meanwhile.",
+                )),
+            }
+        })
+        .await
+    }
+
     /// The invitation as it is now, as long as it still waits for an answer: it may have been
     /// cancelled or answered since it was loaded.
     async fn waiting(&self, invitation: &Self::Invitation) -> laravel::Result<Self::Invitation> {
