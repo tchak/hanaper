@@ -64,7 +64,7 @@ const notices: Record<string, MessageDescriptor> = {
   view_added: msg`The view has been added.`,
   view_renamed: msg`The view has been renamed.`,
   view_deleted: msg`The view has been deleted.`,
-  member_invited: msg`An invitation has been sent. They will join once they confirm their email address.`,
+  member_invited: msg`An invitation has been sent. They will join once they accept it.`,
   member_removed: msg`The member has been removed.`,
   owner_removed: msg`The owner has been removed.`,
   organization_left: msg`You have left the organisation.`,

@@ -885,8 +885,8 @@ msgid "An entry you removed was changed meanwhile. It is now:"
 msgstr "An entry you removed was changed meanwhile. It is now:"
 
 #: resources/js/components/Notice.tsx
-msgid "An invitation has been sent. They will join once they confirm their email address."
-msgstr "An invitation has been sent. They will join once they confirm their email address."
+msgid "An invitation has been sent. They will join once they accept it."
+msgstr "An invitation has been sent. They will join once they accept it."
 
 #. Joins the rules that show an element of a form when all of them have to hold, as in "Age is at least 18 and Country is France"
 #: resources/js/components/schema/conditionWording.tsx
