@@ -146,10 +146,13 @@ pub fn routes(route: &mut Router) {
         resource!(applications::pdf::{show})
             .single()
             .middleware(throttle_pdfs());
-        route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
-            resource!(applications::answers::{update, destroy});
-            resource!(applications::rows::{store, update, destroy});
-        });
+        route
+            .middleware(throttle_writes())
+            .middleware(LimitBody::bytes(MAX_ANSWER))
+            .group(|route| {
+                resource!(applications::answers::{update, destroy});
+                resource!(applications::rows::{store, update, destroy});
+            });
         resource!(applications::fields::options::{index});
 
         route.middleware(RequireVerifiedEmail).group(|route| {
@@ -262,13 +265,16 @@ pub fn routes(route: &mut Router) {
 
                     route.post("/merge", merge::store).middleware(throttle_corrections());
                     route.get("/fields/{field}/options", fields::options::index);
-                    route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
-                        route.put("/answers/{answer}", answers::update);
-                        route.delete("/answers/{answer}", answers::destroy);
-                        route.post("/rows", rows::store);
-                        route.put("/rows/{row}", rows::update);
-                        route.delete("/rows/{row}", rows::destroy);
-                    });
+                    route
+                        .middleware(throttle_writes())
+                        .middleware(LimitBody::bytes(MAX_ANSWER))
+                        .group(|route| {
+                            route.put("/answers/{answer}", answers::update);
+                            route.delete("/answers/{answer}", answers::destroy);
+                            route.post("/rows", rows::store);
+                            route.put("/rows/{row}", rows::update);
+                            route.delete("/rows/{row}", rows::destroy);
+                        });
                 });
             resource!(repositories::applications::assessment::{show, store, destroy})
                 .single()
@@ -280,13 +286,16 @@ pub fn routes(route: &mut Router) {
 
                     route.post("/merge", merge::store).middleware(throttle_corrections());
                     route.get("/fields/{field}/options", fields::options::index);
-                    route.middleware(throttle_writes()).middleware(LimitBody::bytes(MAX_ANSWER)).group(|route| {
-                        route.put("/answers/{answer}", answers::update);
-                        route.delete("/answers/{answer}", answers::destroy);
-                        route.post("/rows", rows::store);
-                        route.put("/rows/{row}", rows::update);
-                        route.delete("/rows/{row}", rows::destroy);
-                    });
+                    route
+                        .middleware(throttle_writes())
+                        .middleware(LimitBody::bytes(MAX_ANSWER))
+                        .group(|route| {
+                            route.put("/answers/{answer}", answers::update);
+                            route.delete("/answers/{answer}", answers::destroy);
+                            route.post("/rows", rows::store);
+                            route.put("/rows/{row}", rows::update);
+                            route.delete("/rows/{row}", rows::destroy);
+                        });
                 });
             resource!(repositories::applications::pdf::{show})
                 .single()

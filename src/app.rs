@@ -3,6 +3,7 @@ use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::{Application, inertia, model};
 
 use crate::config::appearance::Appearance;
+use crate::config::proxies::Proxies;
 use crate::http::middleware::{HandleInertiaRequests, strip_null_characters};
 use crate::models::User;
 use crate::routes;
@@ -27,7 +28,14 @@ pub fn configure() -> ApplicationBuilder {
         .with_views(|views, config| {
             views.share("theme", config.section::<Appearance>().theme);
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            let proxies = &config.section::<Proxies>().trusted;
+
+            // Left alone otherwise: the framework trusts the proxy of the hosts it knows.
+            if !proxies.is_empty() {
+                middleware.trust_proxies(proxies);
+            }
+
             middleware
                 .prepend(strip_null_characters)
                 .append(LimitBody::bytes(MAX_BODY))

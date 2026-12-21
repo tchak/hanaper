@@ -37,6 +37,7 @@ mod password_resets;
 mod profile;
 mod profile_emails;
 mod profile_tokens;
+mod proxies;
 mod registrations;
 mod repositories;
 mod repository_labels;
