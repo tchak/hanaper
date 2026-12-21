@@ -450,6 +450,31 @@ test('lists what the pages lack, and offers to submit only once they lack nothin
     .not.toBeInTheDocument();
 });
 
+test('tells the bounds that the answers are out of', async () => {
+  fakeServer();
+  review();
+  const bounded = node('page', 'page', {
+    children: [
+      node('height', 'integer', { label: 'Height', unit: 'cm', max: 250 }),
+      node('born', 'date', { label: 'Born', min: '1900-01-01' }),
+      node('story', 'text', { label: 'Story', max_length: 3 }),
+    ],
+  });
+  const answers: SentAnswers = {
+    ...empty,
+    values: {
+      height: { type: 'integer', value: 300 },
+      born: { type: 'date', value: '1899-12-31' },
+      story: { type: 'text', value: 'Once' },
+    },
+  };
+  await renderInApp(<Form nodes={[bounded]} answers={answers} />);
+
+  await expect.element(page.getByText(/^Height: can't be more than 250\scm$/)).toBeVisible();
+  await expect.element(page.getByText("Born: can't be before 1 Jan 1900")).toBeVisible();
+  await expect.element(page.getByText("Story: can't be more than 3 characters long")).toBeVisible();
+});
+
 test('submits once every answer is saved', async () => {
   const requests = fakeServer();
   await renderInApp(<Form nodes={short} />);

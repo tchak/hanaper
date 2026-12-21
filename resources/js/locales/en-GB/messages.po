@@ -87,6 +87,12 @@ msgstr "{0, plural, one {# option is added} other {# options are added}}"
 msgid "{0, plural, one {# option stays} other {# options stay}}"
 msgstr "{0, plural, one {# option stays} other {# options stay}}"
 
+#. What is wrong with the answer to a field of an application form
+#. placeholder {0}: field.max_length ?? 0
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{0, plural, one {can't be more than # character long} other {can't be more than # characters long}}"
+msgstr "{0, plural, one {can't be more than # character long} other {can't be more than # characters long}}"
+
 #. Shown above a form that has as many elements as a form can hold, where no more can be added
 #. placeholder {0}: limits.nodes
 #: resources/js/pages/Repositories/Schema.tsx
@@ -1066,6 +1072,26 @@ msgstr "by {user} on {date}"
 msgid "Calendar duration"
 msgstr "Calendar duration"
 
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be after {most}"
+msgstr "can't be after {most}"
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be before {least}"
+msgstr "can't be before {least}"
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be less than {least}"
+msgstr "can't be less than {least}"
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be more than {most}"
+msgstr "can't be more than {most}"
+
 #. What is wrong with the answer to a field of an application form
 #: resources/js/components/application/ReviewStep.tsx
 msgid "can't be negative"
@@ -1995,31 +2021,6 @@ msgstr "is not"
 #: resources/js/components/schema/conditionWording.tsx
 msgid "is one of"
 msgstr "is one of"
-
-#. What is wrong with a date answered to a field of an application form
-#: resources/js/components/application/ReviewStep.tsx
-msgid "is too early"
-msgstr "is too early"
-
-#. What is wrong with a number answered to a field of an application form
-#: resources/js/components/application/ReviewStep.tsx
-msgid "is too large"
-msgstr "is too large"
-
-#. What is wrong with a date answered to a field of an application form
-#: resources/js/components/application/ReviewStep.tsx
-msgid "is too late"
-msgstr "is too late"
-
-#. What is wrong with the answer to a field of an application form
-#: resources/js/components/application/ReviewStep.tsx
-msgid "is too long"
-msgstr "is too long"
-
-#. What is wrong with a number answered to a field of an application form
-#: resources/js/components/application/ReviewStep.tsx
-msgid "is too small"
-msgstr "is too small"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/GeneralProperties.tsx

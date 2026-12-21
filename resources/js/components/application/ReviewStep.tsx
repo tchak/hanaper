@@ -1,11 +1,14 @@
 import { usePage } from '@inertiajs/react';
+import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import type { FormEvent, ReactNode } from 'react';
 import { Form } from 'react-aria-components';
 
 import { Link } from '../Link';
 import { muted } from '../styles';
+import { dateAsWritten } from '../schema/dates';
 import type { SchemaNode } from '../schema/types';
+import { quantity } from '../schema/units';
 import { type ShownAnswers, WholeSummary } from './AnswerSummary';
 import { type Lack, type Lacking, urlOf } from './pages';
 
@@ -127,8 +130,15 @@ function PageLink({ page }: { page: SchemaNode }) {
 
 /** What a field lacks, in words: what the server said of it, or else what the form's rules tell. */
 function LackOf({ lack: { field, lacks, rows }, refusal }: { lack: Lack; refusal: string | undefined }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const isDate = field.type === 'date' || field.type === 'datetime';
+  const written = (bound: SchemaNode['min']) =>
+    typeof bound === 'number'
+      ? quantity(i18n, bound, field.unit ?? null)
+      : typeof bound === 'string'
+        ? dateAsWritten(i18n, bound)
+        : '';
+  const [least, most] = [written(field.min), written(field.max)];
   const reasons = {
     required:
       field.type === 'boolean'
@@ -142,23 +152,32 @@ function LackOf({ lack: { field, lacks, rows }, refusal }: { lack: Lack; refusal
           }),
     max_length: t({
       comment: 'What is wrong with the answer to a field of an application form',
-      message: 'is too long',
+      message: plural(field.max_length ?? 0, {
+        one: "can't be more than # character long",
+        other: "can't be more than # characters long",
+      }),
     }),
     positive: t({
       comment: 'What is wrong with the answer to a field of an application form',
       message: "can't be negative",
     }),
     min: isDate
-      ? t({ comment: 'What is wrong with a date answered to a field of an application form', message: 'is too early' })
+      ? t({
+          comment: 'What is wrong with a date answered to a field of an application form',
+          message: `can't be before ${least}`,
+        })
       : t({
           comment: 'What is wrong with a number answered to a field of an application form',
-          message: 'is too small',
+          message: `can't be less than ${least}`,
         }),
     max: isDate
-      ? t({ comment: 'What is wrong with a date answered to a field of an application form', message: 'is too late' })
+      ? t({
+          comment: 'What is wrong with a date answered to a field of an application form',
+          message: `can't be after ${most}`,
+        })
       : t({
           comment: 'What is wrong with a number answered to a field of an application form',
-          message: 'is too large',
+          message: `can't be more than ${most}`,
         }),
     past: t({
       comment: 'What is wrong with a date answered to a field of an application form',
