@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vite-plus/test';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
@@ -118,6 +118,26 @@ test('shows a choice of many options as a list to search', async () => {
   await userEvent.keyboard('bel');
   await expect.element(page.getByRole('option', { name: 'Belgium' })).toBeVisible();
   await expect.element(page.getByRole('option', { name: 'France' })).not.toBeInTheDocument();
+});
+
+test('searches the options again once the connection is back', async () => {
+  fakeServer();
+  const answers = [
+    () => Promise.reject(new TypeError('Failed to fetch')),
+    async () => Response.json({ options: options('Lyon') }),
+  ];
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(() => (answers.shift() ?? answers[0])());
+  onTestFinished(() => spy.mockRestore());
+  const town = node('town', 'choice', { label: 'Town', options: { source: 'set', id: 'towns' } as never });
+  await renderInApp(<Form nodes={[node('page', 'page', { children: [town] })]} />);
+  await expect.poll(() => spy.mock.calls).toHaveLength(1);
+  await pause(50);
+
+  window.dispatchEvent(new Event('online'));
+  await expect.poll(() => spy.mock.calls).toHaveLength(2);
+  await page.getByRole('button', { name: /Town/ }).click();
+
+  await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
 });
 
 test('shows the fields that the answers call for, as they are given', async () => {

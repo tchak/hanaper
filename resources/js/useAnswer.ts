@@ -19,6 +19,8 @@ interface Asked<T> {
 export function useAnswer<T>(url: string | null): Asked<T> {
   const [answer, setAnswer] = useState<Answer<T>>();
   const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const hasFailed = url !== null && failed === url;
 
   useEffect(() => {
     if (url === null) return;
@@ -42,7 +44,23 @@ export function useAnswer<T>(url: string | null): Asked<T> {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url]);
+  }, [url, attempt]);
 
-  return { answer, hasFailed: url !== null && failed === url };
+  // A question that failed is asked again once the connection is back, or the user is.
+  useEffect(() => {
+    if (!hasFailed) return;
+
+    const askAgain = () => {
+      if (document.visibilityState === 'visible') setAttempt((attempt) => attempt + 1);
+    };
+    window.addEventListener('online', askAgain);
+    document.addEventListener('visibilitychange', askAgain);
+
+    return () => {
+      window.removeEventListener('online', askAgain);
+      document.removeEventListener('visibilitychange', askAgain);
+    };
+  }, [hasFailed]);
+
+  return { answer, hasFailed };
 }
