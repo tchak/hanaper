@@ -1074,6 +1074,8 @@ impl Import {
         let import = OptionSet::query()
             .filter(OptionSet::id.eq(self.set) & OptionSet::repository_id.eq(repository.id))
             .filter(OptionSet::taken_at.is_null())
+            // The imports that no choice took are deleted after a day: not while one takes it.
+            .lock_for_update()
             .first()
             .await?
             .ok_or(ImportError::Gone)?;
