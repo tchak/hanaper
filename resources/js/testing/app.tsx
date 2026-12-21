@@ -1,6 +1,7 @@
 import { App, http, router } from '@inertiajs/react';
 import { I18nProvider } from '@lingui/react';
 import type { ComponentProps, ReactNode } from 'react';
+import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 import { onTestFinished, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-react';
 
@@ -61,7 +62,9 @@ export function renderInApp(children: ReactNode, { errors = {} }: { errors?: Err
 
   return render(
     <I18nProvider i18n={i18n}>
-      <App initialPage={pageWith(errors)} initialComponent={Test} resolveComponent={() => Test} />
+      <AriaI18nProvider locale={i18n.locale}>
+        <App initialPage={pageWith(errors)} initialComponent={Test} resolveComponent={() => Test} />
+      </AriaI18nProvider>
     </I18nProvider>,
   );
 }

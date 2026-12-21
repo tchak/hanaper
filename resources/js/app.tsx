@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { I18nProvider } from '@lingui/react';
+import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 
 import { i18n } from './i18n';
 
@@ -9,7 +10,12 @@ void createInertiaApp({
   progress: {
     color: '#F53003',
   },
-  withApp: (app) => <I18nProvider i18n={i18n}>{app}</I18nProvider>,
+  withApp: (app) => (
+    <I18nProvider i18n={i18n}>
+      {/* React Aria goes by the language of the browser otherwise, in its fields and in what it says. */}
+      <AriaI18nProvider locale={i18n.locale}>{app}</AriaI18nProvider>
+    </I18nProvider>
+  ),
 });
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
