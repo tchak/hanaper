@@ -1,7 +1,7 @@
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{Model, create};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::ToSpan;
@@ -355,52 +355,33 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
             "Pick only repositories you have applications on.",
         ),
     ] {
-        let picked = scope.repositories();
-        if !picked.is_empty()
-            && theirs
-                .filter(Repository::id.is_in(picked.iter().copied()))
-                .count()
-                .await?
-                != picked.len() as u64
-        {
+        if !all_among(scope.repositories(), theirs).await? {
             errors.add(format!("{kind}.repository_ids"), refusal);
         }
     }
 
-    let picked = &input.organizations.picked();
-    if !picked.is_empty()
-        && Organization::with_member(user)
-            .filter(Organization::id.is_in(picked.iter().copied()))
-            .count()
-            .await?
-            != picked.len() as u64
-    {
+    if !all_among(input.organizations.picked(), Organization::with_member(user)).await? {
         errors.add("organizations.ids", "Pick only organisations you belong to.");
     }
-
-    let picked = &input.teams.picked();
-    if !picked.is_empty()
-        && Team::with_member(user)
-            .filter(Team::id.is_in(picked.iter().copied()))
-            .count()
-            .await?
-            != picked.len() as u64
-    {
+    if !all_among(input.teams.picked(), Team::with_member(user)).await? {
         errors.add("teams.ids", "Pick only teams you belong to.");
     }
-
-    let picked = &input.applications.picked();
-    if !picked.is_empty()
-        && Application::with_owner(user)
-            .filter(Application::id.is_in(picked.iter().copied()))
-            .count()
-            .await?
-            != picked.len() as u64
-    {
+    if !all_among(input.applications.picked(), Application::with_owner(user)).await? {
         errors.add("applications.ids", "Pick only applications you own.");
     }
 
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+}
+
+/// Whether everything picked is among theirs.
+async fn all_among<M: Model<Key = Uuid>>(picked: &[Uuid], theirs: db::Builder<M>) -> laravel::Result<bool> {
+    if picked.is_empty() {
+        return Ok(true);
+    }
+
+    let found = theirs.filter(M::META.key.is_in(picked.iter().copied())).count().await?;
+
+    Ok(found == picked.len() as u64)
 }
 
 /// Revokes the token: whatever uses it is refused from now on.
