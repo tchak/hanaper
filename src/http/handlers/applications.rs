@@ -99,7 +99,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
         true => {
             let draft = ApplicationChangeset::draft_of(&application).await?;
 
-            Answers::with_buffers(&application, &[draft]).await?
+            Answers::with_buffer(&application, &draft).await?
         }
         false => Answers::main(&application).await?,
     }

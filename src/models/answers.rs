@@ -107,20 +107,11 @@ impl Answers {
         Ok(Answers::of(sequence, atoms))
     }
 
-    /// Main as it is now, with the atoms of the buffers in place of those of the same key: what
-    /// the editor whose buffers they are is shown. Their buffers never hold the same key, each
-    /// holding the fields of an audience of its own.
-    pub async fn with_buffers(application: &Application, buffers: &[ApplicationChangeset]) -> laravel::Result<Answers> {
+    /// Main as it is now, with the atoms of the open buffer in place of those of the same key: what
+    /// the editor whose buffer it is is shown.
+    pub async fn with_buffer(application: &Application, buffer: &ApplicationChangeset) -> laravel::Result<Answers> {
         let mut answers = Answers::main(application).await?;
-        let open: Vec<_> = buffers
-            .iter()
-            .filter(|buffer| buffer.application_id == application.id && buffer.is_open())
-            .map(|buffer| buffer.id)
-            .collect();
-        let written = ApplicationAtom::query()
-            .filter(ApplicationAtom::changeset_id.is_in(open))
-            .get()
-            .await?;
+        let written = buffer.atoms().get().await?;
 
         answers.atoms.extend(written.into_iter().map(|atom| (key(&atom), atom)));
 

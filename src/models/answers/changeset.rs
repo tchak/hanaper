@@ -253,7 +253,7 @@ impl ApplicationChangeset {
         merged_at: Timestamp,
     ) -> laravel::Result<()> {
         let schema = application.schema().await?;
-        let form = Answers::with_buffers(application, std::slice::from_ref(self))
+        let form = Answers::with_buffer(application, self)
             .await?
             .on(&schema);
 

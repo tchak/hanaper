@@ -310,7 +310,7 @@ async fn draft(fixture: &Fixture) -> laravel::Result<ApplicationChangeset> {
 async fn view(fixture: &Fixture) -> laravel::Result<Form> {
     let draft = draft(fixture).await?;
 
-    Ok(Answers::with_buffers(&fixture.application, &[draft])
+    Ok(Answers::with_buffer(&fixture.application, &draft)
         .await?
         .on(&fixture.schema))
 }
@@ -781,7 +781,7 @@ async fn a_change_reverted_leaves_the_buffer(_app: Application) -> laravel::Resu
     let fixture = fixture().await?;
     let name = &fixture.fields.name;
 
-    // Main has the answer once the draft is merged, which a later phase does.
+    // Main has the answer already, as once the draft is merged.
     let merged = create!(ApplicationChangeset {
         application: &fixture.application,
         author: &fixture.owner,
