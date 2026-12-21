@@ -4569,6 +4569,10 @@ msgstr "Warning"
 msgid "Was shown when"
 msgstr "Was shown when"
 
+#: resources/js/components/Form.tsx
+msgid "We couldn't check that it's you. Try again."
+msgstr "We couldn't check that it's you. Try again."
+
 #: resources/js/components/PasskeySignIn.tsx
 msgid "We don't know this passkey. It may have been removed from your account."
 msgstr "We don't know this passkey. It may have been removed from your account."

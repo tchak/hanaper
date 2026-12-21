@@ -1,5 +1,6 @@
 import { Form as InertiaForm, type useFormContext } from '@inertiajs/react';
-import { type ComponentProps, type FormEvent, type ReactNode, useRef } from 'react';
+import { Trans } from '@lingui/react/macro';
+import { type ComponentProps, type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { FormValidationContext } from 'react-aria-components';
 
 import { useIdentityConfirmation } from './ConfirmIdentity';
@@ -21,6 +22,9 @@ export function Form({ children, onBefore, confirmsIdentity = false, ...props }:
   const { ensureConfirmed, dialog } = useIdentityConfirmation();
   // Set while the form is sent again once the user has confirmed it is them.
   const isConfirmed = useRef(false);
+  // Set while the server is asked whether they did, and while they do: the form isn't being sent yet.
+  const isConfirming = useRef(false);
+  const [hasFailedToConfirm, setFailedToConfirm] = useState(false);
 
   // A field's error goes as soon as the field is edited. React Aria would keep it until the field
   // loses focus, and removing it then moves the submit button from under the click that took the focus.
@@ -35,7 +39,7 @@ export function Form({ children, onBefore, confirmsIdentity = false, ...props }:
     if (form.current?.processing) return false;
 
     if (confirmsIdentity && !isConfirmed.current) {
-      void confirmThenSend();
+      if (!isConfirming.current) void confirmThenSend();
       return false;
     }
 
@@ -45,9 +49,17 @@ export function Form({ children, onBefore, confirmsIdentity = false, ...props }:
   };
 
   async function confirmThenSend() {
-    const confirmed = await ensureConfirmed().catch(() => false);
+    isConfirming.current = true;
+    setFailedToConfirm(false);
 
-    if (!confirmed) return;
+    try {
+      if (!(await ensureConfirmed())) return;
+    } catch {
+      setFailedToConfirm(true);
+      return;
+    } finally {
+      isConfirming.current = false;
+    }
 
     isConfirmed.current = true;
     form.current?.submit();
@@ -63,6 +75,11 @@ export function Form({ children, onBefore, confirmsIdentity = false, ...props }:
           </FormValidationContext.Provider>
         )}
       </InertiaForm>
+      {hasFailedToConfirm && (
+        <p role="alert" className="text-sm text-error">
+          <Trans>We couldn't check that it's you. Try again.</Trans>
+        </p>
+      )}
       {dialog}
     </>
   );

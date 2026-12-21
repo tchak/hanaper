@@ -89,3 +89,43 @@ test('has the user confirm it is them before it is sent, when it asks them to', 
     .poll(() => requests)
     .toMatchObject([{ url: '/profile/password', data: { password: 'correct horse battery' } }]);
 });
+
+test('is sent once, however many times it is submitted while the server is asked who it is', async () => {
+  const requests = fakeServer();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const confirmations = fakeEndpoint('/profile/confirmation', async () => {
+    await promise;
+
+    return { data: { confirmed: true, has_passkeys: false } };
+  });
+  await renderInApp(
+    <Form action="/profile/password" method="put" confirmsIdentity>
+      <TextField name="password" label="New password" isRequired />
+      <Button type="submit">Change password</Button>
+    </Form>,
+  );
+
+  await page.getByRole('textbox', { name: 'New password' }).fill('correct horse battery');
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => confirmations).toHaveLength(1);
+  resolve();
+
+  await expect.poll(() => requests).toHaveLength(1);
+  expect(confirmations).toHaveLength(1);
+});
+
+test('says so when the server fails to tell whether the user confirmed it is them', async () => {
+  const requests = fakeServer();
+  fakeEndpoint('/profile/confirmation', () => ({ status: 500, data: {} }));
+  await renderInApp(
+    <Form action="/profile/password" method="put" confirmsIdentity>
+      <Button type="submit">Change password</Button>
+    </Form>,
+  );
+
+  await page.getByRole('button', { name: 'Change password' }).click();
+
+  await expect.element(page.getByRole('alert')).toHaveTextContent("We couldn't check that it's you. Try again.");
+  expect(requests).toHaveLength(0);
+});
