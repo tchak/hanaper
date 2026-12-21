@@ -96,3 +96,17 @@ test('forgets a check that is still on its way when the form is sent', async () 
 
   await expect.element(page.getByText(taken)).not.toBeInTheDocument();
 });
+
+test('checks a path that was typed while another was sent', async () => {
+  const checked = fakeChecks(() => ({}));
+  const { requests, answer } = slowServer({ name: 'The name is taken.' });
+  await renderInApp(<AddPath />);
+
+  await field.fill('grant');
+  await add.click();
+  await expect.poll(() => requests).toHaveLength(1);
+  await field.fill('grants');
+  answer();
+
+  await expect.poll(() => checked).toEqual([{ path: 'grants' }]);
+});

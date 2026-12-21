@@ -22,6 +22,7 @@ export function useLiveCheck(name: string, value: string, isReady = value !== ''
   // The value that needs no check as long as it stays: the one the form came with, or was last sent with.
   const settled = useRef<string | undefined>(value);
   const isSending = form?.processing ?? false;
+  const wasSending = useRef(false);
   const error = form?.errors[name];
 
   const check = useEffectEvent((signal: AbortSignal) => {
@@ -30,8 +31,10 @@ export function useLiveCheck(name: string, value: string, isReady = value !== ''
 
   useEffect(() => {
     // Sending the form tells as much as a check would, and more: a check that came after would hide it.
-    if (isSending) settled.current = value;
-    if (value === settled.current) return;
+    if (isSending && !wasSending.current) settled.current = value;
+    wasSending.current = isSending;
+    // What is typed meanwhile wasn't sent: it is checked once the form comes back.
+    if (isSending || value === settled.current) return;
 
     settled.current = undefined;
 
