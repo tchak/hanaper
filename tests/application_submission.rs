@@ -122,7 +122,6 @@ async fn submit(app: &Application, fixture: &Fixture) -> TestResponse {
         .acting_as(&fixture.owner)
         .from(&show(&fixture.application))
         .header("user-agent", "Firefox")
-        .form([("team_id", fixture.team.id.to_string())])
         .await
 }
 
@@ -189,7 +188,7 @@ async fn a_draft_is_refused_once_for_each_field_it_lacks(app: Application) -> la
     app.post(submission(&fixture.application))
         .acting_as(&fixture.owner)
         .header("accept", "application/json")
-        .json(json!({ "team_id": fixture.team.id }))
+        .json(json!({}))
         .await
         .assert_unprocessable()
         .assert_json_count_at(&format!("errors.{child}"), 1);
@@ -451,11 +450,9 @@ async fn a_draft_left_empty_is_merged_all_the_same(app: Application) -> laravel:
     // A form of a page that asks nothing.
     let repository = Repository::factory().published().with_reviewers().create().await?;
     let application = models::Application::start(&repository, &owner).await?;
-    let team = repository.teams().query().first_or_fail().await?;
 
     app.post(submission(&application))
         .acting_as(&owner)
-        .form([("team_id", team.id.to_string())])
         .await
         .assert_redirect_to(submission(&application));
 
