@@ -866,9 +866,7 @@ async fn a_switch_turned_off_again_leaves_the_buffer(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
-    app: Application,
-) -> laravel::Result<()> {
+async fn only_the_reviewers_are_shown_the_fields_for_them_and_their_answers(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let Fields {
         name,
@@ -937,7 +935,7 @@ async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
         )
         .satisfies("form.answers.values", never_names_the_note);
 
-    let name = name.clone();
+    let (name, note) = (name.clone(), note.clone());
     submit(&mut fixture).await?;
 
     // Submitted, main is read, which the draft was merged into.
@@ -946,7 +944,24 @@ async fn an_owner_is_shown_the_form_for_everyone_with_the_answers_of_the_draft(
         .await
         .assert_inertia()
         .equals("can.write", false)
-        .equals(&format!("form.answers.values.{name}.value"), "Ada");
+        .equals(&format!("form.answers.values.{name}.value"), "Ada")
+        .satisfies("form", |form: Value| !form.to_string().contains(note.as_str()));
+
+    let team = fixture.application.team().first_or_fail().await?;
+    let reviewer = team.memberships().first_or_fail().await?.user().first_or_fail().await?;
+    let repository = fixture.application.repository().await?;
+
+    app.get(format!(
+        "/repositories/{}/applications/{}",
+        repository.id, fixture.application.id
+    ))
+    .acting_as(&reviewer)
+    .await
+    .assert_ok()
+    .assert_inertia()
+    .satisfies("form.nodes", |nodes: Value| nodes.to_string().contains(note.as_str()))
+    .equals(&format!("form.answers.values.{name}.value"), "Ada")
+    .equals(&format!("form.answers.values.{note}.value"), "Seen");
 
     Ok(())
 }

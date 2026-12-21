@@ -3285,6 +3285,8 @@ msgid "Reviewers mark the applications to {name} with these labels. Applicants d
 msgstr "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
 
 #. Marks an element of a form that applicants don't see: only the reviewers of their application do
+#. Marks an element of a form that applicants don't see: only the reviewers of their application do
+#: resources/js/components/application/AnswerSummary.tsx
 #: resources/js/components/schema/NodeBadges.tsx
 msgid "Reviewers only"
 msgstr "Reviewers only"
@@ -3719,6 +3721,11 @@ msgstr "The answers already given will lose their decimals."
 #: resources/js/components/schema/nodeTypes.ts
 msgid "The answers already given will lose their time."
 msgstr "The answers already given will lose their time."
+
+#. Next to 'Reviewers only', above the fields of an application that only its reviewers see
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "The applicant doesn't see this."
+msgstr "The applicant doesn't see this."
 
 #: resources/js/pages/Applications/AsSubmitted.tsx
 msgid "The application as it was submitted on {submittedOn}, before the form changed."

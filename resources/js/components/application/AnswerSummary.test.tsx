@@ -62,3 +62,38 @@ test('writes out the answers under their questions, leaving out what the answers
   await expect.element(page.getByText('Have your passport at hand.')).not.toBeInTheDocument();
   await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
 });
+
+test('puts what is for the reviewers only in cards, one for those that follow each other', async () => {
+  const audience = 'reviewers';
+  const form = [
+    node('page', 'page', {
+      children: [
+        node('name', 'text', { label: 'Name' }),
+        node('note', 'text', { label: 'Note', audience }),
+        // Left out of the summary, so it doesn't part the note from the assessment.
+        node('advice', 'notice', { label: 'Take your time.' }),
+        node('assessment', 'section', {
+          label: 'Assessment',
+          audience,
+          children: [node('score', 'integer', { label: 'Score', audience })],
+        }),
+        node('email', 'text', { label: 'Email' }),
+        node('verdict', 'text', { label: 'Verdict', audience }),
+      ],
+    }),
+  ];
+
+  await renderInApp(
+    <AnswerSummary
+      nodes={form}
+      answers={{ sequence: 1, values: { note: { type: 'text', value: 'Promising' } }, rows: {} }}
+    />,
+  );
+
+  const cards = page.getByRole('group', { name: 'Reviewers only' });
+  const termsOf = (card: Element) => [...card.querySelectorAll('dt')].map((term) => term.textContent);
+
+  await expect.element(cards.first().getByText('Promising')).toBeVisible();
+  // The section is in the card of the note, and gets none of its own.
+  expect(cards.elements().map(termsOf)).toEqual([['Note', 'Score'], ['Verdict']]);
+});

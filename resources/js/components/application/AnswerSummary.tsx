@@ -1,6 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMemo } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 
+import { Badge } from '../Badge';
+import { Card } from '../Card';
 import { muted } from '../styles';
 import { holdsNodes, type SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answersOf, answerTo, type SentAnswers } from './answers';
@@ -10,7 +12,7 @@ import { writtenAnswer } from './summary';
 import { hiddenBy } from './visibility';
 
 interface Props {
-  /** The pages of the form, without the nodes for the reviewers. */
+  /** The pages of the form, with the nodes for the reviewers only when it is one of them who reads. */
   nodes: SchemaNode[];
   answers: SentAnswers;
 }
@@ -23,7 +25,7 @@ interface Shown {
 /**
  * The answers of an application that can no longer be changed, written out under the questions they answer, a page at
  * a time as the form has them. What the answers hide is left out, as the form leaves it out, and so are the notices,
- * which were said to whoever filled it in.
+ * which were said to whoever filled it in. What is for the reviewers only is set apart in cards of its own.
  */
 export function AnswerSummary({ nodes, answers: sent }: Props) {
   const answers = useMemo(() => answersOf(sent), [sent]);
@@ -31,7 +33,7 @@ export function AnswerSummary({ nodes, answers: sent }: Props) {
 
   return (
     <FormPages pages={visiblePages(nodes, shown.hidden)}>
-      {(page) => <Nodes nodes={page.children} row={null} depth={0} shown={shown} />}
+      {(page) => <Nodes holder={page} row={null} depth={0} shown={shown} />}
     </FormPages>
   );
 }
@@ -45,33 +47,43 @@ export function WholeSummary({ nodes, answers }: { nodes: SchemaNode[]; answers:
       {visiblePages(nodes, shown.hidden).map((page) => (
         <section key={page.id} className="flex flex-col gap-4">
           <h3 className="font-medium text-fg">{page.label}</h3>
-          <Nodes nodes={page.children} row={null} depth={1} shown={shown} />
+          <Nodes holder={page} row={null} depth={1} shown={shown} />
         </section>
       ))}
     </div>
   );
 }
 
-interface NodesProps {
-  nodes: SchemaNode[];
+interface Place {
   row: string | null;
   depth: number;
   shown: Shown;
 }
 
+/**
+ * What a page or a container holds, in its order. The nodes for the reviewers only that follow each other share a card,
+ * unless what holds them is for the reviewers too, and so in a card already.
+ */
+function Nodes({ holder, ...place }: Place & { holder: SchemaNode }) {
+  const { row, shown } = place;
+  const visible = holder.children.filter(
+    (node) => node.type !== 'notice' && !shown.hidden.has(answerKey(node.id, row)),
+  );
+
+  return runsOf(visible, (node, next) => node.audience === next.audience).map((run) =>
+    run[0].audience === holder.audience ? (
+      <Run key={run[0].id} nodes={run} {...place} />
+    ) : (
+      <ReviewersCard key={run[0].id}>
+        <Run nodes={run} {...place} />
+      </ReviewersCard>
+    ),
+  );
+}
+
 /** The nodes in their order: the fields that follow each other in a list of their own, between the others. */
-function Nodes({ nodes, row, depth, shown }: NodesProps) {
-  const visible = nodes.filter((node) => node.type !== 'notice' && !shown.hidden.has(answerKey(node.id, row)));
-  const runs: SchemaNode[][] = [];
-
-  for (const node of visible) {
-    const last = runs.at(-1);
-
-    if (!holdsNodes(node) && last && !holdsNodes(last[0])) last.push(node);
-    else runs.push([node]);
-  }
-
-  return runs.map((run) =>
+function Run({ nodes, row, depth, shown }: Place & { nodes: SchemaNode[] }) {
+  return runsOf(nodes, (node, next) => !holdsNodes(node) && !holdsNodes(next)).map((run) =>
     holdsNodes(run[0]) ? (
       <Container key={run[0].id} node={run[0]} row={row} depth={depth} shown={shown} />
     ) : (
@@ -81,6 +93,47 @@ function Nodes({ nodes, row, depth, shown }: NodesProps) {
         ))}
       </dl>
     ),
+  );
+}
+
+/** The nodes in their order, cut wherever one doesn't go with the next. */
+function runsOf(nodes: SchemaNode[], goTogether: (node: SchemaNode, next: SchemaNode) => boolean): SchemaNode[][] {
+  const runs: SchemaNode[][] = [];
+
+  for (const node of nodes) {
+    const last = runs.at(-1);
+
+    if (last && goTogether(last[last.length - 1], node)) last.push(node);
+    else runs.push([node]);
+  }
+
+  return runs;
+}
+
+/** What the applicant never sees, set apart from what they were asked. */
+function ReviewersCard({ children }: { children: ReactNode }) {
+  const label = useId();
+
+  return (
+    <div role="group" aria-labelledby={label}>
+      <Card tone="info" className="flex flex-col gap-4">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span id={label}>
+            <Badge tone="info">
+              <Trans comment="Marks an element of a form that applicants don't see: only the reviewers of their application do">
+                Reviewers only
+              </Trans>
+            </Badge>
+          </span>
+          <span className={muted}>
+            <Trans comment="Next to 'Reviewers only', above the fields of an application that only its reviewers see">
+              The applicant doesn't see this.
+            </Trans>
+          </span>
+        </p>
+        {children}
+      </Card>
+    </div>
   );
 }
 
@@ -112,7 +165,7 @@ function Container({ node, row, depth, shown }: { node: SchemaNode; row: string 
     return (
       <section className="flex flex-col gap-4 border-l-2 border-line pl-4">
         {heading}
-        <Nodes nodes={node.children} row={row} depth={depth + 1} shown={shown} />
+        <Nodes holder={node} row={row} depth={depth + 1} shown={shown} />
       </section>
     );
   }
@@ -133,7 +186,7 @@ function Container({ node, row, depth, shown }: { node: SchemaNode; row: string 
                 Entry {number} of {count}
               </Trans>
             </p>
-            <Nodes nodes={node.children} row={entry.key} depth={depth + 1} shown={shown} />
+            <Nodes holder={node} row={entry.key} depth={depth + 1} shown={shown} />
           </div>
         );
       })}

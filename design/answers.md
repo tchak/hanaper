@@ -249,8 +249,9 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
     leaving the organisation leaves the teams as they are, and nothing removes an owner yet. What
     comes to remove one locks the application and discards their `owner_correction` in the same
     transaction.
-- The page sends a reviewer the fields for reviewers only as well, which the form shows in their own
-  pages or sections.
+- The page and the PDF already show a reviewer the fields for reviewers only and their answers on
+  main, read-only, those that follow each other in a card of their own. What is left is to write to
+  them.
 - **Deciding** is refused while a required field for reviewers only is unanswered on main. The other
   problems are shown as warnings.
 

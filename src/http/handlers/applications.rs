@@ -192,15 +192,27 @@ pub(crate) fn answers_for_everyone(answers: &Form, schema: &Schema) -> Value {
         .map(|place| &place.node.id)
         .collect();
 
+    answers_to(answers, &everyone)
+}
+
+/// The answers as `answers_for_everyone` gives them, with those to the fields for the reviewers
+/// only, which the owners never see.
+pub(crate) fn answers_for_reviewers(answers: &Form, schema: &Schema) -> Value {
+    let all = schema.placed().into_iter().map(|place| &place.node.id).collect();
+
+    answers_to(answers, &all)
+}
+
+fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
     let values: BTreeMap<String, _> = answers
         .values()
-        .filter(|(field, _, _)| everyone.contains(field))
+        .filter(|(field, _, _)| nodes.contains(field))
         .map(|(field, row, shown)| match row {
             Some(row) => (format!("{field}:{row}"), shown),
             None => (field.to_string(), shown),
         })
         .collect();
-    let rows: BTreeMap<&NodeId, Vec<Value>> = everyone
+    let rows: BTreeMap<&NodeId, Vec<Value>> = nodes
         .iter()
         .filter(|id| !answers.rows(id).is_empty())
         .map(|id| {

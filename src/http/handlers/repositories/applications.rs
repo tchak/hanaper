@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::http::Notice;
-use crate::http::handlers::applications::answers_for_everyone;
+use crate::http::handlers::applications::answers_for_reviewers;
 use crate::models::{
     Answers, Application, ApplicationTable, ApplicationTransition, Organization, Repository, RepositoryLabel,
     RepositoryView, User, ViewColumn,
@@ -110,7 +110,7 @@ pub async fn index(
 }
 
 /// An application submitted to one of the reviewer's teams: its answers as they are now, on the
-/// revision it answers.
+/// revision it answers, those to the fields for the reviewers only included.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     repository: Repository,
@@ -170,8 +170,8 @@ pub async fn show(
                 .map(label)
                 .collect::<Vec<_>>(),
             form => json!({
-                "nodes": schema.for_everyone(),
-                "answers": answers_for_everyone(&answers, &schema),
+                "nodes": schema.nodes(),
+                "answers": answers_for_reviewers(&answers, &schema),
             }),
             // Each change of its state, the first first, with why the reviewer made it.
             history,

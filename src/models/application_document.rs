@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::config::appearance::{Appearance, Theme};
 use crate::config::documents::Documents;
-use crate::models::schema::{Node, NodeKind};
+use crate::models::schema::{Audience, Node, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationState, ApplicationTransition, Form, Repository, RepositoryLabel, RowId,
 };
@@ -41,8 +41,8 @@ pub struct ApplicationDocument {
     /// What its reviewers marked it with, for a reviewer.
     labels: Vec<String>,
     decision: Option<DocumentDecision>,
-    /// The pages of the form that the answers show, the fields for everyone only: the reviewer's
-    /// page has none of the others yet.
+    /// The pages of the form that the answers show, with the fields for the reviewers only when it
+    /// is for one of them.
     pages: Vec<DocumentPage>,
     history: Vec<DocumentTransition>,
     made_at: String,
@@ -78,6 +78,10 @@ enum Block {
     Repetition {
         label: String,
         entries: Vec<Vec<Block>>,
+    },
+    /// The blocks for the reviewers only that follow each other among those for everyone.
+    Reviewers {
+        blocks: Vec<Block>,
     },
 }
 
@@ -120,13 +124,16 @@ impl ApplicationDocument {
 
         let schema = application.schema().await?;
         let answers = Answers::main(&application).await?.on(&schema);
-        let pages = schema
-            .for_everyone()
+        let nodes = match reader {
+            Reader::Applicant => schema.for_everyone(),
+            Reader::Reviewer => schema.nodes().to_vec(),
+        };
+        let pages = nodes
             .iter()
             .filter(|page| answers.is_shown(&page.id, None))
             .map(|page| DocumentPage {
                 label: page.attributes.label.clone(),
-                blocks: blocks(&page.children, None, &answers),
+                blocks: blocks(page, None, &answers),
             })
             .collect();
 
@@ -194,38 +201,53 @@ impl ApplicationDocument {
     }
 }
 
-/// The nodes in their order, in the row for those of a repetition, without those the answers hide
-/// nor the notices, which were said to whoever filled the form in.
-fn blocks(nodes: &[Node], row: Option<&RowId>, answers: &Form) -> Vec<Block> {
-    nodes
+/// What the page or the container holds, in its order, in the row for a repetition, without what
+/// the answers hide nor the notices, which were said to whoever filled the form in.
+fn blocks(holder: &Node, row: Option<&RowId>, answers: &Form) -> Vec<Block> {
+    let shown: Vec<&Node> = holder
+        .children
         .iter()
+        .filter(|node| !matches!(node.attributes.kind, NodeKind::Notice { .. }))
         .filter(|node| answers.is_shown(&node.id, row))
-        .filter_map(|node| {
-            let label = node.attributes.label.clone();
+        .collect();
 
-            match &node.attributes.kind {
-                NodeKind::Notice { .. } | NodeKind::Page => None,
-                NodeKind::Section => Some(Block::Section {
-                    label,
-                    blocks: blocks(&node.children, row, answers),
-                }),
-                NodeKind::Repetition => Some(Block::Repetition {
-                    label,
-                    entries: answers
-                        .rows(&node.id)
-                        .iter()
-                        .map(|row| blocks(&node.children, Some(row), answers))
-                        .collect(),
-                }),
-                kind => Some(Block::Field {
-                    label,
-                    answer: answers
-                        .value(&node.id, row)
-                        .and_then(|shown| shown.written(kind.unit())),
-                }),
+    shown
+        .chunk_by(|node, next| node.attributes.audience == next.attributes.audience)
+        .flat_map(|run| {
+            let blocks = run.iter().map(|node| block(node, row, answers)).collect();
+
+            // What a container for the reviewers holds is for them too, and is told so once.
+            match (holder.attributes.audience, run[0].attributes.audience) {
+                (Audience::Everyone, Audience::Reviewers) => vec![Block::Reviewers { blocks }],
+                _ => blocks,
             }
         })
         .collect()
+}
+
+fn block(node: &Node, row: Option<&RowId>, answers: &Form) -> Block {
+    let label = node.attributes.label.clone();
+
+    match &node.attributes.kind {
+        NodeKind::Section => Block::Section {
+            label,
+            blocks: blocks(node, row, answers),
+        },
+        NodeKind::Repetition => Block::Repetition {
+            label,
+            entries: answers
+                .rows(&node.id)
+                .iter()
+                .map(|row| blocks(node, Some(row), answers))
+                .collect(),
+        },
+        kind => Block::Field {
+            label,
+            answer: answers
+                .value(&node.id, row)
+                .and_then(|shown| shown.written(kind.unit())),
+        },
+    }
 }
 
 fn font_of(theme: Theme) -> &'static str {

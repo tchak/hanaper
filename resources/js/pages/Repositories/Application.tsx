@@ -32,7 +32,7 @@ interface Props {
   labels: Label[];
   /** The form the application answers now, and its answers. */
   form: {
-    /** Its pages, without the nodes for the reviewers. */
+    /** Its pages, with the nodes for the reviewers only. */
     nodes: SchemaNode[];
     answers: SentAnswers;
   };

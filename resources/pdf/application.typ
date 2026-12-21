@@ -8,6 +8,9 @@
 #let muted = rgb("#52525b")
 #let subtle = rgb("#a1a1aa")
 #let line = rgb("#e4e4e7")
+#let info = rgb("#075985")
+#let info-soft = rgb("#e0f2fe")
+#let info-line = rgb("#bae6fd")
 
 #let states = (
   draft: "Draft",
@@ -93,6 +96,31 @@
         },
       )
     }
+  } else if item.type == "reviewers" {
+    // The fields that the applicant never sees, set apart from what they were asked.
+    block(
+      breakable: true,
+      width: 100%,
+      stroke: 0.75pt + info-line,
+      radius: 4pt,
+      inset: 10pt,
+      above: 1.2em,
+      below: 1.2em,
+      {
+        block(sticky: true, below: 1.3em, {
+          box(
+            fill: info-soft,
+            radius: 3pt,
+            inset: (x: 5pt),
+            outset: (y: 3pt),
+            text(size: 8pt, weight: "medium", fill: info)[Reviewers only],
+          )
+          h(0.6em)
+          text(size: 9pt, fill: muted)[The applicant doesn't see this.]
+        })
+        blocks(item.blocks, depth)
+      },
+    )
   }
 }
 

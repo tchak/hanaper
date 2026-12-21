@@ -119,8 +119,8 @@ struct Fields {
     child: NodeId,
 }
 
-/// A form with a section, a notice, a repetition and a field for the reviewers only, besides the
-/// `Name` of `with_form()`, published.
+/// A form with a section, a notice, a repetition, then a field and a section for the reviewers
+/// only, besides the `Name` of `with_form()`, published.
 async fn repository_with_a_whole_form(team: &Team) -> laravel::Result<(Repository, Fields)> {
     let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
     repository.assign(team).await?;
@@ -159,13 +159,10 @@ async fn repository_with_a_whole_form(team: &Team) -> laravel::Result<(Repositor
             schema.add_node(text("City"), after_in(&section, &inside))?;
             let children = schema.add_node(attributes("Children", NodeKind::Repetition), after(&section))?;
             let child = schema.add_node(text("Child"), within(&children))?;
-            schema.add_node(
-                NodeAttributes {
-                    audience: Audience::Reviewers,
-                    ..text("Note")
-                },
-                after(&children),
-            )?;
+            let note = schema.add_node(for_reviewers(text("Note")), after(&children))?;
+            let assessment = for_reviewers(attributes("Assessment", NodeKind::Section));
+            let assessment = schema.add_node(assessment, after(&note))?;
+            schema.add_node(text("Verdict"), within(&assessment))?;
 
             Ok::<_, app::models::schema::SchemaError>(Fields {
                 name,
@@ -197,6 +194,13 @@ fn attributes(label: &str, kind: NodeKind) -> NodeAttributes {
         audience: Audience::Everyone,
         condition: None,
         kind,
+    }
+}
+
+fn for_reviewers(attributes: NodeAttributes) -> NodeAttributes {
+    NodeAttributes {
+        audience: Audience::Reviewers,
+        ..attributes
     }
 }
 
@@ -285,6 +289,28 @@ async fn the_document_writes_the_answers_out_under_their_questions(_app: Applica
     assert_eq!(data["state"], "rejected");
     assert_eq!(data["decision"]["reason"], "The budget is spent.");
     assert!(document.render().await?.starts_with(b"%PDF-"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_document_groups_the_fields_for_the_reviewers_only_for_them(_app: Application) -> laravel::Result<()> {
+    let (application, _) = decided_application().await?;
+
+    let data = serde_json::to_value(ApplicationDocument::of(&application, Reader::Reviewer).await?)?;
+    let blocks = data["pages"][0]["blocks"].as_array().expect("the blocks of the page");
+
+    // After what the applicant is shown too, and once: the section in the group makes no other.
+    assert_eq!(blocks.len(), 4);
+    assert_eq!(
+        blocks[3],
+        json!({ "type": "reviewers", "blocks": [
+            { "type": "field", "label": "Note", "answer": null },
+            { "type": "section", "label": "Assessment", "blocks": [
+                { "type": "field", "label": "Verdict", "answer": null },
+            ] },
+        ] })
+    );
 
     Ok(())
 }
