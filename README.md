@@ -2,7 +2,7 @@
 
 Redpoll is a place for organisations to take applications in and review them: for a grant, a job, a permit, or anything else that starts with a form.
 
-It is at an early stage. Building and publishing forms, applying, and browsing the applications work; deciding on an application is yet to come.
+It is at an early stage. Building and publishing forms, applying, and reviewing and deciding on applications work.
 
 ## How it works
 
@@ -12,7 +12,7 @@ It is at an early stage. Building and publishing forms, applying, and browsing t
 - Each publication is a **revision**. Redpoll shows what a publication changes before it is confirmed, and keeps the history of the form.
 - Applicants start from a link, `/start/{path}`. A repository has a canonical path and can have alternative ones that redirect to it.
 - An **application** is filled in as a draft, then submitted to one of the repository's teams.
-- **Reviewers** browse the applications of a repository in a table, with columns for what the form asks, and each keeps their own saved views of it.
+- **Reviewers** browse the applications of a repository in a table, with columns for what the form asks, and each keeps their own saved views of it. They start the review of an application, correct it, fill in the fields kept for them, and approve, reject or dismiss it.
 
 Accounts sign in with a password or a passkey, and can hold several email addresses.
 
@@ -25,7 +25,7 @@ Accounts sign in with a password or a passkey, and can hold several email addres
 
 ## Getting started
 
-You need Rust 1.99 or later, Node.js 22.18 or later, and a PostgreSQL database.
+You need Rust 1.99 or later, Node.js 22.18+, 24.11+ or 26+, and a PostgreSQL database.
 
 ```sh
 cp .env.example .env          # then point DATABASE_URL at your database
