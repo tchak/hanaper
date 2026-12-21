@@ -64,9 +64,8 @@ remove() {
 
   # Commit what is left in the working copy, however large, before its files go.
   jj -R "$path" --config snapshot.max-new-file-size=0 status
-  jj -R "$root" workspace forget "$name"
-  rm -rf "$path"
 
+  # Ahead of the workspace: this is what may fail, and can then be run again.
   local server databases
   server=$(database_url)
   # Never the development database: only the ones named after this workspace.
@@ -75,6 +74,9 @@ remove() {
   while IFS= read -r copy; do
     [[ -z $copy ]] || psql "$server" -Xqc "DROP DATABASE \"$copy\""
   done <<<"$databases"
+
+  jj -R "$root" workspace forget "$name"
+  rm -rf "$path"
 
   echo "Workspace removed: $path"
 }
