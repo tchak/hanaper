@@ -61,7 +61,11 @@ pub async fn store(
         })
         .await
     })
-    .await?;
+    .await
+    .map_err(|error| match db::is_unique_violation(&error) {
+        true => refused(),
+        false => error,
+    })?;
 
     mail::to(&user).queue(PasskeyAdded::new(&passkey)?).await?;
 
