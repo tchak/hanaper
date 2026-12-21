@@ -11,9 +11,9 @@ import {
 
 import { trimmed } from '../text';
 import { FieldLabel } from './FieldLabel';
+import { fieldBox } from './styles';
 
-const control =
-  'rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 data-invalid:border-error';
+const control = `${fieldBox} px-3 py-2 text-sm text-fg data-focused:outline-2 data-invalid:border-error`;
 
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | 'children'> {
   label: string;

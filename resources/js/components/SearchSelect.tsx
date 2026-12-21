@@ -19,6 +19,7 @@ import {
 
 import { FieldLabel } from './FieldLabel';
 import type { SelectOption } from './Select';
+import { fieldBox } from './styles';
 
 interface Props {
   label: string;
@@ -101,7 +102,9 @@ export function SearchSelect({
       <Label className="text-sm font-medium text-fg">
         <FieldLabel label={label} isRequired={isRequired} />
       </Label>
-      <Button className="flex items-center justify-between gap-4 rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
+      <Button
+        className={`${fieldBox} flex items-center justify-between gap-4 px-3 py-2 text-left text-sm text-fg group-data-invalid:border-error data-focus-visible:outline-2`}
+      >
         <SelectValue className="min-w-0 wrap-anywhere data-placeholder:text-fg-subtle">
           {({ defaultChildren }) =>
             // The options are told as they were picked, whether or not the list shows them.
@@ -142,7 +145,7 @@ export function SearchSelect({
                   comment: 'Placeholder of the field that searches a long list of options to pick from',
                   message: 'Search…',
                 })}
-                className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
+                className={`${fieldBox} w-full px-3 py-1.5 text-sm text-fg data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden`}
               />
             </SearchField>
           </div>

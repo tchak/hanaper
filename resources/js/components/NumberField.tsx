@@ -9,6 +9,7 @@ import {
 } from 'react-aria-components';
 
 import { FieldLabel } from './FieldLabel';
+import { fieldBox } from './styles';
 
 export interface NumberFieldProps extends Omit<AriaNumberFieldProps, 'className' | 'children' | 'value' | 'onChange'> {
   label: string;
@@ -37,7 +38,7 @@ export function NumberField({ label, description, errorMessage, unit, value, onC
         <FieldLabel label={label} isRequired={Boolean(props.isRequired)} />
         {unit && <span className="sr-only"> ({unit})</span>}
       </Label>
-      <Group className="flex items-center rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field outline-offset-0 outline-focus data-focus-within:outline-2 data-invalid:border-error">
+      <Group className={`${fieldBox} flex items-center data-focus-within:outline-2 data-invalid:border-error`}>
         <Input className="min-w-0 flex-1 rounded-field bg-transparent px-3 py-2 text-sm text-fg outline-none" />
         {unit && (
           <span aria-hidden className="shrink-0 pr-3 text-sm text-fg-subtle">

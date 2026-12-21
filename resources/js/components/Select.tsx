@@ -15,6 +15,7 @@ import {
   SelectValue,
   Text,
 } from 'react-aria-components';
+import { fieldBox } from './styles';
 
 export interface SelectOption {
   id: string;
@@ -58,7 +59,9 @@ export function Select<M extends SelectionMode = 'single'>({
       className="group flex flex-col gap-1.5"
     >
       <Label className={isLabelHidden ? 'sr-only' : 'text-sm font-medium text-fg'}>{label}</Label>
-      <Button className="flex items-center justify-between gap-4 rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field px-3 py-2 text-left text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-visible:outline-2">
+      <Button
+        className={`${fieldBox} flex items-center justify-between gap-4 px-3 py-2 text-left text-sm text-fg group-data-invalid:border-error data-focus-visible:outline-2`}
+      >
         <SelectValue className="flex items-center gap-2 data-placeholder:text-fg-subtle">
           {({ defaultChildren, isPlaceholder, selectedText }) =>
             // Several options are told as one text, not as the words of it set apart.

@@ -21,6 +21,7 @@ import {
 } from 'react-aria-components';
 
 import { FieldLabel } from './FieldLabel';
+import { fieldBox } from './styles';
 
 export interface DatePickerProps extends Omit<
   AriaDatePickerProps<DateValue>,
@@ -69,7 +70,9 @@ export function DatePicker({
       <Label className="text-sm font-medium text-fg">
         <FieldLabel label={label} isRequired={Boolean(props.isRequired)} />
       </Label>
-      <Group className="flex items-center rounded-field border-(length:--field-border-width) border-b-(length:--field-border-bottom-width) border-field-line bg-field ps-3 pe-1 text-sm text-fg outline-offset-0 outline-focus group-data-invalid:border-error data-focus-within:outline-2">
+      <Group
+        className={`${fieldBox} flex items-center ps-3 pe-1 text-sm text-fg group-data-invalid:border-error data-focus-within:outline-2`}
+      >
         <DateInput className="flex flex-1 flex-wrap py-2">
           {(segment) => (
             <DateSegment

@@ -18,6 +18,7 @@ import {
   Separator,
   useFilter,
 } from 'react-aria-components';
+import { fieldBox } from './styles';
 
 /** What makes the items of a menu ones to pick, each by its `id`, rather than things to do. */
 type Selection = Pick<AriaMenuProps<object>, 'selectionMode' | 'selectedKeys' | 'disabledKeys' | 'onSelectionChange'>;
@@ -101,7 +102,7 @@ export function Menu({ label, attention = false, trigger, children, empty, searc
                   comment: 'Placeholder of the field that searches the items of a menu',
                   message: 'Search…',
                 })}
-                className="w-full rounded-field border-(length:--field-border-width) border-field-line bg-field px-3 py-1.5 text-sm text-fg outline-offset-0 outline-focus data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden"
+                className={`${fieldBox} w-full px-3 py-1.5 text-sm text-fg data-focused:outline-2 [&::-webkit-search-cancel-button]:hidden`}
               />
             </SearchField>
             {menu}
