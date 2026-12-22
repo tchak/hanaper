@@ -51,7 +51,7 @@ beforeEach(() => {
 
 const empty: SentAnswers = { read_at: 3, sequence: 3, values: {}, rows: {} };
 
-const submittable = { hasDefaultTeam: true, acceptsApplications: true };
+const submittable = { hasDefaultTeam: true, acceptsApplications: true, hasConfirmedEmail: true };
 
 function Form({
   answers = empty,
@@ -644,12 +644,28 @@ test('puts what the server refused of a submission on its fields, in the rows th
 test("says why a draft can't be submitted, rather than offering to", async () => {
   fakeServer();
   review();
-  await renderInApp(<Form nodes={short} submission={{ hasDefaultTeam: false, acceptsApplications: true }} />);
+  await renderInApp(<Form nodes={short} submission={{ ...submittable, hasDefaultTeam: false }} />);
 
   await expect
     .element(page.getByText("This application can't be submitted yet: the repository has no team to review it."))
     .toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+});
+
+test('asks for the email address to be confirmed before submitting, and looks again when the user comes back', async () => {
+  const requests = fakeServer();
+  const asked = fakeEndpoint(`/applications/${app}`, () => ({ status: 200, data: null }));
+  review();
+  await renderInApp(<Form nodes={short} submission={{ ...submittable, hasConfirmedEmail: false }} />);
+
+  await expect.element(page.getByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Send a new link' }).click();
+  await expect.poll(() => requests.map(({ method, url }) => [method, url])).toEqual([['post', '/verify-email']]);
+  expect(asked).toEqual([]);
+
+  window.dispatchEvent(new Event('focus'));
+  await expect.poll(() => requests.at(-1)?.method).toBe('get');
+  expect(asked).toHaveLength(1);
 });
 
 test('loads the page again once a write finds the application submitted meanwhile', async () => {

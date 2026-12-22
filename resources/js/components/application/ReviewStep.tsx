@@ -10,6 +10,7 @@ import { dateAsWritten } from '../schema/dates';
 import type { SchemaNode } from '../schema/types';
 import { quantity } from '../schema/units';
 import { type ShownAnswers, WholeSummary } from './AnswerSummary';
+import { ConfirmAddress } from './ConfirmAddress';
 import { type Lack, type Lacking, urlOf } from './pages';
 
 /** Whether the draft can be submitted. */
@@ -18,14 +19,18 @@ export interface Submission {
   hasDefaultTeam: boolean;
   /** False once the repository is closed, which keeps a draft from being submitted. */
   acceptsApplications: boolean;
+  /** Whether the user confirmed their email address, which only submitting the draft takes. */
+  hasConfirmedEmail: boolean;
 }
 
 /** Whether the draft can be submitted at all, whatever its answers: else the step says why not. */
-export function isSubmittable({ hasDefaultTeam, acceptsApplications }: Submission) {
-  return acceptsApplications && hasDefaultTeam;
+export function isSubmittable({ hasDefaultTeam, acceptsApplications, hasConfirmedEmail }: Submission) {
+  return acceptsApplications && hasDefaultTeam && hasConfirmedEmail;
 }
 
 interface Props {
+  /** The address of the application. */
+  path: string;
   /** The id of its form, which the button that submits it, under the step, names. */
   form: string;
   nodes: SchemaNode[];
@@ -43,7 +48,7 @@ interface Props {
  * The step after the pages of a form, from which its draft is submitted: what its pages lack, and its answers to be
  * read whole before what can't be undone.
  */
-export function ReviewStep({ form, nodes, shown, lacking, errors, submission, onSubmit }: Props) {
+export function ReviewStep({ path, form, nodes, shown, lacking, errors, submission, onSubmit }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit();
@@ -74,6 +79,8 @@ export function ReviewStep({ form, nodes, shown, lacking, errors, submission, on
         <p className={muted}>
           <Trans>This application can't be submitted yet: the repository has no team to review it.</Trans>
         </p>
+      ) : !submission.hasConfirmedEmail ? (
+        <ConfirmAddress path={path} />
       ) : (
         // What the button under the step submits. The draft goes to the repository's default team.
         <Form id={form} onSubmit={submit} />

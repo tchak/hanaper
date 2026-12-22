@@ -134,7 +134,8 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   once main is past sequence 1 or the two revisions differ.
 - `?page=review-and-submit` is the step after the pages (`ReviewStep.tsx`): what each page lacks,
   with a link to it, the answers whole (`WholeSummary`), then the team and Submit, or why the draft
-  can't be submitted. Submit waits for the queue (`FormState::settled`) and sends nothing while a
+  can't be submitted. An owner who hasn't confirmed their email address fills in the draft, and is
+  asked to confirm it there (`ConfirmAddress.tsx`): only the submission requires it. Submit waits for the queue (`FormState::settled`) and sends nothing while a
   page lacks something or a write was refused. The links to the pages are visits, unlike the steps.
 - The refusals of a submission come back as the page's errors, by field, and are put on their
   fields in the rows the client's rules tell (`refusalsByKey`). One the client no longer finds is

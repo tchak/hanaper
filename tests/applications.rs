@@ -2,6 +2,7 @@ use app::http::handlers::{applications, sessions};
 use app::models::{
     self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User, UserAgent,
 };
+use laravel::auth::VerificationEmail;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -455,7 +456,7 @@ async fn an_application_is_hidden_from_those_who_do_not_own_it(app: Application)
 
 #[laravel::test]
 async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
-    let user = User::factory().unverified().create().await?;
+    let user = User::factory().create().await?;
     let repository = Repository::factory().published().create().await?;
     let application = models::Application::start(&repository, &user).await?;
     // It goes to the repository's default team.
@@ -501,6 +502,54 @@ async fn an_owner_submits_their_draft(app: Application) -> laravel::Result<()> {
         submitted.submitted_repository_revision_id,
         Some(submitted.repository_revision_id)
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_is_submitted_once_its_owner_has_confirmed_their_address(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory().unverified().create().await?;
+    let repository = Repository::factory().published().create().await?;
+    let application = models::Application::start(&repository, &user).await?;
+    let page = format!("/applications/{}", application.id);
+
+    // They fill it in all the same.
+    app.get(&page)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("has_confirmed_email", false)
+        .equals("can.write", true);
+    app.post(submission(&application))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/verify-email");
+
+    assert_eq!(application.fresh().await?.unwrap().state, ApplicationState::Draft);
+
+    // Asking for a new link leaves them on the page of the draft.
+    app.post("/verify-email")
+        .acting_as(&user)
+        .from(&page)
+        .await
+        .assert_redirect_to(&page);
+    let link = mail.queued::<VerificationEmail>()[0].mailable().url.clone();
+    app.get(&link).acting_as(&user).await.assert_redirect();
+    let user = user.fresh().await?.expect("the user");
+
+    app.get(&page)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("has_confirmed_email", true);
+    app.post(submission(&application))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(submission(&application));
+
+    assert_eq!(application.fresh().await?.unwrap().state, ApplicationState::Submitted);
 
     Ok(())
 }

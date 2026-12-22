@@ -125,7 +125,8 @@ pub fn routes(route: &mut Router) {
             route.delete("/profile/tokens/{access_grant}", profile::tokens::destroy);
         });
 
-        // Applicants don't have to confirm their email address to apply.
+        // Applicants fill in a draft before they confirm their email address, which they have to do to
+        // submit it: the reviewers get to know who applied.
         route.get("/start/{path}", applications::create);
         route.post("/start/{path}", applications::store).middleware(
             Throttle::per_minute(6)
@@ -133,7 +134,9 @@ pub fn routes(route: &mut Router) {
                 .bucket("application-start"),
         );
         resource!(applications::{index, show});
-        resource!(applications::submission::{show, store}).single();
+        resource!(applications::submission::{show, store})
+            .single()
+            .middleware_for([Action::Store], RequireVerifiedEmail);
         resource!(applications::correction::{show, store, destroy})
             .single()
             .middleware_for([Action::Store, Action::Destroy], throttle_corrections());

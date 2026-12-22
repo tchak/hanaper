@@ -10,6 +10,7 @@ pub mod submission;
 
 use std::collections::{BTreeMap, HashSet};
 
+use laravel::auth::MustVerifyEmail;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
@@ -128,6 +129,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "has_default_team": repository.default_team_id.is_some(),
             }),
             organization => json!({ "name": repository.organization.name }),
+            // Without a confirmed address, a draft is filled in but not submitted.
+            has_confirmed_email => user.has_verified_email(),
             form => form_to_fill_in(&answers, &schema).await?,
             // How its review ended.
             decision => application.decided_at.map(|decided_at| json!({

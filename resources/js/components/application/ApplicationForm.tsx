@@ -83,6 +83,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
         }),
         content: (
           <ReviewStep
+            path={options.path}
             form={review}
             nodes={pages}
             shown={form}

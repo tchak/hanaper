@@ -38,6 +38,8 @@ interface Props {
   organization: {
     name: string;
   };
+  /** Whether the user confirmed their email address, which a draft is only submitted with. */
+  has_confirmed_email: boolean;
   /** The form the application answers, as the revision it was started on has it. */
   form: {
     /** Its pages, without the nodes for the reviewers. */
@@ -69,6 +71,7 @@ export default function Show({
   application,
   repository,
   organization,
+  has_confirmed_email: hasConfirmedEmail,
   form,
   decision,
   history,
@@ -191,6 +194,7 @@ export default function Show({
             submission={{
               hasDefaultTeam: repository.has_default_team,
               acceptsApplications: repository.accepts_applications,
+              hasConfirmedEmail,
             }}
           />
         ) : (

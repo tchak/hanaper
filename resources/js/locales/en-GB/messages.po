@@ -1290,6 +1290,11 @@ msgstr "Confirm it's you again to add a passkey."
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
 
+#. On the last step of an application form, in place of the button that submits it; {email} is the address the user signed up with
+#: resources/js/components/application/ConfirmAddress.tsx
+msgid "Confirm your email address to submit this application. Open the link we sent to <bold>{email}</bold>, then come back here. A link is valid for one hour."
+msgstr "Confirm your email address to submit this application. Open the link we sent to <bold>{email}</bold>, then come back here. A link is valid for one hour."
+
 #: resources/js/components/profile/Passkeys.tsx
 msgid "Confirm your primary email address before adding a passkey."
 msgstr "Confirm your primary email address before adding a passkey."
@@ -3581,6 +3586,7 @@ msgid "Section"
 msgstr "Section"
 
 #. Button that emails the user a new link to confirm their address
+#: resources/js/components/application/ConfirmAddress.tsx
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "Send a new link"
 msgstr "Send a new link"
