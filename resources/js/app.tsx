@@ -4,6 +4,7 @@ import { I18nProvider } from '@lingui/react';
 import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 
 import { i18n } from './i18n';
+import { focusPages } from './pageFocus';
 
 void createInertiaApp({
   serverHead: true,
@@ -17,6 +18,8 @@ void createInertiaApp({
     </I18nProvider>
   ),
 });
+
+if (typeof document !== 'undefined') focusPages();
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
   document.addEventListener('laravel:restarted', (event) => {

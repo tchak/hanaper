@@ -118,7 +118,12 @@ export function AppLayout({ title, breadcrumbs, children }: Props) {
           </div>
         </header>
 
-        <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8">
+        {/* Focused once the page is gone to: see `focusPages`. */}
+        <main
+          tabIndex={-1}
+          aria-label={title}
+          className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 outline-none lg:px-8 lg:py-8"
+        >
           {breadcrumbs}
           <Notice />
           {children}
