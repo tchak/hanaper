@@ -42,7 +42,7 @@
 
   /* Form fields: their fill and their border. See also the border widths at the end of this file. */
   --color-field: var(--color-surface);
-  --color-field-line: var(--color-line-strong);
+  --color-field-line: var(--color-zinc-500);
 
   /* The main action, and what sits on it. */
   --color-primary: var(--color-zinc-900);
