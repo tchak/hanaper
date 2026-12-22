@@ -44,9 +44,15 @@ export function AnswerRules({ data, set, decimals, onPastChange, onPositiveChang
       }
     >
       <Switch name="required" isSelected={data.required} onChange={(isSelected) => set('required', isSelected)}>
-        <Trans comment="Switch in the properties of a field of a form: applicants have to fill the field in">
-          Applicants have to fill it in
-        </Trans>
+        {data.audience === 'reviewers' ? (
+          <Trans comment="Switch in the properties of a field of a form that only the reviewers of an application see: they have to fill the field in before they decide on the application">
+            Reviewers have to fill it in
+          </Trans>
+        ) : (
+          <Trans comment="Switch in the properties of a field of a form: applicants have to fill the field in">
+            Applicants have to fill it in
+          </Trans>
+        )}
       </Switch>
       {isText(type) && (
         <NumberField

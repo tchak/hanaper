@@ -3478,6 +3478,11 @@ msgstr "Review and submit"
 msgid "Review as teams"
 msgstr "Review as teams"
 
+#. Switch in the properties of a field of a form that only the reviewers of an application see: they have to fill the field in before they decide on the application
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Reviewers have to fill it in"
+msgstr "Reviewers have to fill it in"
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Labels.tsx
 msgid "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
