@@ -1,7 +1,7 @@
-use app::http::handlers::organizations;
+use app::http::handlers::{organizations, registrations};
 use app::mail::InvitedToOrganization;
 use app::models::invitation::MAX_WAITING;
-use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, Team, User};
+use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, Team, User, UserEmail};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -150,6 +150,32 @@ async fn unverified_users_are_sent_to_their_invitations(app: Application) -> lar
 
     mail.assert_queued_where::<InvitedToOrganization>(|queued| {
         queued.has_to("taylor@example.com") && queued.mailable().url == route!(organizations::index).unwrap()
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_address_somebody_added_without_confirming_it_is_nobodys_yet(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let member = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+
+    // Held by a member, who would otherwise keep its owner from being invited.
+    create!(UserEmail {
+        user: &member,
+        email: "taylor@example.com"
+    })
+    .await?;
+
+    app.post(memberships(&organization))
+        .acting_as(&member)
+        .form([("email", "taylor@example.com")])
+        .await
+        .assert_redirect();
+
+    mail.assert_queued_where::<InvitedToOrganization>(|queued| {
+        queued.has_to("taylor@example.com") && queued.mailable().url == route!(registrations::create).unwrap()
     });
 
     Ok(())

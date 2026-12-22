@@ -121,9 +121,16 @@ async fn users_add_an_address(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
     let stranger = User::factory().create().await?;
 
-    address(&stranger, "abigail@work.example", false).await?;
+    address(&stranger, "abigail@work.example", true).await?;
+    address(&user, "taylor@club.example", false).await?;
 
-    for taken in ["not-an-address", "", "taylor@example.com", "Abigail@Work.Example"] {
+    for taken in [
+        "not-an-address",
+        "",
+        "taylor@example.com",
+        "taylor@club.example",
+        "Abigail@Work.Example",
+    ] {
         app.post("/profile/emails")
             .acting_as(&user)
             .form([("email", taken)])
@@ -141,10 +148,10 @@ async fn users_add_an_address(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("Profile/Show")
-        .has_count("emails", 2)
-        .equals("emails.1.email", "taylor@work.example")
-        .equals("emails.1.primary", false)
-        .equals("emails.1.confirmed", false)
+        .has_count("emails", 3)
+        .equals("emails.2.email", "taylor@work.example")
+        .equals("emails.2.primary", false)
+        .equals("emails.2.confirmed", false)
         .flash("notice", "email_added");
 
     // The link goes to the address that was added, not to the one the user is known by.
@@ -485,14 +492,57 @@ async fn users_remove_an_address_that_is_not_their_primary_one(app: Application)
 async fn nobody_signs_up_with_an_address_of_another_account(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    address(&user, "taylor@work.example", false).await?;
+    address(&user, "taylor@work.example", true).await?;
+    create!(User::factory().unverified() { email: "abigail@example.com" }).await?;
 
-    app.post("/signup")
-        .form([("email", "Taylor@Work.Example"), ("password", "correct horse")])
+    // The one an account signed up with is taken before it is confirmed: whoever reads its mail
+    // resets the password.
+    for taken in ["Taylor@Work.Example", "abigail@example.com"] {
+        app.post("/signup")
+            .form([("email", taken), ("password", "correct horse")])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    app.assert_database_count("users", 2).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_address_added_without_being_confirmed_goes_to_whoever_claims_it(app: Application) -> laravel::Result<()> {
+    let squatter = User::factory().create().await?;
+    let user = User::factory().create().await?;
+    let home = address(&squatter, "taylor@example.com", false).await?;
+    let work = address(&squatter, "taylor@work.example", false).await?;
+    let link = confirmation_link(&app, &squatter, &home).await;
+
+    app.post("/profile/emails")
+        .acting_as(&user)
+        .form([("email", "taylor@work.example")])
         .await
-        .assert_invalid(&["email"]);
+        .assert_redirect_to_route(profile::show, ());
+    app.post("/signup")
+        .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
+        .await
+        .assert_redirect();
 
-    app.assert_database_count("users", 1).await;
+    app.assert_model_missing(&work).await;
+    app.assert_model_missing(&home).await;
+    app.assert_database_has("users", json!({ "email": "taylor@example.com" }))
+        .await;
+    app.assert_database_has(
+        "user_emails",
+        json!({ "email": "taylor@work.example", "user_id": user.id }),
+    )
+    .await;
+
+    // The link the account was sent before no longer confirms anything.
+    app.get(&link)
+        .acting_as(&squatter)
+        .await
+        .assert_redirect_to_route(profile::show, ());
+    assert_eq!(squatter.emails().count().await?, 1);
 
     Ok(())
 }
@@ -527,7 +577,6 @@ async fn people_accept_an_invitation_sent_to_any_address_they_have_confirmed(app
     let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
 
     address(&taylor, "taylor@work.example", true).await?;
-    address(&taylor, "taylor@club.example", false).await?;
 
     app.post(format!("/organizations/{}/memberships", organization.id))
         .acting_as(&member)
@@ -554,8 +603,8 @@ async fn people_accept_an_invitation_sent_to_any_address_they_have_confirmed(app
     )
     .await;
 
-    // By whichever address they are looked up, they are a member already.
-    for known in ["taylor@example.com", "taylor@work.example", "taylor@club.example"] {
+    // By whichever of these they are looked up, they are a member already.
+    for known in ["taylor@example.com", "taylor@work.example"] {
         app.post(format!("/organizations/{}/memberships", organization.id))
             .acting_as(&member)
             .form([("email", known)])
@@ -632,9 +681,10 @@ async fn a_seeded_user_has_their_primary_address(app: Application) -> laravel::R
 
     check_constraints_now().await?;
 
-    let (user, email) = User::with_address("applicant@example.com")
+    let user = User::with_address("applicant@example.com")
         .await?
         .expect("the seeder creates this user");
+    let email = user.primary_email().await?;
 
     assert!(email.is_primary_of(&user));
     assert!(email.is_confirmed());

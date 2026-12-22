@@ -131,7 +131,7 @@ pub trait Invites: Sized + Sync {
         address: &str,
     ) -> impl Future<Output = laravel::Result<Result<Prospect<Self::Invitation>, Refusal>>> + Send {
         async move {
-            let user = User::with_address(address).await?.map(|(user, _)| user);
+            let user = User::with_address(address).await?;
 
             if let Some(user) = &user
                 && self.has_member(user).await?

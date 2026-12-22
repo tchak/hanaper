@@ -4,19 +4,26 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::validation::{Rule, Rules};
 
 use crate::http::Notice;
 use crate::http::handlers::sessions;
 use crate::models::{User, UserEmail};
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub struct Registration {
     #[transform(lowercase)]
-    #[validate(required, email, max_length(255), unique(UserEmail::email))]
+    #[validate(required, email, max_length(255))]
     email: String,
     #[validate(required, password)]
     password: Password,
+}
+
+impl Registration {
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(rules.field("email", [Rule::unique(UserEmail::email).filter(UserEmail::is_held())]))
+    }
 }
 
 pub async fn create() -> Page {
@@ -30,6 +37,8 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     // The user's first address is created along with them: both or neither.
     let user = db::transaction(async |_| {
+        UserEmail::release(&input.email).await?;
+
         create!(User {
             email: &input.email,
             password: &input.password,

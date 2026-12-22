@@ -5,7 +5,7 @@ use laravel::db;
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::validation::invalid;
+use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::Notice;
 use crate::http::handlers::profile;
@@ -14,11 +14,22 @@ use crate::models::{User, UserEmail};
 use crate::policies::UserEmailPolicy;
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub struct NewEmail {
     #[transform(lowercase)]
-    #[validate(required, email, max_length(255), unique(UserEmail::email))]
+    #[validate(required, email, max_length(255))]
     email: String,
+}
+
+impl NewEmail {
+    /// Another account only keeps an address from being added once it holds it. The user's own is
+    /// there already, confirmed or not.
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let user: User = request.user().await?.or_abort(401)?;
+        let is_taken = UserEmail::is_held() | UserEmail::user_id.eq(user.id);
+
+        Ok(rules.field("email", [Rule::unique(UserEmail::email).filter(is_taken)]))
+    }
 }
 
 /// Adds an address to the account. It counts for nothing until the user confirms it.
@@ -32,6 +43,8 @@ pub async fn store(
         if user.emails().count().await? >= UserEmail::MAX_PER_USER {
             invalid!(email => format!("You can't have more than {} email addresses.", UserEmail::MAX_PER_USER));
         }
+
+        UserEmail::release(&input.email).await?;
 
         create!(UserEmail {
             user: &user,

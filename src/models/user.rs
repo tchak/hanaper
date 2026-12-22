@@ -33,14 +33,12 @@ pub struct User {
 }
 
 impl User {
-    /// The account an address belongs to, with what is known of that address.
-    pub async fn with_address(address: &str) -> laravel::Result<Option<(User, UserEmail)>> {
-        let Some(email) = UserEmail::first_where(UserEmail::email.eq(address)).await? else {
-            return Ok(None);
-        };
-        let user = User::find_or_fail(email.user_id).await?;
-
-        Ok(Some((user, email)))
+    /// The account an address belongs to, as long as it is held: see `UserEmail::is_held`.
+    pub async fn with_address(address: &str) -> laravel::Result<Option<User>> {
+        User::query()
+            .has_where(User::emails, UserEmail::email.eq(address) & UserEmail::is_held())
+            .first()
+            .await
     }
 
     /// The address `email` is the copy of.

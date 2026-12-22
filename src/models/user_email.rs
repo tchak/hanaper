@@ -1,5 +1,6 @@
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::model::{BelongsTo, model, update};
+use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
@@ -30,6 +31,24 @@ impl UserEmail {
 
     pub fn is_primary_of(&self, user: &User) -> bool {
         self.user_id == user.id && self.email == user.email
+    }
+
+    /// Whether the address is taken: it is confirmed, or the one its user signed up with, who may
+    /// be reached at it to reset their password. Any other may be somebody else's, and gives way to
+    /// whoever claims it.
+    pub fn is_held() -> Condition {
+        UserEmail::verified_at.is_not_null() | UserEmail::user.exists_where(User::email.eq(UserEmail::email))
+    }
+
+    /// Takes the address from the account that added it without confirming it, if one did. It is
+    /// for whoever adds it to another, in the same transaction.
+    pub async fn release(address: &str) -> laravel::Result<()> {
+        UserEmail::query()
+            .filter(UserEmail::email.eq(address) & !UserEmail::is_held())
+            .delete()
+            .await?;
+
+        Ok(())
     }
 
     /// The addresses the user confirmed, as a query to filter others by.
