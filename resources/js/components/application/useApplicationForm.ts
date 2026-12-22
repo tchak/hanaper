@@ -9,7 +9,7 @@ import type { FormContextValue } from './FormContext';
 import { FormState, formOf } from './formState';
 import { shownNumbers } from './numbers';
 import { latestNow, refusalsByKey, refusedIn, type Unmet, unmetIn, visiblePages } from './pages';
-import { send } from './send';
+import { isShown, send } from './send';
 import { hiddenBy } from './visibility';
 
 export interface FormOptions {
@@ -86,6 +86,8 @@ export function useApplicationForm({
     };
   }, [state, sent, sentCorrection]);
   useFlushedOnLeaving(state);
+
+  useResumedOnReturn(path, saving.state === 'paused');
 
   // What became of the form is told by the page loaded again, as once it was submitted or changed meanwhile.
   useEffect(() => {
@@ -184,4 +186,36 @@ function useFlushedOnLeaving(state: FormState) {
       stopListening();
     };
   }, [state]);
+}
+
+/**
+ * Loads the page again when the user comes back to it after they signed in elsewhere, as in another tab: what waited
+ * since their session ended is then sent, once the page says who is signed in. The form stays as it is for as long as
+ * nobody who can see it is.
+ */
+function useResumedOnReturn(path: string, isPaused: boolean) {
+  useEffect(() => {
+    if (!isPaused) return;
+
+    let isLeft = false;
+    let isAsking = false;
+    const comeBack = async () => {
+      // Coming back to a tab may tell of both.
+      if (isAsking || document.visibilityState === 'hidden') return;
+
+      isAsking = true;
+      const isSignedIn = await isShown(path);
+      isAsking = false;
+      if (isSignedIn && !isLeft) router.reload();
+    };
+
+    window.addEventListener('focus', comeBack);
+    document.addEventListener('visibilitychange', comeBack);
+
+    return () => {
+      isLeft = true;
+      window.removeEventListener('focus', comeBack);
+      document.removeEventListener('visibilitychange', comeBack);
+    };
+  }, [path, isPaused]);
 }

@@ -693,3 +693,26 @@ test('saves the other answers once a field left the form, and loads the page aga
   await expect.poll(() => requests.map(({ method }) => method).sort()).toEqual(['get', 'put']);
   await expect.element(page.getByText('All answers saved')).toBeVisible();
 });
+
+test('loads the page again when the user comes back to it, once they are signed in again', async () => {
+  const requests = fakeServer();
+  let status = 401;
+  const asked = fakeEndpoint(`/applications/${app}`, () => ({ status, data: null }));
+  fakeEndpoint(`/applications/${app}/answers/member`, () => ({ status: 401, data: { message: 'Unauthenticated.' } }));
+  await renderInApp(<Form />);
+
+  window.dispatchEvent(new Event('focus'));
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+  await expect.element(page.getByText(/^Your session has ended\./)).toBeVisible();
+  // Nothing was asked while the answers were saved.
+  expect(asked).toEqual([]);
+
+  window.dispatchEvent(new Event('focus'));
+  await expect.poll(() => asked).toHaveLength(1);
+  await pause(50);
+  expect(requests).toEqual([]);
+
+  status = 200;
+  window.dispatchEvent(new Event('focus'));
+  await expect.poll(() => requests.map(({ method }) => method)).toEqual(['get']);
+});

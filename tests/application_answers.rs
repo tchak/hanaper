@@ -1010,3 +1010,23 @@ async fn a_page_tells_the_answers_read_before_its_last_write_from_those_read_sin
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_page_asks_whether_its_user_is_signed_in_without_leaving_for_the_page_to_sign_in(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let page = format!("/applications/{}", fixture.application.id);
+
+    app.get(&page)
+        .header("accept", "application/json")
+        .await
+        .assert_status(401);
+    app.get(&page)
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .await
+        .assert_ok();
+
+    Ok(())
+}

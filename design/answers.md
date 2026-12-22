@@ -82,6 +82,8 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   - A write to a field, a repetition or a row the form no longer has, as after a publication, is a
     410. It is given up, the others go on, and the page is loaded again, which flashes
     `FormChangedMeanwhile`.
+  - Once the session ended (401 or 419), coming back to the tab asks the server whether it shows the
+    page to whoever is signed in by now, and only then loads it again, which sends what waited.
   - `rows.ts` places the rows with `fractional-indexing`. The server takes only the keys it
     writes, which it can place another row against.
   - `formState.ts` keeps the answers and the queue of an application for as long as the tab is

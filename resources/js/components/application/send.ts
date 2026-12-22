@@ -21,6 +21,22 @@ export async function send({ method, url, data }: Request): Promise<Outcome> {
   }
 }
 
+/**
+ * Whether the server shows the page at the path to whoever is signed in by now. It is asked for apart from Inertia,
+ * which would leave for the page to sign in.
+ */
+export async function isShown(path: string): Promise<boolean> {
+  try {
+    const { status } = await http
+      .getClient()
+      .request({ method: 'get', url: path, headers: { Accept: 'application/json' } });
+
+    return status < 400;
+  } catch {
+    return false;
+  }
+}
+
 function isRefusal(error: unknown): error is { response: Response } {
   return typeof error === 'object' && error !== null && 'response' in error;
 }
