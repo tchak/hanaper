@@ -214,12 +214,17 @@ pub trait Invites: Sized + Sync {
     }
 
     /// Withdraws the invitation, unless it was answered or cancelled since it was loaded: whoever
-    /// cancels it is not to be told that they did when the person joined.
+    /// cancels it is not to be told that they did when the person joined. One that was declined
+    /// stays until it expires: it is what keeps the person from being invited again.
     async fn cancel(&self, invitation: &Self::Invitation) -> laravel::Result<()> {
         db::transaction(async |_| {
             self.lock().await?;
 
             match self.invitations_to(&[invitation.email().to_owned()]).await?.pop() {
+                Some(invitation) if invitation.is_declined() && !invitation.is_expired() => Err(laravel::abort_with(
+                    409,
+                    "This person declined the invitation. It can't be removed until it expires.",
+                )),
                 Some(invitation) => invitation.withdraw().await,
                 None => Err(laravel::abort_with(
                     409,

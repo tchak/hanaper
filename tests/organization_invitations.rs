@@ -26,6 +26,24 @@ async fn members_can_cancel_an_invitation(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
+async fn a_declined_invitation_cannot_be_cancelled_until_it_expires(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+    let invitation = create!(OrganizationInvitation::factory().declined() { organization: &organization }).await?;
+    let cancel = || app.delete(path(&organization, &invitation)).acting_as(&member);
+
+    // It is what keeps the person from being invited again.
+    cancel().await.assert_conflict();
+    app.assert_model_exists(&invitation).await;
+
+    app.travel(8.days());
+    cancel().await.assert_redirect();
+    app.assert_model_missing(&invitation).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn strangers_cannot_cancel_an_invitation(app: Application) -> laravel::Result<()> {
     let stranger = User::factory().create().await?;
     let organization = Organization::factory().create().await?;

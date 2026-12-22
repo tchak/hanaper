@@ -41,6 +41,8 @@ export function Invitations({ invitations, action }: Props) {
         {invitations.map((invitation) => {
           const { email } = invitation;
           const date = dates.format(new Date(invitation.expires_at));
+          // It keeps the person from being invited again, which it is there to tell.
+          const isRefused = invitation.declined_at !== null && !invitation.expired;
           const declinedOn = invitation.declined_at && dates.format(new Date(invitation.declined_at));
 
           return (
@@ -48,7 +50,11 @@ export function Invitations({ invitations, action }: Props) {
               <span className="flex flex-col gap-0.5 text-sm">
                 {email}
                 <span className="text-fg-muted">
-                  {invitation.declined_at ? (
+                  {isRefused ? (
+                    <Trans comment="Status of an invitation the person refused; {declinedOn} is when they did, and {date} the last day they can't be invited again">
+                      Declined on {declinedOn}. They can be invited again after {date}.
+                    </Trans>
+                  ) : invitation.declined_at ? (
                     <Trans comment="Status of an invitation the person refused; {declinedOn} is when they did">
                       Declined on {declinedOn}
                     </Trans>
@@ -64,24 +70,26 @@ export function Invitations({ invitations, action }: Props) {
                 </span>
               </span>
 
-              <Form action={`${action}/${invitation.id}`} method="delete" options={{ preserveScroll: true }}>
-                {({ processing }) => (
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    isPending={processing}
-                    aria-label={t({
-                      comment:
-                        'Accessible name of the Cancel button in the list of invitations; {email} is the invited address',
-                      message: `Cancel the invitation of ${email}`,
-                    })}
-                  >
-                    <Trans comment="Button next to an invitation; withdraws it so it can no longer be used">
-                      Cancel invitation
-                    </Trans>
-                  </Button>
-                )}
-              </Form>
+              {!isRefused && (
+                <Form action={`${action}/${invitation.id}`} method="delete" options={{ preserveScroll: true }}>
+                  {({ processing }) => (
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      isPending={processing}
+                      aria-label={t({
+                        comment:
+                          'Accessible name of the Cancel button in the list of invitations; {email} is the invited address',
+                        message: `Cancel the invitation of ${email}`,
+                      })}
+                    >
+                      <Trans comment="Button next to an invitation; withdraws it so it can no longer be used">
+                        Cancel invitation
+                      </Trans>
+                    </Button>
+                  )}
+                </Form>
+              )}
             </ListItem>
           );
         })}

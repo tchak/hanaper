@@ -1465,6 +1465,11 @@ msgstr "Decline this invitation?"
 msgid "Declined on {declinedOn}"
 msgstr "Declined on {declinedOn}"
 
+#. Status of an invitation the person refused; {declinedOn} is when they did, and {date} the last day they can't be invited again
+#: resources/js/components/Invitations.tsx
+msgid "Declined on {declinedOn}. They can be invited again after {date}."
+msgstr "Declined on {declinedOn}. They can be invited again after {date}."
+
 #. Badge next to the team of a repository that submitted applications go to
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Default"
