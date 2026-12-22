@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::models::schema::condition::Operator;
-use crate::models::schema::{Condition, NodeType, Unit};
+use crate::models::schema::{Condition, NodeKind, NodeType, Unit};
 use crate::models::{OptionSet, Organization, Repository, RepositoryRevision, Schema, User};
 use crate::policies::RepositoryPolicy;
 
@@ -59,6 +59,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
                 "repeated_section_depth": Schema::MAX_REPEATED_SECTION_DEPTH,
                 "inline_options": Schema::MAX_INLINE_OPTIONS,
                 "decimals": Schema::MAX_DECIMALS,
+                "text_length": NodeKind::MAX_TEXT_LENGTH,
             }),
         },
     ))

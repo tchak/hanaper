@@ -125,7 +125,8 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .equals("nodes.0.children.0.children.0.required", true)
         .equals("limits.nodes", 500)
         .equals("limits.section_depth", 3)
-        .equals("limits.decimals", 3);
+        .equals("limits.decimals", 3)
+        .equals("limits.text_length", 100_000);
 
     app.post(on_the_page(&fixture.repository))
         .acting_as(&fixture.manager)

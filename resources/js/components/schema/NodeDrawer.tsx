@@ -310,6 +310,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                   data={data}
                   set={set}
                   decimals={limits.decimals}
+                  maxTextLength={limits.text_length}
                   onPastChange={setPast}
                   onPositiveChange={setPositive}
                   onBoundedChange={setBounded}

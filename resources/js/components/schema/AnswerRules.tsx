@@ -13,18 +13,25 @@ interface Props {
   set: SetProperty;
   /** How many decimals a decimal number keeps. */
   decimals: number;
+  /** How many characters a text field can be let take at most. */
+  maxTextLength: number;
   onPastChange: (past: boolean) => void;
   onPositiveChange: (positive: boolean) => void;
   onBoundedChange: (bounded: boolean) => void;
 }
 
-/** The most characters a text can be let have, which the server has the last word on. */
-const maxTextLength = 100_000;
-
 const withoutDecimals = { maximumFractionDigits: 0 };
 
 /** What an answer has to respect: being given at all, and what its type can hold it to. */
-export function AnswerRules({ data, set, decimals, onPastChange, onPositiveChange, onBoundedChange }: Props) {
+export function AnswerRules({
+  data,
+  set,
+  decimals,
+  maxTextLength,
+  onPastChange,
+  onPositiveChange,
+  onBoundedChange,
+}: Props) {
   const { t, i18n } = useLingui();
   const type = data.kind;
   const numberFormat = type === 'float' ? { maximumFractionDigits: decimals } : withoutDecimals;

@@ -13,6 +13,7 @@ export const limits: SchemaLimits = {
   repeated_section_depth: 1,
   inline_options: 10,
   decimals: 3,
+  text_length: 100_000,
 };
 
 /** Some of the units the server tells. */

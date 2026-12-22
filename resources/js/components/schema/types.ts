@@ -121,6 +121,8 @@ export interface SchemaLimits {
   inline_options: number;
   /** How many decimals a decimal number keeps. */
   decimals: number;
+  /** How many characters a text field can be let take at most. */
+  text_length: number;
 }
 
 /** Where a list of nodes is, as far as what it may hold goes. */
