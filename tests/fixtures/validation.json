@@ -2,7 +2,6 @@
   "about": "What the answers to a form have to be once it is submitted, by example: which requirement of which field each set of answers doesn't meet, in each row of a repetition, in the order of the schema, each field in the rows of its repetition in their order. `now` is the time it is where the day is the furthest along, in UTC+14. Answers are written by the key of their field, `node` or `node:row`, the way the type of the field is; `rows` gives the live rows of each repetition, in their order. Whatever checks the answers, in any language, is held to these.",
   "now": "2024-05-10T02:00",
   "schema": {
-    "version": 1,
     "next_id": 0,
     "nodes": [
       {

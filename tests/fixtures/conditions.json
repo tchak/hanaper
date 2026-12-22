@@ -1,7 +1,6 @@
 {
   "about": "What conditions are, by example: which fields one may refer to, how it is written, what a schema refuses of it, and when it holds. Whatever reads, checks or evaluates conditions, in any language, is held to these.",
   "schema": {
-    "version": 1,
     "next_id": 0,
     "nodes": [
       {
@@ -9,12 +8,21 @@
         "type": "page",
         "label": "Page",
         "children": [
-          { "id": "age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
+          {
+            "id": "age",
+            "type": "integer",
+            "label": "Age",
+            "required": false,
+            "positive": false,
+            "min": null,
+            "max": null
+          },
           {
             "id": "height",
             "type": "float",
             "label": "Height",
             "required": false,
+            "positive": false,
             "min": null,
             "max": null,
             "unit": "cm"
@@ -82,7 +90,15 @@
             "label": "Children",
             "children": [
               { "id": "child_name", "type": "text", "label": "Name", "required": false, "max_length": null },
-              { "id": "child_age", "type": "integer", "label": "Age", "required": false, "min": null, "max": null },
+              {
+                "id": "child_age",
+                "type": "integer",
+                "label": "Age",
+                "required": false,
+                "positive": false,
+                "min": null,
+                "max": null
+              },
               { "id": "child_note", "type": "text_long", "label": "Note", "required": false, "max_length": null }
             ]
           },
@@ -99,6 +115,7 @@
                 "label": "Score",
                 "audience": "reviewers",
                 "required": false,
+                "positive": false,
                 "min": null,
                 "max": null
               },

@@ -218,7 +218,7 @@ fn ids_get_longer_as_they_run_out() -> Result<(), SchemaError> {
 
     // The longest are the last: a schema has handed out fifteen billion ids by then.
     let mut schema: Schema =
-        serde_json::from_value(json!({ "version": 1, "next_id": 15_082_739_999u64, "nodes": [] })).expect("a schema");
+        serde_json::from_value(json!({ "next_id": 15_082_739_999u64, "nodes": [] })).expect("a schema");
 
     assert_eq!(
         schema
@@ -1157,18 +1157,12 @@ fn the_units_of_a_dimension_are_worth_each_other() {
 }
 
 #[test]
-fn a_number_is_written_with_its_unit_and_reads_without_one() -> Result<(), serde_json::Error> {
+fn a_number_is_written_with_its_unit() -> Result<(), serde_json::Error> {
     let area = counted_in(Unit::SquareMetre, float("Area", None, Some(120.5)));
     let written = serde_json::to_value(&area)?;
 
     assert_eq!(written["unit"], "m2");
     assert_eq!(serde_json::from_value::<NodeAttributes>(written)?, area);
-
-    // As numbers were written before they had units.
-    let age: NodeAttributes =
-        serde_json::from_value(json!({ "label": "Age", "type": "integer", "required": false, "min": 0, "max": null }))?;
-
-    assert_eq!(age, integer("Age", Some(0), None));
 
     Ok(())
 }
@@ -1305,23 +1299,6 @@ fn a_moment_is_kept_to_the_minute_in_no_time_zone() -> Result<(), SchemaError> {
 }
 
 #[test]
-fn a_date_written_before_dates_had_bounds_has_none() {
-    let born: NodeAttributes =
-        serde_json::from_value(json!({ "label": "Born", "type": "date", "required": false, "past": true }))
-            .expect("the date reads");
-
-    assert_eq!(
-        born.kind,
-        NodeKind::Date {
-            required: false,
-            past: true,
-            min: None,
-            max: None,
-        }
-    );
-}
-
-#[test]
 fn the_types_a_node_can_take_are_listed_against_the_published_schema() -> Result<(), SchemaError> {
     let mut published = blank();
     let age = published.add_node(integer("Age", None, None), first())?;
@@ -1448,7 +1425,6 @@ fn a_schema_is_written_as_a_tree_of_typed_nodes() -> Result<(), Box<dyn std::err
     assert_eq!(
         written,
         json!({
-            "version": 1,
             "next_id": 6,
             "nodes": [
                 {

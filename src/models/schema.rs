@@ -36,9 +36,8 @@ pub use visibility::{Answered, Hidden, Layout};
 /// The form a revision of a repository asks for: pages, which hold a tree of sections, repetitions,
 /// notices and fields. A schema is only changed through its mutations, each of which either leaves it valid
 /// or leaves it as it was.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, db::Json)]
 pub struct Schema {
-    version: u32,
     /// How many ids were handed out. It follows the schema from revision to revision and into a
     /// duplicate of its repository, so an id is never handed out twice, even once its node is gone.
     next_id: u64,
@@ -116,31 +115,25 @@ pub enum NodeKind {
     Integer {
         required: bool,
         /// Whether the number has to be positive, zero included.
-        #[serde(default)]
         positive: bool,
         min: Option<i64>,
         max: Option<i64>,
         /// What the number and its bounds are counted in, if anything.
-        #[serde(default)]
         unit: Option<Unit>,
     },
     Float {
         required: bool,
         /// Whether the number has to be positive, zero included.
-        #[serde(default)]
         positive: bool,
         min: Option<f64>,
         max: Option<f64>,
-        #[serde(default)]
         unit: Option<Unit>,
     },
     Date {
         required: bool,
         /// Whether the date has to be in the past, today included.
         past: bool,
-        #[serde(default)]
         min: Option<civil::Date>,
-        #[serde(default)]
         max: Option<civil::Date>,
     },
     /// A date and a time of day, to the minute, in no time zone.
@@ -499,8 +492,6 @@ impl Schema {
     pub const MAX_INLINE_OPTIONS: usize = 100;
     /// How many decimals a decimal number keeps, wherever the schema holds one or asks for one.
     pub const MAX_DECIMALS: usize = 3;
-
-    const VERSION: u32 = 1;
 
     /// Its pages, and what they hold.
     pub fn nodes(&self) -> &[Node] {
@@ -978,16 +969,6 @@ impl Schema {
         lineage.pop();
 
         Ok(lineage)
-    }
-}
-
-impl Default for Schema {
-    fn default() -> Self {
-        Self {
-            version: Self::VERSION,
-            next_id: 0,
-            nodes: Vec::new(),
-        }
     }
 }
 

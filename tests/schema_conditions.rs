@@ -576,7 +576,6 @@ fn a_date_is_compared_to_one_that_a_browser_reads() -> Result<(), SchemaError> {
 #[test]
 fn the_options_of_an_option_set_are_taken_as_they_are_written() -> Result<(), SchemaError> {
     let schema: Schema = serde_json::from_value(json!({
-            "version": 1,
             "next_id": 2,
             "nodes": [
     { "id": "page", "type": "page", "label": "Page", "children": [
