@@ -26,6 +26,12 @@ export default function Create() {
         <p className="text-sm text-fg-muted">
           <Trans>The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one.</Trans>
         </p>
+        <p className="text-sm text-fg-muted">
+          <Trans>
+            An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has
+            changed them for a week.
+          </Trans>
+        </p>
 
         <Form action="/verify-email" method="post" className="self-start">
           {({ processing }) => (

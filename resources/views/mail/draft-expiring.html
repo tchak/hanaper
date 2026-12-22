@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your application to {{ repository }} is about to be deleted</h1>
+    <p>You started an application to {{ repository }} of {{ organization }} on {{ app_name }}, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.</p>
+    <p>It will be deleted with its answers after {{ expires_on }}. To keep it, change one of its answers or submit it before then.</p>
+
+    {{ mail.button("See your application", url) }}
+
+    <p>If you no longer need it, you have nothing to do.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

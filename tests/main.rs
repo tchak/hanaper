@@ -52,6 +52,7 @@ mod repository_states;
 mod repository_teams;
 mod repository_views;
 mod request_limits;
+mod retention;
 mod scheduling;
 mod schema;
 mod schema_aggregate;

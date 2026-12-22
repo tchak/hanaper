@@ -13,6 +13,7 @@ mod repository;
 mod repository_label;
 mod repository_path;
 mod repository_view;
+pub mod retention;
 pub mod schema;
 mod team;
 mod user;

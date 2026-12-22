@@ -53,7 +53,13 @@ On each deploy, run `./redpoll migrate --force`.
 
 Emails are sent by a queue worker. Keep `./redpoll queue:work` running under a process manager, and restart it on each deploy.
 
-The app has scheduled tasks, such as deleting the sessions guests have left. Have cron run them every minute:
+The app has scheduled tasks, such as deleting the sessions guests have left. They also delete:
+
+- accounts that didn't confirm an email address within a week, once they have no application;
+- email addresses added to an account that weren't confirmed within a week;
+- draft applications nobody has changed for two months, whose owners are emailed a week before, or for a week when no owner has confirmed their primary address.
+
+Have cron run them every minute:
 
 ```cron
 * * * * * cd /path/to/redpoll && ./redpoll schedule:run >> /dev/null 2>&1

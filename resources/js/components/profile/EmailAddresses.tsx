@@ -29,7 +29,7 @@ export function EmailAddresses({ emails }: { emails: Email[] }) {
       <p className={`${muted} max-w-prose`}>
         <Trans>
           Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed
-          before it can become your primary one.
+          before it can become your primary one, and is removed if it isn't within a week.
         </Trans>
       </p>
 

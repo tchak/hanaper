@@ -2,6 +2,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::models::{
     AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, TeamInvitation, UserSession,
+    retention,
 };
 
 #[schedule::tasks]
@@ -25,6 +26,14 @@ fn schedule(schedule: &mut Schedule) {
         .call(forget_expired_access_tokens)
         .name("forget-expired-access-tokens")
         .daily();
+
+    schedule.call(forget_what_was_left).name("forget-what-was-left").daily();
+
+    // By day, as it writes to people.
+    schedule
+        .call(retention::warn_of_expiring_drafts)
+        .name("warn-of-expiring-drafts")
+        .daily_at("08:00");
 }
 
 /// Deletes the sessions guests have left. Anyone can start one and leave what they typed in it, so
@@ -71,4 +80,12 @@ pub async fn forget_expired_access_tokens() -> laravel::Result<()> {
     AccessGrant::query().doesnt_have(AccessGrant::tokens).delete().await?;
 
     Ok(())
+}
+
+/// Deletes the drafts nobody writes to any more, then the addresses and the accounts nobody
+/// confirmed: an account goes with the last of its drafts.
+pub async fn forget_what_was_left() -> laravel::Result<()> {
+    retention::delete_expired_drafts().await?;
+    retention::delete_unconfirmed_addresses().await?;
+    retention::delete_abandoned_accounts().await
 }

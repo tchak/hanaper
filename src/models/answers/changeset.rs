@@ -86,7 +86,11 @@ pub struct ApplicationChangeset {
     pub merged_at: Option<Timestamp>,
     /// Where the changeset was merged from, as `ApplicationTransition` keeps it.
     pub user_agent: Option<String>,
+    /// When the owners of a draft were told that it is about to be deleted. None once it is written
+    /// to again.
+    pub expiry_warned_at: Option<Timestamp>,
     pub created_at: Timestamp,
+    /// When it was last written to, even if only to take something back: see `retention`.
     pub updated_at: Timestamp,
 
     #[belongs_to]
@@ -404,6 +408,7 @@ impl ApplicationChangeset {
                 base: sequence,
             })
             .await?;
+            self.touch().await?;
 
             Ok(id)
         })
@@ -476,7 +481,7 @@ impl ApplicationChangeset {
 
             self.atoms().filter(at(&field.node, row.as_ref())).delete().await?;
 
-            Ok(())
+            self.touch().await
         })
         .await
     }
@@ -492,7 +497,7 @@ impl ApplicationChangeset {
 
             self.atoms().filter(ApplicationAtom::row_id.eq(row)).delete().await?;
 
-            Ok(())
+            self.touch().await
         })
         .await
     }
@@ -636,7 +641,7 @@ impl ApplicationChangeset {
         if says_what_main_says(&data, main.as_ref().map(|main| &main.data), node) {
             self.atoms().filter(at(&node.id, row)).delete().await?;
 
-            return Ok(());
+            return self.touch().await;
         }
 
         // The atom of main its editor was shown, rather than the one main has by now.
@@ -669,6 +674,17 @@ impl ApplicationChangeset {
             ),
         )
         .await?;
+
+        self.touch().await
+    }
+
+    /// Records that it was just written to, which an answer that is taken back leaves no other trace of.
+    async fn touch(&self) -> laravel::Result<()> {
+        ApplicationChangeset::query()
+            .filter(ApplicationChangeset::id.eq(self.id))
+            .update()
+            .expiry_warned_at(None::<Timestamp>)
+            .await?;
 
         Ok(())
     }

@@ -255,3 +255,30 @@ impl ApplicationTransitioned {
         })
     }
 }
+
+/// Tells an owner of a draft that it is about to be deleted, as nobody wrote to it for long.
+#[derive(Mailable)]
+#[mail(subject = "Your application to {repository} is about to be deleted")]
+pub struct DraftExpiring {
+    /// What the application is made to.
+    pub repository: String,
+    pub organization: String,
+    pub expires_on: String,
+    pub url: String,
+}
+
+impl DraftExpiring {
+    pub fn new(
+        application: &Application,
+        repository: &Repository,
+        organization: &Organization,
+        expires_at: Timestamp,
+    ) -> laravel::Result<Self> {
+        Ok(Self {
+            repository: repository.name.clone(),
+            organization: organization.name.clone(),
+            expires_on: expires_at.format("%-d %B %Y"),
+            url: route!(applications::show, application)?,
+        })
+    }
+}

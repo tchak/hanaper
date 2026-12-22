@@ -137,6 +137,10 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   can't be submitted. An owner who hasn't confirmed their email address fills in the draft, and is
   asked to confirm it there (`ConfirmAddress.tsx`): only the submission requires it. Submit waits for the queue (`FormState::settled`) and sends nothing while a
   page lacks something or a write was refused. The links to the pages are visits, unlike the steps.
+- A draft nobody writes to is deleted (`src/models/retention.rs`): two months after its last change,
+  a week after its owners were written to, or a week after it when no owner has confirmed their
+  address. `updated_at` of its changeset tells the last change, which every write moves, one that
+  takes an answer back included.
 - The refusals of a submission come back as the page's errors, by field, and are put on their
   fields in the rows the client's rules tell (`refusalsByKey`). One the client no longer finds is
   left out: the field was answered since. Their pages are marked in the steps.

@@ -239,6 +239,16 @@ msgstr "{email} will lose access to this application."
 msgid "{email} will no longer be a member of the {name} team."
 msgstr "{email} will no longer be a member of the {name} team."
 
+#. Next to 'Kept until' on a draft application; {expiresOn} is a day
+#: resources/js/pages/Applications/Show.tsx
+msgid "{expiresOn}, or longer if you confirm your email address"
+msgstr "{expiresOn}, or longer if you confirm your email address"
+
+#. Next to 'Kept until' on a draft application; {expiresOn} is a day
+#: resources/js/pages/Applications/Show.tsx
+msgid "{expiresOn}, or longer if you go on changing it"
+msgstr "{expiresOn}, or longer if you go on changing it"
+
 #. Follows the rules of a form that can never be met together; {field} is the label of the field they look at, of which they ask things no answer is at once, such as being above 65 and below 18
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "{field} can't be all of that at once."
@@ -872,6 +882,10 @@ msgstr "An access token lets a script or another application use your account th
 #: resources/js/components/profile/AccessTokens.tsx
 msgid "An access token lets a script or another application use your account through the API."
 msgstr "An access token lets a script or another application use your account through the API."
+
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
+msgstr "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
 
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "An entry you changed was removed meanwhile:"
@@ -2105,6 +2119,11 @@ msgstr "Keep mine"
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "Keep my order"
 msgstr "Keep my order"
+
+#. Label next to the day a draft application is deleted, unless it is changed or submitted before
+#: resources/js/pages/Applications/Show.tsx
+msgid "Kept until"
+msgstr "Kept until"
 
 #. Unit of mass a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -4994,8 +5013,8 @@ msgid "Your password has been reset. We've confirmed it by email and signed you 
 msgstr "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
 
 #: resources/js/components/profile/EmailAddresses.tsx
-msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
-msgstr "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one."
+msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
+msgstr "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
 
 #: resources/js/components/Notice.tsx
 msgid "Your primary email address has been changed. We've told the previous one by email."

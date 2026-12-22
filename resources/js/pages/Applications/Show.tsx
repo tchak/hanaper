@@ -23,6 +23,8 @@ interface Props {
     created_at: string;
     /** Null until the application is submitted. */
     submitted_at: string | null;
+    /** Until when a draft is kept if nobody changes it. Null once it is submitted. */
+    expires_at: string | null;
     /** The name of the team the application was submitted to, which reviews it. */
     team: string | null;
   };
@@ -83,6 +85,7 @@ export default function Show({
   const { name } = repository;
   const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
   const startedOn = dates.format(new Date(application.created_at));
+  const expiresOn = application.expires_at && dates.format(new Date(application.expires_at));
   const submittedOn = application.submitted_at && dates.format(new Date(application.submitted_at));
 
   return (
@@ -161,6 +164,26 @@ export default function Show({
               <Trans comment="Label next to the day the user started an application">Started on</Trans>
             </dt>
             <dd>{startedOn}</dd>
+            {expiresOn && (
+              <>
+                <dt className={muted}>
+                  <Trans comment="Label next to the day a draft application is deleted, unless it is changed or submitted before">
+                    Kept until
+                  </Trans>
+                </dt>
+                <dd>
+                  {hasConfirmedEmail ? (
+                    <Trans comment="Next to 'Kept until' on a draft application; {expiresOn} is a day">
+                      {expiresOn}, or longer if you go on changing it
+                    </Trans>
+                  ) : (
+                    <Trans comment="Next to 'Kept until' on a draft application; {expiresOn} is a day">
+                      {expiresOn}, or longer if you confirm your email address
+                    </Trans>
+                  )}
+                </dd>
+              </>
+            )}
             {submittedOn && (
               <>
                 <dt className={muted}>

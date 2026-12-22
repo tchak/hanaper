@@ -19,7 +19,7 @@ use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
-    Repository, RepositoryPath, Schema, User,
+    Repository, RepositoryPath, Schema, User, retention,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -96,15 +96,18 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
     let can_write = user.can(ApplicationPolicy::write, &application).await?;
     let schema = application.schema().await?;
     // The owners are shown their draft until it is submitted, and main once it is merged.
-    let answers = match application.can_be_submitted() {
+    let (answers, expires_at) = match application.can_be_submitted() {
         true => {
             let draft = ApplicationChangeset::draft_of(&application).await?;
 
-            Answers::with_buffer(&application, &draft).await?
+            (
+                Answers::with_buffer(&application, &draft).await?,
+                Some(retention::expiry_of(&application, &draft).await?),
+            )
         }
-        false => Answers::main(&application).await?,
-    }
-    .on(&schema);
+        false => (Answers::main(&application).await?, None),
+    };
+    let answers = answers.on(&schema);
     let has_correction = application.can_be_corrected()
         && ApplicationChangeset::open_of(&application, ChangesetKind::OwnerCorrection, &user)
             .await?
@@ -119,6 +122,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "state": application.state,
                 "created_at": application.created_at,
                 "submitted_at": application.submitted_at,
+                // Until when a draft is kept, if nobody writes to it.
+                "expires_at": expires_at,
                 "team": application.team.as_ref().map(|team| &team.name),
             }),
             repository => json!({
