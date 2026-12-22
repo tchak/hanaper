@@ -4,7 +4,8 @@ import type { Key } from 'react-aria-components';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Badge } from '../../components/Badge';
-import { type Label, LabelList } from '../../components/LabelBadge';
+import type { Label } from '../../components/LabelBadge';
+import { LabelLine } from '../../components/LabelLine';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
 import { Link } from '../../components/Link';
 import { type Paginated, Pagination } from '../../components/Pagination';
@@ -156,7 +157,7 @@ export default function Applications({
         message: 'Labels',
       }),
       minWidth: 200,
-      cell: ofApplication((application) => <LabelList labels={application.labels} />),
+      cell: ofApplication((application) => <LabelLine labels={application.labels} />),
     },
   ];
 

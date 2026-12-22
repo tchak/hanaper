@@ -75,6 +75,12 @@ msgstr "{0, plural, one {# is removed} other {# are removed}}"
 msgid "{0, plural, one {# is there already} other {# are there already}}"
 msgstr "{0, plural, one {# is there already} other {# are there already}}"
 
+#. Accessible name of the +2 after the labels of an application in a table, which has no room for them all
+#. placeholder {0}: left.length
+#: resources/js/components/LabelLine.tsx
+msgid "{0, plural, one {# more label} other {# more labels}}"
+msgstr "{0, plural, one {# more label} other {# more labels}}"
+
 #. How many options of an imported list a choice field doesn't have yet, and takes; followed by how many it has already
 #. placeholder {0}: add.added
 #: resources/js/components/schema/ChoiceOptions.tsx
