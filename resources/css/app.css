@@ -110,6 +110,9 @@
 
 /* Tokens that aren't in one of Tailwind's theme namespaces, read with `border-(length:--field-border-width)`… */
 :root {
+  /* Scrollbars and the other parts the browser draws follow the mode too. */
+  color-scheme: light dark;
+
   --field-border-width: 1px;
   --field-border-bottom-width: 1px;
   --badge-case: none;
