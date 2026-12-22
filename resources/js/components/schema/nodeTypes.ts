@@ -12,8 +12,8 @@ import {
   type LucideIcon,
   Repeat,
   Rows3,
-  SquareCheck,
   TextAlignStart,
+  ToggleRight,
   Type,
 } from 'lucide-react';
 
@@ -81,8 +81,8 @@ export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescri
     }),
   },
   boolean: {
-    icon: SquareCheck,
-    name: msg({ comment: 'Type of form element: a field that is ticked or not', message: 'Checkbox' }),
+    icon: ToggleRight,
+    name: msg({ comment: 'Type of form element: a field that is switched on or off', message: 'Switch' }),
   },
   choice: {
     icon: ListCheck,

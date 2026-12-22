@@ -306,7 +306,7 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
           {arity.max > 0 && field.value_type === 'boolean' && (
             <Select
               label={t({
-                comment: 'Label of the field for whether a rule wants a checkbox of a form ticked or not',
+                comment: 'Label of the field for whether a rule wants a switch of a form on or off',
                 message: 'State',
               })}
               selectedKey={typeof value === 'boolean' ? String(value) : null}
@@ -314,11 +314,11 @@ function Rule({ row, position, onChange, onRemove, placement, nodes, catalogue, 
               options={[
                 {
                   id: 'true',
-                  name: t({ comment: 'What a rule wants a checkbox of a form to be', message: 'ticked' }),
+                  name: t({ comment: 'What a rule wants a switch of a form to be', message: 'on' }),
                 },
                 {
                   id: 'false',
-                  name: t({ comment: 'What a rule wants a checkbox of a form to be', message: 'not ticked' }),
+                  name: t({ comment: 'What a rule wants a switch of a form to be', message: 'off' }),
                 },
               ]}
             />

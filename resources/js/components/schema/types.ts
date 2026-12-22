@@ -39,7 +39,7 @@ export type Operator =
   | 'present?';
 
 /**
- * What a rule compares the answer to its source to: a number, whether a checkbox is ticked, the id of an option, or a
+ * What a rule compares the answer to its source to: a number, whether a switch is on, the id of an option, or a
  * date written out as `2024-05-10`, with a time as `2024-05-10T14:30`.
  */
 export type ConditionValue = number | boolean | string;

@@ -504,20 +504,20 @@ msgstr "<0>{source}</0> is none of <1/>"
 msgid "<0>{source}</0> is not <1>{value}</1>"
 msgstr "<0>{source}</0> is not <1>{value}</1>"
 
-#. Rule that shows an element of a form; {source} is the label of a checkbox of the form
+#. Rule that shows an element of a form; {source} is the label of a switch of the form
 #: resources/js/components/schema/conditionWording.tsx
-msgid "<0>{source}</0> is not ticked"
-msgstr "<0>{source}</0> is not ticked"
+msgid "<0>{source}</0> is off"
+msgstr "<0>{source}</0> is off"
+
+#. Rule that shows an element of a form; {source} is the label of a switch of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is on"
+msgstr "<0>{source}</0> is on"
 
 #. Rule that shows an element of a form; {source} is the label of a choice field of the form and the element that follows some of its options, as in "Country is one of France or Belgium"
 #: resources/js/components/schema/conditionWording.tsx
 msgid "<0>{source}</0> is one of <1/>"
 msgstr "<0>{source}</0> is one of <1/>"
-
-#. Rule that shows an element of a form; {source} is the label of a checkbox of the form
-#: resources/js/components/schema/conditionWording.tsx
-msgid "<0>{source}</0> is ticked"
-msgstr "<0>{source}</0> is ticked"
 
 #. How long a new access token works
 #: resources/js/components/profile/NewAccessTokenForm.tsx
@@ -1170,11 +1170,6 @@ msgstr "Changed"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Changes to the form"
 msgstr "Changes to the form"
-
-#. Type of form element: a field that is ticked or not
-#: resources/js/components/schema/nodeTypes.ts
-msgid "Checkbox"
-msgstr "Checkbox"
 
 #. Type of form element: a field that takes one of a list of options
 #: resources/js/components/schema/nodeTypes.ts
@@ -2684,11 +2679,6 @@ msgstr "Not answered"
 msgid "Not saved yet. Trying again…"
 msgstr "Not saved yet. Trying again…"
 
-#. What a rule wants a checkbox of a form to be
-#: resources/js/components/schema/ConditionEditor.tsx
-msgid "not ticked"
-msgstr "not ticked"
-
 #. Type of form element: an explanation or a warning shown in the form, with nothing to fill in
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Notice"
@@ -2775,6 +2765,16 @@ msgstr "Now takes several options"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Number"
 msgstr "Number"
+
+#. What a rule wants a switch of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "off"
+msgstr "off"
+
+#. What a rule wants a switch of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "on"
+msgstr "on"
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
@@ -3762,7 +3762,7 @@ msgstr "Started on {startedOn}"
 
 #. Column of the applications table holding how far each application is in its review, such as submitted or approved
 #. Label next to the state of an application, such as Draft or Submitted
-#. Label of the field for whether a rule wants a checkbox of a form ticked or not
+#. Label of the field for whether a rule wants a switch of a form on or off
 #: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Applications.tsx
@@ -3830,6 +3830,11 @@ msgstr "Submitted by"
 #: resources/js/pages/Applications/Show.tsx
 msgid "Submitted on"
 msgstr "Submitted on"
+
+#. Type of form element: a field that is switched on or off
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Switch"
+msgstr "Switch"
 
 #. Heading of the home page, which presents the application to organisations
 #: resources/js/pages/Welcome.tsx
@@ -4438,11 +4443,6 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 #: resources/js/pages/Teams/Show.tsx
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
-
-#. What a rule wants a checkbox of a form to be
-#: resources/js/components/schema/ConditionEditor.tsx
-msgid "ticked"
-msgstr "ticked"
 
 #. Between the state an application left and the one it went to
 #: resources/js/components/application/ApplicationHistory.tsx

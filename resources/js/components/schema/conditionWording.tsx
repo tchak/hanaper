@@ -203,15 +203,15 @@ export function useConditionWording() {
       case '=':
         if (values[0] === true) {
           return (
-            <Trans comment="Rule that shows an element of a form; {source} is the label of a checkbox of the form">
-              <Field>{source}</Field> is ticked
+            <Trans comment="Rule that shows an element of a form; {source} is the label of a switch of the form">
+              <Field>{source}</Field> is on
             </Trans>
           );
         }
         if (values[0] === false) {
           return (
-            <Trans comment="Rule that shows an element of a form; {source} is the label of a checkbox of the form">
-              <Field>{source}</Field> is not ticked
+            <Trans comment="Rule that shows an element of a form; {source} is the label of a switch of the form">
+              <Field>{source}</Field> is off
             </Trans>
           );
         }
