@@ -214,6 +214,9 @@ that are still open when the review starts are discarded with the transition.
   editor was shown, not the one main has by the time the write arrives. Both are set each time
   the atom is written. A page left open across a merge then writes over what it shows, and its
   atom is in conflict from the start.
+- The sequence is the same for everyone, so the page of an application gives its owners one that the
+  `review`s merged have raised, though its history tells them of none. All it gives away is that the
+  reviewers wrote something. That is accepted: a sequence for each audience isn't worth it.
   - The sequence of a view is read before its atoms, so a view is never older than it says.
   - A sequence above the one main is at is refused. One below what the editor was shown only
     brings them conflicts over changes they had seen.
