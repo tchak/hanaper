@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { useEffect, useState } from 'react';
 
 // Keyed by the `Notice` the server flashes (src/http/notice.rs).
 const notices: Record<string, MessageDescriptor> = {
@@ -106,15 +107,28 @@ const refusals = new Set([
   'reset_link_invalid',
 ]);
 
-/** The confirmation of what the previous request did, if it left one. */
+/** How long, in milliseconds, the region of a new page is left empty: long enough for a browser to tell of it. */
+const DELAY = 100;
+
+/**
+ * The confirmation of what the previous request did, if it left one. Screen readers only announce what changes in a
+ * region they know of, and each page comes with a new one: it is there first, and says it a moment later.
+ */
 export function Notice() {
   const { t } = useLingui();
   const { notice } = usePage().flash;
   const message = typeof notice === 'string' ? notices[notice] : undefined;
+  const [isReady, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), DELAY);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div role="status">
-      {message && (
+      {isReady && message && (
         <p
           className={`rounded-box border px-4 py-3 text-sm ${
             refusals.has(notice as string)
