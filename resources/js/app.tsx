@@ -8,7 +8,7 @@ import { i18n } from './i18n';
 void createInertiaApp({
   serverHead: true,
   progress: {
-    color: '#F53003',
+    color: 'var(--color-primary)',
   },
   withApp: (app) => (
     <I18nProvider i18n={i18n}>
