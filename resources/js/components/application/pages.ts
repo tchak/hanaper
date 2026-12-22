@@ -1,6 +1,7 @@
 import { trimmed } from '../../text';
 import { holdsNodes, type SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answerTo, isBlank, repetitionOfKey, type Shown } from './answers';
+import { saysTheSame } from './changes';
 import { placed } from './visibility';
 
 /** The pages the answers don't hide, in their order. */
@@ -116,12 +117,20 @@ export function refusedIn(
 
 /**
  * The refusals of a submission, which the server gives once per field, put on that field in the rows where the
- * form's own rules find what it lacks, by their keys. One the form no longer finds is left out: the field was
- * answered since.
+ * form's own rules find what it lacks, by their keys. One the form no longer finds is left out, and so is one whose
+ * answer isn't the one that was refused: what it lacks now can be something else.
  */
-export function refusalsByKey(errors: Record<string, string>, unmet: Unmet[]): Record<string, string> {
+export function refusalsByKey(
+  errors: Record<string, string>,
+  unmet: Unmet[],
+  answers: Answers['values'],
+  submitted: Answers['values'],
+): Record<string, string> {
   return Object.fromEntries(
-    unmet.filter(({ field }) => field in errors).map(({ field, row }) => [answerKey(field, row), errors[field]]),
+    unmet
+      .filter(({ field }) => field in errors)
+      .map(({ field, row }) => [answerKey(field, row), errors[field]])
+      .filter(([key]) => saysTheSame(answers[key] ?? null, submitted[key] ?? null)),
   );
 }
 

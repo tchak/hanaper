@@ -53,6 +53,11 @@ export function answerKey(field: string, row: string | null): string {
   return row === null ? field : `${field}:${row}`;
 }
 
+/** The field an answer is to, by its key. */
+export function fieldOfKey(key: string): string {
+  return key.split(':')[0];
+}
+
 /** The row an answer is in, by its key: none for one outside a repetition. */
 export function rowOfKey(key: string): string | null {
   return key.split(':')[1] ?? null;

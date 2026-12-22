@@ -28,7 +28,7 @@ interface Props extends Omit<FormOptions, 'audience'> {
  */
 export function ApplicationForm({ action, submission, ...options }: Props) {
   const { t } = useLingui();
-  const { form, saving, pages, refused, now, changes, inConflict, errors, isInvalid, submitTo, isSubmitting } =
+  const { form, saving, pages, refused, now, changes, inConflict, errors, reasons, isInvalid, submitTo, isSubmitting } =
     useApplicationForm(options);
   const { answers, hidden, correction } = form;
   const lacking = pages
@@ -52,7 +52,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
             changes={changes}
             inConflict={inConflict}
             lacking={lacking}
-            errors={errors}
+            errors={reasons}
             refused={placed(pages)
               .filter(({ node }) => node.type === 'repetition' && node.id in errors)
               .map(({ node }) => ({ repetition: node, error: errors[node.id] }))}
@@ -88,7 +88,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
             nodes={pages}
             shown={form}
             lacking={lacking}
-            errors={errors}
+            errors={reasons}
             submission={submission}
             onSubmit={submit}
           />

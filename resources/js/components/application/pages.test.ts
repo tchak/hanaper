@@ -163,7 +163,20 @@ describe('the refusals of a submission', () => {
       { field: 'age', row: null, requirement: 'max' },
     ];
 
-    expect(refusalsByKey({ child: 'Answer it.', name: 'Answer it.' }, unmet)).toEqual({ 'child:rccc': 'Answer it.' });
+    expect(refusalsByKey({ child: 'Answer it.', name: 'Answer it.' }, unmet, {}, {})).toEqual({
+      'child:rccc': 'Answer it.',
+    });
+  });
+
+  test('stay for as long as the answer that was refused does', () => {
+    const unmet: Unmet[] = [{ field: 'age', row: null, requirement: 'max' }];
+    const age = (value: number): Answers['values'] => ({ age: { type: 'integer', value } });
+    const refusals = (given: Answers['values'], submitted: Answers['values']) =>
+      refusalsByKey({ age: 'Refused.' }, unmet, given, submitted);
+
+    expect(refusals(age(200), age(200))).toEqual({ age: 'Refused.' });
+    expect(refusals(age(200), {})).toEqual({});
+    expect(refusals(age(200), age(300))).toEqual({});
   });
 });
 

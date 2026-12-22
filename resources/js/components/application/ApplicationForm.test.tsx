@@ -641,6 +641,26 @@ test('puts what the server refused of a submission on its fields, in the rows th
   await expect.element(page.getByRole('tab', { name: 'About you (has errors)' })).toBeInTheDocument();
 });
 
+test('no longer gives the reason of a refusal once the answer it was about has changed', async () => {
+  fakeServer();
+  const errors = { name: 'This field has to be answered.', story: 'The story is refused.' };
+  const { unmount } = await renderInApp(<Form nodes={short} />, { errors });
+
+  const story = page.getByRole('textbox', { name: 'Story (optional)' });
+  await story.fill('Far more than ten characters');
+  await expect.element(story).not.toHaveAccessibleDescription(/The story is refused\./);
+  await expect
+    .element(page.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveAccessibleDescription(/This field has to be answered\./);
+
+  // The form outlives its page, and is shown again at its last step.
+  await unmount();
+  review();
+  await renderInApp(<Form nodes={short} />, { errors });
+  await expect.element(page.getByText('Name: This field has to be answered.')).toBeVisible();
+  await expect.element(page.getByText("Story: can't be more than 10 characters long")).toBeVisible();
+});
+
 test("says why a draft can't be submitted, rather than offering to", async () => {
   fakeServer();
   review();

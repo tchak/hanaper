@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 
 import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
-import { answerKey, type SentAnswers } from './answers';
+import { answerKey, type SentAnswers, fieldOfKey } from './answers';
 import { changesOf, pagesInConflict, type SentCorrection } from './changes';
 import type { FormContextValue } from './FormContext';
 import { FormState, formOf } from './formState';
@@ -55,7 +55,8 @@ export function useApplicationForm({
   const changes = useMemo(() => (main ? changesOf(nodes, main, answers) : []), [nodes, main, answers]);
   const pages = visiblePages(nodes, hidden);
   const now = latestNow();
-  const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now, audience));
+  // The page that tells what was refused comes with the answers that were.
+  const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now, audience), answers.values, sent.values);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The step the form is shown at, while it is.
   const step = useRef<string | null>(null);
@@ -162,6 +163,8 @@ export function useApplicationForm({
     changes,
     inConflict: pagesInConflict(pages, correction?.conflicts ?? []),
     errors,
+    // Why the server refused the submission, by field, for those whose answer is still the one it refused.
+    reasons: Object.fromEntries(Object.entries(invalid).map(([key, error]) => [fieldOfKey(key), error])),
     isInvalid: ({ field, row }: Unmet) => answerKey(field, row) in invalid,
     submitTo,
     isSubmitting,
