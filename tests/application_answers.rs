@@ -965,3 +965,40 @@ async fn only_the_reviewers_are_shown_the_fields_for_them_and_their_answers(app:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_page_tells_the_answers_read_before_its_last_write_from_those_read_since(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let name = fixture.fields.name.as_str();
+    let page = format!("/applications/{}", fixture.application.id);
+    let read_at = async || {
+        let response = app.get(&page).acting_as(&fixture.owner).await;
+        let read_at = response
+            .assert_inertia()
+            .prop("form.answers.read_at")
+            .and_then(Value::as_i64);
+
+        read_at.expect("when the answers were read")
+    };
+
+    let before = read_at().await;
+    app.travel(1.second());
+    let written = write(&app, &fixture, name, json!("Ada")).await;
+    let saved_at: i64 = written
+        .header("x-saved-at")
+        .expect("when the answer was saved")
+        .parse()
+        .expect("a time in milliseconds");
+    app.travel(1.second());
+
+    assert!(before < saved_at);
+    assert!(saved_at < read_at().await);
+
+    // What is refused is saved at no time.
+    let refused = write(&app, &fixture, "nothing", json!("Ada")).await;
+    assert_eq!(refused.header("x-saved-at"), None);
+
+    Ok(())
+}

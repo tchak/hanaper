@@ -31,6 +31,7 @@ test('writes out the answers under their questions, leaving out what the answers
     <AnswerSummary
       nodes={pages}
       answers={{
+        read_at: 1,
         sequence: 1,
         values: {
           name: { type: 'text', value: 'Ada' },
@@ -86,7 +87,7 @@ test('puts what is for the reviewers only in cards, one for those that follow ea
   await renderInApp(
     <AnswerSummary
       nodes={form}
-      answers={{ sequence: 1, values: { note: { type: 'text', value: 'Promising' } }, rows: {} }}
+      answers={{ read_at: 1, sequence: 1, values: { note: { type: 'text', value: 'Promising' } }, rows: {} }}
     />,
   );
 
@@ -110,7 +111,7 @@ test('numbers the sections but for those for the reviewers only', async () => {
     }),
   ];
 
-  await renderInApp(<AnswerSummary nodes={form} answers={{ sequence: 1, values: {}, rows: {} }} />);
+  await renderInApp(<AnswerSummary nodes={form} answers={{ read_at: 1, sequence: 1, values: {}, rows: {} }} />);
 
   for (const name of ['1. Contact', '1.1. Address', 'Assessment', '2. Project']) {
     await expect.element(page.getByRole('heading', { name, exact: true })).toBeVisible();

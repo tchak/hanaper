@@ -5,6 +5,8 @@ import type { Outcome, Request } from './autosave';
 interface Response {
   status: number;
   data: string;
+  /** By their names in lower case. */
+  headers?: Record<string, unknown>;
 }
 
 /** Sends a write with the client Inertia sends its own requests with, which signs them as the session's. */
@@ -27,8 +29,12 @@ function isRefusal(error: unknown): error is { response: Response } {
  * What became of a write, by the status the server answered with. Only what says the server couldn't take it then is
  * sent again: anything else would fail the same way each time, and hold up every write after it.
  */
-export function outcomeOf({ status, data }: Response): Outcome {
-  if (status < 400) return { status: 'saved' };
+export function outcomeOf({ status, data, headers }: Response): Outcome {
+  if (status < 400) {
+    const at = Number(headers?.['x-saved-at']);
+
+    return Number.isNaN(at) ? { status: 'saved' } : { status: 'saved', at };
+  }
 
   switch (status) {
     case 408:

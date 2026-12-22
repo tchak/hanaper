@@ -84,6 +84,11 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   - `formState.ts` keeps the answers and the queue of an application for as long as the tab is
     open, apart from the page. Going back to a page that was left finds the answers as they were
     left, which Inertia's history would otherwise replace with older ones.
+  - The server says when it read the answers it sends (`read_at`), and when it saved a write
+    (`x-saved-at`, from `mark_saved_at`), both on its clock. The sequence of a draft is always 0, so
+    this is what tells answers that another owner changed, or a publication, from those of the
+    history. Only answers read later than those kept, and than the last write saved, are taken.
+    Those the server refused are kept over them, to be corrected.
 - A choice with few options is radios or checkboxes, and one with more is a select that searches. A
   boolean is a switch. A long text shows how many characters it has.
 - A submitted application, or one its viewer can't write to, is shown as a summary
@@ -179,7 +184,7 @@ Built on `owner_correction` alone, the next kind having nothing to add to the me
   - for a row moved on both sides, either order is written as a position.
 - `Application::history` puts the corrections sent among the changes of state, by time, for both pages
   and the PDF. Everyone is told which owner sent one.
-- An open page takes a later sequence only once its own writes are saved (`FormState::receive`), and
+- An open page takes newer answers only once its own writes are saved (`FormState::receive`), and
   asks for the page again if some weren't. Telling an open page of a merge as it happens is left for
   later.
 - The form isn't checked to be on the latest published revision before it is shown: a publication and

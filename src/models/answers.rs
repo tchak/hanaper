@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, col};
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 
 use crate::models::schema::condition::Value;
 use crate::models::schema::{Answered, Hidden, Layout, NodeId, NodeKind, NodeType};
@@ -29,6 +30,7 @@ type Key = (NodeId, Option<RowId>, Option<ItemId>);
 /// as it was, with those of an editor's buffers in their place.
 #[derive(Clone, Debug)]
 pub struct Answers {
+    read_at: Timestamp,
     sequence: i32,
     atoms: HashMap<Key, ApplicationAtom>,
 }
@@ -37,6 +39,7 @@ pub struct Answers {
 /// rows of its repetitions, and told hidden or shown by its conditions.
 #[derive(Debug)]
 pub struct Form {
+    read_at: Timestamp,
     sequence: i32,
     values: HashMap<(NodeId, Option<RowId>), Shown>,
     rows: HashMap<NodeId, Vec<RowId>>,
@@ -48,7 +51,8 @@ pub struct Form {
 impl Answers {
     /// Main as it is now.
     pub async fn main(application: &Application) -> laravel::Result<Answers> {
-        // Read ahead of the atoms, so a view is never older than it says.
+        // Both are read ahead of the atoms, so a view is never older than it says.
+        let read_at = laravel::now().into();
         let sequence = sequence_of(application).await?;
         let atoms = ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(application.id))
@@ -56,7 +60,7 @@ impl Answers {
             .get()
             .await?;
 
-        Ok(Answers::of(sequence, atoms))
+        Ok(Answers::of(read_at, sequence, atoms))
     }
 
     /// Main as it is now for each of the applications, by their ids, with the atoms of the nodes
@@ -66,6 +70,7 @@ impl Answers {
         applications: &[Application],
         nodes: &HashSet<NodeId>,
     ) -> laravel::Result<HashMap<Uuid, Answers>> {
+        let read_at = laravel::now().into();
         let ids: Vec<Uuid> = applications.iter().map(|application| application.id).collect();
         let sequences: HashMap<Uuid, i32> = db::table("application_changesets")
             .select(("application_id", col("sequence").max().alias("sequence")))
@@ -91,12 +96,18 @@ impl Answers {
 
         Ok(of_each
             .into_iter()
-            .map(|(id, atoms)| (id, Answers::of(sequences.get(&id).copied().unwrap_or(0), atoms)))
+            .map(|(id, atoms)| {
+                (
+                    id,
+                    Answers::of(read_at, sequences.get(&id).copied().unwrap_or(0), atoms),
+                )
+            })
             .collect())
     }
 
     /// Main as it was once the changeset of the sequence was merged.
     pub async fn as_of(application: &Application, sequence: i32) -> laravel::Result<Answers> {
+        let read_at = laravel::now().into();
         let atoms = ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(application.id))
             .filter(ApplicationAtom::since.le(sequence))
@@ -104,7 +115,7 @@ impl Answers {
             .get()
             .await?;
 
-        Ok(Answers::of(sequence, atoms))
+        Ok(Answers::of(read_at, sequence, atoms))
     }
 
     /// Main as it is now, with the atoms of the open buffer in place of those of the same key: what
@@ -207,6 +218,7 @@ impl Answers {
         }
 
         let mut form = Form {
+            read_at: self.read_at,
             sequence: self.sequence,
             values,
             rows,
@@ -218,8 +230,9 @@ impl Answers {
         form
     }
 
-    fn of(sequence: i32, atoms: Vec<ApplicationAtom>) -> Answers {
+    fn of(read_at: Timestamp, sequence: i32, atoms: Vec<ApplicationAtom>) -> Answers {
         Answers {
+            read_at,
             sequence,
             atoms: atoms.into_iter().map(|atom| (key(&atom), atom)).collect(),
         }
@@ -227,6 +240,11 @@ impl Answers {
 }
 
 impl Form {
+    /// When the answers were read: they have every write saved before then, whoever made it.
+    pub fn read_at(&self) -> Timestamp {
+        self.read_at
+    }
+
     /// The sequence of main the answers were read at.
     pub fn sequence(&self) -> i32 {
         self.sequence

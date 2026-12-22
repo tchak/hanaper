@@ -9,6 +9,7 @@ const answered = (status: number, data: unknown = '') => ({
 
 test('a write the server took is saved', () => {
   expect(outcomeOf(answered(204))).toEqual({ status: 'saved' });
+  expect(outcomeOf({ ...answered(204), headers: { 'x-saved-at': '1700' } })).toEqual({ status: 'saved', at: 1700 });
 });
 
 test('a write the server could not take then is sent again', () => {

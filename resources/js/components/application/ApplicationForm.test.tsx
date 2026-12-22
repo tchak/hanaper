@@ -49,7 +49,7 @@ beforeEach(() => {
   history.replaceState(history.state, '', location.pathname);
 });
 
-const empty: SentAnswers = { sequence: 3, values: {}, rows: {} };
+const empty: SentAnswers = { read_at: 3, sequence: 3, values: {}, rows: {} };
 
 const submittable = { hasDefaultTeam: true, acceptsApplications: true };
 
@@ -217,6 +217,7 @@ test('adds a row, and saves its fields by the lid it made for it', async () => {
 test('moves and removes the rows it was sent, by their ids', async () => {
   const requests = fakeServer();
   const answers: SentAnswers = {
+    read_at: 3,
     sequence: 3,
     values: { 'child:rbbb': { type: 'text', value: 'Ada' }, 'child:rccc': { type: 'text', value: 'Byron' } },
     rows: {
@@ -379,6 +380,7 @@ test('leaves a number alone when the page is scrolled over it, and warns before 
 test('puts back the row last removed, with what it held', async () => {
   const requests = fakeServer();
   const answers: SentAnswers = {
+    read_at: 3,
     sequence: 3,
     values: { 'child:rbbb': { type: 'text', value: 'Ada' }, 'child:rccc': { type: 'text', value: 'Byron' } },
     rows: {
@@ -421,7 +423,12 @@ test('gives the focus to the button that puts back each entry that is removed', 
 
 test('saves a date typed in once the typing stops, and not each date on the way', async () => {
   const requests = fakeServer();
-  const answers: SentAnswers = { sequence: 3, values: { born: { type: 'date', value: '2020-05-10' } }, rows: {} };
+  const answers: SentAnswers = {
+    read_at: 3,
+    sequence: 3,
+    values: { born: { type: 'date', value: '2020-05-10' } },
+    rows: {},
+  };
   await renderInApp(<Form answers={answers} />);
 
   await page.getByRole('spinbutton', { name: /year/i }).click();
@@ -656,4 +663,18 @@ test('loads the page again once a write finds the application submitted meanwhil
   await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
 
   await expect.poll(() => requests.map(({ method }) => method)).toEqual(['get']);
+});
+
+test('shows what another owner answered since, once the page is shown again', async () => {
+  fakeServer();
+  const ada: SentAnswers = { ...empty, values: { name: { type: 'text', value: 'Ada' } } };
+  const { unmount } = await renderInApp(<Form nodes={short} answers={ada} />);
+  await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Ada');
+  await unmount();
+
+  review();
+  await renderInApp(<Form nodes={short} answers={{ ...empty, read_at: empty.read_at + 1 }} />);
+
+  await expect.element(page.getByText('Name: has to be answered', { exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
 });

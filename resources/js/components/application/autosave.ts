@@ -29,7 +29,8 @@ export interface Request {
 
 /** What became of a write. */
 export type Outcome =
-  | { status: 'saved' }
+  /** With when it was, on the clock of the server, which tells the answers read before it. */
+  | { status: 'saved'; at?: number }
   /** The server won't take it, as when it isn't what the field takes: sending it again won't change that. */
   | { status: 'refused'; error: string }
   /**
@@ -91,6 +92,7 @@ export class Autosave {
   private isOutdated = false;
   private isPaused = false;
   private isDiscarded = false;
+  private savedAt = 0;
   private told: Snapshot | null = null;
   private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
     Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
@@ -170,6 +172,20 @@ export class Autosave {
     this.isDiscarded = true;
   }
 
+  /** Forgets why the server refused what the form no longer shows, for all but the keys. */
+  keepRefused(keys: string[]): void {
+    const kept = Object.entries(this.refused).filter(([key]) => keys.includes(key));
+    if (kept.length === Object.keys(this.refused).length) return;
+
+    this.refused = Object.fromEntries(kept);
+    this.changed();
+  }
+
+  /** When the last write was saved, on the clock of the server: 0 before any was. */
+  lastSavedAt(): number {
+    return this.savedAt;
+  }
+
   /** Whether some of the answers are yet to be saved. */
   hasPending(): boolean {
     return this.sending !== null || this.queue.length > 0;
@@ -205,6 +221,7 @@ export class Autosave {
     switch (outcome.status) {
       case 'saved':
         this.failures = 0;
+        this.savedAt = outcome.at ?? this.savedAt;
         this.forget(entry);
         break;
       case 'refused':

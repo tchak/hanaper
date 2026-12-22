@@ -28,6 +28,8 @@ export interface Answers {
 
 /** What the server sends of the answers of the form. */
 export interface SentAnswers {
+  /** When they were read, in milliseconds on the server's clock: they have every write saved before then. */
+  read_at: number;
   /** The sequence of the application the answers were read at, which each write says it was made from. */
   sequence: number;
   values: Record<string, Shown>;

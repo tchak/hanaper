@@ -30,6 +30,8 @@ export interface FormView {
 export class FormState {
   private view: FormView;
   private sequence: number;
+  /** When the answers that were last taken from the server were read. */
+  private readAt: number;
   private readonly autosave: Autosave;
   private readonly listeners = new Set<() => void>();
 
@@ -40,6 +42,7 @@ export class FormState {
     correction: SentCorrection | null = null,
   ) {
     this.sequence = sent.sequence;
+    this.readAt = sent.read_at;
     this.view = {
       answers: answersOf(sent),
       saving: { state: 'saved', refused: {}, stopped: null, isOutdated: false },
@@ -54,16 +57,27 @@ export class FormState {
   }
 
   /**
-   * The answers the server sent, once they are of a later sequence than those that are kept. They are left when some
-   * answers are yet to be saved, which they don't have: it tells so, for them to be asked for again later.
+   * Takes the answers the server sent, once they were read later than those that are kept: another owner may have
+   * changed them since, or a publication what they are shown as. They are left when they lack some answers, which are
+   * yet to be saved or were saved since they were read: it tells so, for them to be asked for again later. What the
+   * server refused is kept over them, for the user to correct it.
    */
   receive(sent: SentAnswers, correction: SentCorrection | null = null): boolean {
     // Going back in the browser's history shows the page as it was, with answers older than those that are kept.
-    if (sent.sequence <= this.sequence) return true;
-    if (this.autosave.hasPending()) return false;
+    if (sent.read_at <= this.readAt) return true;
+    if (this.autosave.hasPending() || sent.read_at <= this.autosave.lastSavedAt()) return false;
+
+    const answers = answersOf(sent);
+    const refused = this.refusedAnswers(answers);
 
     this.sequence = sent.sequence;
-    this.update({ ...this.view, answers: answersOf(sent), correction: correctionOf(correction) });
+    this.readAt = sent.read_at;
+    this.autosave.keepRefused(Object.keys(refused));
+    this.update({
+      ...this.view,
+      answers: { ...answers, values: { ...answers.values, ...refused } },
+      correction: correctionOf(correction),
+    });
 
     return true;
   }
@@ -231,6 +245,23 @@ export class FormState {
     });
 
     return saving.state !== 'stopped' && (isRefused || this.autosave.hasPending());
+  }
+
+  /** The answers that the server refused, by their keys, but for those in a row that the answers it sent don't have. */
+  private refusedAnswers({ rows }: Answers): Answers['values'] {
+    const live = new Set(
+      Object.values(rows)
+        .flat()
+        .map((row) => row.key),
+    );
+
+    return Object.fromEntries(
+      Object.entries(this.view.answers.values).filter(([key]) => {
+        const row = rowOfKey(key);
+
+        return key in this.view.saving.refused && (row === null || live.has(row));
+      }),
+    );
   }
 
   /** Takes a row the server refused away, with what was written to it since: there is nowhere for that to go. */

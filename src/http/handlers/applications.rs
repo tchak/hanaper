@@ -262,7 +262,14 @@ fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
         })
         .collect();
 
-    json!({ "sequence": answers.sequence(), "values": values, "rows": rows })
+    json!({
+        // Tells a page that is loaded again from one the browser's history brings back, which the
+        // sequence doesn't: that of a draft is always 0. See `mark_saved_at`.
+        "read_at": answers.read_at().as_millisecond(),
+        "sequence": answers.sequence(),
+        "values": values,
+        "rows": rows,
+    })
 }
 
 /// All the options of the choices for the audience that leave few enough of them to an option set

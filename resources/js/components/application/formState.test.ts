@@ -5,7 +5,8 @@ import type { Outcome, Request } from './autosave';
 import type { Conflict, SentCorrection } from './changes';
 import { formOf } from './formState';
 
-const sent = (sequence: number, name: string): SentAnswers => ({
+const sent = (sequence: number, name: string, read_at = sequence): SentAnswers => ({
+  read_at,
   sequence,
   values: { name: { type: 'text', value: name } },
   rows: {},
@@ -31,7 +32,7 @@ test('is kept for its application, with the answers given since the server sent 
   expect(formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), send)).not.toBe(form);
 });
 
-test('takes the answers the server sends once they are of a later sequence', () => {
+test('takes the answers the server sends once they were read later than those it has', () => {
   const { send } = server();
   const application = crypto.randomUUID();
   const form = formOf('ada', application, sent(0, 'Ada'), send);
@@ -46,6 +47,51 @@ test('takes the answers the server sends once they are of a later sequence', () 
   // As the browser's history has them.
   expect(form.receive(sent(0, 'Ada'))).toBe(true);
   expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
+});
+
+test('takes what another owner changed of a draft, whose sequence stays the same', () => {
+  const { send } = server();
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada', 100), send);
+
+  form.receive(sent(0, 'Byron', 200));
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Byron' });
+
+  // As the browser's history has them.
+  expect(form.receive(sent(0, 'Ada', 100))).toBe(true);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Byron' });
+});
+
+test('asks again for answers that were read before its last write was saved', async () => {
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada', 100), async () => ({
+    status: 'saved',
+    at: 300,
+  }));
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+  await form.settled();
+
+  expect(form.receive(sent(0, 'Ada', 200))).toBe(false);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada King' });
+
+  expect(form.receive(sent(0, 'Ada Lovelace', 400))).toBe(true);
+  expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
+});
+
+test('keeps the answers the server refused over those it sends, but for those in a row that is gone', async () => {
+  const send = async ({ url }: Request): Promise<Outcome> =>
+    url.endsWith('/answers/age') ? { status: 'saved' } : { status: 'refused', error: 'Too long.' };
+  const rows = { children: [{ id: 'rbbb', position: 'a0' }] };
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, { ...sent(0, 'Ada', 100), rows }, send);
+
+  form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada King' });
+  form.answer({ id: 'child' }, 'rbbb', { type: 'text', value: 'Byron' });
+  form.removeRow({ id: 'children' }, 'rbbb');
+  await form.settled();
+  form.receive(sent(0, 'Ada', 200));
+
+  expect(form.current().answers.values).toEqual({ name: { type: 'text', value: 'Ada King' } });
+  // The row is as the server has it again.
+  expect(form.current().saving.refused).toEqual({ name: 'Too long.' });
 });
 
 test('writes rows and their changes with the sequence its answers were read at', async () => {
@@ -164,6 +210,7 @@ const children = [
 function correcting(conflicts: Conflict[] = [], rows = children) {
   const { requests, send } = server();
   const main: SentAnswers = {
+    read_at: 2,
     sequence: 2,
     values: {
       name: { type: 'text', value: 'Ada Lovelace' },
@@ -267,7 +314,7 @@ test('puts back a row that was removed meanwhile, with what was changed in it', 
 
 test('leaves the answers of a later sequence until those on their way are saved', async () => {
   const { form, main, correction } = correcting();
-  const later = { ...main, sequence: 3 };
+  const later = { ...main, read_at: 3, sequence: 3 };
 
   form.answer({ id: 'name' }, null, { type: 'text', value: 'Ada' });
   expect(form.receive(later, correction)).toBe(false);

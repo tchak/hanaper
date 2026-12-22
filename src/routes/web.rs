@@ -8,7 +8,7 @@ use crate::http::handlers::{
     applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
     repositories, sessions, teams, welcome,
 };
-use crate::http::middleware::ThrottleForm;
+use crate::http::middleware::{ThrottleForm, mark_saved_at};
 
 /// The largest answer there is, in bytes: the 100,000 characters of `NodeKind::MAX_TEXT_LENGTH`, of
 /// up to 4 bytes each, and what is sent around them.
@@ -149,6 +149,7 @@ pub fn routes(route: &mut Router) {
         route
             .middleware(throttle_writes())
             .middleware(LimitBody::bytes(MAX_ANSWER))
+            .middleware(mark_saved_at)
             .group(|route| {
                 resource!(applications::answers::{update, destroy});
                 resource!(applications::rows::{store, update, destroy});
@@ -268,6 +269,7 @@ pub fn routes(route: &mut Router) {
                     route
                         .middleware(throttle_writes())
                         .middleware(LimitBody::bytes(MAX_ANSWER))
+                        .middleware(mark_saved_at)
                         .group(|route| {
                             route.put("/answers/{answer}", answers::update);
                             route.delete("/answers/{answer}", answers::destroy);
@@ -289,6 +291,7 @@ pub fn routes(route: &mut Router) {
                     route
                         .middleware(throttle_writes())
                         .middleware(LimitBody::bytes(MAX_ANSWER))
+                        .middleware(mark_saved_at)
                         .group(|route| {
                             route.put("/answers/{answer}", answers::update);
                             route.delete("/answers/{answer}", answers::destroy);

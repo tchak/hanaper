@@ -24,7 +24,7 @@ const pages = [
   node('end', 'page', { label: 'Closing', children: [node('notes', 'text', { label: 'Notes' })] }),
 ];
 
-const empty: SentAnswers = { sequence: 0, values: {}, rows: {} };
+const empty: SentAnswers = { read_at: 0, sequence: 0, values: {}, rows: {} };
 let app = '';
 
 beforeEach(() => {
