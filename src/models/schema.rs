@@ -1041,6 +1041,10 @@ impl NodeKind {
     /// The most rows a repetition holds, deleted ones aside.
     pub const MAX_ROWS: usize = 100;
 
+    /// The most rows a draft, a correction or a review adds to a repetition, deleted ones included:
+    /// those are kept, with what was written in them, for as long as it is open.
+    pub const MAX_ADDED_ROWS: u64 = 1_000;
+
     /// Takes the space from around the texts of the options, and the seconds from a moment.
     fn trim(&mut self) {
         if let NodeKind::DateTime { min, max, .. } = self {

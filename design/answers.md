@@ -62,7 +62,8 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   whole until 4a. `design/atoms.md` was written to compare atoms as they are stored, and now holds
   this rule.
 - A repetition holds 100 rows at most (`NodeKind::MAX_ROWS`), the deleted ones aside: adding one
-  more, or restoring one, is refused, and the form stops offering to add one. The writes are
+  more, or restoring one, is refused, and the form stops offering to add one. What is open adds
+  1,000 to it at most, the deleted ones included (`NodeKind::MAX_ADDED_ROWS`). The writes are
   throttled, 120 a minute and 10,000 a day for each user, which the client meets by sending again
   later.
 - A boolean is false until it is switched on: never blank, unless it is hidden, and `blank?` and

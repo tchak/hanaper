@@ -5,7 +5,7 @@ use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
     Repository, RowId, RowMarker, Schema, Shown, User, UserAgent,
 };
-use laravel::model::create;
+use laravel::model::{create, row};
 use laravel::str::{self, Uuid};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -648,6 +648,42 @@ async fn a_repetition_holds_so_many_rows(app: Application) -> laravel::Result<()
         .assert_ok();
 
     assert_eq!(view(&fixture).await?.rows(children).len(), NodeKind::MAX_ROWS);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_adds_so_many_rows_deleted_ones_included(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let children = &fixture.fields.children;
+    let draft = draft(&fixture).await?;
+    let added: Vec<_> = (0..NodeKind::MAX_ADDED_ROWS - 1)
+        .map(|nth| {
+            row!(ApplicationAtom {
+                application_id: fixture.application.id,
+                changeset_id: draft.id,
+                node_id: children.clone(),
+                row_id: RowId::nth(10_000 + nth).expect("a row's id"),
+                kind: AtomKind::Row,
+                data: AtomData::Row(RowMarker {
+                    position: "a0".to_owned(),
+                    deleted: true,
+                }),
+                lid: str::uuid(),
+            })
+        })
+        .collect();
+    ApplicationAtom::insert(added).await?;
+
+    let last = str::uuid();
+    add_row(&app, &fixture, last, "a1").await.assert_ok();
+    add_row(&app, &fixture, str::uuid(), "a2")
+        .await
+        .assert_invalid(&["repetition"]);
+    // The last one is only told again.
+    add_row(&app, &fixture, last, "a1").await.assert_ok();
+
+    assert_eq!(view(&fixture).await?.rows(children).len(), 1);
 
     Ok(())
 }

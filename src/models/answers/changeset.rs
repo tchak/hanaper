@@ -383,6 +383,12 @@ impl ApplicationChangeset {
             if self.live_rows(repetition).await? >= NodeKind::MAX_ROWS {
                 invalid!(repetition => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
             }
+            if self.added_rows(repetition).await? >= NodeKind::MAX_ADDED_ROWS {
+                invalid!(repetition => format!(
+                    "No more rows can be added here: {} were already, those deleted since included.",
+                    NodeKind::MAX_ADDED_ROWS
+                ));
+            }
 
             let id = u64::try_from(application.next_id)
                 .ok()
@@ -522,6 +528,15 @@ impl ApplicationChangeset {
         }
 
         Ok(deleted.values().filter(|deleted| !**deleted).count())
+    }
+
+    /// How many rows the changeset added to the repetition, deleted since or not. Each has the lid
+    /// its client named it by, which the markers of the rows of main don't.
+    async fn added_rows(&self, repetition: &NodeId) -> laravel::Result<u64> {
+        self.atoms()
+            .filter(ApplicationAtom::node_id.eq(repetition) & ApplicationAtom::lid.is_not_null())
+            .count()
+            .await
     }
 
     pub(super) fn atoms(&self) -> db::Builder<ApplicationAtom> {
