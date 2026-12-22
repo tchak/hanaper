@@ -334,13 +334,13 @@ impl ApplicationChangeset {
             let schema = self.writable_schema(&application, sequence).await?;
             // A node that is no field is refused by `Answer::sent`.
             let Some(place) = placed(&schema, &field.node, self.kind.audience()) else {
-                return Err(laravel::abort_with(404, "The form has no such field."));
+                return Err(laravel::abort_with(410, "The form has no such field."));
             };
 
             let row = match (place.repetition, &field.row) {
                 (None, None) => None,
                 (Some(repetition), Some(row)) => Some(self.row_of(repetition, row).await?),
-                _ => return Err(laravel::abort_with(404, "The form has no such field.")),
+                _ => return Err(laravel::abort_with(410, "The form has no such field.")),
             };
             let answer = Answer::sent(place.node, sent).await?;
 
@@ -374,7 +374,7 @@ impl ApplicationChangeset {
             let is_repetition = placed(&schema, repetition, self.kind.audience())
                 .is_some_and(|place| place.node.attributes.kind == NodeKind::Repetition);
             if !is_repetition {
-                return Err(laravel::abort_with(404, "The form has no such repetition."));
+                return Err(laravel::abort_with(410, "The form has no such repetition."));
             }
             if self.live_rows(repetition).await? >= NodeKind::MAX_ROWS {
                 invalid!(repetition => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
@@ -436,7 +436,7 @@ impl ApplicationChangeset {
                 unreachable!("a marker holds a row");
             };
             let Some(place) = place else {
-                return Err(laravel::abort_with(404, "The form has no such repetition."));
+                return Err(laravel::abort_with(410, "The form has no such repetition."));
             };
             if live.deleted && deleted == Some(false) && self.live_rows(&place.node.id).await? >= NodeKind::MAX_ROWS {
                 invalid!(deleted => format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS));
@@ -569,7 +569,7 @@ impl ApplicationChangeset {
         let marker = self.marker_of(row).await?;
 
         if marker.node_id != *repetition {
-            return Err(laravel::abort_with(404, "The repetition has no such row."));
+            return Err(laravel::abort_with(410, "The repetition has no such row."));
         }
 
         Ok(marker.row_id.expect("a marker names its row"))
@@ -596,7 +596,7 @@ impl ApplicationChangeset {
             }
         };
 
-        marker.ok_or_else(|| laravel::abort_with(404, "There is no such row."))
+        marker.ok_or_else(|| laravel::abort_with(410, "There is no such row."))
     }
 
     /// What was ever written of the key.

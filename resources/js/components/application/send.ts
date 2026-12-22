@@ -51,6 +51,9 @@ export function outcomeOf({ status, data, headers }: Response): Outcome {
     case 403:
     case 404:
       return { status: 'stopped', error: messageOf(data) };
+    // A publication took the field or the repetition off the form: the other answers can still be saved.
+    case 410:
+      return { status: 'gone' };
     // The application was submitted meanwhile: the page loaded again tells so.
     case 409:
       return { status: 'stopped', error: messageOf(data), isOutdated: true };

@@ -20,6 +20,7 @@ const notices: Record<string, MessageDescriptor> = {
   repository_deleted: msg`The repository has been deleted.`,
   application_started: msg`Your application has been started.`,
   submitted_meanwhile: msg`This application was submitted meanwhile, so your last changes weren't saved.`,
+  form_changed_meanwhile: msg`The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved.`,
   correction_sent: msg`Your corrections have been sent.`,
   correction_unchanged: msg`Your corrections changed nothing, so there was nothing to send.`,
   correction_discarded: msg`Your corrections have been discarded.`,
@@ -91,6 +92,7 @@ const notices: Record<string, MessageDescriptor> = {
 // Those that tell of something that wasn't done.
 const refusals = new Set([
   'submitted_meanwhile',
+  'form_changed_meanwhile',
   'correction_in_conflict',
   'correction_closed_meanwhile',
   'review_started_meanwhile',

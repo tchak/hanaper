@@ -4108,6 +4108,10 @@ msgid "The form was changed meanwhile, so it was loaded again. Try again if you 
 msgstr "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
 
 #: resources/js/components/Notice.tsx
+msgid "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
+msgstr "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
+
+#: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."
 msgstr "The invitation has been cancelled."
 

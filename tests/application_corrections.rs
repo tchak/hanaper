@@ -1286,7 +1286,7 @@ async fn reviewers_correct_a_submitted_application_as_its_owners_do(app: Applica
     fixture
         .write_as_reviewer(&app, &reviewer, fixture.fields.note.as_str(), json!("Late"), 1)
         .await
-        .assert_not_found();
+        .assert_status(410);
 
     // Nobody else sees it until it is sent.
     let another = fixture.reviewer().await?;

@@ -227,6 +227,23 @@ test('writes wait once the session ended, and go on once the form is shown again
   expect(autosave.snapshot().state).toBe('saved');
 });
 
+test('writes go on past one to a field that left the form, which is out of date until it is shown again', async () => {
+  const { requests, send, answer } = server();
+  const autosave = new Autosave({ send, path: '/applications/app' });
+
+  autosave.write({ kind: 'answer', key: 'phone', value: '01' }, 0);
+  autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
+  await answer({ status: 'gone' });
+  await answer();
+
+  expect(requests.map(({ data }) => data.value)).toEqual(['01', 'Ada']);
+  expect(autosave.snapshot()).toMatchObject({ state: 'saved', refused: {}, isOutdated: true });
+
+  autosave.reopen();
+  expect(autosave.snapshot().isOutdated).toBe(false);
+  expect(requests).toHaveLength(2);
+});
+
 test('writes that were stopped go on once the form is shown again', async () => {
   const { requests, send, answer } = server();
   const autosave = new Autosave({ send, path: '/applications/app' });

@@ -33,6 +33,8 @@ export type Outcome =
   | { status: 'saved'; at?: number }
   /** The server won't take it, as when it isn't what the field takes: sending it again won't change that. */
   | { status: 'refused'; error: string }
+  /** The form no longer has what it was to, since a publication: the page has to be loaded again to show the form as it is. */
+  | { status: 'gone' }
   /**
    * The form can't be written to any longer. It is out of date when the page has to be loaded again to know what
    * became of it, as once it was submitted meanwhile, from another tab or by another owner.
@@ -54,7 +56,7 @@ export interface Snapshot {
   refused: Record<string, string>;
   /** Why the form can't be written to, once it can't. */
   stopped: string | null;
-  /** Whether the page has to be loaded again to know what became of the form, which stopped. */
+  /** Whether the page has to be loaded again to know what became of the form, which stopped, or which was changed. */
   isOutdated: boolean;
 }
 
@@ -72,7 +74,7 @@ export interface AutosaveOptions {
   /** The address the answers are saved under. */
   path: string;
   onChange?: (snapshot: Snapshot) => void;
-  /** Told of a write the server refused, before anything else is sent. */
+  /** Told of a write the server refused, or had nowhere to put, before anything else is sent. */
   onRefused?: (write: Write) => void;
   /** How long typing has to stop for before what was typed is sent. */
   pause?: number;
@@ -223,6 +225,12 @@ export class Autosave {
         this.failures = 0;
         this.savedAt = outcome.at ?? this.savedAt;
         this.forget(entry);
+        break;
+      case 'gone':
+        this.failures = 0;
+        this.isOutdated = true;
+        this.forget(entry);
+        this.options.onRefused?.(entry.queued.write);
         break;
       case 'refused':
         this.failures = 0;

@@ -77,7 +77,8 @@ export function useApplicationForm({
     let isLeft = false;
     state.flush();
     void state.settled().then((settled) => {
-      if (!isLeft && settled.state === 'saved') router.reload();
+      // One that is out of date is loaded again anyway.
+      if (!isLeft && settled.state === 'saved' && !settled.isOutdated) router.reload();
     });
 
     return () => {
@@ -86,7 +87,7 @@ export function useApplicationForm({
   }, [state, sent, sentCorrection]);
   useFlushedOnLeaving(state);
 
-  // What became of the form is told by the page loaded again, as once it was submitted meanwhile.
+  // What became of the form is told by the page loaded again, as once it was submitted or changed meanwhile.
   useEffect(() => {
     if (saving.isOutdated) router.reload();
   }, [saving.isOutdated]);
@@ -96,8 +97,18 @@ export function useApplicationForm({
     setIsSubmitting(true);
     state.flush();
     const [from, submitted] = [step.current, state.current().answers];
+    const wasOutdated = state.current().saving.isOutdated;
     const settled = await state.settled();
     const { answers } = state.current();
+
+    // What would be sent isn't the form that is shown.
+    if (settled.isOutdated) {
+      setIsSubmitting(false);
+      // It is loaded again as soon as it is out of date, unless that failed.
+      if (wasOutdated) router.reload();
+      return;
+    }
+
     // That can take as long as the connection is lost: whoever left the step or went on answering no longer submits.
     const isGivenUp = step.current !== from || answers !== submitted;
     const hidden = hiddenBy(nodes, answers);

@@ -21,6 +21,8 @@ pub enum Notice {
     ApplicationStarted,
     /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
     SubmittedMeanwhile,
+    /// A write to an application was refused: a publication took the field, or the repetition, off its form.
+    FormChangedMeanwhile,
     CorrectionSent,
     /// A correction that changed nothing was discarded rather than sent.
     CorrectionUnchanged,

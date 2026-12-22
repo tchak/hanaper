@@ -12,6 +12,10 @@ test('a write the server took is saved', () => {
   expect(outcomeOf({ ...answered(204), headers: { 'x-saved-at': '1700' } })).toEqual({ status: 'saved', at: 1700 });
 });
 
+test('a write to what is no longer in the form is told apart from one the form can no longer make', () => {
+  expect(outcomeOf(answered(410, { message: 'The form has no such field.' }))).toEqual({ status: 'gone' });
+});
+
 test('a write the server could not take then is sent again', () => {
   for (const status of [408, 429, 502, 503, 504]) {
     expect(outcomeOf(answered(status))).toEqual({ status: 'unreachable' });

@@ -79,6 +79,9 @@ The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
   - `autosave.ts` sends the writes one at a time. What is typed waits 500 ms, or until the field is
     left. Writes to the same target are folded into one, a failure is retried with a growing delay,
     a refusal is kept by its field, and a 401, 403, 404, 409 or 419 stops it.
+  - A write to a field, a repetition or a row the form no longer has, as after a publication, is a
+    410. It is given up, the others go on, and the page is loaded again, which flashes
+    `FormChangedMeanwhile`.
   - `rows.ts` places the rows with `fractional-indexing`. The server takes only the keys it
     writes, which it can place another row against.
   - `formState.ts` keeps the answers and the queue of an application for as long as the tab is

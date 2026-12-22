@@ -164,7 +164,8 @@ pub(crate) async fn form_to_fill_in(answers: &Form, schema: &Schema) -> laravel:
 /// application is submitted. `sequence` is that of main as the page that sends the write was shown
 /// it, if it says: 0 is a draft's. When nothing is open any longer, the page is told why once it is
 /// loaded again: another tab or another owner submitted the draft, or what was open was sent,
-/// discarded, or ended by the start of a review.
+/// discarded, or ended by the start of a review. It is told so too when a publication took what it
+/// wrote to off the form, which is a 410.
 pub(crate) async fn write_to_open<T>(
     application: &Application,
     kind: ChangesetKind,
@@ -181,7 +182,7 @@ pub(crate) async fn write_to_open<T>(
     }
     .await;
 
-    if written.is_err() {
+    if let Err(refusal) = &written {
         let current = application.fresh().await?.or_abort(404)?;
 
         if ApplicationChangeset::open_to(&current, kind, editor).await?.is_none() {
@@ -190,6 +191,8 @@ pub(crate) async fn write_to_open<T>(
                 (_, Some(0)) => Notice::SubmittedMeanwhile.flash()?,
                 _ => Notice::CorrectionClosedMeanwhile.flash()?,
             }
+        } else if refusal.status() == StatusCode::GONE {
+            Notice::FormChangedMeanwhile.flash()?;
         }
     }
 

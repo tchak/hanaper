@@ -94,6 +94,23 @@ test('keeps the answers the server refused over those it sends, but for those in
   expect(form.current().saving.refused).toEqual({ name: 'Too long.' });
 });
 
+test('gives up the row it added to a repetition that left the form, and what was written in it', async () => {
+  const requests: string[] = [];
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async ({ url }) => {
+    requests.push(url);
+
+    return { status: 'gone' };
+  });
+
+  form.addRow({ id: 'children' }, 'lid-1');
+  form.answer({ id: 'child' }, 'lid-1', { type: 'text', value: 'Byron' });
+  await form.settled();
+
+  expect(requests).toHaveLength(1);
+  expect(form.current().answers.rows.children).toEqual([]);
+  expect(form.current().saving).toMatchObject({ state: 'saved', refused: {}, isOutdated: true });
+});
+
 test('writes rows and their changes with the sequence its answers were read at', async () => {
   const { requests, send } = server();
   const form = formOf('ada', `/applications/${crypto.randomUUID()}`, { ...sent(4, 'Ada'), rows: {} }, send);

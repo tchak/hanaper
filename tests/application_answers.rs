@@ -480,18 +480,20 @@ async fn only_the_fields_for_everyone_are_written_to_a_draft(app: Application) -
         ..
     } = &fixture.fields;
 
+    // A key that names no field at all isn't one the form had.
+    for key in ["not-a-key", section.as_str()] {
+        write(&app, &fixture, key, json!("Ada")).await.assert_not_found();
+    }
     for key in [
         "nothing".to_owned(),
-        "not-a-key".to_owned(),
         note.to_string(),
-        section.to_string(),
         // A field in a repetition is written in a row, and one outside in none.
         child.to_string(),
         format!("{name}:{}", str::uuid()),
         format!("{child}:{}", str::uuid()),
         format!("{child}:rbbb"),
     ] {
-        write(&app, &fixture, &key, json!("Ada")).await.assert_not_found();
+        write(&app, &fixture, &key, json!("Ada")).await.assert_status(410);
     }
 
     // A view can't be ahead of main.
@@ -671,10 +673,10 @@ async fn a_row_is_added_where_the_client_puts_it_and_to_a_repetition(app: Applic
             "sequence": 0,
         }))
         .await
-        .assert_not_found();
+        .assert_status(410);
     change_row(&app, &fixture, "rbbb", json!({ "deleted": true }))
         .await
-        .assert_not_found();
+        .assert_status(410);
 
     assert!(!ApplicationAtom::query().exists().await?);
     assert_eq!(fixture.application.fresh().await?.expect("the application").next_id, 0);
@@ -728,7 +730,7 @@ async fn a_row_is_written_to_through_its_own_repetition_only(app: Application) -
 
     write(&app, &fixture, &format!("{child}:{pet}"), json!("Rex"))
         .await
-        .assert_not_found();
+        .assert_status(410);
 
     assert!(
         !ApplicationAtom::query()
@@ -753,13 +755,19 @@ async fn a_row_whose_repetition_left_the_form_is_written_to_no_more(app: Applica
         .publish(&User::factory().create().await?, &UserAgent::new("Firefox"))
         .await?;
 
-    // A page opened before the form changed still sends what it has of the row.
-    change_row(&app, &fixture, row.as_str(), json!({ "deleted": true }))
+    // A page opened before the form changed still sends what it has of the row. It is told why that
+    // is refused, once loaded again.
+    let refused = change_row(&app, &fixture, row.as_str(), json!({ "deleted": true })).await;
+    refused.assert_status(410);
+    app.get(format!("/applications/{}", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .with_cookies_from(&refused)
         .await
-        .assert_not_found();
+        .assert_inertia()
+        .flash("notice", "form_changed_meanwhile");
     write(&app, &fixture, &format!("{child}:{row}"), json!("Ada"))
         .await
-        .assert_not_found();
+        .assert_status(410);
 
     let marker = ApplicationAtom::query()
         .filter(ApplicationAtom::row_id.eq(&row) & ApplicationAtom::node_id.eq(children))

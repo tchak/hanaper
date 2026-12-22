@@ -678,3 +678,18 @@ test('shows what another owner answered since, once the page is shown again', as
   await expect.element(page.getByText('Name: has to be answered', { exact: true })).toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
 });
+
+test('saves the other answers once a field left the form, and loads the page again', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/member`, () => ({
+    status: 410,
+    data: { message: 'The form has no such field.' },
+  }));
+  await renderInApp(<Form />);
+
+  await page.getByRole('switch', { name: 'Already a member' }).click({ force: true });
+  await page.getByRole('radio', { name: 'Blue' }).click({ force: true });
+
+  await expect.poll(() => requests.map(({ method }) => method).sort()).toEqual(['get', 'put']);
+  await expect.element(page.getByText('All answers saved')).toBeVisible();
+});

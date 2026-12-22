@@ -383,7 +383,7 @@ async fn a_review_only_writes_to_the_fields_for_the_reviewers(app: Application) 
         fixture
             .write(&app, reviewer, &key, json!("Eve"), 1)
             .await
-            .assert_not_found();
+            .assert_status(410);
     }
     // Nor to the rows of a repetition for everyone.
     app.post(fixture.path("/assessment/rows"))
@@ -391,7 +391,7 @@ async fn a_review_only_writes_to_the_fields_for_the_reviewers(app: Application) 
         .header("accept", "application/json")
         .json(json!({ "repetition": children, "lid": str::uuid(), "position": "a5", "sequence": 1 }))
         .await
-        .assert_not_found();
+        .assert_status(410);
     for change in [
         json!({ "deleted": true, "sequence": 1 }),
         json!({ "position": "a5", "sequence": 1 }),
@@ -401,7 +401,7 @@ async fn a_review_only_writes_to_the_fields_for_the_reviewers(app: Application) 
             .header("accept", "application/json")
             .json(change)
             .await
-            .assert_not_found();
+            .assert_status(410);
     }
 
     Ok(())
@@ -538,7 +538,7 @@ async fn a_row_the_owners_remove_goes_whatever_the_reviewers_wrote_in_it(app: Ap
         .header("accept", "application/json")
         .json(json!({ "deleted": false, "sequence": 3 }))
         .await
-        .assert_not_found();
+        .assert_status(410);
     app.delete(fixture.path(&format!("/assessment/rows/{}", fixture.byron)))
         .acting_as(reviewer)
         .header("accept", "application/json")
