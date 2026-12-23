@@ -996,10 +996,21 @@ async fn removing_a_node_takes_a_say_on_what_it_holds(app: Application) -> larav
         .acting_as(&fixture.manager)
         .await
         .assert_redirect_to_route(schema::show, &fixture.repository);
-    app.delete(format!("{}?children=remove", node(&fixture.repository, &contact)))
-        .acting_as(&fixture.manager)
-        .await
-        .assert_redirect();
+    // As by whoever was shown the section before the email was added to it.
+    app.delete(format!(
+        "{}?children=remove&held=0",
+        node(&fixture.repository, &contact)
+    ))
+    .acting_as(&fixture.manager)
+    .await
+    .assert_conflict();
+    app.delete(format!(
+        "{}?children=remove&held=1",
+        node(&fixture.repository, &contact)
+    ))
+    .acting_as(&fixture.manager)
+    .await
+    .assert_redirect();
 
     assert_eq!(outline(&schema_of(&fixture.repository).await?), "Name");
 

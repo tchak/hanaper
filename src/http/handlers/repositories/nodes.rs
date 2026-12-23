@@ -113,6 +113,8 @@ pub struct NodeParams {
 pub struct Removal {
     /// What becomes of the nodes the removed one holds.
     children: Option<Children>,
+    /// How many those are, at any depth, as whoever removes them with it was told.
+    held: Option<usize>,
 }
 
 pub async fn store(
@@ -218,6 +220,10 @@ pub async fn destroy(
 
     let (removed, incomplete, opened_first_page) = repository
         .edit_schema(|schema| {
+            if children == Children::Remove {
+                schema.check_contents(&params.node, removal.held.unwrap_or_default())?;
+            }
+
             let before = schema.clone();
             let (removed, incomplete) = schema.remove_node(&params.node, children)?;
             lost_fills = schema.lost_fills(&before, None);

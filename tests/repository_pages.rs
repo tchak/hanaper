@@ -153,7 +153,7 @@ async fn a_page_is_removed_with_or_without_what_it_holds(app: Application) -> la
         .equals("nodes.0.id", work.as_str())
         .equals("nodes.0.children.0.label", "Age");
 
-    app.delete(format!("{}/{work}?children=remove", fixture.nodes()))
+    app.delete(format!("{}/{work}?children=remove&held=1", fixture.nodes()))
         .acting_as(&fixture.manager)
         .follow_redirects()
         .await

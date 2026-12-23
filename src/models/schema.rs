@@ -366,6 +366,9 @@ pub enum SchemaError {
     #[error("The node has been changed since its properties were opened. Open them again to change it as it is now.")]
     #[status(409)]
     NodeChanged,
+    #[error("What the node holds has changed since it was shown. Look at it again before removing it.")]
+    #[status(409)]
+    ContentsChanged,
     #[error("Only a field can change its type, and only to another type of field.")]
     #[status(409)]
     TypeChange,
@@ -863,6 +866,15 @@ impl Schema {
 
             Ok(siblings.remove(index))
         })
+    }
+
+    /// Checks that the node still holds as many nodes, at any depth, as whoever removes them with
+    /// it was told: somebody may have added to it since.
+    pub fn check_contents(&self, id: &NodeId, held: usize) -> Result<(), SchemaError> {
+        match self.node(id) {
+            Some(node) if count(&node.children) != held => Err(SchemaError::ContentsChanged),
+            _ => Ok(()),
+        }
     }
 
     /// Whether a choice that filled in a field `before` no longer does, though the form still has

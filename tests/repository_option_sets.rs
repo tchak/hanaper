@@ -617,7 +617,7 @@ async fn an_option_set_goes_with_the_draft_that_named_it_unless_it_was_published
         .await
         .assert_redirect_to_route(schema::show, &fixture.repository);
 
-    app.delete(format!("{}/{town}?children=remove", nodes(&fixture.repository)))
+    app.delete(format!("{}/{town}?children=remove&held=0", nodes(&fixture.repository)))
         .acting_as(&fixture.manager)
         .await
         .assert_redirect_to_route(schema::show, &fixture.repository);

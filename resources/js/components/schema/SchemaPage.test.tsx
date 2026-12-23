@@ -386,6 +386,20 @@ describe('the pages of a form', () => {
     await expect.element(tab('contact')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('are removed with what they were seen to hold', async () => {
+    const requests = fakeServer();
+    await openPages([contact, { ...work, children: [node('jobs', 'section', { children: [salary] })] }]);
+
+    await tab('work').click();
+    await button('Remove work').click();
+    await page.getByText('Remove it too').click();
+    await button('Remove page').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ method: 'delete', url: '/repositories/repo/nodes/work?children=remove&held=2' }]);
+  });
+
   test('are not removed with what they hold because it was picked, then cancelled, before', async () => {
     await openPages([contact, work]);
     const lift = page.getByRole('radio', { name: 'Move it to contact' });

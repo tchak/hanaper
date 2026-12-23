@@ -30,6 +30,9 @@ export function RemoveNodeDialog({ node, neighbour = null }: Props) {
   const canKeep = held > 0 && (node.type === 'section' || neighbour !== null);
   const fate = held === 0 ? 'restrict' : canKeep ? children : 'remove';
 
+  // What goes with it is what the dialog tells of: the server refuses once it holds something else.
+  const query = new URLSearchParams({ children: fate, ...(fate === 'remove' && { held: String(held) }) });
+
   return (
     <ConfirmDialog
       trigger={
@@ -55,7 +58,7 @@ export function RemoveNodeDialog({ node, neighbour = null }: Props) {
               message: 'Remove element',
             })
       }
-      action={`/repositories/${repositoryId}/nodes/${node.id}?children=${fate}`}
+      action={`/repositories/${repositoryId}/nodes/${node.id}?${query}`}
       method="delete"
       options={{ preserveScroll: true }}
       onHttpException={onHttpException}
