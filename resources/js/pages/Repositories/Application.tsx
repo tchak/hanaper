@@ -19,6 +19,7 @@ import { Link } from '../../components/Link';
 import type { SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Props {
   repository: { id: string; name: string };
@@ -71,9 +72,9 @@ export default function Application({
   has_correction: hasCorrection,
   can,
 }: Props) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const { url } = usePage();
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
+  const dates = useDates({ dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
   const path = `/repositories/${repository.id}/applications/${application.id}`;
   const { hidden, lacks } = useMemo(() => {

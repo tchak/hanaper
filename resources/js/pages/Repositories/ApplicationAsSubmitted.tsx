@@ -6,6 +6,7 @@ import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../component
 import type { SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Props {
   repository: { id: string; name: string };
@@ -26,11 +27,9 @@ interface Props {
 
 /** The application as its owners submitted it, for the reviewers: its answers or its form can have changed since. */
 export default function ApplicationAsSubmitted({ repository, organization, application, form }: Props) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const email = application.submitted_by;
-  const submittedAt = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    new Date(application.submitted_at),
-  );
+  const submittedAt = useDates({ dateStyle: 'long', timeStyle: 'short' }).format(new Date(application.submitted_at));
 
   return (
     <AppLayout

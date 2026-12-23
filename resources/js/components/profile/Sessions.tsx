@@ -6,6 +6,7 @@ import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
 import { muted } from '../styles';
+import { useDates } from '../../useDates';
 
 export interface Session {
   /** Names the session in place of its ID, which stays on the server. */
@@ -25,8 +26,8 @@ export interface Session {
 
 /** The browsers the user is signed in from, each of which can be signed out but the one being used. */
 export function Sessions({ sessions }: { sessions: Session[] }) {
-  const { t, i18n } = useLingui();
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
+  const { t } = useLingui();
+  const dates = useDates({ dateStyle: 'long', timeStyle: 'short' });
 
   function deviceName({ browser, system }: Session['device']) {
     if (browser && system) {

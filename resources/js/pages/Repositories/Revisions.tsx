@@ -11,6 +11,7 @@ import { ChangeSummary } from '../../components/schema/ChangeSummary';
 import type { NodeChange } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Props {
   repository: {
@@ -45,9 +46,9 @@ interface Props {
 }
 
 export default function Revisions({ repository, organization, revisions, set_options, can }: Props) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const { id, name, state } = repository;
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const dates = useDates({ dateStyle: 'long' });
 
   return (
     <AppLayout

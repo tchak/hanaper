@@ -6,6 +6,7 @@ import { EmptyList, List } from '../../components/List';
 import { type Paginated, Pagination } from '../../components/Pagination';
 import { type ReceivedInvitation, ReceivedInvitations } from '../../components/ReceivedInvitations';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Application {
   id: string;
@@ -31,8 +32,8 @@ interface Props {
 }
 
 export default function Index({ applications, invitations }: Props) {
-  const { t, i18n } = useLingui();
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const dates = useDates({ dateStyle: 'long' });
   const title = t({
     comment: 'Title of the page listing what the user has applied for, such as jobs or grants; not software',
     message: 'Applications',

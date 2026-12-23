@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { type ApplicationState, ApplicationStateBadge } from '../ApplicationStateBadge';
 import { Card } from '../Card';
 import { muted } from '../styles';
+import { useDates } from '../../useDates';
 
 /** Something that happened to an application: a change of its state, or corrections that were sent. */
 export type HistoryEntry = {
@@ -44,10 +45,8 @@ export function ApplicationHistory({ entries }: { entries: HistoryEntry[] }) {
 }
 
 function HistoryItem({ entry }: { entry: HistoryEntry }) {
-  const { t, i18n } = useLingui();
-  const date = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    new Date(entry.at),
-  );
+  const { t } = useLingui();
+  const date = useDates({ dateStyle: 'long', timeStyle: 'short' }).format(new Date(entry.at));
   const { user } = entry;
 
   return (

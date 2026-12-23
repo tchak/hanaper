@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import { ApplicationDecision, type Decision } from '../../components/application/ApplicationDecision';
@@ -15,6 +15,7 @@ import { Link } from '../../components/Link';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Props {
   application: {
@@ -80,10 +81,9 @@ export default function Show({
   has_correction: hasCorrection,
   can,
 }: Props) {
-  const { i18n } = useLingui();
   const { url } = usePage();
   const { name } = repository;
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const dates = useDates({ dateStyle: 'long' });
   const startedOn = dates.format(new Date(application.created_at));
   const expiresOn = application.expires_at && dates.format(new Date(application.expires_at));
   const submittedOn = application.submitted_at && dates.format(new Date(application.submitted_at));

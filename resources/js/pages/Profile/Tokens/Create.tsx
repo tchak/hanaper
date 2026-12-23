@@ -4,6 +4,7 @@ import { Breadcrumb, Breadcrumbs, ProfileBreadcrumb } from '../../../components/
 import { type KindChoices, NewAccessTokenForm } from '../../../components/profile/NewAccessTokenForm';
 import type { Kind } from '../../../components/profile/tokenScopes';
 import { AppLayout } from '../../../layouts/AppLayout';
+import { useDates } from '../../../useDates';
 
 interface Props {
   /** The organisations the user belongs to, by name. */
@@ -23,8 +24,8 @@ interface Repository {
 }
 
 export default function Create({ organizations, teams, applications, repositories }: Props) {
-  const { t, i18n } = useLingui();
-  const days = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const days = useDates({ dateStyle: 'long' });
   const title = t({
     context: 'page title',
     comment: 'Title of the page that creates an access token',

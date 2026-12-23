@@ -6,6 +6,7 @@ import { Form } from './Form';
 import { List, ListItem } from './List';
 import { Section } from './Section';
 import { muted } from './styles';
+import { useDates } from '../useDates';
 
 export interface ReceivedInvitation {
   id: string;
@@ -22,8 +23,8 @@ export interface ReceivedInvitation {
 
 /** The invitations waiting for the user to accept or decline them. Renders nothing without any. */
 export function ReceivedInvitations({ invitations }: { invitations: ReceivedInvitation[] }) {
-  const { t, i18n } = useLingui();
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const dates = useDates({ dateStyle: 'long' });
 
   if (invitations.length === 0) {
     return null;

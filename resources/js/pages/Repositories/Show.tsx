@@ -8,6 +8,7 @@ import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 interface Props {
   repository: {
@@ -34,10 +35,10 @@ interface Props {
 }
 
 export default function Show({ repository, organization, has_reviewers, has_changes, can }: Props) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const { id, name, state } = repository;
   const path = `/repositories/${id}`;
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const dates = useDates({ dateStyle: 'long' });
   const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
   const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
   const needsReviewers = state === 'draft' && !has_reviewers;

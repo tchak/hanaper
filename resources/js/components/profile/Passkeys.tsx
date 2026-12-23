@@ -6,6 +6,7 @@ import { Form } from '../Form';
 import { List, ListItem } from '../List';
 import { Section } from '../Section';
 import { muted } from '../styles';
+import { useDates } from '../../useDates';
 
 export interface Passkey {
   id: string;
@@ -23,8 +24,8 @@ interface Props {
 
 /** The passkeys of the user, and the form that adds one. */
 export function Passkeys({ passkeys, canAdd }: Props) {
-  const { t, i18n } = useLingui();
-  const days = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const days = useDates({ dateStyle: 'long' });
 
   return (
     <Section title={<Trans comment="Heading above the list of a user's passkeys">Passkeys</Trans>}>

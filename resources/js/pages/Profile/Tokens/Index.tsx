@@ -8,6 +8,7 @@ import { EmptyList, List, ListItem } from '../../../components/List';
 import { type GrantedScope, type Kind, type Summary, summary } from '../../../components/profile/tokenScopes';
 import { muted } from '../../../components/styles';
 import { AppLayout } from '../../../layouts/AppLayout';
+import { useDates } from '../../../useDates';
 
 interface Token extends Record<Kind, GrantedScope> {
   id: string;
@@ -24,8 +25,8 @@ interface Props {
 }
 
 export default function Index({ tokens }: Props) {
-  const { t, i18n } = useLingui();
-  const days = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const days = useDates({ dateStyle: 'long' });
   const title = t({
     context: 'page title',
     comment: 'Title of the page that lists the access tokens of the user',

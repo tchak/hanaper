@@ -19,6 +19,7 @@ import type { View } from '../../components/views/types';
 import { ViewTabs } from '../../components/views/ViewTabs';
 import { type ColumnChoice, ViewToolbar } from '../../components/views/ViewToolbar';
 import { AppLayout } from '../../layouts/AppLayout';
+import { useDates } from '../../useDates';
 
 /** An application, with its lines: its own, which holds the fields outside any repetition, and those of its rows. */
 interface Application extends Lines {
@@ -85,7 +86,7 @@ export default function Applications({
 }: Props) {
   const { t, i18n } = useLingui();
   const { id, name } = repository;
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long', timeStyle: 'short' });
+  const dates = useDates({ dateStyle: 'long', timeStyle: 'short' });
 
   const labels = new Map(columns.map((column) => [column.id, column.label]));
   const items = tableItems(applications.data);

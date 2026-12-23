@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { Form } from './Form';
 import { List, ListItem } from './List';
 import { Section } from './Section';
+import { useDates } from '../useDates';
 
 export interface Invitation {
   id: string;
@@ -22,8 +23,8 @@ interface Props {
 
 /** The people invited to an organization, a team or an application who haven't joined, or declined. Renders nothing without any. */
 export function Invitations({ invitations, action }: Props) {
-  const { t, i18n } = useLingui();
-  const dates = new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'long' });
+  const { t } = useLingui();
+  const dates = useDates({ dateStyle: 'long' });
 
   if (invitations.length === 0) {
     return null;
