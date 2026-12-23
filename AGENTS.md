@@ -96,7 +96,7 @@ Frontend strings are localized with [Lingui](https://lingui.dev).
 - Take the title of a page from its `title` prop, which the server sends, wherever the page shows it: its heading, its last breadcrumb. Never set one with Inertia's `<Head>`.
 - To confirm what a request did, flash a `Notice` (`src/http/notice.rs`) rather than a sentence, and give it its wording in `resources/js/components/Notice.tsx`, so the message stays in the catalog.
 - Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a heading and a button.
-- After adding or changing a message, run `npm run i18n:extract` and commit the updated `resources/js/locales/en-GB/messages.po`. CI fails on a stale catalog (`npm run i18n:check`).
+- After adding or changing a message, run `npm run i18n:extract`, translate it, and commit the updated catalogs of `resources/js/locales/`. CI fails on a stale catalog (`npm run i18n:check`).
 - Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.
 
 ### Server
@@ -110,13 +110,21 @@ Server strings are localized with `laravel::lang`, from the JSON files of `lang/
 - Have an email write its dates and sentences once it is built, as `Moment` does in `src/mail.rs`, rather than in its constructor: only then is it in the language of its recipient. Send it to the `User`, not to their address, for it to be in theirs.
 - A template of `resources/pdf/` gets its wording from its data.
 - `lang::get!` panics outside the application: a test that reads a message takes an `Application`.
-- After adding or changing a text, run `npm run i18n:extract`, which updates `lang/` too, and commit it.
+- After adding or changing a text, run `npm run i18n:extract`, which updates `lang/` too, translate it, and commit both.
+
+### French
+
+Leave no message untranslated: `npm run i18n:check` fails on one, on both sides, and on a text of the server whose `:placeholders` differ. Fill in `resources/js/locales/fr/messages.po` and `lang/fr.json` once `npm run i18n:extract` has added the message to them.
+
+- Say "vous", and keep the gender of the reader out of the sentence ("Cette session", not "Vous êtes connecté").
+- Put a non-breaking space before `:`, `;`, `?`, `!` and `%`, and inside « », and write apostrophes as `’`. A straight one before a `{` would escape it.
+- Keep to these words: repository, démarche; application, dossier; applicant, demandeur; reviewer, instructeur; review, instruction; owner of an application, titulaire; draft, brouillon; submitted, déposé; under review, en instruction; approved, accepté; rejected, refusé; dismissed, classé sans suite; path, adresse; label of an application, étiquette; label of a field, libellé; element, élément; repetition, bloc répétable; entry, entrée; passkey, clé d’accès; access token, jeton d’accès.
 
 ### Adding a locale
 
 A user reads the application, and is written to, in their `locale`, which they start with from their browser and change on their profile. A guest reads the language their browser prefers. A page is all in one language: the version Inertia compares tells it, so the page is loaded afresh when it is to be in another, and the browser loads the messages of one only.
 
-Add it to `Locale` (`src/models/locale.rs`) and to `resources/js/i18n/locales.ts`, under the same code, with a hyphen before the region. Run `laravel lang:publish <locale>` for the messages of the framework, then `npm run i18n:extract` for those of the application.
+Add it to `Locale` (`src/models/locale.rs`) and to `resources/js/i18n/locales.ts`, under the same code, with a hyphen before the region. Run `laravel lang:publish <locale>` for the messages of the framework, then `npm run i18n:extract` for those of the application, and translate them all.
 
 ## Skills
 

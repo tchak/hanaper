@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Keeps the files of `lang/` up to date with the texts of the server, as `lingui extract` does those
 // of the frontend. A text is empty in `en-GB.json`, whose language it is written in, and in the file
-// of another language until it is translated. With `--check`, it only tells whether they are.
+// of another language until it is translated. With `--check`, it only tells whether they are, and translated.
 
 import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -35,6 +35,17 @@ if (isCheck && stale.length > 0) {
   process.exit(1);
 }
 
+if (isCheck) {
+  const wrong = globSync('lang/*.json')
+    .filter((file) => file !== SOURCE)
+    .flatMap(mistakes);
+
+  if (wrong.length > 0) {
+    console.error(wrong.join('\n'));
+    process.exit(1);
+  }
+}
+
 console.log(`${texts.size + plurals.size} texts of the server, in ${isCheck ? 'every file' : 'the files'} of lang/.`);
 
 /** Adds to a file the texts it lacks, and returns whether it had to change. */
@@ -63,6 +74,23 @@ function update(file) {
   }
 
   return true;
+}
+
+/** The texts a file leaves untranslated, or translates without all that the text is given. */
+function mistakes(file) {
+  return Object.entries(JSON.parse(read(file))).flatMap(([text, translation]) =>
+    (typeof translation === 'object' ? Object.values(translation) : [translation]).flatMap((form) => {
+      if (form === '') return `${file}: "${text}" isn't translated.`;
+
+      return placeholders(form) === placeholders(text)
+        ? []
+        : `${file}: "${text}" has other placeholders than "${form}".`;
+    }),
+  );
+}
+
+function placeholders(text) {
+  return [...new Set(text.match(/(?<![\w:]):[a-z_]+|\{\w+\}/g))].sort((a, b) => a.localeCompare(b)).join();
 }
 
 function find(places) {

@@ -800,9 +800,13 @@ msgid "Add view"
 msgstr "Add view"
 
 #. Marks an element of a form that the changes being published add to it
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Added"
+msgstr "Added"
+
 #. Marks an entry of a repeated group of fields that the user's corrections add
 #: resources/js/components/application/FormNodes.tsx
-#: resources/js/components/schema/ChangeList.tsx
+msgctxt "entry"
 msgid "Added"
 msgstr "Added"
 
@@ -2151,15 +2155,19 @@ msgstr "Label: {before} → {after}"
 #. Button on the page of an application a reviewer reads, that opens the list of the labels to mark it with
 #. Column of the applications table holding the labels reviewers marked each application with
 #. Label next to the labels reviewers marked an application with
-#. Label of the field for the column of an imported file that has the labels of the options
 #. Title of a card on the page where a repository is managed; leads to the labels reviewers mark its applications with
 #. Title of the page listing the labels reviewers mark a repository's applications with
 #: resources/js/components/ApplicationLabelsMenu.tsx
-#: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 #: resources/js/pages/Repositories/Labels.tsx
 #: resources/js/pages/Repositories/Show.tsx
+msgid "Labels"
+msgstr "Labels"
+
+#. Label of the field for the column of an imported file that has the labels of the options
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgctxt "column"
 msgid "Labels"
 msgstr "Labels"
 
@@ -3717,6 +3725,11 @@ msgstr "Something that tells you what uses it, like \"Back office export\"."
 msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 msgstr "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "Something went wrong on our side. Try again later."
+msgstr "Something went wrong on our side. Try again later."
+
 #. Accessible name of the tabs for where the imported options of a choice field come from
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Source"
@@ -3787,9 +3800,13 @@ msgid "Submission"
 msgstr "Submission"
 
 #. Button at the end of an application form that sends it, as for a job or a grant
-#. Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see
 #: resources/js/components/application/ApplicationForm.tsx
+msgid "Submit"
+msgstr "Submit"
+
+#. Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see
 #: resources/js/components/application/AssessmentForm.tsx
+msgctxt "answers"
 msgid "Submit"
 msgstr "Submit"
 
@@ -4279,6 +4296,11 @@ msgstr "The review has been cancelled. The application is submitted again."
 msgid "The review of this application has started, so it can no longer be corrected."
 msgstr "The review of this application has started, so it can no longer be corrected."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "The service is unavailable. Try again later."
+msgstr "The service is unavailable. Try again later."
+
 #: resources/js/components/Notice.tsx
 msgid "The team has been assigned to the repository."
 msgstr "The team has been assigned to the repository."
@@ -4374,6 +4396,11 @@ msgstr "This application was submitted meanwhile, so your last changes weren't s
 msgid "This browser can't create passkeys."
 msgstr "This browser can't create passkeys."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "This can't be done here."
+msgstr "This can't be done here."
+
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This device or password manager already holds a passkey for your account."
 msgstr "This device or password manager already holds a passkey for your account."
@@ -4385,6 +4412,11 @@ msgstr "This organisation has no repositories yet."
 #: resources/js/pages/Organizations/Teams.tsx
 msgid "This organisation has no teams yet."
 msgstr "This organisation has no teams yet."
+
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "This page doesn't exist."
+msgstr "This page doesn't exist."
 
 #: resources/js/components/ConfirmIdentity.tsx
 msgid "This passkey isn't one of yours. Try another, or use your password."
@@ -4433,6 +4465,11 @@ msgstr "This repository has no labels."
 msgid "This repository is closed and no longer accepts applications."
 msgstr "This repository is closed and no longer accepts applications."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "This request could not be understood."
+msgstr "This request could not be understood."
+
 #. Badge next to the session the user is reading the page from, in the list of their active sessions
 #: resources/js/components/profile/Sessions.tsx
 msgid "This session"
@@ -4471,6 +4508,11 @@ msgstr "Tonnes"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Too many attempts. Wait a minute and try again."
 msgstr "Too many attempts. Wait a minute and try again."
+
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "Too many requests. Wait a minute and try again."
+msgstr "Too many requests. Wait a minute and try again."
 
 #. Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on
 #: resources/js/components/schema/AnswerSettings.tsx
@@ -4666,6 +4708,11 @@ msgstr "What you changed in the fields for reviewers only will be lost, on every
 msgid "What you changed will be lost, and the application will stay as it is."
 msgstr "What you changed will be lost, and the application will stay as it is."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "What you sent is too large."
+msgstr "What you sent is too large."
+
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."
 msgstr "Whatever uses the token {name} will be refused from now on. This can't be undone."
@@ -4770,6 +4817,11 @@ msgstr "You don't belong to any organisation yet. The access you give here reach
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "You don't belong to any team yet. The access you give here reaches the teams you join later."
 msgstr "You don't belong to any team yet. The access you give here reaches the teams you join later."
+
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "You don't have access to this page."
+msgstr "You don't have access to this page."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "You don't own any application yet. The access you give here reaches the applications you start later."

@@ -242,6 +242,7 @@ function OptionImport({ nodeId, listed, fillTargets, onImport, onClose }: Props 
               <div className="grid grid-cols-2 gap-3">
                 <Select
                   label={t({
+                    context: 'column',
                     comment: 'Label of the field for the column of an imported file that has the labels of the options',
                     message: 'Labels',
                   })}

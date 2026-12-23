@@ -15,7 +15,7 @@
     "check": "vp check",
     "check:fix": "vp check --fix",
     "i18n:extract": "lingui extract --clean && node bin/translations.mjs",
-    "i18n:check": "lingui check sync --clean && node bin/translations.mjs --check"
+    "i18n:check": "lingui check sync --clean && lingui check missing --mode catalog && node bin/translations.mjs --check"
   },
   "dependencies": {
     "@inertiajs/react": "^3.12.0",

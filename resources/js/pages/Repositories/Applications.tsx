@@ -120,7 +120,7 @@ export default function Applications({
           'Column of the applications table holding how far each application is in its review, such as submitted or approved',
         message: 'State',
       }),
-      width: 140,
+      width: 180,
       cell: ofApplication((application) => <ApplicationStateBadge state={application.state} />),
     },
     {

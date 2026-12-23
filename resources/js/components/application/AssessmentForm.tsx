@@ -164,7 +164,10 @@ export function AssessmentForm({ path, nodes, assessment }: Props) {
             isDisabled={count === 0 || conflicts > 0 || refused.length > 0}
             isPending={isSubmitting}
           >
-            <Trans comment="Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see">
+            <Trans
+              context="answers"
+              comment="Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see"
+            >
               Submit
             </Trans>
           </Button>

@@ -113,7 +113,10 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
                 </span>
                 {correction && !inMain.has(row.key) && (
                   <Badge tone="info">
-                    <Trans comment="Marks an entry of a repeated group of fields that the user's corrections add">
+                    <Trans
+                      context="entry"
+                      comment="Marks an entry of a repeated group of fields that the user's corrections add"
+                    >
                       Added
                     </Trans>
                   </Badge>
