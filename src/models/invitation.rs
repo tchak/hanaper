@@ -147,6 +147,15 @@ pub trait Invites: Sized + Sync {
                 expired => expired,
             };
 
+            // Declining holds for the person, whichever of their addresses they are then invited at.
+            if let Some(user) = &user {
+                let theirs = self.invitations_to(&user.confirmed_addresses().await?).await?;
+
+                if theirs.iter().any(|sent| sent.is_declined() && !sent.is_expired()) {
+                    return Ok(Err(Refusal::Declined));
+                }
+            }
+
             if self.count_waiting().await? >= MAX_WAITING {
                 return Ok(Err(Refusal::TooManyInvited));
             }

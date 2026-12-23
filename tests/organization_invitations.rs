@@ -1,6 +1,7 @@
 use app::http::handlers::organizations;
 use app::models::{
-    Invitation, Invites, Organization, OrganizationInvitation, OrganizationMembership, TeamInvitation, User, UserEmail,
+    Invitation, Invites, Organization, OrganizationInvitation, OrganizationMembership, Refusal, TeamInvitation, User,
+    UserEmail,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -39,6 +40,27 @@ async fn a_declined_invitation_cannot_be_cancelled_until_it_expires(app: Applica
     app.travel(8.days());
     cancel().await.assert_redirect();
     app.assert_model_missing(&invitation).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn declining_holds_for_every_address_the_person_confirmed(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let taylor = User::factory().create().await?;
+    address(&taylor, "taylor@work.test", true).await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+    create!(OrganizationInvitation::factory().declined() {
+        organization: &organization,
+        email: taylor.email.clone(),
+    })
+    .await?;
+    let refusal = async || organization.refusal("taylor@work.test").await;
+
+    assert_eq!(refusal().await?, Some(Refusal::Declined));
+
+    app.travel(8.days());
+    assert_eq!(refusal().await?, None);
 
     Ok(())
 }
