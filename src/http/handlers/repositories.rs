@@ -13,14 +13,15 @@ pub mod teams;
 pub mod views;
 
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules};
 use serde_json::json;
 
 use crate::http::handlers::organizations;
-use crate::http::{NoAddress, Notice, SingleLine};
+use crate::http::{NoAddress, Notice, SingleLine, render_page};
 use crate::models::{Application, Organization, Repository, RepositoryState, Slug, Untaken, User};
 use crate::policies::RepositoryPolicy;
 
@@ -78,7 +79,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render("Repositories/Index", props! { repositories }))
+    Ok(render_page(
+        "Repositories/Index",
+        lang::get!("Repositories"),
+        props! { repositories },
+    ))
 }
 
 /// Where the organization's members manage a repository. Those who only review its applications
@@ -95,8 +100,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
     let has_changes = repository.has_changes().await?;
     let can = json!({ "close": user.can(RepositoryPolicy::close, &repository).await? });
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Show",
+        &repository.name,
         props! {
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
@@ -117,8 +123,9 @@ pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel:
     let can = json!({ "delete": user.can(RepositoryPolicy::delete, &repository).await? });
     let has_applications = repository.has_applications().await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Edit",
+        lang::get!("Edit repository"),
         props! {
             path => repository.path().await?.slug,
             repository,

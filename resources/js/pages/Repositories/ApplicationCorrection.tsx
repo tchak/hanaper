@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import type { SentCorrection } from '../../components/application/changes';
 import { type CorrectedForm, CorrectionForm } from '../../components/application/CorrectionForm';
@@ -19,17 +19,12 @@ interface Props {
 
 /** The corrections a reviewer makes to an application as its owners would, until they send or discard them. */
 export default function ApplicationCorrection({ repository, organization, application, form, correction }: Props) {
-  const { t } = useLingui();
   const email = application.submitted_by;
   const applications = `/repositories/${repository.id}/applications`;
   const path = `${applications}/${application.id}/correction`;
 
   return (
     <AppLayout
-      title={t({
-        comment: 'Title of the page where a reviewer corrects the application they review; {email} is the applicant',
-        message: `Corrections to the application from ${email}`,
-      })}
       breadcrumbs={
         <Breadcrumbs>
           <RepositoriesBreadcrumb />

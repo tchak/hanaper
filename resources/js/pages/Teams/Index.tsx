@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
@@ -24,17 +24,15 @@ interface Invitation extends Omit<ReceivedInvitation, 'name' | 'url'> {
 }
 
 interface Props {
+  title: string;
   teams: Team[];
   /** The invitations to join a team waiting for the user to answer them. */
   invitations: Invitation[];
 }
 
-export default function Index({ teams, invitations }: Props) {
-  const { t } = useLingui();
-  const title = t({ comment: 'Title of the page listing the teams the user belongs to', message: 'Teams' });
-
+export default function Index({ title, teams, invitations }: Props) {
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <ReceivedInvitations

@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { MergedChanges, type SentChanges } from '../../components/application/MergedChanges';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../components/Breadcrumbs';
@@ -17,17 +17,11 @@ interface Props {
 
 /** What a correction or a review changed of an application, for its reviewers. */
 export default function ApplicationChangeset({ repository, organization, application, changes }: Props) {
-  const { t } = useLingui();
   const email = application.submitted_by;
   const applications = `/repositories/${repository.id}/applications`;
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          'Title of the page of what a correction changed of an application, for its reviewers; {email} is the applicant',
-        message: `Changes to the application from ${email}`,
-      })}
       breadcrumbs={
         <Breadcrumbs>
           <RepositoriesBreadcrumb />

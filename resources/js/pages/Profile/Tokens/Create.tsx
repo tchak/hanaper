@@ -7,6 +7,7 @@ import { AppLayout } from '../../../layouts/AppLayout';
 import { useDates } from '../../../useDates';
 
 interface Props {
+  title: string;
   /** The organisations the user belongs to, by name. */
   organizations: { id: string; name: string }[];
   /** The teams the user belongs to, by name. */
@@ -23,14 +24,9 @@ interface Repository {
   organization: string;
 }
 
-export default function Create({ organizations, teams, applications, repositories }: Props) {
+export default function Create({ title, organizations, teams, applications, repositories }: Props) {
   const { t } = useLingui();
   const days = useDates({ dateStyle: 'long' });
-  const title = t({
-    context: 'page title',
-    comment: 'Title of the page that creates an access token',
-    message: 'New access token',
-  });
   const repositoryChoices = (kind: Kind) =>
     repositories[kind].map(({ id, name, organization }) => ({ id, label: `${name} · ${organization}` }));
   const choices: Record<Kind, KindChoices> = {
@@ -61,7 +57,6 @@ export default function Create({ organizations, teams, applications, repositorie
 
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <Breadcrumbs>
           <ProfileBreadcrumb />

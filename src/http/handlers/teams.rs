@@ -1,13 +1,14 @@
 pub mod invitations;
 pub mod memberships;
 
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::organizations;
-use crate::http::{NoAddress, Notice, SingleLine};
+use crate::http::{NoAddress, Notice, SingleLine, render_page};
 use crate::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use crate::policies::TeamPolicy;
 
@@ -64,7 +65,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render("Teams/Index", props! { teams, invitations }))
+    Ok(render_page(
+        "Teams/Index",
+        lang::get!("Teams"),
+        props! { teams, invitations },
+    ))
 }
 
 pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page> {
@@ -103,8 +108,9 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<Page
         Vec::new()
     };
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Teams/Show",
+        &team.name,
         props! {
             team,
             organization => json!({ "id": organization.id, "name": organization.name }),
@@ -123,8 +129,9 @@ pub async fn edit(user: Authenticated<User>, team: Team) -> laravel::Result<Page
     let organization = Organization::find_or_fail(team.organization_id).await?;
     let can = json!({ "delete": user.can(TeamPolicy::delete, &team).await? });
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Teams/Edit",
+        lang::get!("Edit team"),
         props! {
             team,
             organization => json!({ "id": organization.id, "name": organization.name }),

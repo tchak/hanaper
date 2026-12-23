@@ -1,5 +1,4 @@
 import { usePage } from '@inertiajs/react';
-import { useLingui } from '@lingui/react/macro';
 
 import { AccessTokens } from '../../components/profile/AccessTokens';
 import { ChangePassword } from '../../components/profile/ChangePassword';
@@ -11,6 +10,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
 
 interface Props {
+  title: string;
   /** The user's addresses: the primary one first, then the others in the order they were added. */
   emails: Email[];
   /** The user's passkeys, in the order they were added. */
@@ -19,17 +19,11 @@ interface Props {
   sessions: Session[];
 }
 
-export default function Show({ emails, passkeys, sessions }: Props) {
-  const { t } = useLingui();
+export default function Show({ title, emails, passkeys, sessions }: Props) {
   const { auth } = usePage<SharedProps>().props;
-  const title = t({
-    comment:
-      'Title of the page where users manage their email addresses, their password, their passkeys and their sessions',
-    message: 'Profile',
-  });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-heading">{title}</h1>
         <p className={muted}>{auth.user?.email}</p>

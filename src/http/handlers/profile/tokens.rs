@@ -1,5 +1,5 @@
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::mail;
 use laravel::model::{Model, create};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::http::handlers::profile::confirmation;
-use crate::http::{Notice, SingleLine};
+use crate::http::{Notice, SingleLine, render_page};
 use crate::mail::AccessTokenCreated;
 use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, Team, User};
 use crate::policies::AccessGrantPolicy;
@@ -149,7 +149,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render("Profile/Tokens/Index", props! { tokens }))
+    Ok(render_page(
+        "Profile/Tokens/Index",
+        lang::get!("Access tokens"),
+        props! { tokens },
+    ))
 }
 
 /// What a grant gives of one kind: the names of what it picked, resources or repositories,
@@ -215,8 +219,9 @@ pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result
         "applications": repository_choices(Repository::applied_to_by(&user)).await?,
     });
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Profile/Tokens/Create",
+        lang::get!("New access token"),
         props! { organizations, teams, applications, repositories },
     ))
 }

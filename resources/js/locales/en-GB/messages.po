@@ -639,12 +639,6 @@ msgstr "Access to teams"
 msgid "Access tokens"
 msgstr "Access tokens"
 
-#. Title of the page that lists the access tokens of the user
-#: resources/js/pages/Profile/Tokens/Index.tsx
-msgctxt "page title"
-msgid "Access tokens"
-msgstr "Access tokens"
-
 #. Heading above the list of browsers the user is signed in from
 #: resources/js/components/profile/Sessions.tsx
 msgid "Active sessions"
@@ -732,12 +726,6 @@ msgctxt "button"
 msgid "Add organisation"
 msgstr "Add organisation"
 
-#. Title of the new organisation form page
-#: resources/js/pages/Organizations/Create.tsx
-msgctxt "page title"
-msgid "Add organisation"
-msgstr "Add organisation"
-
 #. Button that submits the form inviting someone to own an application
 #: resources/js/pages/Applications/Owners.tsx
 msgctxt "button"
@@ -780,12 +768,6 @@ msgctxt "button"
 msgid "Add repository"
 msgstr "Add repository"
 
-#. Title of the new repository form page
-#: resources/js/pages/Organizations/Repositories/Create.tsx
-msgctxt "page title"
-msgid "Add repository"
-msgstr "Add repository"
-
 #. Button that adds a rule to those that show an element of a form
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Add rule"
@@ -804,12 +786,6 @@ msgstr "Add team"
 #. Heading above the form that assigns a team to a repository
 #: resources/js/pages/Repositories/Teams.tsx
 msgctxt "heading"
-msgid "Add team"
-msgstr "Add team"
-
-#. Title of the new team form page
-#: resources/js/pages/Teams/Create.tsx
-msgctxt "page title"
 msgid "Add team"
 msgstr "Add team"
 
@@ -986,17 +962,9 @@ msgid "Application"
 msgstr "Application"
 
 #. Heading of the page of an application a reviewer reads; {email} is the applicant's address
-#. Heading of the page of an application a reviewer reads; {email} is the applicant's address
-#. Title of the page of an application a reviewer reads, as for a job or a grant; {email} is the applicant
-#: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
 msgid "Application from {email}"
 msgstr "Application from {email}"
-
-#. Title of the page where a reviewer reads an application as it was first sent, before any change; {email} is the applicant
-#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
-msgid "Application from {email}, as submitted"
-msgstr "Application from {email}, as submitted"
 
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
@@ -1005,12 +973,10 @@ msgstr "Application from {email}, as submitted"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Heading of the part of the new token form about applications
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
-#. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Applications/Changeset.tsx
 #: resources/js/pages/Applications/Correction.tsx
-#: resources/js/pages/Applications/Index.tsx
 #: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Applications/Submission.tsx
@@ -1221,16 +1187,6 @@ msgstr "Changed"
 msgid "Changes"
 msgstr "Changes"
 
-#. Title of the page of what a correction changed of an application, for the applicant; {name} is what they applied for
-#: resources/js/pages/Applications/Changeset.tsx
-msgid "Changes to {name}"
-msgstr "Changes to {name}"
-
-#. Title of the page of what a correction changed of an application, for its reviewers; {email} is the applicant
-#: resources/js/pages/Repositories/ApplicationChangeset.tsx
-msgid "Changes to the application from {email}"
-msgstr "Changes to the application from {email}"
-
 #. Heading above the list of what publishing a repository changes of the form applicants fill in
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Changes to the form"
@@ -1245,12 +1201,6 @@ msgstr "Choice"
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Choose a file"
 msgstr "Choose a file"
-
-#. Title of the page a password reset link leads to, where the user types their new password
-#: resources/js/pages/PasswordResets/Create.tsx
-msgctxt "page title"
-msgid "Choose a new password"
-msgstr "Choose a new password"
 
 #. Placeholder of the field that picks the team to assign to a repository
 #: resources/js/pages/Repositories/Teams.tsx
@@ -1353,10 +1303,6 @@ msgstr "Confirm it's you"
 msgid "Confirm it's you again to add a passkey."
 msgstr "Confirm it's you again to add a passkey."
 
-#: resources/js/pages/EmailVerifications/Create.tsx
-msgid "Confirm your email address"
-msgstr "Confirm your email address"
-
 #. On the last step of an application form, in place of the button that submits it; {email} is the address the user signed up with
 #: resources/js/components/application/ConfirmAddress.tsx
 msgid "Confirm your email address to submit this application. Open the link we sent to <bold>{email}</bold>, then come back here. A link is valid for one hour."
@@ -1422,13 +1368,11 @@ msgid "Corrections"
 msgstr "Corrections"
 
 #. Heading of the page where an applicant corrects the application they submitted; {name} is what they applied for
-#. Title of the page where an applicant corrects the application they submitted
 #: resources/js/pages/Applications/Correction.tsx
 msgid "Corrections to {name}"
 msgstr "Corrections to {name}"
 
 #. Heading of the page where a reviewer corrects the application they review; {email} is the applicant's address
-#. Title of the page where a reviewer corrects the application they review; {email} is the applicant
 #: resources/js/pages/Repositories/ApplicationCorrection.tsx
 msgid "Corrections to the application from {email}"
 msgstr "Corrections to the application from {email}"
@@ -1442,10 +1386,6 @@ msgstr "couldn't be saved"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Create token"
 msgstr "Create token"
-
-#: resources/js/pages/Registrations/Create.tsx
-msgid "Create your account"
-msgstr "Create your account"
 
 #. {createdOn} and {lastUsedOn} are dates, as in '11 December 2026'
 #: resources/js/pages/Profile/Tokens/Index.tsx
@@ -1738,21 +1678,6 @@ msgstr "Edit {labelName}"
 msgid "Edit label"
 msgstr "Edit label"
 
-#. Title of the page where an organisation is renamed and described
-#: resources/js/pages/Organizations/Edit.tsx
-msgid "Edit organisation"
-msgstr "Edit organisation"
-
-#. Title of the page where a repository is renamed and described
-#: resources/js/pages/Repositories/Edit.tsx
-msgid "Edit repository"
-msgstr "Edit repository"
-
-#. Title of the page where a team is renamed and described
-#: resources/js/pages/Teams/Edit.tsx
-msgid "Edit team"
-msgstr "Edit team"
-
 #. Link from the page where a publication is confirmed to the page where the form of the repository is built
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Edit the form"
@@ -1872,12 +1797,6 @@ msgstr "For reviewers only"
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
-#. Title of the page where users who forgot their password ask for a link to choose a new one
-#: resources/js/pages/PasswordResetLinks/Create.tsx
-msgctxt "page title"
-msgid "Forgot your password?"
-msgstr "Forgot your password?"
-
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
@@ -1894,11 +1813,6 @@ msgstr "Form"
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "Form history"
 msgstr "Form history"
-
-#. Browser tab title of the page where the form of a repository is built; {name} is the repository's name
-#: resources/js/pages/Repositories/Schema.tsx
-msgid "Form of {name}"
-msgstr "Form of {name}"
 
 #. Tab of the properties of an element of a form: its label, its description and its settings
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -1963,11 +1877,6 @@ msgstr "History"
 #: resources/js/components/application/AnswerVersions.tsx
 msgid "History of “{label}”"
 msgstr "History of “{label}”"
-
-#. Browser tab title of the page listing what each publication changed of the form of a repository; {name} is the repository's name
-#: resources/js/pages/Repositories/Revisions.tsx
-msgid "History of the form of {name}"
-msgstr "History of the form of {name}"
 
 #. Tooltip of the button next to an answer that was changed, which lists the earlier ones
 #: resources/js/components/application/AnswerVersions.tsx
@@ -2248,11 +2157,6 @@ msgstr "Label: {before} → {after}"
 msgid "Labels"
 msgstr "Labels"
 
-#. Browser tab title of the page listing the labels of a repository; {name} is the repository's name
-#: resources/js/pages/Repositories/Labels.tsx
-msgid "Labels of {name}"
-msgstr "Labels of {name}"
-
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/components/profile/Sessions.tsx
 msgid "Last active on {lastActiveAt}"
@@ -2448,11 +2352,6 @@ msgstr "Maximum: {before} → {after}"
 msgid "Members"
 msgstr "Members"
 
-#. Browser tab title of the page listing an organisation's members; {name} is the organisation's name
-#: resources/js/pages/Organizations/Members.tsx
-msgid "Members of {name}"
-msgstr "Members of {name}"
-
 #. Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out
 #: resources/js/layouts/AppLayout.tsx
 msgid "Menu"
@@ -2595,12 +2494,6 @@ msgstr "Name"
 #: resources/js/components/schema/ConditionMarks.tsx
 msgid "Never shown"
 msgstr "Never shown"
-
-#. Title of the page that creates an access token
-#: resources/js/pages/Profile/Tokens/Create.tsx
-msgctxt "page title"
-msgid "New access token"
-msgstr "New access token"
 
 #. Title of the panel where the properties of a new element of a form are filled in
 #: resources/js/components/schema/NodeDrawer.tsx
@@ -3001,11 +2894,9 @@ msgstr "Organisation"
 #. Breadcrumb leading to the list of the organisations the user belongs to
 #. Heading of the part of the new token form about organisations
 #. Item of the header menu leading to the organisations the user belongs to
-#. Title of the page listing the organisations the user belongs to
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
-#: resources/js/pages/Organizations/Index.tsx
 msgid "Organisations"
 msgstr "Organisations"
 
@@ -3031,11 +2922,6 @@ msgstr "Organisations: none left of those it picked"
 #: resources/js/pages/Applications/Show.tsx
 msgid "Owners"
 msgstr "Owners"
-
-#. Browser tab title of the page listing the owners of an application; {name} is the repository the application was made to
-#: resources/js/pages/Applications/Owners.tsx
-msgid "Owners of the application to {name}"
-msgstr "Owners of the application to {name}"
 
 #. Type of form element: one of the pages a form is filled in over
 #: resources/js/components/schema/nodeTypes.ts
@@ -3108,11 +2994,6 @@ msgstr "Path"
 msgid "Paths"
 msgstr "Paths"
 
-#. Browser tab title of the page listing the paths of a repository; {name} is the repository's name
-#: resources/js/pages/Repositories/Paths.tsx
-msgid "Paths of {name}"
-msgstr "Paths of {name}"
-
 #. Said by screen readers after the name of a button, while what it sent is on its way
 #: resources/js/components/Button.tsx
 msgid "pending"
@@ -3147,10 +3028,8 @@ msgstr "Primary"
 
 #. Breadcrumb leading to the user's profile
 #. Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions
-#. Title of the page where users manage their email addresses, their password, their passkeys and their sessions
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
-#: resources/js/pages/Profile/Show.tsx
 msgid "Profile"
 msgstr "Profile"
 
@@ -3183,11 +3062,6 @@ msgstr "Proportion"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Publish"
 msgstr "Publish"
-
-#. Browser tab title of the page where publishing a repository, or the changes to its form, is confirmed; {name} is the repository's name
-#: resources/js/pages/Repositories/Publication.tsx
-msgid "Publish {name}"
-msgstr "Publish {name}"
 
 #. Button that confirms the changes made to the form of a published repository should be published
 #. On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes
@@ -3459,11 +3333,6 @@ msgstr "Rename view"
 msgid "Reopen"
 msgstr "Reopen"
 
-#. Browser tab title of the page where reopening a closed repository is confirmed; {name} is the repository's name
-#: resources/js/pages/Repositories/Publication.tsx
-msgid "Reopen {name}"
-msgstr "Reopen {name}"
-
 #. Button that confirms a closed repository should be published again
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Reopen repository"
@@ -3502,12 +3371,10 @@ msgstr "Replace the options"
 #. Heading above the list of an organisation's repositories
 #. Link in the page header to the repositories assigned to the user's teams
 #. Tab on an organisation's pages that leads to its repositories
-#. Title of the page listing the repositories assigned to the user's teams
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Show.tsx
-#: resources/js/pages/Repositories/Index.tsx
 msgid "Repositories"
 msgstr "Repositories"
 
@@ -3733,12 +3600,6 @@ msgstr "Shown when"
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Sessions/Create.tsx
 msgctxt "button"
-msgid "Sign in"
-msgstr "Sign in"
-
-#. Title of the sign-in page
-#: resources/js/pages/Sessions/Create.tsx
-msgctxt "page title"
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -3989,7 +3850,6 @@ msgstr "Team"
 #. Tab on an organisation's pages that leads to its teams
 #. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
 #. Title of the page listing the teams assigned to a repository
-#. Title of the page listing the teams the user belongs to
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
@@ -3997,7 +3857,6 @@ msgstr "Team"
 #: resources/js/pages/Organizations/Teams.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
-#: resources/js/pages/Teams/Index.tsx
 #: resources/js/pages/Teams/Show.tsx
 msgid "Teams"
 msgstr "Teams"
@@ -4005,13 +3864,6 @@ msgstr "Teams"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Teams it reaches"
 msgstr "Teams it reaches"
-
-#. Browser tab title of the page listing an organisation's teams; {name} is the organisation's name
-#. Browser tab title of the page listing the teams assigned to a repository; {name} is the repository's name
-#: resources/js/pages/Organizations/Teams.tsx
-#: resources/js/pages/Repositories/Teams.tsx
-msgid "Teams of {name}"
-msgstr "Teams of {name}"
 
 #. The teams an access token reaches, by name
 #: resources/js/pages/Profile/Tokens/Index.tsx

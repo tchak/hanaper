@@ -21,7 +21,6 @@ export default function Submission({ application, repository, organization }: Pr
 
   return (
     <AppLayout
-      title={name}
       breadcrumbs={
         <Breadcrumbs>
           <Breadcrumb href="/applications">

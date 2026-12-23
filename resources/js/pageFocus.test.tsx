@@ -14,6 +14,7 @@ const start = location.pathname;
 const props = {
   errors: {},
   name: 'Test',
+  title: 'Test page',
   auth: { user: null },
   navigation: {
     repositories: false,
@@ -45,8 +46,8 @@ beforeEach(() => {
   });
 });
 
-const show = (children: ReactNode) => renderInApp(<AppLayout title="Your teams">{children}</AppLayout>);
-const main = page.getByRole('main', { name: 'Your teams' });
+const show = (children: ReactNode) => renderInApp(<AppLayout>{children}</AppLayout>);
+const main = page.getByRole('main', { name: 'Test page' });
 
 async function follow(name: string) {
   const link = page.getByRole('link', { name });

@@ -11,7 +11,6 @@ export default function Create() {
 
   return (
     <GuestLayout
-      title={t`Create your account`}
       footer={
         <Trans>
           Already have an account? <Link href="/signin">Sign in</Link>

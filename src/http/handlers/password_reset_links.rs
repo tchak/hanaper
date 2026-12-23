@@ -1,8 +1,9 @@
 use laravel::auth::Passwords;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 
-use crate::http::Notice;
+use crate::http::{Notice, render_page};
 use crate::models::User;
 
 #[laravel::input]
@@ -14,7 +15,11 @@ pub struct ForgottenPassword {
 }
 
 pub async fn create() -> Page {
-    inertia::render("PasswordResetLinks/Create", props! {})
+    render_page(
+        "PasswordResetLinks/Create",
+        lang::get!("Forgot your password?"),
+        props! {},
+    )
 }
 
 /// Emails a reset link to the account that signs in with the address, if there is one. The answer

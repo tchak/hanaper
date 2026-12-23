@@ -3,14 +3,15 @@ pub mod fields;
 pub mod merge;
 pub mod rows;
 
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::ensure_of;
-use crate::http::Notice;
+use super::{applicant, ensure_of};
 use crate::http::handlers::applications::correction::correction_to_fill_in;
 use crate::http::handlers::repositories::applications;
+use crate::http::{Notice, render_page};
 use crate::models::{Application, ApplicationChangeset, ChangesetKind, Organization, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -38,8 +39,12 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let (form, correction) = correction_to_fill_in(&application, &correction).await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/ApplicationCorrection",
+        lang::get!(
+            "Corrections to the application from :email",
+            email = applicant(&application)
+        ),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "name": organization.name }),

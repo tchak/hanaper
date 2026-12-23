@@ -18,11 +18,6 @@ export default function Create({ token, email }: Props) {
 
   return (
     <GuestLayout
-      title={t({
-        context: 'page title',
-        comment: 'Title of the page a password reset link leads to, where the user types their new password',
-        message: 'Choose a new password',
-      })}
       footer={
         <Trans comment="Shown under the form where a user who followed a reset link types their new password">
           Remembered it? <Link href="/signin">Sign in</Link>

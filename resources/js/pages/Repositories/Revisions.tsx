@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Badge } from '../../components/Badge';
 import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
@@ -46,17 +46,11 @@ interface Props {
 }
 
 export default function Revisions({ repository, organization, revisions, set_options, can }: Props) {
-  const { t } = useLingui();
   const { id, name, state } = repository;
   const dates = useDates({ dateStyle: 'long' });
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          "Browser tab title of the page listing what each publication changed of the form of a repository; {name} is the repository's name",
-        message: `History of the form of ${name}`,
-      })}
       breadcrumbs={
         can.update ? (
           <RepositoryBreadcrumbs organization={organization} repository={repository}>

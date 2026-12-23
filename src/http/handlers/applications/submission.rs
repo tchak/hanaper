@@ -1,8 +1,9 @@
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::applications;
+use crate::http::render_page;
 use crate::models::{Application, Repository, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
@@ -18,8 +19,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     let mut repository = application.repository().await?;
     repository.load(Repository::organization).await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Submission",
+        &repository.name,
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

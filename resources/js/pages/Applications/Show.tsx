@@ -94,7 +94,6 @@ export default function Show({
 
   return (
     <AppLayout
-      title={name}
       breadcrumbs={
         <Breadcrumbs>
           <Breadcrumb href="/applications">

@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
@@ -23,18 +23,10 @@ interface Props {
 }
 
 export default function Teams({ organization, teams }: Props) {
-  const { t } = useLingui();
-  const { id, name } = organization;
+  const { id } = organization;
 
   return (
-    <OrganizationLayout
-      organization={organization}
-      current="teams"
-      title={t({
-        comment: "Browser tab title of the page listing an organisation's teams; {name} is the organisation's name",
-        message: `Teams of ${name}`,
-      })}
-    >
+    <OrganizationLayout organization={organization} current="teams">
       <Section
         title={<Trans comment="Heading above the list of an organisation's teams">Teams</Trans>}
         action={

@@ -91,10 +91,11 @@ Build every new UI component on top of [React Aria Components](https://react-ari
 
 Frontend strings are localized with [Lingui](https://lingui.dev).
 
-- Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes, page titles) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
+- Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
 - Leave brand names, user data and values coming from the server (such as validation errors) unwrapped.
+- Take the title of a page from its `title` prop, which the server sends, wherever the page shows it: its heading, its last breadcrumb. Never set one with Inertia's `<Head>`.
 - To confirm what a request did, flash a `Notice` (`src/http/notice.rs`) rather than a sentence, and give it its wording in `resources/js/components/Notice.tsx`, so the message stays in the catalog.
-- Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a page title and a button.
+- Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a heading and a button.
 - After adding or changing a message, run `npm run i18n:extract` and commit the updated `resources/js/locales/en-GB/messages.po`. CI fails on a stale catalog (`npm run i18n:check`).
 - Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.
 
@@ -103,6 +104,7 @@ Frontend strings are localized with [Lingui](https://lingui.dev).
 Server strings are localized with `laravel::lang`, from the JSON files of `lang/`. The `localize` middleware picks the one the browser prefers among those there are.
 
 - Never hardcode what a user reads. Wrap it in `lang::get!`, or in `lang::choice!` when it depends on a count, and in `__` or `trans_choice` in a view. `invalid!`, `abort_with`, `Access::deny`, `errors.add` and `#[error]` don't translate what they are given. `field.reject`, `.message`, a `label` and the `subject` of a mailable do: give them the text itself.
+- Render a page with `render_page` (`src/http/page.rs`), which takes its title: it is that of the document, and a prop of the page. Clippy refuses `inertia::render`. Have a title tell its page from the others on its own, as a browser tab shows nothing else.
 - Write whole sentences with `:placeholders`, not pieces to put together. Leave logs, panics and configuration errors in English, unwrapped.
 - Write numbers, dates and lists with `Language` (`src/language.rs`), never with `strftime` or a format of your own: it goes by the same data as `Intl` in the browser. What is stored, compared or counted takes `Language::source()`, so it doesn't change with who reads it.
 - Have an email write its dates and sentences once it is built, as `Moment` does in `src/mail.rs`, rather than in its constructor: only then is it in the language of its recipient.

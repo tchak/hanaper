@@ -1,8 +1,10 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{answers_for_everyone, answers_for_reviewers};
+use crate::http::render_page;
 use crate::models::{Application, ApplicationChangeset, MergedChanges, Reader, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -21,8 +23,9 @@ pub async fn show(
     let mut repository = application.repository().await?;
     repository.load(Repository::organization).await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Changeset",
+        lang::get!("Changes to :name", name = repository.name),
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

@@ -1,7 +1,9 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::render_page;
 use crate::models::{Application, ApplicationInvitation, ApplicationOwnership, Invitation, Organization, User};
 use crate::policies::ApplicationPolicy;
 
@@ -38,8 +40,9 @@ pub async fn index(user: Authenticated<User>, application: Application) -> larav
         .map(ApplicationInvitation::for_inviters)
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Owners",
+        lang::get!("Owners of the application to :name", name = repository.name),
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

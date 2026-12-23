@@ -13,6 +13,7 @@ import { Section } from '../../components/Section';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   repository: {
     id: string;
     organization_id: string;
@@ -31,19 +32,14 @@ interface Props {
   can: { delete: boolean };
 }
 
-export default function Edit({ repository, organization, path: currentPath, has_applications, can }: Props) {
+export default function Edit({ title, repository, organization, path: currentPath, has_applications, can }: Props) {
   const { t } = useLingui();
   const { name } = repository;
   const path = `/repositories/${repository.id}`;
   const [draftPath, setDraftPath] = useState(currentPath);
-  const title = t({
-    comment: 'Title of the page where a repository is renamed and described',
-    message: 'Edit repository',
-  });
 
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

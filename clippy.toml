@@ -1,0 +1,4 @@
+disallowed-methods = [
+  { path = "laravel::inertia::render", reason = "a page needs a title: use `crate::http::render_page`" },
+  { path = "laravel::routing::Router::inertia", reason = "a page needs a title: use `crate::http::render_page` in a handler" },
+]

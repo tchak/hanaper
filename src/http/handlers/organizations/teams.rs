@@ -1,5 +1,5 @@
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -7,7 +7,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::teams;
-use crate::http::{NoAddress, SingleLine};
+use crate::http::{NoAddress, SingleLine, render_page};
 use crate::models::{Organization, Team, User};
 use crate::policies::OrganizationPolicy;
 
@@ -44,13 +44,21 @@ pub async fn index(user: Authenticated<User>, organization: Organization) -> lar
         })
         .collect();
 
-    Ok(inertia::render("Organizations/Teams", props! { organization, teams }))
+    Ok(render_page(
+        "Organizations/Teams",
+        lang::get!("Teams of :name", name = organization.name),
+        props! { organization, teams },
+    ))
 }
 
 pub async fn create(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::update, &organization).await?;
 
-    Ok(inertia::render("Teams/Create", props! { organization }))
+    Ok(render_page(
+        "Teams/Create",
+        lang::get!("Add team"),
+        props! { organization },
+    ))
 }
 
 pub async fn store(organization: Organization, Valid(input): Valid<NewTeam>) -> laravel::Result<Redirect> {

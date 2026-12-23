@@ -17,19 +17,17 @@ interface Props {
   organization: Organization;
   /** The page being shown. */
   current: Tab;
-  /** The browser tab's title, when the organisation's name alone doesn't tell its pages apart. */
-  title?: string;
   children: ReactNode;
 }
 
 /** The pages of an organisation: its name, a link to edit it, and tabs to move between them. */
-export function OrganizationLayout({ organization, current, title, children }: Props) {
+export function OrganizationLayout({ organization, current, children }: Props) {
   const { t } = useLingui();
   const { id, name, description } = organization;
   const currentPage = (tab: Tab) => (tab === current ? 'page' : undefined);
 
   return (
-    <AppLayout title={title ?? name} breadcrumbs={<OrganizationBreadcrumbs organization={organization} />}>
+    <AppLayout breadcrumbs={<OrganizationBreadcrumbs organization={organization} />}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-heading">{name}</h1>

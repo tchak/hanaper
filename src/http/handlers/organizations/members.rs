@@ -1,7 +1,9 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::render_page;
 use crate::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, User};
 use crate::policies::OrganizationPolicy;
 
@@ -34,8 +36,9 @@ pub async fn index(user: Authenticated<User>, organization: Organization) -> lar
         .map(OrganizationInvitation::for_inviters)
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Organizations/Members",
+        lang::get!("Members of :name", name = organization.name),
         props! { organization, members, invitations },
     ))
 }

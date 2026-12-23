@@ -175,7 +175,6 @@ export default function Applications({
 
   return (
     <AppLayout
-      title={name}
       breadcrumbs={
         <Breadcrumbs>
           <RepositoriesBreadcrumb />

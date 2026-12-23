@@ -1,11 +1,11 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::Notice;
+use crate::http::{Notice, render_page};
 use crate::models::{Application, Organization, Repository, RepositoryRevision, Team, User};
 use crate::policies::RepositoryPolicy;
 
@@ -69,8 +69,9 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .map(|team| json!({ "id": team.id, "name": team.name }))
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Teams",
+        lang::get!("Teams of :name", name = repository.name),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "id": organization.id, "name": organization.name }),

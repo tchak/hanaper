@@ -37,11 +37,6 @@ export default function Owners({ application, repository, organization, owners, 
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          'Browser tab title of the page listing the owners of an application; {name} is the repository the application was made to',
-        message: `Owners of the application to ${name}`,
-      })}
       breadcrumbs={
         <Breadcrumbs>
           <Breadcrumb href="/applications">

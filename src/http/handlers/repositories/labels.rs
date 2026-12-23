@@ -1,12 +1,12 @@
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::{Notice, SingleLine};
+use crate::http::{Notice, SingleLine, render_page};
 use crate::models::{LabelColor, Organization, Repository, RepositoryLabel, User};
 use crate::policies::RepositoryPolicy;
 
@@ -40,8 +40,9 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         })
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Labels",
+        lang::get!("Labels of :name", name = repository.name),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "id": organization.id, "name": organization.name }),

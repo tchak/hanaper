@@ -47,7 +47,6 @@ export default function Show({ team, organization, members, invitations, must_ke
 
   return (
     <AppLayout
-      title={name}
       breadcrumbs={
         can.update ? (
           <TeamBreadcrumbs organization={organization} team={team} />

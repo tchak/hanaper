@@ -1,10 +1,11 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::json;
 
-use crate::http::Notice;
 use crate::http::handlers::repositories;
+use crate::http::{Notice, render_page};
 use crate::models::{OptionSet, Organization, PublicationChanged, Repository, RepositoryState, User, UserAgent};
 use crate::policies::RepositoryPolicy;
 
@@ -24,9 +25,14 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let publication = repository.publication().await?;
     let can = json!({ "publish": publication.refusal().is_none() });
+    let title = match repository.state {
+        RepositoryState::Draft | RepositoryState::Published => lang::get!("Publish :name", name = repository.name),
+        RepositoryState::Closed => lang::get!("Reopen :name", name = repository.name),
+    };
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Publication",
+        title,
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),

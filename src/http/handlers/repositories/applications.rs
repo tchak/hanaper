@@ -8,14 +8,15 @@ pub mod labels;
 pub mod pdf;
 pub mod review;
 
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::http::Notice;
 use crate::http::handlers::applications::{answers_for_reviewers, changed_answers};
+use crate::http::{Notice, render_page};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationTable, ChangesetKind, Organization, Reader, Repository,
     RepositoryLabel, RepositoryView, User, ViewColumn,
@@ -89,8 +90,9 @@ pub async fn index(
         })
     });
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Applications",
+        &repository.name,
         props! {
             repository => json!({
                 "id": repository.id,
@@ -154,8 +156,9 @@ async fn page(
             .await?
             .is_some();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Application",
+        lang::get!("Application from :email", email = applicant(&application)),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "id": organization.id, "name": organization.name }),
@@ -210,6 +213,12 @@ async fn ensure_of(repository: &Repository, application: &Application) -> larave
     }
 
     Ok(())
+}
+
+/// The address of who submitted the application, which is loaded with it: the titles of its pages
+/// name them.
+fn applicant(application: &Application) -> &str {
+    application.submitted_by.as_ref().map_or("", |user| &user.email)
 }
 
 /// Leaves the application as it is when another reviewer took it out of the state the page

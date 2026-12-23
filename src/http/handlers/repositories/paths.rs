@@ -1,13 +1,13 @@
 pub mod promotion;
 
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, invalid};
 use serde_json::json;
 
-use crate::http::Notice;
+use crate::http::{Notice, render_page};
 use crate::models::{Organization, Repository, RepositoryPath, RepositoryPathState, Slug, Untaken, User};
 use crate::policies::RepositoryPolicy;
 
@@ -56,8 +56,9 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .pluck(RepositoryPath::slug)
         .await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Paths",
+        lang::get!("Paths of :name", name = repository.name),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),

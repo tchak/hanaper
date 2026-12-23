@@ -1,11 +1,12 @@
 use laravel::auth::{Auth, Passwords};
 use laravel::hash::Password;
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
+use laravel::lang;
 use laravel::mail;
 use laravel::prelude::*;
 
-use crate::http::Notice;
 use crate::http::handlers::{password_reset_links, sessions};
+use crate::http::{Notice, render_page};
 use crate::mail::PasswordChanged;
 use crate::models::User;
 
@@ -41,7 +42,12 @@ pub async fn create(
         return Ok(redirect!(password_reset_links::create).into_response());
     }
 
-    Ok(inertia::render("PasswordResets/Create", props! { token, email }).into_response())
+    Ok(render_page(
+        "PasswordResets/Create",
+        lang::get!("Choose a new password"),
+        props! { token, email },
+    )
+    .into_response())
 }
 
 /// Saves the new password, which signs the user out everywhere, then signs them in here.

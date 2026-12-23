@@ -9,6 +9,7 @@ import { Section } from '../../components/Section';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   team: {
     id: string;
     name: string;
@@ -22,14 +23,12 @@ interface Props {
   can: { delete: boolean };
 }
 
-export default function Edit({ team, organization, can }: Props) {
+export default function Edit({ title, team, organization, can }: Props) {
   const { t } = useLingui();
   const { name } = team;
-  const title = t({ comment: 'Title of the page where a team is renamed and described', message: 'Edit team' });
 
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <TeamBreadcrumbs organization={organization} team={team}>
           <Breadcrumb>

@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
@@ -49,26 +49,12 @@ export default function Publication({
   version,
   can,
 }: Props) {
-  const { t } = useLingui();
   const { id, name, state } = repository;
   const manage = `/repositories/${id}`;
   const form = `/repositories/${id}/schema`;
 
   return (
     <AppLayout
-      title={
-        state === 'closed'
-          ? t({
-              comment:
-                "Browser tab title of the page where reopening a closed repository is confirmed; {name} is the repository's name",
-              message: `Reopen ${name}`,
-            })
-          : t({
-              comment:
-                "Browser tab title of the page where publishing a repository, or the changes to its form, is confirmed; {name} is the repository's name",
-              message: `Publish ${name}`,
-            })
-      }
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

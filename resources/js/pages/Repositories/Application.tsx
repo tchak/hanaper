@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
 import { ApplicationLabelsMenu } from '../../components/ApplicationLabelsMenu';
@@ -22,6 +22,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { useDates } from '../../useDates';
 
 interface Props {
+  title: string;
   repository: { id: string; name: string };
   organization: { id: string; name: string };
   application: {
@@ -63,6 +64,7 @@ interface Props {
 
 /** An application submitted to one of the reviewer's teams, with its answers as they are now. */
 export default function Application({
+  title,
   repository,
   organization,
   application,
@@ -75,7 +77,6 @@ export default function Application({
   has_correction: hasCorrection,
   can,
 }: Props) {
-  const { t } = useLingui();
   const { url } = usePage();
   const dates = useDates({ dateStyle: 'long', timeStyle: 'short' });
   const email = application.submitted_by;
@@ -89,11 +90,6 @@ export default function Application({
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          'Title of the page of an application a reviewer reads, as for a job or a grant; {email} is the applicant',
-        message: `Application from ${email}`,
-      })}
       breadcrumbs={
         <Breadcrumbs>
           <RepositoriesBreadcrumb />
@@ -123,9 +119,7 @@ export default function Application({
             {organization.name} › {repository.name}
           </span>
           <h1 className="flex items-center gap-3 text-2xl font-heading">
-            <Trans comment="Heading of the page of an application a reviewer reads; {email} is the applicant's address">
-              Application from {email}
-            </Trans>
+            {title}
             <ApplicationStateBadge state={application.state} />
           </h1>
         </div>

@@ -33,6 +33,7 @@ mod option_imports;
 mod organization_invitations;
 mod organization_memberships;
 mod organizations;
+mod page_titles;
 mod passkeys;
 mod password_resets;
 mod profile;

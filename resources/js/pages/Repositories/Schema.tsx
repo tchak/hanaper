@@ -235,11 +235,6 @@ export default function Schema(props: Props) {
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          "Browser tab title of the page where the form of a repository is built; {name} is the repository's name",
-        message: `Form of ${name}`,
-      })}
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

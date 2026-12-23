@@ -8,8 +8,6 @@ import { focusPages } from './pageFocus';
 
 void createInertiaApp({
   serverHead: true,
-  // As the server writes those of its own pages, such as errors.
-  title: (title, { props }) => (title === props.name ? title : `${title} · ${String(props.name)}`),
   progress: {
     color: 'var(--color-primary)',
   },

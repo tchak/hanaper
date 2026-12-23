@@ -1,13 +1,14 @@
 use laravel::auth::{Auth, EmailVerification};
 use laravel::db;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules};
 
-use crate::http::Notice;
 use crate::http::handlers::sessions;
+use crate::http::{Notice, render_page};
 use crate::models::{User, UserEmail};
 
 #[laravel::input]
@@ -27,7 +28,7 @@ impl Registration {
 }
 
 pub async fn create() -> Page {
-    inertia::render("Registrations/Create", props! {})
+    render_page("Registrations/Create", lang::get!("Create your account"), props! {})
 }
 
 pub async fn store(

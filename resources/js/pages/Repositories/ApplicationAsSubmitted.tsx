@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { AnswerSummary } from '../../components/application/AnswerSummary';
 import type { SentAnswers } from '../../components/application/answers';
@@ -27,17 +27,11 @@ interface Props {
 
 /** The application as its owners submitted it, for the reviewers: its answers or its form can have changed since. */
 export default function ApplicationAsSubmitted({ repository, organization, application, form }: Props) {
-  const { t } = useLingui();
   const email = application.submitted_by;
   const submittedAt = useDates({ dateStyle: 'long', timeStyle: 'short' }).format(new Date(application.submitted_at));
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          'Title of the page where a reviewer reads an application as it was first sent, before any change; {email} is the applicant',
-        message: `Application from ${email}, as submitted`,
-      })}
       breadcrumbs={
         <Breadcrumbs>
           <RepositoriesBreadcrumb />

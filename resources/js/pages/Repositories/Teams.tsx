@@ -52,11 +52,6 @@ export default function Teams({ repository, organization, teams, available_teams
 
   return (
     <AppLayout
-      title={t({
-        comment:
-          "Browser tab title of the page listing the teams assigned to a repository; {name} is the repository's name",
-        message: `Teams of ${name}`,
-      })}
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

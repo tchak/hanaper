@@ -1,10 +1,11 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Breadcrumb, OrganizationBreadcrumbs } from '../../components/Breadcrumbs';
 import { DetailsForm, SaveLabel } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   organization: {
     id: string;
     name: string;
@@ -12,16 +13,9 @@ interface Props {
   };
 }
 
-export default function Edit({ organization }: Props) {
-  const { t } = useLingui();
-  const title = t({
-    comment: 'Title of the page where an organisation is renamed and described',
-    message: 'Edit organisation',
-  });
-
+export default function Edit({ title, organization }: Props) {
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <OrganizationBreadcrumbs organization={organization}>
           <Breadcrumb>

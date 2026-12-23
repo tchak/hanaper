@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Link } from '../../components/Link';
@@ -25,22 +25,18 @@ interface Invitation extends Omit<ReceivedInvitation, 'name' | 'url'> {
 }
 
 interface Props {
+  title: string;
   /** The user's applications, the latest first, a page at a time. */
   applications: Paginated<Application>;
   /** The invitations to own an application with its owners waiting for the user to answer them. */
   invitations: Invitation[];
 }
 
-export default function Index({ applications, invitations }: Props) {
-  const { t } = useLingui();
+export default function Index({ title, applications, invitations }: Props) {
   const dates = useDates({ dateStyle: 'long' });
-  const title = t({
-    comment: 'Title of the page listing what the user has applied for, such as jobs or grants; not software',
-    message: 'Applications',
-  });
 
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <ReceivedInvitations

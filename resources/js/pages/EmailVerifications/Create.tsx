@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -7,14 +7,16 @@ import { Form } from '../../components/Form';
 import { AppLayout } from '../../layouts/AppLayout';
 import type { SharedProps } from '../../types';
 
-export default function Create() {
-  const { t } = useLingui();
+interface Props {
+  title: string;
+}
+
+export default function Create({ title }: Props) {
   const { auth } = usePage<SharedProps>().props;
   const email = auth.user?.email;
-  const title = t`Confirm your email address`;
 
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <h1 className="text-2xl font-heading">{title}</h1>
 
       <Card className="flex flex-col gap-4">

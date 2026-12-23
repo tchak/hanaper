@@ -6,14 +6,14 @@ pub mod repositories;
 pub mod teams;
 
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::{NoAddress, Notice, SingleLine};
+use crate::http::{NoAddress, Notice, SingleLine, render_page};
 use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
@@ -60,14 +60,15 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Organizations/Index",
+        lang::get!("Organisations"),
         props! { organizations, invitations },
     ))
 }
 
 pub async fn create() -> Page {
-    inertia::render("Organizations/Create", props! {})
+    render_page("Organizations/Create", lang::get!("Add organisation"), props! {})
 }
 
 pub async fn store(
@@ -108,8 +109,9 @@ pub async fn show(user: Authenticated<User>, organization: Organization) -> lara
         .get()
         .await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Organizations/Show",
+        &organization.name,
         props! { organization, repositories },
     ))
 }
@@ -117,7 +119,11 @@ pub async fn show(user: Authenticated<User>, organization: Organization) -> lara
 pub async fn edit(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::update, &organization).await?;
 
-    Ok(inertia::render("Organizations/Edit", props! { organization }))
+    Ok(render_page(
+        "Organizations/Edit",
+        lang::get!("Edit organisation"),
+        props! { organization },
+    ))
 }
 
 pub async fn update(

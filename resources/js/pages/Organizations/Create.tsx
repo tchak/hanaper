@@ -1,20 +1,16 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Breadcrumb, Breadcrumbs, OrganizationsBreadcrumb } from '../../components/Breadcrumbs';
 import { DetailsForm } from '../../components/DetailsForm';
 import { AppLayout } from '../../layouts/AppLayout';
 
-export default function Create() {
-  const { t } = useLingui();
-  const title = t({
-    context: 'page title',
-    comment: 'Title of the new organisation form page',
-    message: 'Add organisation',
-  });
+interface Props {
+  title: string;
+}
 
+export default function Create({ title }: Props) {
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <Breadcrumbs>
           <OrganizationsBreadcrumb />

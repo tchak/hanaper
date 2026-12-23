@@ -43,10 +43,6 @@ export default function Paths({ repository, organization, path, alternatives, re
 
   return (
     <AppLayout
-      title={t({
-        comment: "Browser tab title of the page listing the paths of a repository; {name} is the repository's name",
-        message: `Paths of ${name}`,
-      })}
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

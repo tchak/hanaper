@@ -2,12 +2,14 @@ pub mod passkeys;
 
 use laravel::auth::Auth;
 use laravel::hash::Password;
-use laravel::inertia::{self, Inertia, Page, props};
+use laravel::inertia::{Inertia, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
 use crate::http::handlers::{applications, organizations, repositories, teams};
+use crate::http::render_page;
 use crate::models::{Organization, OrganizationInvitation, Repository, TeamInvitation, User};
 
 #[laravel::input]
@@ -22,7 +24,7 @@ pub struct Credentials {
 
 #[laravel::auth::page(login)]
 pub async fn create() -> Page {
-    inertia::render("Sessions/Create", props! {})
+    render_page("Sessions/Create", lang::get!("Sign in"), props! {})
 }
 
 pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> laravel::Result<Redirect> {

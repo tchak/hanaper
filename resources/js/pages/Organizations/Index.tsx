@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { Link } from '../../components/Link';
 import { EmptyList } from '../../components/List';
@@ -16,20 +16,15 @@ interface Invitation extends Omit<ReceivedInvitation, 'name' | 'organization' | 
 }
 
 interface Props {
+  title: string;
   organizations: Organization[];
   /** The invitations to join an organisation waiting for the user to answer them. */
   invitations: Invitation[];
 }
 
-export default function Index({ organizations, invitations }: Props) {
-  const { t } = useLingui();
-  const title = t({
-    comment: 'Title of the page listing the organisations the user belongs to',
-    message: 'Organisations',
-  });
-
+export default function Index({ title, organizations, invitations }: Props) {
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl font-heading">{title}</h1>
         <Link href="/organizations/create" variant="primary">

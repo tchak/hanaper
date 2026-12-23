@@ -1,7 +1,9 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::render_page;
 use crate::models::{OptionSet, Organization, Repository, User};
 use crate::policies::RepositoryPolicy;
 
@@ -17,8 +19,9 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .flat_map(|revision| revision.changes.set_options_named())
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Revisions",
+        lang::get!("History of the form of :name", name = repository.name),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),

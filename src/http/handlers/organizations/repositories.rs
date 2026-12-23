@@ -1,12 +1,12 @@
 use laravel::db;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, invalid};
 
 use crate::http::handlers::repositories;
-use crate::http::{NoAddress, SingleLine};
+use crate::http::{NoAddress, SingleLine, render_page};
 use crate::models::{Organization, Repository, Slug, Untaken, User};
 use crate::policies::OrganizationPolicy;
 
@@ -38,8 +38,9 @@ impl NewRepository {
 pub async fn create(user: Authenticated<User>, organization: Organization) -> laravel::Result<Page> {
     user.authorize(OrganizationPolicy::update, &organization).await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Organizations/Repositories/Create",
+        lang::get!("Add repository"),
         props! { organization },
     ))
 }

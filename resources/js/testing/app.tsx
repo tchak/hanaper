@@ -38,6 +38,7 @@ function pageWith(errors: Errors): Page {
     props: {
       errors: errors as Page['props']['errors'],
       name: 'Test',
+      title: 'Test page',
       auth: { user: null },
       navigation: {
         repositories: false,

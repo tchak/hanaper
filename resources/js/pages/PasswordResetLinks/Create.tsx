@@ -11,11 +11,6 @@ export default function Create() {
 
   return (
     <GuestLayout
-      title={t({
-        context: 'page title',
-        comment: 'Title of the page where users who forgot their password ask for a link to choose a new one',
-        message: 'Forgot your password?',
-      })}
       footer={
         <Trans comment="Shown under the form that asks for a password reset link">
           Remembered it? <Link href="/signin">Sign in</Link>

@@ -1,11 +1,12 @@
 use laravel::auth::{EmailVerification, InvalidVerificationLink, MustVerifyEmail};
 use laravel::db;
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::url::InvalidSignature;
 
-use crate::http::Notice;
 use crate::http::handlers::{organizations, sessions};
+use crate::http::{Notice, render_page};
 use crate::models::User;
 
 #[laravel::auth::page(verification_notice)]
@@ -14,7 +15,12 @@ pub async fn create(user: Authenticated<User>) -> Response {
         return Redirect::intended(organizations::index, ()).into_response();
     }
 
-    inertia::render("EmailVerifications/Create", props! {}).into_response()
+    render_page(
+        "EmailVerifications/Create",
+        lang::get!("Confirm your email address"),
+        props! {},
+    )
+    .into_response()
 }
 
 pub async fn store(user: Authenticated<User>, verification: EmailVerification<User>) -> laravel::Result<Redirect> {

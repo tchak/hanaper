@@ -6,6 +6,8 @@ export interface AuthUser {
 export interface SharedProps {
   [key: string]: unknown;
   name: string;
+  /** What the page is called: the server gives it to each, along with that of the document. */
+  title: string;
   auth: {
     user: AuthUser | null;
   };

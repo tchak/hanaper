@@ -20,7 +20,7 @@ export default function Create({ path, accepts_applications, repository }: Props
   const { name, description } = repository;
 
   return (
-    <AppLayout title={name}>
+    <AppLayout>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-heading">{name}</h1>
         {description && <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{description}</p>}

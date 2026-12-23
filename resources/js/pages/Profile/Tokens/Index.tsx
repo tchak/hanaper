@@ -20,22 +20,17 @@ interface Token extends Record<Kind, GrantedScope> {
 }
 
 interface Props {
+  title: string;
   /** The user's tokens, the latest first. */
   tokens: Token[];
 }
 
-export default function Index({ tokens }: Props) {
+export default function Index({ title, tokens }: Props) {
   const { t } = useLingui();
   const days = useDates({ dateStyle: 'long' });
-  const title = t({
-    context: 'page title',
-    comment: 'Title of the page that lists the access tokens of the user',
-    message: 'Access tokens',
-  });
 
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <Breadcrumbs>
           <ProfileBreadcrumb />

@@ -12,12 +12,12 @@ pub mod submission;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use laravel::auth::MustVerifyEmail;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::Notice;
+use crate::http::{Notice, render_page};
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
@@ -81,8 +81,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Index",
+        lang::get!("Applications"),
         props! { applications, invitations },
     ))
 }
@@ -117,8 +118,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             .is_some();
     let reason = application.decision_reason().await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Show",
+        &repository.name,
         props! {
             application => json!({
                 "id": application.id,
@@ -338,8 +340,9 @@ pub async fn create(user: Authenticated<User>, Params(slug): Params<String>) -> 
         return Ok(redirect!(create, repository.path().await?.slug).into_response());
     }
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Create",
+        &repository.name,
         props! {
             path => path.slug,
             accepts_applications => repository.accepts_applications(),

@@ -1,7 +1,9 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::render_page;
 use crate::models::schema::condition::Operator;
 use crate::models::schema::{Condition, NodeKind, NodeType, Unit};
 use crate::models::{OptionSet, Organization, Repository, RepositoryRevision, Schema, User};
@@ -22,8 +24,9 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
     let mut sets = draft.schema.option_sets();
     sets.extend(published.option_sets());
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Repositories/Schema",
+        lang::get!("Form of :name", name = repository.name),
         props! {
             repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
             organization => json!({ "id": organization.id, "name": organization.name }),

@@ -11,7 +11,7 @@ export default function Welcome() {
   const { name, auth } = usePage<SharedProps>().props;
 
   return (
-    <AppLayout title={name}>
+    <AppLayout>
       <section className="flex flex-col items-start gap-4 py-6 lg:py-12">
         <h1 className="max-w-2xl text-3xl font-heading text-balance lg:text-4xl">
           <Trans comment="Heading of the home page, which presents the application to organisations">

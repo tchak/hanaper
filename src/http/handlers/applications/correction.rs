@@ -1,11 +1,12 @@
 pub mod merge;
 
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::Notice;
 use crate::http::handlers::applications::{self, answers_for_everyone, form_to_fill_in};
+use crate::http::{Notice, render_page};
 use crate::models::{Application, ApplicationChangeset, ChangesetKind, Overlay, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -26,8 +27,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     repository.load(Repository::organization).await?;
     let (form, correction) = correction_to_fill_in(&application, &correction).await?;
 
-    Ok(inertia::render(
+    Ok(render_page(
         "Applications/Correction",
+        lang::get!("Corrections to :name", name = repository.name),
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

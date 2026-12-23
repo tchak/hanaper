@@ -30,14 +30,7 @@ export default function Members({ organization, members, invitations }: Props) {
   const { id, name } = organization;
 
   return (
-    <OrganizationLayout
-      organization={organization}
-      current="members"
-      title={t({
-        comment: "Browser tab title of the page listing an organisation's members; {name} is the organisation's name",
-        message: `Members of ${name}`,
-      })}
-    >
+    <OrganizationLayout organization={organization} current="members">
       <Section
         title={
           <Trans comment="Heading above the list of people who belong to an organisation or a team">Members</Trans>

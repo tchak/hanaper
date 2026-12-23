@@ -34,16 +34,11 @@ interface Props {
 
 /** Where the organisation's members keep the labels the reviewers of a repository mark its applications with. */
 export default function Labels({ repository, organization, labels, limit }: Props) {
-  const { t } = useLingui();
   const { id, name } = repository;
   const path = `/repositories/${id}/labels`;
 
   return (
     <AppLayout
-      title={t({
-        comment: "Browser tab title of the page listing the labels of a repository; {name} is the repository's name",
-        message: `Labels of ${name}`,
-      })}
       breadcrumbs={
         <RepositoryBreadcrumbs organization={organization} repository={repository}>
           <Breadcrumb>

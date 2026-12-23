@@ -6,10 +6,12 @@ pub mod password;
 pub mod sessions;
 pub mod tokens;
 
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::render_page;
 use crate::models::{Passkey, User, UserEmail, UserSession};
 
 /// Where users manage their email addresses, their password and passkeys, and see the browsers
@@ -58,5 +60,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, session: Session) ->
         })
         .collect();
 
-    Ok(inertia::render("Profile/Show", props! { emails, passkeys, sessions }))
+    Ok(render_page(
+        "Profile/Show",
+        lang::get!("Profile"),
+        props! { emails, passkeys, sessions },
+    ))
 }

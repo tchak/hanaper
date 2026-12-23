@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 
 import { ApplicationsCount } from '../../components/ApplicationsCount';
 import { Link } from '../../components/Link';
@@ -17,18 +17,13 @@ interface Repository {
 }
 
 interface Props {
+  title: string;
   repositories: Repository[];
 }
 
-export default function Index({ repositories }: Props) {
-  const { t } = useLingui();
-  const title = t({
-    comment: "Title of the page listing the repositories assigned to the user's teams",
-    message: 'Repositories',
-  });
-
+export default function Index({ title, repositories }: Props) {
   return (
-    <AppLayout title={title}>
+    <AppLayout>
       <h1 className="text-2xl font-heading">{title}</h1>
 
       {repositories.length === 0 ? (

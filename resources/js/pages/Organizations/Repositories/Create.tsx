@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { Breadcrumb, OrganizationBreadcrumbs } from '../../../components/Breadcrumbs';
@@ -7,26 +7,20 @@ import { PathField, useSuggestedPath } from '../../../components/PathField';
 import { AppLayout } from '../../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   organization: {
     id: string;
     name: string;
   };
 }
 
-export default function Create({ organization }: Props) {
-  const { t } = useLingui();
+export default function Create({ title, organization }: Props) {
   const { id, name } = organization;
   const [repositoryName, setRepositoryName] = useState('');
   const [path, setPath] = useSuggestedPath(id, repositoryName);
-  const title = t({
-    context: 'page title',
-    comment: 'Title of the new repository form page',
-    message: 'Add repository',
-  });
 
   return (
     <AppLayout
-      title={title}
       breadcrumbs={
         <OrganizationBreadcrumbs organization={organization}>
           <Breadcrumb>{title}</Breadcrumb>

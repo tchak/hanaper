@@ -45,7 +45,7 @@ export default function Show({ repository, organization, has_reviewers, has_chan
   const needsForm = state === 'draft' && !has_changes;
 
   return (
-    <AppLayout title={name} breadcrumbs={<RepositoryBreadcrumbs organization={organization} repository={repository} />}>
+    <AppLayout breadcrumbs={<RepositoryBreadcrumbs organization={organization} repository={repository} />}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-heading">{name}</h1>

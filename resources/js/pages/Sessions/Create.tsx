@@ -12,7 +12,6 @@ export default function Create() {
 
   return (
     <GuestLayout
-      title={t({ context: 'page title', comment: 'Title of the sign-in page', message: 'Sign in' })}
       footer={
         <Trans>
           No account yet? <Link href="/signup">Sign up</Link>
