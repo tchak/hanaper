@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { AccessTokens } from '../../components/profile/AccessTokens';
 import { ChangePassword } from '../../components/profile/ChangePassword';
 import { type Email, EmailAddresses } from '../../components/profile/EmailAddresses';
+import { ChooseLanguage } from '../../components/profile/ChooseLanguage';
 import { type Passkey, Passkeys } from '../../components/profile/Passkeys';
 import { type Session, Sessions } from '../../components/profile/Sessions';
 import { muted } from '../../components/styles';
@@ -28,6 +29,8 @@ export default function Show({ title, emails, passkeys, sessions }: Props) {
         <h1 className="text-2xl font-heading">{title}</h1>
         <p className={muted}>{auth.user?.email}</p>
       </div>
+
+      <ChooseLanguage />
 
       <EmailAddresses emails={emails} />
 

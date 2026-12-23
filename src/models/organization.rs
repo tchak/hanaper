@@ -100,9 +100,9 @@ impl Invites for Organization {
         Ok(())
     }
 
-    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
-        mail::to(email)
-            .queue(InvitedToOrganization::new(self, inviter, registered)?)
+    async fn send_invitation(&self, email: &str, inviter: &User, invitee: Option<&User>) -> laravel::Result<()> {
+        mail::to(invitation::recipient(email, invitee))
+            .queue(InvitedToOrganization::new(self, inviter, invitee.is_some())?)
             .await?;
 
         Ok(())

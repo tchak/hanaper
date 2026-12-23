@@ -7,7 +7,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model, update}
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{OrganizationMembership, Passkey, UserEmail};
+use crate::models::{Locale, OrganizationMembership, Passkey, UserEmail};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -19,6 +19,8 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// The language they read the application in, and are written to in.
+    pub locale: Locale,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -126,7 +128,7 @@ impl User {
 
 impl From<&User> for Address {
     fn from(user: &User) -> Self {
-        Address::new(&user.email)
+        Address::new(&user.email).with_locale(user.locale.code())
     }
 }
 
@@ -139,6 +141,7 @@ impl UserFactory {
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
+            locale: Locale::default(),
         })
     }
 

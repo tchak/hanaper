@@ -1,5 +1,6 @@
 pub mod confirmation;
 pub mod emails;
+pub mod locale;
 pub mod other_sessions;
 pub mod passkeys;
 pub mod password;

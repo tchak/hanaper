@@ -14,6 +14,7 @@ const start = location.pathname;
 const props = {
   errors: {},
   name: 'Test',
+  locale: 'en-GB',
   title: 'Test page',
   auth: { user: null },
   navigation: {

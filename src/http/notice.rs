@@ -86,6 +86,7 @@ pub enum Notice {
     InvitationCancelled,
     InvitationAccepted,
     InvitationDeclined,
+    LanguageChanged,
     PasswordChanged,
     SessionEnded,
     OtherSessionsEnded,

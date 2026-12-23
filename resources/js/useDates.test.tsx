@@ -5,8 +5,10 @@ import { renderToString } from 'react-dom/server';
 import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { cdp } from 'vite-plus/test/browser/context';
 
-import { i18n } from './i18n';
+import { loadLocale } from './i18n';
 import { useDates } from './useDates';
+
+const i18n = await loadLocale('en-GB');
 
 function Moment() {
   return <p>{useDates({ dateStyle: 'long' }).format(new Date('2026-12-26T23:30:00Z'))}</p>;

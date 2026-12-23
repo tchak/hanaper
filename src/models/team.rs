@@ -185,11 +185,11 @@ impl Invites for Team {
         Ok(())
     }
 
-    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
+    async fn send_invitation(&self, email: &str, inviter: &User, invitee: Option<&User>) -> laravel::Result<()> {
         let organization = Organization::find_or_fail(self.organization_id).await?;
 
-        mail::to(email)
-            .queue(InvitedToTeam::new(self, &organization, inviter, registered)?)
+        mail::to(invitation::recipient(email, invitee))
+            .queue(InvitedToTeam::new(self, &organization, inviter, invitee.is_some())?)
             .await?;
 
         Ok(())

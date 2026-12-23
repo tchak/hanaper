@@ -1,12 +1,33 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::LazyLock;
+
 use laravel::inertia::{self, Props, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::models::{Application, ApplicationInvitation, OrganizationInvitation, Repository, TeamInvitation, User};
 
+/// Tells a build of the frontend from any other, by the files it is made of. Read once: a new build
+/// comes with a new start of the server.
+static BUILD: LazyLock<u64> = LazyLock::new(|| {
+    let mut hasher = DefaultHasher::new();
+    std::fs::read(laravel::config().app.public_path("build/manifest.json"))
+        .unwrap_or_default()
+        .hash(&mut hasher);
+
+    hasher.finish()
+});
+
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
+    /// The browser holds a single language, so it loads the page afresh once it is to be in another:
+    /// when the user changes theirs, or signs in or out of an account that has another.
+    fn version(&self) -> Option<String> {
+        Some(format!("{}-{:x}", lang::locale(), *BUILD))
+    }
+
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
 
@@ -14,6 +35,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
+            locale => lang::locale(),
             auth => json!({ "user": user.map(|user| json!({ "id": user.id, "email": user.email })) }),
             // The header only links to the lists that have something in them for this user, and
             // counts the invitations waiting for them. Lazy, so that only a response that shows the

@@ -61,6 +61,7 @@ pub fn routes(route: &mut Router) {
 
         // Open to users who haven't confirmed their email address: it is their account all the same.
         route.get("/profile", profile::show);
+        route.put("/profile/locale", profile::locale::update);
         route
             .put("/profile/password", profile::password::update)
             .middleware(Throttle::per_minute(6).bucket("password-change"));

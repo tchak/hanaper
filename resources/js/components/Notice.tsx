@@ -75,6 +75,7 @@ const notices: Record<string, MessageDescriptor> = {
   invitation_cancelled: msg`The invitation has been cancelled.`,
   invitation_accepted: msg`You have accepted the invitation.`,
   invitation_declined: msg`You have declined the invitation.`,
+  language_changed: msg`Your language has been changed.`,
   password_changed: msg`Your password has been changed. We've confirmed it by email and signed you out of your other sessions.`,
   session_ended: msg`That session has been signed out.`,
   other_sessions_ended: msg`Your other sessions have been signed out.`,

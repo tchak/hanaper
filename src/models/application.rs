@@ -650,16 +650,16 @@ impl Invites for Application {
         Ok(())
     }
 
-    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()> {
+    async fn send_invitation(&self, email: &str, inviter: &User, invitee: Option<&User>) -> laravel::Result<()> {
         let repository = self.repository().await?;
         let organization = Organization::find_or_fail(repository.organization_id).await?;
 
-        mail::to(email)
+        mail::to(invitation::recipient(email, invitee))
             .queue(InvitedToApplication::new(
                 &repository,
                 &organization,
                 inviter,
-                registered,
+                invitee.is_some(),
             )?)
             .await?;
 

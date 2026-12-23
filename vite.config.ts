@@ -1,10 +1,13 @@
 import inertia from '@inertiajs/vite';
+import optimizeLocales from '@react-aria/optimize-locales-plugin';
 import { lingui } from '@lingui/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
+
+import { locales } from './resources/js/i18n/locales';
 
 export default defineConfig({
   lint: {
@@ -49,6 +52,8 @@ export default defineConfig({
         detectTls: false,
       }),
     inertia(),
+    // React Aria comes with what it says in some thirty languages. It falls back on its own, American English.
+    optimizeLocales.vite({ locales: ['en-US', ...locales] }),
     lingui({ macroTransform: true }),
     // Comes after Lingui, whose macros can't be told any longer once the compiler has been through a component.
     react({ compiler: true }),

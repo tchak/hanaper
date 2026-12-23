@@ -5,7 +5,7 @@ mod saved_at;
 mod throttle_form;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
-pub use locale::localize;
+pub use locale::{localize, localize_for_user};
 pub use null_characters::strip_null_characters;
 pub use saved_at::mark_saved_at;
 pub use throttle_form::ThrottleForm;

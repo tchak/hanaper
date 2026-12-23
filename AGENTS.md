@@ -85,7 +85,7 @@ Build every new UI component on top of [React Aria Components](https://react-ari
 
 ## Localization
 
-`en-GB` is the source locale and the only one for now, on both sides, so write messages in British English (`organisation`, not `organization`). Code, URLs and identifiers keep their own spelling.
+`en-GB` is the source locale, on both sides, and the messages are translated into `fr`. Write the source ones in British English (`organisation`, not `organization`). Code, URLs and identifiers keep their own spelling.
 
 ### Frontend
 
@@ -101,20 +101,22 @@ Frontend strings are localized with [Lingui](https://lingui.dev).
 
 ### Server
 
-Server strings are localized with `laravel::lang`, from the JSON files of `lang/`. The `localize` middleware picks the one the browser prefers among those there are.
+Server strings are localized with `laravel::lang`, from the JSON files of `lang/`. The `localize` middleware picks the one the browser prefers among those there are, and `localize_for_user` the one a user chose.
 
 - Never hardcode what a user reads. Wrap it in `lang::get!`, or in `lang::choice!` when it depends on a count, and in `__` or `trans_choice` in a view. `invalid!`, `abort_with`, `Access::deny`, `errors.add` and `#[error]` don't translate what they are given. `field.reject`, `.message`, a `label` and the `subject` of a mailable do: give them the text itself.
 - Render a page with `render_page` (`src/http/page.rs`), which takes its title: it is that of the document, and a prop of the page. Clippy refuses `inertia::render`. Have a title tell its page from the others on its own, as a browser tab shows nothing else.
 - Write whole sentences with `:placeholders`, not pieces to put together. Leave logs, panics and configuration errors in English, unwrapped.
 - Write numbers, dates and lists with `Language` (`src/language.rs`), never with `strftime` or a format of your own: it goes by the same data as `Intl` in the browser. What is stored, compared or counted takes `Language::source()`, so it doesn't change with who reads it.
-- Have an email write its dates and sentences once it is built, as `Moment` does in `src/mail.rs`, rather than in its constructor: only then is it in the language of its recipient.
+- Have an email write its dates and sentences once it is built, as `Moment` does in `src/mail.rs`, rather than in its constructor: only then is it in the language of its recipient. Send it to the `User`, not to their address, for it to be in theirs.
 - A template of `resources/pdf/` gets its wording from its data.
 - `lang::get!` panics outside the application: a test that reads a message takes an `Application`.
 - After adding or changing a text, run `npm run i18n:extract`, which updates `lang/` too, and commit it.
 
 ### Adding a locale
 
-Add it to `resources/js/i18n/locales.ts` and have `resources/js/i18n/index.ts` load it by the `lang` of the page, which the server sets. Copy `lang/en-GB.json` to `lang/<locale>.json`, and run `laravel lang:publish <locale>` to add the messages of the framework. Name both alike, with a hyphen before the region.
+A user reads the application, and is written to, in their `locale`, which they start with from their browser and change on their profile. A guest reads the language their browser prefers. A page is all in one language: the version Inertia compares tells it, so the page is loaded afresh when it is to be in another, and the browser loads the messages of one only.
+
+Add it to `Locale` (`src/models/locale.rs`) and to `resources/js/i18n/locales.ts`, under the same code, with a hyphen before the region. Run `laravel lang:publish <locale>` for the messages of the framework, then `npm run i18n:extract` for those of the application.
 
 ## Skills
 

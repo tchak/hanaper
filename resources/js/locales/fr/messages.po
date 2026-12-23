@@ -1,0 +1,5007 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-23 22:42+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#. After when a token was created and used; {expiresOn} is a date
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid " · Expired on {expiresOn}"
+msgstr ""
+
+#. After when a token was created and used; {expiresOn} is a date
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid " · Expires on {expiresOn}"
+msgstr ""
+
+#. After the title of a page of an application form, in the list of its pages, when the server refused some of its answers on submission
+#: resources/js/components/application/FormPages.tsx
+msgid "(has errors)"
+msgstr ""
+
+#. After the title of a tab, for screen readers, when something in it has to be corrected
+#: resources/js/components/Tabs.tsx
+msgid "(to correct)"
+msgstr ""
+
+#. What deleting a label of a repository does; {labelName} is the label's name
+#. placeholder {0}: label.applications_count
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
+msgstr ""
+
+#. The applications an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reached.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other application} other {{names} and # other applications}}"
+msgstr ""
+
+#. The organisations an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reached.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other organisation} other {{names} and # other organisations}}"
+msgstr ""
+
+#. The teams an access token reaches: the first few by name, then how many others
+#. placeholder {0}: reached.more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{0, plural, one {{names} and # other team} other {{names} and # other teams}}"
+msgstr ""
+
+#. Under a field of a form that the column of an imported file fills in: how many cells of the column have something the field doesn't take, such as a word for a number
+#. placeholder {0}: fill.unread
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{0, plural, one {# cell can't be read for this field, and is ignored} other {# cells can't be read for this field, and are ignored}}"
+msgstr ""
+
+#. How many options an imported list brings to a choice field whose options it replaces; follows how many options stay
+#. placeholder {0}: replace.added
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is added} other {# are added}}"
+msgstr ""
+
+#. How many options a choice field loses to the imported list that replaces them; follows how many options stay and how many are added
+#. placeholder {0}: replace.removed
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is removed} other {# are removed}}"
+msgstr ""
+
+#. How many options of an imported list a choice field has already, and leaves out; follows how many options are added
+#. placeholder {0}: add.skipped
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# is there already} other {# are there already}}"
+msgstr ""
+
+#. Accessible name of the +2 after the labels of an application in a table, which has no room for them all
+#. placeholder {0}: left.length
+#: resources/js/components/LabelLine.tsx
+msgid "{0, plural, one {# more label} other {# more labels}}"
+msgstr ""
+
+#. How many options of an imported list a choice field doesn't have yet, and takes; followed by how many it has already
+#. placeholder {0}: add.added
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# option is added} other {# options are added}}"
+msgstr ""
+
+#. How many options of a choice field are also in the list that replaces them; followed by how many are added and how many are removed
+#. placeholder {0}: replace.kept
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{0, plural, one {# option stays} other {# options stay}}"
+msgstr ""
+
+#. What is wrong with the answer to a field of an application form
+#. placeholder {0}: field.max_length ?? 0
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{0, plural, one {can't be more than # character long} other {can't be more than # characters long}}"
+msgstr ""
+
+#. Shown above a form that has as many elements as a form can hold, where no more can be added
+#. placeholder {0}: limits.nodes
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
+msgstr ""
+
+#. {browser} is the name of a web browser, {system} of an operating system, as in "Firefox on Windows"
+#: resources/js/components/profile/Sessions.tsx
+msgid "{browser} on {system}"
+msgstr ""
+
+#. How many options of a choice field were given another label or value in its form, which is yet to be saved; followed by how many were removed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "{changed, plural, one {# option changed} other {# options changed}}"
+msgstr ""
+
+#. Shown above a form some elements of which are shown under a condition that no answers meet, or some rules of which none meet, such as an age both above 65 and below 18
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{conditionsNeverMet, plural, one {# element has a condition that can never be met: the form can't be published until it is corrected.} other {# elements have a condition that can never be met: the form can't be published until they are corrected.}}"
+msgstr ""
+
+#. Shown above a form some elements of which are shown under a condition that lacks something, such as the field it looks at, which was removed
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "{conditionsToComplete, plural, one {# element has a condition to complete: the form can't be published until it is.} other {# elements have a condition to complete: the form can't be published until they are.}}"
+msgstr ""
+
+#. Next to a name in a list: how many applications, as for a job or a grant, a repository holds for its reviewer, were submitted to a team, or are marked with a label
+#: resources/js/components/ApplicationsCount.tsx
+msgid "{count, plural, =0 {No applications} one {# application} other {# applications}}"
+msgstr ""
+
+#. Next to a team's name in a list of teams: how many people belong to the team
+#: resources/js/components/MembersCount.tsx
+msgid "{count, plural, =0 {No members} one {# member} other {# members}}"
+msgstr ""
+
+#. Next to a team's name in a list of teams: how many repositories the team reviews the applications of
+#: resources/js/components/RepositoriesCount.tsx
+msgid "{count, plural, =0 {No repositories} one {# repository} other {# repositories}}"
+msgstr ""
+
+#. In the bar from which a reviewer submits what they answered in the fields for the reviewers only
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "{count, plural, one {# change to submit} other {# changes to submit}}"
+msgstr ""
+
+#. Starts the summary of the changes a publication made to a form, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element added} other {# elements added}}"
+msgstr ""
+
+#. Starts the summary of the changes a publication made to a form, as in '3 elements changed and 1 moved': the elements whose properties were changed
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element changed} other {# elements changed}}"
+msgstr ""
+
+#. The summary of the changes a publication made to a form, when all it did was put elements elsewhere in the form
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element moved} other {# elements moved}}"
+msgstr ""
+
+#. Starts the summary of the changes a publication made to a form, as in '1 element removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, one {# element removed} other {# elements removed}}"
+msgstr ""
+
+#. Said after an item of the header menu, or the Applications link of the header, by assistive technology
+#: resources/js/layouts/AppLayout.tsx
+msgid "{count, plural, one {# invitation waiting} other {# invitations waiting}}"
+msgstr ""
+
+#. How many options a list has; followed by a colon and the first of them
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{count, plural, one {# option} other {# options}}"
+msgstr ""
+
+#. A change to a choice field of a form that has many options: after the first options that were added, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option added} other {# other options added}}"
+msgstr ""
+
+#. A change to a choice field of a form that has many options: after the first options whose value changed, what they are known by outside the form, how many more had theirs changed
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option given another value} other {# other options given another value}}"
+msgstr ""
+
+#. A change to a choice field of a form that has many options: after the first options that were removed, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option removed} other {# other options removed}}"
+msgstr ""
+
+#. A change to a choice field of a form that has many options: after the first options that were given another label, how many more were
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option renamed} other {# other options renamed}}"
+msgstr ""
+
+#. A change to a choice field of a form that has many options: after the first options that fill in other fields with something else than before, how many more do
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{count, plural, one {# other option that fills in something else} other {# other options that fill in something else}}"
+msgstr ""
+
+#. In the applications table, how many rows an application filled in for something the form repeats
+#: resources/js/components/views/lines.ts
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr ""
+
+#. How many elements of a form a publication changed the properties of, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# changed}}"
+msgstr ""
+
+#. How many elements a publication put elsewhere in a form, after a count that names the elements, as in '2 elements added and 1 moved'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# moved}}"
+msgstr ""
+
+#. How many elements a publication removed from a form, after a count that names the elements, as in '2 elements added, 1 removed and 3 changed'
+#: resources/js/components/schema/ChangeSummary.tsx
+msgid "{count, plural, other {# removed}}"
+msgstr ""
+
+#. Said by screen readers about a text field: how many characters it can have
+#: resources/js/components/TextField.tsx
+msgid "{counted, plural, one {# character at most.} other {# characters at most.}}"
+msgstr ""
+
+#. In the dialog that removes an element of a form, when the conditions of other elements look at it or at what it holds
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"
+msgstr ""
+
+#. {email} is the member's address, {name} the organisation's name
+#: resources/js/pages/Organizations/Members.tsx
+msgid "{email} will lose access to {name}."
+msgstr ""
+
+#. {email} is the owner's address
+#: resources/js/pages/Applications/Owners.tsx
+msgid "{email} will lose access to this application."
+msgstr ""
+
+#. {email} is the member's address, {name} the team's name
+#: resources/js/pages/Teams/Show.tsx
+msgid "{email} will no longer be a member of the {name} team."
+msgstr ""
+
+#. Next to 'Kept until' on a draft application; {expiresOn} is a day
+#: resources/js/pages/Applications/Show.tsx
+msgid "{expiresOn}, or longer if you confirm your email address"
+msgstr ""
+
+#. Next to 'Kept until' on a draft application; {expiresOn} is a day
+#: resources/js/pages/Applications/Show.tsx
+msgid "{expiresOn}, or longer if you go on changing it"
+msgstr ""
+
+#. Follows the rules of a form that can never be met together; {field} is the label of the field they look at, of which they ask things no answer is at once, such as being above 65 and below 18
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{field} can't be all of that at once."
+msgstr ""
+
+#. Follows the rules of a form that can never be met; {field} is the label of the field they look at, whose settings, such as a maximum, rule out what they ask of it
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{field} doesn't take such an answer."
+msgstr ""
+
+#. On a folded section of a form: how many elements the section holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "{held, plural, =0 {Empty} one {# element inside} other {# elements inside}}"
+msgstr ""
+
+#. {label} is the page or the section of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{held, plural, one {{label} holds # element.} other {{label} holds # elements.}}"
+msgstr ""
+
+#. {label} is the page or the repetition of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{held, plural, one {{label} will be removed from the form, with the element it holds.} other {{label} will be removed from the form, with the # elements it holds.}}"
+msgstr ""
+
+#. Accessible name of the button in the page header that opens the menu, while invitations to join an organisation or a team wait for the user
+#: resources/js/layouts/AppLayout.tsx
+msgid "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
+msgstr ""
+
+#. An option an applicant picked, {label}, that was taken off the form since
+#. An option an applicant picked, {label}, that was taken off the form since
+#: resources/js/components/application/ChoiceField.tsx
+msgid "{label} (no longer offered)"
+msgstr ""
+
+#. Form field label, followed by a marker saying the field may be left empty
+#: resources/js/components/FieldLabel.tsx
+msgid "{label} <0>(optional)</0>"
+msgstr ""
+
+#. Why a form can't be published; {label} is one of its pages or sections, or a block applicants fill in several times
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{label} is empty: add an element to it, or remove it. <0>Edit the form</0>"
+msgstr ""
+
+#. Why a form can't be published; {label} is one of its elements, which is only shown under a condition that no answers meet, such as an age both above 65 and below 18
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{label} is never shown, as its condition can never be met: correct it, or remove it. <0>Edit the form</0>"
+msgstr ""
+
+#. {label} is the element of a form being removed
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "{label} will be removed from the form."
+msgstr ""
+
+#. Above a field that was corrected, the entry of a repeated group of fields it is in, as in: Children, entry 2
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}, entry {number}"
+msgstr ""
+
+#. A field that is filled in from the option picked in a choice field: {label} is the field, and {number} the place of the column of the imported file it is filled in from
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{label}, from column {number}"
+msgstr ""
+
+#. A field that is filled in from the option picked in a choice field: {label} is the field, and {header} the name of the column of the imported file it is filled in from
+#: resources/js/components/schema/FilledFields.tsx
+msgid "{label}, from the column “{header}”"
+msgstr ""
+
+#. Why a repeated group of fields was refused, as in: Children: A repetition holds 100 rows at most.
+#. placeholder {0}: errors[id]
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "{label}: {0}"
+msgstr ""
+
+#. Why a repeated group of fields was refused, as in: Children: A repetition holds 100 rows at most.
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "{label}: {error}"
+msgstr ""
+
+#. What is wrong with an option of a choice field that isn't shown: {label} is what the option is called, and {message} a sentence, as in “Paris: The label is required.”
+#: resources/js/components/schema/OptionRefusals.tsx
+msgid "{label}: {message}"
+msgstr ""
+
+#. What a field of an application form lacks, as in: Name: has to be answered
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{label}: {reason}"
+msgstr ""
+
+#. A correction to a repeated group of fields, as in: Children: an entry added
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}: an entry added"
+msgstr ""
+
+#. A correction to a repeated group of fields, as in: Children: an entry moved, to be entry 2
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}: an entry moved, to be entry {number}"
+msgstr ""
+
+#. A correction to a repeated group of fields, as in: Children: an entry removed
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}: an entry removed"
+msgstr ""
+
+#. The repositories an access token applies to with the user's applications: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it applies to: {names} and # other} other {Repositories it applies to: {names} and # others}}"
+msgstr ""
+
+#. The repositories an access token manages: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it manages: {names} and # other} other {Repositories it manages: {names} and # others}}"
+msgstr ""
+
+#. The repositories an access token reviews: the first few by name, then how many others
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "{more, plural, one {Repositories it reviews: {names} and # other} other {Repositories it reviews: {names} and # others}}"
+msgstr ""
+
+#: resources/js/pages/Welcome.tsx
+msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will be closed. You can reopen it later."
+msgstr ""
+
+#. {name} is what a reviewer called the view of the applications table being deleted
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "{name} will be deleted. The applications stay as they are."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "{name} will be deleted. This can't be undone."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{name} will be published again, along with the changes made to its form since it was last published."
+msgstr ""
+
+#. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "{outgrows, plural, one {With more than # option, the list is no longer shown here: applicants search it, and importing another changes it.} other {With more than # options, the list is no longer shown here: applicants search it, and importing another changes it.}}"
+msgstr ""
+
+#. How many options of a choice field were removed in its form, which is yet to be saved; follows how many options were changed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "{removed, plural, one {# removed} other {# removed}}"
+msgstr ""
+
+#. An application a token may reach: its form, its organisation and when it was started, as in 'Grant · Acme · Started on 11 December 2026'
+#: resources/js/pages/Profile/Tokens/Create.tsx
+msgid "{repository} · {organization} · Started on {startedOn}"
+msgstr ""
+
+#. What a field repeated in each entry of a group lacks, as in: First name: has to be answered, in 3 entries
+#: resources/js/components/application/ReviewStep.tsx
+msgid "{rows, plural, one {{label}: {reason}, in # entry} other {{label}: {reason}, in # entries}}"
+msgstr ""
+
+#. Under a rule that shows an element of a form, when no answers meet it along with the rules that show other elements, which have to be shown too; {positions} lists the places of the rules, as in “1 and 3”, and {others} the labels of the other elements, as in “Salary and Address”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{rules, plural, one {Rule {positions} can never be met along with the rules of {others}.} other {Rules {positions} can never be met along with the rules of {others}.}}"
+msgstr ""
+
+#. Under a rule that shows an element of a form, when no answers meet it, or meet it along with others; {positions} lists the places of these rules among the rules, as in “1 and 3”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
+msgstr ""
+
+#. Under a text field: how many characters were typed, of how many it can have, as in 120 / 1,000
+#: resources/js/components/TextField.tsx
+msgid "{typed} / {limit}"
+msgstr ""
+
+#. Above an element in the list of the changes made to a form; {typeName} is its type, such as Text or Section, and {place} the sections it is in, from the outermost one
+#: resources/js/components/schema/ChangeList.tsx
+msgid "{typeName} in {place}"
+msgstr ""
+
+#. {slug} is the path being made canonical, {path} the current canonical path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "/start/{slug} will become the canonical path, and /start/{path} an alternative that redirects to it."
+msgstr ""
+
+#. {slug} is the path, {name} the repository's name, {organizationName} the organisation's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "/start/{slug} will no longer lead to {name}. The path stays with {organizationName}, whose repositories can add it again."
+msgstr ""
+
+#. {label} is a section of a form, and the element that follows the condition it is shown under, as in “Age is at least 18 and Country is France”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "<0>{label}</0> is shown when <1/>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form where several options are picked and {value} one of them, as in "Languages doesn't include French"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> doesn't include <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form where several options are picked and {value} one of them, as in "Languages includes French"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> includes <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form and {value} a number, a date or one of its options, as in "Country is France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is after <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is at least <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is at most <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is before <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is empty"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is filled in"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is less than <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a number field of the form and {value} a number, with its unit if it has one
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is more than <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is no earlier than <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a date field of the form and {value} a date, which is included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is no later than <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a choice field of the form and the element that follows some of its options, as in "Country is none of France or Belgium"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is none of <1/>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a field of the form and {value} a number or one of its options, as in "Country is not France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is not <1>{value}</1>"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a switch of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is off"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a switch of the form
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is on"
+msgstr ""
+
+#. Rule that shows an element of a form; {source} is the label of a choice field of the form and the element that follows some of its options, as in "Country is one of France or Belgium"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "<0>{source}</0> is one of <1/>"
+msgstr ""
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "1 year"
+msgstr ""
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "30 days"
+msgstr ""
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "7 days"
+msgstr ""
+
+#. How long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "90 days"
+msgstr ""
+
+#. Follows the notice that an element of a form was moved, updated or removed, when a choice field that filled in another field no longer can
+#: resources/js/components/Notice.tsx
+msgid "A choice no longer fills in a field that it filled in: import its options again to have it do so."
+msgstr ""
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
+msgstr ""
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "A draft has a single path, which you can change when you <0>edit it</0>. Publishing the repository makes that path its canonical one, and lets you add alternative paths."
+msgstr ""
+
+#: resources/js/components/profile/Passkeys.tsx
+msgid "A passkey signs you in without your password, using your device's screen lock or your password manager. It keeps working when you change your password."
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "A published repository can't be deleted. Close it first."
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "A repository that has applications can't be deleted."
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "A repository that is no longer a draft needs a default team with at least one member, so a team without members can't be made the default."
+msgstr ""
+
+#: resources/js/pages/Teams/Show.tsx
+msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't leave or be removed."
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "A team that has applications assigned to it can't be removed."
+msgstr ""
+
+#: resources/js/pages/Teams/Edit.tsx
+msgid "A team that has members or repositories can't be deleted."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "A token that reaches all of your organisations, teams or applications lasts 30 days at most."
+msgstr ""
+
+#. Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Accept"
+msgstr ""
+
+#. Accessible name of the Accept button next to an invitation; {name} is the organisation, the team, or the repository of the application
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Accept the invitation to join {name}"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to applications"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to organisations"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Access to teams"
+msgstr ""
+
+#. Heading of the part of the profile about access tokens
+#: resources/js/components/profile/AccessTokens.tsx
+#: resources/js/pages/Profile/Tokens/Create.tsx
+msgid "Access tokens"
+msgstr ""
+
+#. Heading above the list of browsers the user is signed in from
+#: resources/js/components/profile/Sessions.tsx
+msgid "Active sessions"
+msgstr ""
+
+#. Button next to a released path; adds it to the repository being managed as an alternative path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Add"
+msgstr ""
+
+#. Accessible name of the Add button next to a released path; {slug} is the path, added to the repository being managed
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Add {slug}"
+msgstr ""
+
+#. Accessible name of the button, after the tabs of the pages of a form, that adds a page
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "Add a page"
+msgstr ""
+
+#. Accessible name of the button, after the tabs of a reviewer's views of the applications table, that adds a view
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Add a view"
+msgstr ""
+
+#. Button that adds the email address typed in the field to the user's account
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Add address"
+msgstr ""
+
+#. Tooltip of the button on an element of a form that adds a new element right after it
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add an element after"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that adds a new element right after it; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add an element after {label}"
+msgstr ""
+
+#. Button under a repeated group of fields, such as children, that adds one more entry
+#: resources/js/components/application/FormNodes.tsx
+msgid "Add an entry"
+msgstr ""
+
+#. Button in a page of a form, or in one of its sections, that has no elements yet: adds the first one
+#: resources/js/components/schema/NodeList.tsx
+msgid "Add element"
+msgstr ""
+
+#. Button that adds a label to a repository
+#: resources/js/pages/Repositories/Labels.tsx
+msgctxt "button"
+msgid "Add label"
+msgstr ""
+
+#. Heading above the form that adds a label to a repository
+#: resources/js/pages/Repositories/Labels.tsx
+msgctxt "heading"
+msgid "Add label"
+msgstr ""
+
+#. Button that submits the form adding a member to an organisation or a team
+#: resources/js/components/AddMemberForm.tsx
+msgctxt "button"
+msgid "Add member"
+msgstr ""
+
+#. Heading above the form that adds a member to an organisation or a team
+#: resources/js/components/AddMemberForm.tsx
+msgctxt "heading"
+msgid "Add member"
+msgstr ""
+
+#. Button that adds an option to the list applicants pick from in a choice field
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Add option"
+msgstr ""
+
+#. Button that submits the new organisation form
+#. Link above the organisations list that opens the new organisation form
+#: resources/js/pages/Organizations/Create.tsx
+#: resources/js/pages/Organizations/Index.tsx
+msgctxt "button"
+msgid "Add organisation"
+msgstr ""
+
+#. Button that submits the form inviting someone to own an application
+#: resources/js/pages/Applications/Owners.tsx
+msgctxt "button"
+msgid "Add owner"
+msgstr ""
+
+#. Heading above the form that invites someone to own an application
+#: resources/js/pages/Applications/Owners.tsx
+msgctxt "heading"
+msgid "Add owner"
+msgstr ""
+
+#. Button that adds the first page of a form, once it is named
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "Add page"
+msgstr ""
+
+#. Button that starts adding a passkey to the user's account
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Add passkey"
+msgstr ""
+
+#. Button that adds the typed path to a repository as an alternative
+#: resources/js/pages/Repositories/Paths.tsx
+msgctxt "button"
+msgid "Add path"
+msgstr ""
+
+#. Heading above the form that adds an alternative path to a repository
+#: resources/js/pages/Repositories/Paths.tsx
+msgctxt "heading"
+msgid "Add path"
+msgstr ""
+
+#. Button that submits the new repository form
+#. Link above an organisation's repositories that opens the new repository form
+#: resources/js/pages/Organizations/Repositories/Create.tsx
+#: resources/js/pages/Organizations/Show.tsx
+msgctxt "button"
+msgid "Add repository"
+msgstr ""
+
+#. Button that adds a rule to those that show an element of a form
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Add rule"
+msgstr ""
+
+#. Button that assigns the chosen team to a repository
+#. Button that submits the new team form
+#. Link above an organisation's teams that opens the new team form
+#: resources/js/pages/Organizations/Teams.tsx
+#: resources/js/pages/Repositories/Teams.tsx
+#: resources/js/pages/Teams/Create.tsx
+msgctxt "button"
+msgid "Add team"
+msgstr ""
+
+#. Heading above the form that assigns a team to a repository
+#: resources/js/pages/Repositories/Teams.tsx
+msgctxt "heading"
+msgid "Add team"
+msgstr ""
+
+#. What a choice field does with an imported list of options: it keeps its options, and takes those of the list it doesn't have
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Add to the options"
+msgstr ""
+
+#. Button that adds a view of a repository's applications table, once it is named
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Add view"
+msgstr ""
+
+#. Marks an element of a form that the changes being published add to it
+#. Marks an entry of a repeated group of fields that the user's corrections add
+#: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Added"
+msgstr ""
+
+#. {addedOn} and {lastUsedOn} are dates, as in '11 December 2026'
+#: resources/js/components/profile/Passkeys.tsx
+msgid "Added on {addedOn} · Last used on {lastUsedOn}"
+msgstr ""
+
+#. {addedOn} is a date, as in '11 December 2026'
+#: resources/js/components/profile/Passkeys.tsx
+msgid "Added on {addedOn} · Never used"
+msgstr ""
+
+#. Label next to the answer a past correction gave to a field
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "After"
+msgstr ""
+
+#. Place an element of a form can be moved to: right after another element, {label}
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "After {label}"
+msgstr ""
+
+#. Above an application's form, once every answer given so far is saved
+#: resources/js/components/application/SaveStatus.tsx
+msgid "All answers saved"
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All applications"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my applications, including those I start later"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my organisations, including those I join later"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "All my teams, including those I join later"
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All organisations"
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "All teams"
+msgstr ""
+
+#. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Allow decimals"
+msgstr ""
+
+#. Switch in the properties of a text field of a form: applicants can write over several lines, not only one
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Allow several lines"
+msgstr ""
+
+#. Switch in the properties of a choice field of a form: applicants can pick several of its options, not only one
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Allow several options"
+msgstr ""
+
+#: resources/js/pages/Registrations/Create.tsx
+msgid "Already have an account? <0>Sign in</0>"
+msgstr ""
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Alternative paths redirect to the canonical one. Any of them can take its place, and be released when the repository no longer needs it."
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "An access token lets a script or another application use your account through the API, with no more access than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed."
+msgstr ""
+
+#: resources/js/components/profile/AccessTokens.tsx
+msgid "An access token lets a script or another application use your account through the API."
+msgstr ""
+
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
+msgstr ""
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you changed was removed meanwhile:"
+msgstr ""
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you moved was moved elsewhere meanwhile:"
+msgstr ""
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "An entry you removed was changed meanwhile. It is now:"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "An invitation has been sent. They will join once they accept it."
+msgstr ""
+
+#. Joins the rules that show an element of a form when all of them have to hold, as in "Age is at least 18 and Country is France"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "and"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
+msgstr ""
+
+#. Button on a card of fields for the reviewers only, which lets the reviewer fill them in
+#. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
+#: resources/js/components/application/AssessmentForm.tsx
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "Answer"
+msgstr ""
+
+#. In the history of an answer to a field that only the reviewers see: one of them gave it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Answered by a reviewer"
+msgstr ""
+
+#. In the history of an application: one of its owners sent corrections to it, once it was submitted
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Answers corrected"
+msgstr ""
+
+#. In the history of an application: one of its reviewers corrected the applicant's answers
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Answers corrected by a reviewer"
+msgstr ""
+
+#. Switch in the properties of a field of a form: applicants have to fill the field in
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Applicants have to fill it in"
+msgstr ""
+
+#. Under the switch that keeps an element of a form to reviewers: what turning it on does
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "Applicants neither see it nor fill it in."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Applicants start an application to {name} from a link that ends with one of these paths."
+msgstr ""
+
+#: resources/js/pages/Welcome.tsx
+msgid "Applicants start from an address you choose. When the form has to change, you see what a new publication changes before you confirm it, and its history is kept."
+msgstr ""
+
+#. Heading, in the list of the columns of the applications table, of the columns every application has: its identifier, its state, who submitted it and when
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Application"
+msgstr ""
+
+#. Heading of the page of an application a reviewer reads; {email} is the applicant's address
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
+msgid "Application from {email}"
+msgstr ""
+
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Heading of the part of the new token form about applications
+#. Link in the page header to what the user has applied for, such as jobs or grants; not software
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Applications/Changeset.tsx
+#: resources/js/pages/Applications/Correction.tsx
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Applications"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Applications it reaches"
+msgstr ""
+
+#. The applications an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Applications: {names}"
+msgstr ""
+
+#. Said of an access token that reached the applications picked for it, once the user owns none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Applications: none left of those it picked"
+msgstr ""
+
+#. Choice that approves an application under review, as for a job or a grant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Approve"
+msgstr ""
+
+#. Title of the dialog that approves an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Approve the application from {email}"
+msgstr ""
+
+#. State of an application that was examined and accepted
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Approved"
+msgstr ""
+
+#. Heading above the units of area, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Area"
+msgstr ""
+
+#. Breadcrumb of the page where a reviewer reads an application as it was first sent, before any change
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
+msgid "As submitted"
+msgstr ""
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
+msgstr ""
+
+#. Switch in the properties of a date field of a form: applicants give a time of day along with the date
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Ask for a time too"
+msgstr ""
+
+#: resources/js/pages/Registrations/Create.tsx
+msgid "At least 8 characters."
+msgstr ""
+
+#: resources/js/components/profile/ChangePassword.tsx
+msgid "At least 8 characters. Changing your password signs you out of your other sessions, and we confirm the change by email."
+msgstr ""
+
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "At least 8 characters. You'll be signed in here, and signed out everywhere else."
+msgstr ""
+
+#. Place an element of a form can be moved to: ahead of all that a page or a section, {label}, holds
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "At the start of {label}"
+msgstr ""
+
+#. Button that goes back to the choice between approving, rejecting and dismissing an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Back"
+msgstr ""
+
+#. Label next to the answer a field had before it was corrected
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "Before"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Blue"
+msgstr ""
+
+#. Accessible name of the trail of links, above the title of a page, from the main lists to that page
+#: resources/js/components/Breadcrumbs.tsx
+msgid "Breadcrumbs"
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Build the form applicants fill in."
+msgstr ""
+
+#. Heading on the home page, above a description of the form editor
+#: resources/js/pages/Welcome.tsx
+msgid "Build your form"
+msgstr ""
+
+#. After a change of an application's state, or a correction to it: {user} made it, on {date}
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "by {user} on {date}"
+msgstr ""
+
+#. Heading above months and years, in the list of units of a number field: they are apart from the shorter units of time, as a month has no set number of days
+#: resources/js/components/schema/units.ts
+msgid "Calendar duration"
+msgstr ""
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be after {most}"
+msgstr ""
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be before {least}"
+msgstr ""
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be less than {least}"
+msgstr ""
+
+#. What is wrong with a number answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be more than {most}"
+msgstr ""
+
+#. What is wrong with the answer to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "can't be negative"
+msgstr ""
+
+#. Button that closes a confirmation dialog without doing anything
+#. Button that closes the dialog asking users to confirm it is them, without doing anything
+#. Button that closes the dialog asking users to confirm it is them, without doing anything
+#. Button that closes the dialog editing a label without saving it
+#. Button that closes the dialog of a decision on an application without making one
+#. Button that closes the dialog that imports the options of a choice field without importing any
+#. Button that closes the properties of an element of a form without saving them
+#. Link that leaves a form without saving
+#. Link that leaves the new access token form without creating one
+#. Link that leaves the page where a publication is confirmed without publishing anything
+#: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/ConfirmDialog.tsx
+#: resources/js/components/ConfirmIdentity.tsx
+#: resources/js/components/DetailsForm.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Labels.tsx
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Cancel"
+msgstr ""
+
+#. Button next to an invitation; withdraws it so it can no longer be used
+#: resources/js/components/Invitations.tsx
+msgid "Cancel invitation"
+msgstr ""
+
+#. Button that takes an application under review back to submitted
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Cancel review"
+msgstr ""
+
+#. Accessible name of the Cancel button in the list of invitations; {email} is the invited address
+#: resources/js/components/Invitations.tsx
+msgid "Cancel the invitation of {email}"
+msgstr ""
+
+#. Marks the main path of a repository, which its other paths redirect to
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Canonical"
+msgstr ""
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Centimetres"
+msgstr ""
+
+#. Button that saves the language the user chose
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "button"
+msgid "Change language"
+msgstr ""
+
+#. Button that saves the user's new password
+#: resources/js/components/profile/ChangePassword.tsx
+msgctxt "button"
+msgid "Change password"
+msgstr ""
+
+#. Heading above the form where users change their password
+#: resources/js/components/profile/ChangePassword.tsx
+msgctxt "heading"
+msgid "Change password"
+msgstr ""
+
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Change your primary address?"
+msgstr ""
+
+#. Marks an element of a form whose properties, listed under it, the changes being published alter
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Changed"
+msgstr ""
+
+#. Breadcrumb of the page of what a correction changed of an application
+#. Breadcrumb of the page of what a correction changed of an application
+#: resources/js/pages/Applications/Changeset.tsx
+#: resources/js/pages/Repositories/ApplicationChangeset.tsx
+msgid "Changes"
+msgstr ""
+
+#. Heading above the list of what publishing a repository changes of the form applicants fill in
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Changes to the form"
+msgstr ""
+
+#. Type of form element: a field that takes one of a list of options
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Choice"
+msgstr ""
+
+#. Button that picks the file the options of a choice field are imported from
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Choose a file"
+msgstr ""
+
+#. Placeholder of the field that picks the team to assign to a repository
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Choose a team"
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose the labels reviewers mark the applications with."
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose the links applicants start their applications from."
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose the teams whose members review the applications."
+msgstr ""
+
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Choose what to keep on these pages before you send your corrections:"
+msgstr ""
+
+#. Button under a choice that may be left unanswered, which takes back the option that was picked
+#: resources/js/components/application/ChoiceField.tsx
+msgid "Clear"
+msgstr ""
+
+#. Button on a published repository's page that closes it; a verb
+#. Button that closes a dialog there is only something to read in
+#: resources/js/components/application/AnswerVersions.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close"
+msgstr ""
+
+#. Button that confirms a published repository should be closed
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close repository"
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Close this repository?"
+msgstr ""
+
+#. State of a repository that was published and has since been closed
+#: resources/js/components/RepositoryStateBadge.tsx
+msgid "Closed"
+msgstr ""
+
+#. In the history of a form, under the revision that was published then: the repository stopped taking applications; {on} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Closed on {on}"
+msgstr ""
+
+#. Label of the choice of the colour of a label applications are marked with
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Colour"
+msgstr ""
+
+#. What a column of an imported file is called when the file doesn't name it; {number} is its place
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Column {number}"
+msgstr ""
+
+#. Button above the applications table that opens the list of its columns, to show or hide each of them
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Columns"
+msgstr ""
+
+#. Label of the field for what a rule checks of the answer to a field of a form, such as “is at least” or “is empty”
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Comparison"
+msgstr ""
+
+#. Tab of the properties of an element of a form that says when the element is shown: always, or depending on the answers given before it
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Condition"
+msgstr ""
+
+#. Marks an element of a form whose condition lacks something, such as the field it looks at, which was removed
+#: resources/js/components/schema/ConditionMarks.tsx
+msgid "Condition to complete"
+msgstr ""
+
+#. Button that confirms it is the user with the password they typed
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirm"
+msgstr ""
+
+#. Button that sends a reviewer's decision on an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Confirm decision"
+msgstr ""
+
+#. Title of the dialog that asks users to prove it is them before a sensitive action
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirm it's you"
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Confirm it's you again to add a passkey."
+msgstr ""
+
+#. On the last step of an application form, in place of the button that submits it; {email} is the address the user signed up with
+#: resources/js/components/application/ConfirmAddress.tsx
+msgid "Confirm your email address to submit this application. Open the link we sent to <bold>{email}</bold>, then come back here. A link is valid for one hour."
+msgstr ""
+
+#: resources/js/components/profile/Passkeys.tsx
+msgid "Confirm your primary email address before adding a passkey."
+msgstr ""
+
+#. Badge next to an email address whose owner has opened the confirmation link sent to it
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Confirmed"
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Confirming with a passkey didn't work. Try again, or use your password."
+msgstr ""
+
+#. Heading in the menu that adds an element to a form, above the elements that only show something
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Content"
+msgstr ""
+
+#. Button on a card of fields for the reviewers only, which goes on with the answers the reviewer hasn't submitted
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Continue answering"
+msgstr ""
+
+#. Link at the top of a submitted application's page to the corrections the user has started
+#: resources/js/components/application/CorrectionButton.tsx
+msgid "Continue corrections"
+msgstr ""
+
+#. Button that copied the new access token, once it has
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copied"
+msgstr ""
+
+#. Button that copies the new access token
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copy"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Copy your token now: you won't be able to see it again."
+msgstr ""
+
+#. In the history of an answer: one of the applicants corrected it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Corrected"
+msgstr ""
+
+#. In the history of an answer: a reviewer corrected what the applicant answered
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Corrected by a reviewer"
+msgstr ""
+
+#. Breadcrumb of the page where a reviewer corrects the application they review
+#. Breadcrumb of the page where an applicant corrects the application they submitted
+#: resources/js/pages/Applications/Correction.tsx
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
+msgid "Corrections"
+msgstr ""
+
+#. Heading of the page where an applicant corrects the application they submitted; {name} is what they applied for
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Corrections to {name}"
+msgstr ""
+
+#. Heading of the page where a reviewer corrects the application they review; {email} is the applicant's address
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
+msgid "Corrections to the application from {email}"
+msgstr ""
+
+#. What is wrong with the answer to a field of an application form, which the server refused to save
+#: resources/js/components/application/ReviewStep.tsx
+msgid "couldn't be saved"
+msgstr ""
+
+#. Button that creates an access token
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Create token"
+msgstr ""
+
+#. {createdOn} and {lastUsedOn} are dates, as in '11 December 2026'
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Created on {createdOn} · Last used on {lastUsedOn}"
+msgstr ""
+
+#. {createdOn} is a date, as in '11 December 2026'
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Created on {createdOn} · Never used"
+msgstr ""
+
+#. Unit of volume a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Cubic metres"
+msgstr ""
+
+#. Marks the revision of a form that applicants fill in at the moment, in its history
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Current"
+msgstr ""
+
+#. Label of the field for the password the user has now, in the dialog that asks them to confirm it is them
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Current password"
+msgstr ""
+
+#. Label of the field for the date a rule compares the answer to a date field of a form to
+#. Type of form element: a field that takes a date
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Date"
+msgstr ""
+
+#. Type of form element: a field that takes a date and a time of day
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Date and time"
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "days"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Days"
+msgstr ""
+
+#. Title of the dialog where a reviewer decides on an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Decide on the application from {email}"
+msgstr ""
+
+#. Type of form element: a field that takes a number that can have decimals
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Decimal number"
+msgstr ""
+
+#. Button next to an invitation; refuses it
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline"
+msgstr ""
+
+#. Button that confirms the user refuses an invitation
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline invitation"
+msgstr ""
+
+#. Accessible name of the Decline button next to an invitation; {name} is the organisation, the team, or the repository of the application
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline the invitation to join {name}"
+msgstr ""
+
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Decline this invitation?"
+msgstr ""
+
+#. Status of an invitation the person refused; {declinedOn} is when they did
+#: resources/js/components/Invitations.tsx
+msgid "Declined on {declinedOn}"
+msgstr ""
+
+#. Status of an invitation the person refused; {declinedOn} is when they did, and {date} the last day they can't be invited again
+#: resources/js/components/Invitations.tsx
+msgid "Declined on {declinedOn}. They can be invited again after {date}."
+msgstr ""
+
+#. Badge next to the team of a repository that submitted applications go to
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Default"
+msgstr ""
+
+#. Accessible name of the button that deletes a repository's label; {labelName} is its name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete {labelName}"
+msgstr ""
+
+#. Button that confirms a repository's label should be deleted
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete label"
+msgstr ""
+
+#. Button that confirms a repository should be deleted
+#. Button that opens the confirmation before a repository is deleted
+#: resources/js/pages/Repositories/Edit.tsx
+msgctxt "button"
+msgid "Delete repository"
+msgstr ""
+
+#. Heading above the button that deletes a repository
+#: resources/js/pages/Repositories/Edit.tsx
+msgctxt "heading"
+msgid "Delete repository"
+msgstr ""
+
+#. Button that confirms a team should be deleted
+#. Button that opens the confirmation before a team is deleted
+#: resources/js/pages/Teams/Edit.tsx
+msgctxt "button"
+msgid "Delete team"
+msgstr ""
+
+#. Heading above the button that deletes a team
+#: resources/js/pages/Teams/Edit.tsx
+msgctxt "heading"
+msgid "Delete team"
+msgstr ""
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Delete this label?"
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "Delete this repository?"
+msgstr ""
+
+#: resources/js/pages/Teams/Edit.tsx
+msgid "Delete this team?"
+msgstr ""
+
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Delete this view?"
+msgstr ""
+
+#. Accessible name of the button above the applications table that deletes the view being shown of it
+#. Button that confirms a view of a repository's applications table should be deleted
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Delete view"
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "Deleting a repository removes it for every team it is assigned to."
+msgstr ""
+
+#. Label of the field for the description of an organisation, a team or a repository
+#. Label of the field for the text that explains an element of a form to applicants
+#: resources/js/components/DetailsForm.tsx
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "Description"
+msgstr ""
+
+#. A change to an element of a form: it was given a description
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description added"
+msgstr ""
+
+#. A change to an element of a form: its description was reworded
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description changed"
+msgstr ""
+
+#. A change to an element of a form: it lost its description
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Description removed"
+msgstr ""
+
+#. Button that confirms the corrections to an application are given up
+#. Button that confirms what a reviewer answered in the fields for the reviewers only is given up
+#. Button that gives up the corrections the user hasn't sent
+#. Button that gives up what a reviewer answered in the fields for the reviewers only, and didn't submit
+#: resources/js/components/application/AssessmentForm.tsx
+#: resources/js/components/application/CorrectionForm.tsx
+msgid "Discard"
+msgstr ""
+
+#. Button that confirms the review of an application starts, which discards the reviewer's corrections
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Discard and start review"
+msgstr ""
+
+#. Button that gives up what was changed and removed of the options of a choice field, before the field is saved
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Discard the changes"
+msgstr ""
+
+#. Button that gives up a list of options that was imported for a choice field, before the field is saved
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Discard the list"
+msgstr ""
+
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Discard your changes?"
+msgstr ""
+
+#: resources/js/components/application/CorrectionForm.tsx
+msgid "Discard your corrections?"
+msgstr ""
+
+#. Choice that closes an application under review without approving or rejecting it
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Dismiss"
+msgstr ""
+
+#. Title of the dialog that dismisses an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Dismiss the application from {email}"
+msgstr ""
+
+#. State of an application that was closed without being approved or rejected
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Dismissed"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "doesn't include" French
+#: resources/js/components/schema/conditionWording.tsx
+msgid "doesn't include"
+msgstr ""
+
+#. Link back to the list of access tokens, once a new one has been copied
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Done"
+msgstr ""
+
+#. Link at the top of a submitted application's page to a PDF of it, which the browser saves
+#. Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Application.tsx
+msgid "Download PDF"
+msgstr ""
+
+#. Marks the path of a draft repository, which can still be changed
+#. State of a repository that has never been published
+#. State of an application its owner has started but not sent yet
+#: resources/js/components/ApplicationStateBadge.tsx
+#: resources/js/components/RepositoryStateBadge.tsx
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Draft"
+msgstr ""
+
+#. Heading above the units of time from minutes to weeks, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Duration"
+msgstr ""
+
+#: resources/js/pages/Welcome.tsx
+msgid "Each form lives in a repository, with the applications made to it. Put it together from sections, repeatable blocks and fields, and keep parts of it for your reviewers only."
+msgstr ""
+
+#. Label of the field for the earliest date a date field of a form takes
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Earliest"
+msgstr ""
+
+#. A change to a date field of a form: the earliest date it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Earliest: {before} → {after}"
+msgstr ""
+
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
+#. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
+#. Title of a card on the page where a repository is managed; leads to the form that renames, describes or deletes the repository
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Edit.tsx
+#: resources/js/pages/Repositories/Edit.tsx
+#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Teams/Edit.tsx
+#: resources/js/pages/Teams/Show.tsx
+msgid "Edit"
+msgstr ""
+
+#. Accessible name of the button that edits a repository's label; {labelName} is its name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Edit {labelName}"
+msgstr ""
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Edit label"
+msgstr ""
+
+#. Link from the page where a publication is confirmed to the page where the form of the repository is built
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Edit the form"
+msgstr ""
+
+#. Label of the email address field on the form that asks for a password reset link
+#. Label of the email address field on the sign-in form
+#. Label of the email address field on the sign-up form
+#. Label of the field for the email address of the person to add
+#. Label of the read-only field showing which account a new password is being chosen for, by its email address
+#: resources/js/components/AddMemberForm.tsx
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+#: resources/js/pages/PasswordResets/Create.tsx
+#: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Email"
+msgstr ""
+
+#. Heading above the list of a user's email addresses
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Email addresses"
+msgstr ""
+
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+msgid "Enter the email address you sign in with, and we'll send you a link to choose a new password."
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Enter your password to continue."
+msgstr ""
+
+#. Under a repeated group of fields, once one of its entries was removed, as entry 2; followed by a button that puts it back
+#. placeholder {0}: removed.number
+#: resources/js/components/application/FormNodes.tsx
+msgid "Entry {0} removed."
+msgstr ""
+
+#. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
+#. Heading of one of the entries of a repeated group of fields, such as one child of a list of children
+#: resources/js/components/application/AnswerSummary.tsx
+#: resources/js/components/application/FormNodes.tsx
+msgid "Entry {number} of {count}"
+msgstr ""
+
+#. On the page of what a correction to an application changed, when it left every answer reading as it did, as when it only confirmed one
+#: resources/js/components/application/MergedChanges.tsx
+msgid "Every answer still read the same afterwards."
+msgstr ""
+
+#. Status of an invitation that can no longer be used; {date} is when it stopped being valid
+#: resources/js/components/Invitations.tsx
+msgid "Expired on {date}"
+msgstr ""
+
+#. Label of the choice of how long a new access token works
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Expires after"
+msgstr ""
+
+#. Status of an invitation that can still be used; {date} is its last day
+#: resources/js/components/Invitations.tsx
+msgid "Expires on {date}"
+msgstr ""
+
+#. An invitation whose sender no longer has an account; {date} is its last day
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Expires on {date}."
+msgstr ""
+
+#. Label of the field for the field of a form whose answer a rule looks at
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Field"
+msgstr ""
+
+#. Heading in the menu that adds an element to a form, above the elements applicants fill in
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Fields"
+msgstr ""
+
+#. Heading above the fields of a form that are filled in from the option picked in a choice field
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Fields filled in from the option"
+msgstr ""
+
+#. In the history of an application, for its reviewers: one of them filled in the fields that only they see
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Fields for reviewers only answered"
+msgstr ""
+
+#. Heading above the columns of an imported file, each with the field of the form it fills in
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Fill in other fields"
+msgstr ""
+
+#. Accessible name of the table that shows the first rows of a file to import
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "First rows of the file"
+msgstr ""
+
+#. Tooltip of the button on a section of a form that hides what it holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "Fold"
+msgstr ""
+
+#. Accessible name of the button on a section of a form that hides what it holds; {label} is the section
+#: resources/js/components/schema/NodeList.tsx
+msgid "Fold {label}"
+msgstr ""
+
+#. Switch in the properties of an element of a form: only the reviewers of an application see the element, not the applicant
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "For reviewers only"
+msgstr ""
+
+#. Link on the sign-in page to the page where users ask for a link to choose a new password
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Forgot your password?"
+msgstr ""
+
+#. Breadcrumb of the page where the form applicants fill in for a repository is built
+#. Breadcrumb of the page where the form applicants fill in for a repository is built
+#. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
+#. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
+#. Title of the page where the form applicants fill in for a repository is built
+#: resources/js/components/views/ViewToolbar.tsx
+#: resources/js/pages/Repositories/Revisions.tsx
+#: resources/js/pages/Repositories/Schema.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Form"
+msgstr ""
+
+#. Link on the page listing a repository's applications, to the list of what each publication changed of the form applicants fill in
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Form history"
+msgstr ""
+
+#. Tab of the properties of an element of a form: its label, its description and its settings
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "General"
+msgstr ""
+
+#. Link from the page that confirms an application was sent back to the application
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Go to your application"
+msgstr ""
+
+#. Link on the home page, shown to signed-in users, leading to the organisations they belong to
+#: resources/js/pages/Welcome.tsx
+msgid "Go to your organisations"
+msgstr ""
+
+#. Unit of mass a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Grams"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Green"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Grey"
+msgstr ""
+
+#: resources/js/pages/Welcome.tsx
+msgid "Group your members into teams and choose which ones review each repository. Reviewers browse its applications in a table, and each keeps their own views of it."
+msgstr ""
+
+#. What a field of an application form lacks before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "has to be answered"
+msgstr ""
+
+#. What a switch of an application form lacks before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "has to be switched on"
+msgstr ""
+
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Hectares"
+msgstr ""
+
+#. Breadcrumb of the page listing what each publication changed of the form of a repository
+#. Heading of the list of the changes of an application's state, and of the corrections made to it
+#. Link from the page where a form is built to the list of what each of its publications changed of it
+#. Title of the page listing what each publication changed of the form of a repository
+#: resources/js/components/application/ApplicationHistory.tsx
+#: resources/js/pages/Repositories/Revisions.tsx
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "History"
+msgstr ""
+
+#. Title of the list of the answers a field of an application had, and name of the button that opens it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "History of “{label}”"
+msgstr ""
+
+#. Tooltip of the button next to an answer that was changed, which lists the earlier ones
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "History of this answer"
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "hours"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Hours"
+msgstr ""
+
+#. Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "How the rules are joined"
+msgstr ""
+
+#. Column of the applications table holding the identifier of each application
+#. Label next to the identifier of an application
+#: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "ID"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "If an account signs in with that address, we've sent it a link to choose a new password."
+msgstr ""
+
+#. Button that reads the options of a choice field from the list or the file that was given
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import"
+msgstr ""
+
+#. Button that opens the dialog where the options of a choice field are imported from a list or a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import a list"
+msgstr ""
+
+#. Title of the dialog where the options of a choice field are imported from a list or a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Import options"
+msgstr ""
+
+#. Heading above a list of options that was imported for a choice field, which takes them once it is saved
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Imported list"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "includes" French
+#: resources/js/components/schema/conditionWording.tsx
+msgid "includes"
+msgstr ""
+
+#. Level of a notice of a form that explains something
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "Information"
+msgstr ""
+
+#. Heading above the list of people invited to an organisation, a team or an application who haven't joined yet
+#: resources/js/components/Invitations.tsx
+msgid "Invitations"
+msgstr ""
+
+#. Heading above the invitations to join an organisation, a team or an application that the user hasn't answered yet
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Invitations waiting for you"
+msgstr ""
+
+#. Who sent an invitation the user hasn't answered; {inviter} is their email address, {date} the invitation's last day
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "Invited by {inviter}. Expires on {date}."
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a field and a value: Country "is" France
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is after" 10 May 2024
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is after"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is at least" 18, 18 included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is at least"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is at most" 18, 18 included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is at most"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is before" 10 May 2024
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is before"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, after a field: Name "is empty"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is empty"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, after a field: Name "is filled in"
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is filled in"
+msgstr ""
+
+#. What is wrong with a date answered to a field of an application form
+#: resources/js/components/application/ReviewStep.tsx
+msgid "is in the future"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is less than" 18
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is less than"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a number field and a number: Age "is more than" 18
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is more than"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is no earlier than" 10 May 2024, that day included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is no earlier than"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a date field and a date: Arrival "is no later than" 10 May 2024, that day included
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is no later than"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a choice field and several of its options: Country "is none of" France, Belgium
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is none of"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a field and a value: Country "is not" France
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is not"
+msgstr ""
+
+#. Operator of a rule that shows an element of a form, between a choice field and several of its options: Country "is one of" France, Belgium
+#: resources/js/components/schema/conditionWording.tsx
+msgid "is one of"
+msgstr ""
+
+#. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "It is inside an element for reviewers only, so it is for them too."
+msgstr ""
+
+#. In the properties of an element of a form, above the list of the sections that hold it and are themselves only shown under a condition
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "It is only shown when what holds it is:"
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "It needs a default team with at least one member to review its applications. <0>Choose its teams</0>"
+msgstr ""
+
+#. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "It was published for reviewers only, and can no longer be opened to applicants."
+msgstr ""
+
+#. Under the unit of a number field of a form that was already published with a unit, such as centimetres: it can only be given another unit of the same kind, such as metres
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "It was published with a unit, so it only takes one the answers already given convert to."
+msgstr ""
+
+#. Under the unit of a number field of a form that was already published, when its unit, such as percent, converts to no other
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "It was published with this unit, which converts to no other."
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Its form has no field to fill in. <0>Build the form</0>"
+msgstr ""
+
+#. Under the type of a choice field of a form, once another type is picked for it
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "Its options will be removed."
+msgstr ""
+
+#. Under the switch that gives an element of a form a condition, when the sections that hold it have one already
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Its rules come on top of those above."
+msgstr ""
+
+#. Tooltip of the button that keeps an option of a choice field that was about to be removed
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Keep"
+msgstr ""
+
+#. Accessible name of the button that keeps an option of a choice field that was about to be removed; {label} is what the option is called
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Keep {label}"
+msgstr ""
+
+#. Tooltip of the button that has a choice field fill in another field after all
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Keep filling in"
+msgstr ""
+
+#. Accessible name of the button that has a choice field fill in another field after all; {label} is what the other field is called
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Keep filling in {label}"
+msgstr ""
+
+#. Button that keeps an entry the user had removed, as somebody else changed it since
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep it"
+msgstr ""
+
+#. Choice when removing a section of a form: its elements stay in the form, where the section was
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Keep it in the form"
+msgstr ""
+
+#. Button that keeps the answer the user corrected, over the one somebody else gave meanwhile
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep mine"
+msgstr ""
+
+#. Button that keeps an entry where the user moved it, over where somebody else did
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Keep my order"
+msgstr ""
+
+#. Label next to the day a draft application is deleted, unless it is changed or submitted before
+#: resources/js/pages/Applications/Show.tsx
+msgid "Kept until"
+msgstr ""
+
+#. Unit of mass a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Kilograms"
+msgstr ""
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Kilometres"
+msgstr ""
+
+#. Label of the field for the label of an element of a form
+#. Label of the field for what applicants read for an option of a choice field
+#. Label of the field for what applicants read for an option of a choice field
+#: resources/js/components/schema/GeneralProperties.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Label"
+msgstr ""
+
+#. A change to an element of a form: {before} is the label it had, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Label: {before} → {after}"
+msgstr ""
+
+#. Breadcrumb of the page listing the labels reviewers mark a repository's applications with
+#. Button on the page of an application a reviewer reads, that opens the list of the labels to mark it with
+#. Column of the applications table holding the labels reviewers marked each application with
+#. Label next to the labels reviewers marked an application with
+#. Label of the field for the column of an imported file that has the labels of the options
+#. Title of a card on the page where a repository is managed; leads to the labels reviewers mark its applications with
+#. Title of the page listing the labels reviewers mark a repository's applications with
+#: resources/js/components/ApplicationLabelsMenu.tsx
+#: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+#: resources/js/pages/Repositories/Labels.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Labels"
+msgstr ""
+
+#. Label of the field for the language of the application
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "field"
+msgid "Language"
+msgstr ""
+
+#. Heading above the form where users choose the language of the application
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "heading"
+msgid "Language"
+msgstr ""
+
+#. {lastActiveAt} is the date and time a session was last used
+#: resources/js/components/profile/Sessions.tsx
+msgid "Last active on {lastActiveAt}"
+msgstr ""
+
+#. Label of the field for the latest date a date field of a form takes
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Latest"
+msgstr ""
+
+#. A change to a date field of a form: the latest date it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Latest: {before} → {after}"
+msgstr ""
+
+#. Button next to the user's own entry in the list of a team's members; removes them from the team
+#. Button next to the user's own entry in the list of an application's owners; gives up owning it
+#. Button next to the user's own entry in the list of members; removes them from the organisation
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Organizations/Members.tsx
+#: resources/js/pages/Teams/Show.tsx
+msgid "Leave"
+msgstr ""
+
+#. Button that confirms the user no longer wants to own the application
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Leave application"
+msgstr ""
+
+#. Button that accepts that an entry the user changed was removed by somebody else
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Leave it removed"
+msgstr ""
+
+#. Button that confirms the user wants to leave the organisation
+#: resources/js/pages/Organizations/Members.tsx
+msgid "Leave organisation"
+msgstr ""
+
+#. Button that confirms the user wants to leave the team
+#: resources/js/pages/Teams/Show.tsx
+msgid "Leave team"
+msgstr ""
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Leave this application?"
+msgstr ""
+
+#: resources/js/pages/Organizations/Members.tsx
+msgid "Leave this organisation?"
+msgstr ""
+
+#: resources/js/pages/Teams/Show.tsx
+msgid "Leave this team?"
+msgstr ""
+
+#. Heading above the units of length, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Length"
+msgstr ""
+
+#. Label of the field that says whether a notice of a form explains or warns
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "Level"
+msgstr ""
+
+#. Switch in the properties of a date field of a form: the date has to lie between an earliest and a latest date
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Limit the date to a range"
+msgstr ""
+
+#. Switch in the properties of a number field of a form: the number has to lie between a minimum and a maximum
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Limit the number to a range"
+msgstr ""
+
+#. Unit of volume a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Litres"
+msgstr ""
+
+#. In place of the earlier answers of a field while they are fetched
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Loading the history…"
+msgstr ""
+
+#. Shown in place of the options of a choice field while they are fetched
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Loading the options…"
+msgstr ""
+
+#. Type of form element: a field that takes text over several lines
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Long text"
+msgstr ""
+
+#. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Make {email} your primary address"
+msgstr ""
+
+#. Accessible name of the Make canonical button in a repository's list of paths; {slug} is the path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make {slug} canonical"
+msgstr ""
+
+#. Accessible name of the Make default button in a repository's list of teams; {teamName} is the team's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make {teamName} the default team"
+msgstr ""
+
+#. Button that opens the dialog where a reviewer approves, rejects or dismisses an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Make a decision"
+msgstr ""
+
+#. Button next to an alternative path of a repository; makes it the path the others redirect to
+#. Button that confirms an alternative path should become the repository's canonical path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make canonical"
+msgstr ""
+
+#. Button at the top of a submitted application's page that lets the user, an applicant or a reviewer, change its answers
+#: resources/js/components/application/CorrectionButton.tsx
+msgid "Make corrections"
+msgstr ""
+
+#. Button next to a team in a repository's list of teams; makes it the team submitted applications go to
+#. Button that confirms a team should become the one submitted applications go to
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make default"
+msgstr ""
+
+#. Button next to a confirmed email address; makes it the one the user signs in with and is written to
+#. Button that confirms an email address should become the one the user signs in with
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Make primary"
+msgstr ""
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Make this path canonical?"
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Make this team the default?"
+msgstr ""
+
+#. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Manage"
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "Manage paths"
+msgstr ""
+
+#. Link from the profile to the list of the user's access tokens
+#: resources/js/components/profile/AccessTokens.tsx
+msgid "Manage tokens"
+msgstr ""
+
+#. Heading above the units of mass, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Mass"
+msgstr ""
+
+#. Label of the field for the largest number a field of a form takes
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Maximum"
+msgstr ""
+
+#. Label of the field for how many characters a text field of a form takes at most
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Maximum length"
+msgstr ""
+
+#. A change to a text field of a form: how many characters it took at most, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Maximum length: {before} → {after}"
+msgstr ""
+
+#. A change to a number field of a form: the largest number it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Maximum: {before} → {after}"
+msgstr ""
+
+#. Heading above the list of people who belong to an organisation or a team
+#. Heading above the list of people who belong to an organisation or a team
+#. Tab on an organisation's pages that leads to the people who belong to it
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Members.tsx
+#: resources/js/pages/Teams/Show.tsx
+msgid "Members"
+msgstr ""
+
+#. Accessible name of the button in the page header that opens the menu leading to organisations, teams and signing out
+#: resources/js/layouts/AppLayout.tsx
+msgid "Menu"
+msgstr ""
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Metres"
+msgstr ""
+
+#. Unit of length a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Millimetres"
+msgstr ""
+
+#. Label of the field for the smallest number a field of a form takes
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Minimum"
+msgstr ""
+
+#. A change to a number field of a form: the smallest number it took, and takes now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Minimum: {before} → {after}"
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "minutes"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Minutes"
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "months"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Months"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that moves it after the next one; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Move {label} down"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that opens the list of the places it can be moved to; {label} is the element
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "Move {label} elsewhere"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that moves it before the previous one; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Move {label} up"
+msgstr ""
+
+#. Button that moves an entry of a repeated group of fields down
+#. Tooltip of the button on an element of a form that moves it after the next one
+#. Tooltip of the button that moves an option of a choice field after the next one
+#: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move down"
+msgstr ""
+
+#. Tooltip of the button on a page of a form that moves it before the previous page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move earlier"
+msgstr ""
+
+#. Tooltip of the button on an element of a form that opens the list of the places it can be moved to
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "Move elsewhere"
+msgstr ""
+
+#. Choice when removing a page of a form: its elements go to another page, {0}
+#. placeholder {0}: neighbour.label
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Move it to {0}"
+msgstr ""
+
+#. Tooltip of the button on a page of a form that moves it after the next page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move later"
+msgstr ""
+
+#. Accessible name of the button that moves an option of a choice field after the next one; {position} is its place in the list
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move option {position} down"
+msgstr ""
+
+#. Accessible name of the button that moves an option of a choice field before the previous one; {position} is its place in the list
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move option {position} up"
+msgstr ""
+
+#. Accessible name of the button on a page of a form that moves it before the previous page; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move page {label} earlier"
+msgstr ""
+
+#. Accessible name of the button on a page of a form that moves it after the next page; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Move page {label} later"
+msgstr ""
+
+#. Button that moves an entry of a repeated group of fields up
+#. Tooltip of the button on an element of a form that moves it before the previous one
+#. Tooltip of the button that moves an option of a choice field before the previous one
+#: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/schema/NodeList.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Move up"
+msgstr ""
+
+#. Marks an element of a form that the changes being published put elsewhere in the form
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Moved"
+msgstr ""
+
+#. Type of form element: a field that takes several of a list of options
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Multiple choice"
+msgstr ""
+
+#. Label of the field for the name of a label applications are marked with
+#. Label of the field for the name of an organisation, a team or a repository
+#. Label of the field for what a reviewer calls one of their views of a repository's applications table
+#: resources/js/components/DetailsForm.tsx
+#: resources/js/components/views/ViewNamePopover.tsx
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Name"
+msgstr ""
+
+#. Marks an element of a form that is only shown under a condition that no answers meet, such as an age both above 65 and below 18
+#: resources/js/components/schema/ConditionMarks.tsx
+msgid "Never shown"
+msgstr ""
+
+#. Title of the panel where the properties of a new element of a form are filled in
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "New element"
+msgstr ""
+
+#. Label of the field for an email address the user adds to their account
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "New email address"
+msgstr ""
+
+#. Title of the panel where the properties of a new page of a form are filled in
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "New page"
+msgstr ""
+
+#. Label of the field for the password that replaces the one the user forgot
+#. Label of the field for the password the user wants from now on
+#: resources/js/components/profile/ChangePassword.tsx
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "New password"
+msgstr ""
+
+#. Link to the form that creates an access token
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "New token"
+msgstr ""
+
+#. Accessible name of the form that adds a view of a repository's applications table
+#: resources/js/components/views/ViewTabs.tsx
+msgid "New view"
+msgstr ""
+
+#. Button under a long list, that shows the page of it that comes after the one shown
+#. Button under a page of an application's form, which goes to the page after
+#. Link under a long list, to the page of it that comes after the one shown
+#: resources/js/components/application/FormPages.tsx
+#: resources/js/components/Pagination.tsx
+msgid "Next"
+msgstr ""
+
+#. A switch of an application that was off, in the summary of its answers
+#: resources/js/components/application/summary.ts
+msgid "No"
+msgstr ""
+
+#. What a new access token may do with organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "No access"
+msgstr ""
+
+#: resources/js/pages/Sessions/Create.tsx
+msgid "No account yet? <0>Sign up</0>"
+msgstr ""
+
+#. In place of the answer a field had before it was corrected, or has since, when it has none
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "No answer"
+msgstr ""
+
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "No application has been submitted to your teams yet."
+msgstr ""
+
+#. In the history of a form, under a publication that left the form as it was: the repository was reopened
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "No changes to the form."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "No decision was made: some fields for reviewers only have to be answered first."
+msgstr ""
+
+#. Under the heading of a repeated group of fields, such as children, while it has no entry
+#: resources/js/components/application/FormNodes.tsx
+msgid "No entries yet."
+msgstr ""
+
+#. In the summary of a submitted application, under a repeated group of fields that was given no entry
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "No entries."
+msgstr ""
+
+#. Choice of the field of a form that a column of an imported file fills in: it fills in none
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "No field"
+msgstr ""
+
+#. In the list of the labels to mark an application with, when none has what was searched for
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "No label found."
+msgstr ""
+
+#. A change to a notice of a form: it explains rather than warns from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer a warning"
+msgstr ""
+
+#. A change to a number field of a form: it only takes whole numbers from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer allows decimals"
+msgstr ""
+
+#. A change to a date field of a form: it only asks for a date from now on, without a time of day
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer asks for a time"
+msgstr ""
+
+#. A change to a choice field of a form: picking one of its options no longer fills in another field, which is called {label}
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer fills in {label}"
+msgstr ""
+
+#. A change to a date field of a form: it takes dates in the future too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer has to be in the past"
+msgstr ""
+
+#. A change to a number field of a form: it takes negative numbers too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer has to be positive or zero"
+msgstr ""
+
+#. A change to an element of a form, which is always shown from now on; ahead of the first of the rules it was shown under, as in “No longer only shown when Age is at least 18”
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer only shown when"
+msgstr ""
+
+#. A change to a field of a form: applicants may leave it empty from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer required"
+msgstr ""
+
+#. A change to a text field of a form: applicants can only write one line from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer takes several lines"
+msgstr ""
+
+#. A change to a choice field of a form: applicants can only pick one of its options from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "No longer takes several options"
+msgstr ""
+
+#. Next to the disabled button that adds an entry to a repeated group of fields, once it is full
+#: resources/js/components/application/FormNodes.tsx
+msgid "No more than {maxRows} entries can be added."
+msgstr ""
+
+#. Shown in a long list of options to pick from, when none has what was searched for
+#. Shown in a long list of options to pick from, when none has what was searched for
+#: resources/js/components/schema/SetOptionsEditor.tsx
+#: resources/js/components/SearchSelect.tsx
+msgid "No option found."
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "No team is assigned to this repository yet."
+msgstr ""
+
+#. First option of the list of units of a number field of a form: the number is counted in nothing
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "No unit"
+msgstr ""
+
+#. Stands for a value that is not set, in a change to an element of a form such as "Maximum: none → 10": a limit or a unit that is not set, or an option without a value
+#: resources/js/components/schema/ChangeList.tsx
+msgid "none"
+msgstr ""
+
+#. Choice of the column that has the values of imported options: the file has none
+#. In place of the labels of an application that has none
+#: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Repositories/Application.tsx
+msgid "None"
+msgstr ""
+
+#: resources/js/pages/Repositories/Index.tsx
+msgid "None of your teams has a repository yet."
+msgstr ""
+
+#. In the summary of a submitted application, in place of the answer to a field left blank
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "Not answered"
+msgstr ""
+
+#. Above an application's form, when the answers couldn't be sent, as when the connection is lost
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Not saved yet. Trying again…"
+msgstr ""
+
+#. Type of form element: an explanation or a warning shown in the form, with nothing to fill in
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Notice"
+msgstr ""
+
+#. Label next to the answer a field has once it is corrected
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "Now"
+msgstr ""
+
+#. A change to a notice of a form: it warns rather than explains from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now a warning"
+msgstr ""
+
+#. A change to a number field of a form: it takes numbers with decimals from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now allows decimals"
+msgstr ""
+
+#. A change to a date field of a form: it asks for a time of day along with the date from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now asks for a time too"
+msgstr ""
+
+#. A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now fills in {label}"
+msgstr ""
+
+#. A change to a choice field of a form: picking one of its options fills in another field from now on, which is called {label}; {header} is the column of the imported file it is filled in from
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now fills in {label}, from the column “{header}”"
+msgstr ""
+
+#. A change to an element of a form: applicants see it too from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now for everyone"
+msgstr ""
+
+#. A change to an element of a form: applicants no longer see it
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now for the reviewers only"
+msgstr ""
+
+#. A change to a date field of a form: it only takes dates in the past from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now has to be in the past"
+msgstr ""
+
+#. A change to a number field of a form: it no longer takes negative numbers, but still takes zero
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now has to be positive or zero"
+msgstr ""
+
+#. A change to an element of a form, which is no longer always shown; ahead of the first of the rules it is shown under from now on, as in “Now only shown when Age is at least 18”
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now only shown when"
+msgstr ""
+
+#. A change to a field of a form: applicants have to fill it in from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now required"
+msgstr ""
+
+#. A change to an element of a form, whose condition is another one; ahead of the first of the rules it is shown under from now on, as in “Now shown when Age is at least 21”, with the rules it was shown under right above
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now shown when"
+msgstr ""
+
+#. A change to a text field of a form: applicants can write over several lines from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now takes several lines"
+msgstr ""
+
+#. A change to a choice field of a form: applicants can pick several of its options from now on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Now takes several options"
+msgstr ""
+
+#. Label of the field for the number a rule compares the answer to a field of a form to
+#. Type of form element: a field that takes a number, with or without decimals
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Number"
+msgstr ""
+
+#. What a rule wants a switch of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "off"
+msgstr ""
+
+#. What a rule wants a switch of a form to be
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "on"
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Once published, {name} can't go back to being a draft, and has to be closed before it can be deleted."
+msgstr ""
+
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Once submitted, an application can't go back to being a draft."
+msgstr ""
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "One option to a line."
+msgstr ""
+
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Only a choice of a single option fills in other fields: this one no longer will once it is saved."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only my applications on the repositories I pick, including those I start later"
+msgstr ""
+
+#. Under the field a rule looks at, in the properties of an element of a form that applicants see, when only reviewers see that field
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Only reviewers see this field, so what applicants see can't depend on it."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only some of their repositories"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only the repositories I pick to review"
+msgstr ""
+
+#. Gives a new access token only the organisations, teams or applications picked below
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Only those I pick"
+msgstr ""
+
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Only you see your changes until you submit them."
+msgstr ""
+
+#. Label of the field for the option of a choice field of a form a rule compares its answer to
+#. Label of the field for the option of a choice field of a form a rule compares its answer to
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Option"
+msgstr ""
+
+#. A change to a choice field of a form; {label} is the new option
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option added: {label}"
+msgstr ""
+
+#. A change to a choice field of a form; {label} is the option it no longer has
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option removed: {label}"
+msgstr ""
+
+#. A change to a choice field of a form: {before} is the label one of its options had, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option renamed: {before} → {after}"
+msgstr ""
+
+#. A change to a choice field of a form: picking {label}, one of its options, fills in other fields with something else than before
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Option that fills in something else: {label}"
+msgstr ""
+
+#. Heading above the list of options applicants pick from in a choice field of a form
+#. Heading above the list of options applicants pick from in a choice field of a form
+#. Label of the field for the options of a choice field of a form a rule compares its answer to
+#. Label of the field for the options of a choice field of a form a rule compares its answer to
+#. Label of the field where the options of a choice field are typed or pasted, one to a line
+#. Tab of the options applicants pick from in a choice field of a form
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Options"
+msgstr ""
+
+#. A change to a choice field of a form: its options are listed in another order
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Options reordered"
+msgstr ""
+
+#. A change to a choice field of a form: its options no longer come from the same list
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Options taken from another list"
+msgstr ""
+
+#. Joins the rules that show an element of a form when any of them is enough, as in "Age is at least 18 or Country is France"
+#. Separator between the password sign-in form and the button to sign in with a passkey instead
+#: resources/js/components/PasskeySignIn.tsx
+#: resources/js/components/schema/conditionWording.tsx
+msgid "or"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Orange"
+msgstr ""
+
+#. Accessible name of the tabs that lead to an organisation's repositories, teams and members
+#: resources/js/layouts/OrganizationLayout.tsx
+msgid "Organisation"
+msgstr ""
+
+#. Breadcrumb leading to the list of the organisations the user belongs to
+#. Heading of the part of the new token form about organisations
+#. Item of the header menu leading to the organisations the user belongs to
+#: resources/js/components/Breadcrumbs.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/layouts/AppLayout.tsx
+msgid "Organisations"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Organisations it reaches"
+msgstr ""
+
+#. The organisations an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Organisations: {names}"
+msgstr ""
+
+#. Said of an access token that reached the organisations picked for it, once the user belongs to none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Organisations: none left of those it picked"
+msgstr ""
+
+#. Breadcrumb of the page listing the people who own an application
+#. Heading above the list of people who own an application
+#. Heading of the page listing the people who own an application
+#. Link at the top of an application's page to the people who own it with the user, and those invited to
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Applications/Show.tsx
+msgid "Owners"
+msgstr ""
+
+#. Type of form element: one of the pages a form is filled in over
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Page"
+msgstr ""
+
+#. Under a long list shown a page at a time; {current} and {last} are page numbers
+#: resources/js/components/Pagination.tsx
+msgid "Page {current} of {last}"
+msgstr ""
+
+#. Above a page of an application's form, on a small screen, as in Page 2 of 5
+#: resources/js/components/application/FormPages.tsx
+msgid "Page {number} of {count}"
+msgstr ""
+
+#. Label of the field for the label of the first page of a form
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "Page label"
+msgstr ""
+
+#. Tooltip of the button on a page of a form that opens its properties
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Page properties"
+msgstr ""
+
+#. Accessible name of the links under a long list that lead to its previous and next pages
+#. Accessible name of the list of the pages of an application form
+#. Accessible name of the tabs that each show a page of a form where the form is built
+#: resources/js/components/application/FormPages.tsx
+#: resources/js/components/Pagination.tsx
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "Pages"
+msgstr ""
+
+#. Label of the field where users name a passkey they are adding, to tell it from their others
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Passkey name"
+msgstr ""
+
+#. Heading above the list of a user's passkeys
+#: resources/js/components/profile/Passkeys.tsx
+msgid "Passkeys"
+msgstr ""
+
+#. Label of the password field on the sign-in form
+#. Label of the password field on the sign-up form
+#: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Sessions/Create.tsx
+msgid "Password"
+msgstr ""
+
+#. Tab of the dialog that imports the options of a choice field, for typing or pasting them
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Paste a list"
+msgstr ""
+
+#. Label next to the canonical path of a published repository, on the form that edits the repository
+#. Label of the field for the path of a repository: what the link applicants start from ends with
+#: resources/js/components/PathField.tsx
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "Path"
+msgstr ""
+
+#. Breadcrumb of the page listing the paths that end the links applicants start from
+#. Title of a card on the page where a repository is managed; leads to the paths that end the links applicants start from
+#. Title of the page listing the paths of a repository: what the links applicants start from end with
+#: resources/js/pages/Repositories/Paths.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Paths"
+msgstr ""
+
+#. Said by screen readers after the name of a button, while what it sent is on its way
+#: resources/js/components/Button.tsx
+msgid "pending"
+msgstr ""
+
+#. Unit a number field of a form can be given: its answers are percentages
+#: resources/js/components/schema/units.ts
+msgid "Percent"
+msgstr ""
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Pink"
+msgstr ""
+
+#. Button under a long list, that shows the page of it that comes before the one shown
+#. Button under a page of an application's form, which goes to the page before
+#. Link under a long list, to the page of it that comes before the one shown
+#: resources/js/components/application/FormPages.tsx
+#: resources/js/components/Pagination.tsx
+msgid "Previous"
+msgstr ""
+
+#. Badge next to the email address a user signs in with and is written to, in the list of their addresses
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Primary"
+msgstr ""
+
+#. Breadcrumb leading to the user's profile
+#. Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions
+#: resources/js/components/Breadcrumbs.tsx
+#: resources/js/layouts/AppLayout.tsx
+msgid "Profile"
+msgstr ""
+
+#. Accessible name of the tabs that split the properties of an element of a form
+#. Title of the panel where the properties of an element of a form are changed
+#. Tooltip of the button on an element of a form that opens its properties
+#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/components/schema/NodeList.tsx
+msgid "Properties"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that opens its properties; {label} is the element
+#: resources/js/components/schema/NodeList.tsx
+msgid "Properties of {label}"
+msgstr ""
+
+#. Accessible name of the button on a page of a form that opens its properties; {label} is the page
+#: resources/js/components/schema/PageHeader.tsx
+msgid "Properties of page {label}"
+msgstr ""
+
+#. Heading above the percent unit, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Proportion"
+msgstr ""
+
+#. Breadcrumb of the page where publishing a repository, or the changes to its form, is confirmed
+#. On a draft repository's page: leads to the page where its publication is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Publish"
+msgstr ""
+
+#. Button that confirms the changes made to the form of a published repository should be published
+#. On a published repository's page: leads to the page where publishing the changes made to its form is confirmed. Disabled while the form has no changes
+#: resources/js/pages/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Publish changes"
+msgstr ""
+
+#. Heading on the home page, above a description of how a form is published and changed
+#: resources/js/pages/Welcome.tsx
+msgid "Publish it at a link of your own"
+msgstr ""
+
+#. Button that confirms a draft repository should be published
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Publish repository"
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Publish the changes to the form?"
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Publish this repository?"
+msgstr ""
+
+#. State of a repository that is published and open
+#: resources/js/components/RepositoryStateBadge.tsx
+msgid "Published"
+msgstr ""
+
+#. {publishedOn} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Published on {publishedOn}"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Purple"
+msgstr ""
+
+#. Button that puts back an entry the user removed, as it was
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Put back"
+msgstr ""
+
+#. Button that puts back an entry somebody else removed while the user changed it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Put it back"
+msgstr ""
+
+#. What a new access token may do with organisations, teams or applications
+#. What an access token may do with some organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Read"
+msgstr ""
+
+#. What a new access token may do with organisations, teams or applications
+#. What an access token may do with some organisations, teams or applications
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Read and write"
+msgstr ""
+
+#. Label of the field where a reviewer explains their decision
+#. Label of the field where a reviewer explains their decision
+#: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reason"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Red"
+msgstr ""
+
+#. Choice that rejects an application under review
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Reject"
+msgstr ""
+
+#. Title of the dialog that rejects an application; {email} is the applicant
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Reject the application from {email}"
+msgstr ""
+
+#. State of an application that was examined and refused
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Rejected"
+msgstr ""
+
+#. Button next to an alternative path of a repository; the repository gives the path up, so it no longer leads to it
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release"
+msgstr ""
+
+#. Accessible name of the Release button in a repository's list of paths; {slug} is the path
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release {slug}"
+msgstr ""
+
+#. Button that confirms a repository should give up one of its alternative paths
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release path"
+msgstr ""
+
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Release this path?"
+msgstr ""
+
+#. Heading above the list of paths that the organisation's repositories have given up
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "Released paths"
+msgstr ""
+
+#. Shown under the form that asks for a password reset link
+#. Shown under the form where a user who followed a reset link types their new password
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "Remembered it? <0>Sign in</0>"
+msgstr ""
+
+#. Button next to a member in a list of members; removes them from the organisation or team
+#. Button next to a passkey; removes it from the user's account, so it no longer signs in
+#. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
+#. Button next to an email address that isn't the primary one; removes it from the user's account
+#. Button next to an owner in the list of an application's owners; takes the application away from them
+#. Button that removes an entry of a repeated group of fields
+#. Tooltip of the button on an element of a form that removes it
+#. Tooltip of the button that removes an option of a choice field
+#. Tooltip of the button that removes an option of a choice field
+#. Tooltip of the button that removes one of the rules that show an element of a form
+#: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/components/profile/Passkeys.tsx
+#: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Remove"
+msgstr ""
+
+#. Accessible name of the Remove button in a list of members; {email} is the member's address
+#. Accessible name of the Remove button in the list of an application's owners; {email} is the owner's address
+#. Accessible name of the button that removes an email address from the user's account; {email} is that address
+#: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/components/RemoveMemberButton.tsx
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Remove {email}"
+msgstr ""
+
+#. Accessible name of the button on an element of a form that removes it; {label} is the element
+#. Accessible name of the button that removes an option of a choice field; {label} is what the option is called
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Remove {label}"
+msgstr ""
+
+#. Accessible name of the Remove button in a repository's list of teams; {teamName} is the team's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Remove {teamName}"
+msgstr ""
+
+#. Button that confirms an element should be removed from a form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove element"
+msgstr ""
+
+#. Tooltip of the button that removes an entry of a repeated group of fields, as entry 2
+#: resources/js/components/application/FormNodes.tsx
+msgid "Remove entry {number}"
+msgstr ""
+
+#. Button that removes an entry again, which somebody else changed after the user removed it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Remove it anyway"
+msgstr ""
+
+#. Choice when removing a page or a section of a form: its elements are removed with it
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove it too"
+msgstr ""
+
+#. Button that confirms a member should be removed from an organisation or a team
+#: resources/js/components/RemoveMemberButton.tsx
+msgid "Remove member"
+msgstr ""
+
+#. Accessible name of the button that removes an option of a choice field; {position} is its place in the list
+#: resources/js/components/schema/OptionsEditor.tsx
+msgid "Remove option {position}"
+msgstr ""
+
+#. Button that confirms an owner should be removed from an application
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Remove owner"
+msgstr ""
+
+#. Button that confirms a page should be removed from a form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove page"
+msgstr ""
+
+#. Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Remove rule {position}"
+msgstr ""
+
+#. Button that confirms a team should no longer be assigned to a repository
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Remove team"
+msgstr ""
+
+#. Accessible name of the button that removes a passkey from the user's account; {name} is what the user called the passkey
+#: resources/js/components/profile/Passkeys.tsx
+msgid "Remove the passkey {name}"
+msgstr ""
+
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove this element?"
+msgstr ""
+
+#: resources/js/components/RemoveMemberButton.tsx
+msgid "Remove this member?"
+msgstr ""
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "Remove this owner?"
+msgstr ""
+
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "Remove this page?"
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Remove this team?"
+msgstr ""
+
+#. Marks a column of the applications table for something the form applicants fill in no longer asks for
+#. Marks an element of a form that the changes being published remove from it
+#: resources/js/components/schema/ChangeList.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Removed"
+msgstr ""
+
+#. Button that saves the new name of a view of a repository's applications table
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Rename"
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Rename the repository, change its description or delete it."
+msgstr ""
+
+#. Accessible name of the button above the applications table that renames the view being shown of it
+#. Accessible name of the form that renames a view of a repository's applications table
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Rename view"
+msgstr ""
+
+#. Breadcrumb of the page where reopening a closed repository is confirmed
+#. On a closed repository's page: leads to the page where publishing it again is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Reopen"
+msgstr ""
+
+#. Button that confirms a closed repository should be published again
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Reopen repository"
+msgstr ""
+
+#. Button that confirms the decision on an application should be taken back
+#. Button that takes back the decision made on an application, to review it again
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reopen review"
+msgstr ""
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Reopen the review?"
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Reopen this repository?"
+msgstr ""
+
+#. In the history of a form, under the revision that was published then: the repository, which had been closed, takes applications again; {on} is a date, as in '11 December 2026'
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Reopened on {on}"
+msgstr ""
+
+#. Type of form element: a block of elements the applicant fills in as many times as needed, such as once for each child
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Repetition"
+msgstr ""
+
+#. What a choice field does with an imported list of options: its options become those of the list
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Replace the options"
+msgstr ""
+
+#. Breadcrumb leading to the list of the repositories assigned to the user's teams
+#. Heading above the list of an organisation's repositories
+#. Link in the page header to the repositories assigned to the user's teams
+#. Tab on an organisation's pages that leads to its repositories
+#: resources/js/components/Breadcrumbs.tsx
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Show.tsx
+msgid "Repositories"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it applies to"
+msgstr ""
+
+#. The repositories an access token applies to with the user's applications, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it applies to: {names}"
+msgstr ""
+
+#. Said of an access token that applied to the repositories picked for it, once the user has no application on any of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it applies to: none left of those it picked"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it manages"
+msgstr ""
+
+#. The repositories an access token manages, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it manages: {names}"
+msgstr ""
+
+#. Said of an access token that managed the repositories picked for it, once the user manages none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it manages: none left of those it picked"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Repositories it reviews"
+msgstr ""
+
+#. The repositories an access token reviews, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it reviews: {names}"
+msgstr ""
+
+#. Said of an access token that reviewed the repositories picked for it, once the user reviews none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Repositories it reviews: none left of those it picked"
+msgstr ""
+
+#. Marks a field of a form that applicants have to fill in
+#: resources/js/components/schema/NodeBadges.tsx
+msgid "Required"
+msgstr ""
+
+#. Button next to an unconfirmed email address; sends the confirmation link to it again
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Resend confirmation"
+msgstr ""
+
+#. Accessible name of the button that sends the confirmation link again; {email} is the address it is sent to
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Resend the confirmation link to {email}"
+msgstr ""
+
+#. Button that saves the new password of a user who followed a reset link
+#: resources/js/pages/PasswordResets/Create.tsx
+msgid "Reset password"
+msgstr ""
+
+#. Title of the last step of the corrections to an application, after its pages, from which they are sent
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Review and send"
+msgstr ""
+
+#. Link at the top of a draft application's page to the step from which it is sent, after its pages
+#. Title of the last step of an application form, after its pages, from which it is sent
+#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/pages/Applications/Show.tsx
+msgid "Review and submit"
+msgstr ""
+
+#. Heading on the home page, above a description of how teams review applications
+#: resources/js/pages/Welcome.tsx
+msgid "Review as teams"
+msgstr ""
+
+#. Switch in the properties of a field of a form that only the reviewers of an application see: they have to fill the field in before they decide on the application
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Reviewers have to fill it in"
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Reviewers mark the applications to {name} with these labels. Applicants don't see them."
+msgstr ""
+
+#. Breadcrumb of the page where a reviewer fills in the fields that only the reviewers see
+#. Marks an element of a form that applicants don't see: only the reviewers of their application do
+#. Marks an element of a form that applicants don't see: only the reviewers of their application do
+#: resources/js/components/application/AnswerSummary.tsx
+#: resources/js/components/schema/NodeBadges.tsx
+#: resources/js/pages/Repositories/Application.tsx
+msgid "Reviewers only"
+msgstr ""
+
+#. Heading of one of the publications of a form, in its history; {number} counts them from 1
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "Revision {number}"
+msgstr ""
+
+#. Button next to an access token; revokes it, so it no longer works
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke"
+msgstr ""
+
+#. Accessible name of the button that revokes an access token; {name} is its name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke the token {name}"
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke this token?"
+msgstr ""
+
+#. Button that confirms an access token should be revoked
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Revoke token"
+msgstr ""
+
+#. Marks an element of a form that is shown when any of several rules is met, one of which no answers meet, such as an age below zero
+#: resources/js/components/schema/ConditionMarks.tsx
+msgid "Rule never met"
+msgstr ""
+
+#. Heading above the rules that show an element of a form
+#. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
+#: resources/js/components/schema/AnswerRules.tsx
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Rules"
+msgstr ""
+
+#. Button that saves the new name and colour of a label
+#. Button that saves the new name and description of an organisation, a team or a repository
+#. Button that saves the properties of an element of a form
+#: resources/js/components/DetailsForm.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "Save"
+msgstr ""
+
+#. Above an application's form, while the answers just given are sent
+#. Shown next to the buttons of the properties of an element of a form while they are being saved
+#: resources/js/components/application/SaveStatus.tsx
+#: resources/js/components/schema/NodeDrawer.tsx
+msgid "Saving…"
+msgstr ""
+
+#. Accessible name of the field that searches a long list of options to pick from
+#: resources/js/components/SearchSelect.tsx
+msgid "Search"
+msgstr ""
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "Search for an option to change or remove it, or import a list to change many."
+msgstr ""
+
+#. Accessible name of the field that searches the labels to mark an application with
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "Search labels"
+msgstr ""
+
+#. Label of the field that searches the many options of a choice field, to change or remove one
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Search the options"
+msgstr ""
+
+#. Placeholder of the field that searches a long list of options to pick from
+#. Placeholder of the field that searches the items of a menu
+#: resources/js/components/Menu.tsx
+#: resources/js/components/SearchSelect.tsx
+msgid "Search…"
+msgstr ""
+
+#. Type of form element: a titled group of other elements
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Section"
+msgstr ""
+
+#. Link next to a correction in the history of an application, to the answers it changed
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "See what changed"
+msgstr ""
+
+#. Button that emails the user a new link to confirm their address
+#: resources/js/components/application/ConfirmAddress.tsx
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "Send a new link"
+msgstr ""
+
+#. Button at the end of the corrections to an application, which gives them to the reviewers
+#: resources/js/components/application/ApplicationForm.tsx
+msgid "Send corrections"
+msgstr ""
+
+#. Button that emails the user a link to choose a new password
+#: resources/js/pages/PasswordResetLinks/Create.tsx
+msgid "Send reset link"
+msgstr ""
+
+#. Button after the beginning of a long answer, which shows all of it
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Show it all"
+msgstr ""
+
+#. Switch in the properties of an element of a form: the element is only shown, and filled in, when the answers given before it meet some rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Show it only under a condition"
+msgstr ""
+
+#. On an element of a form that is not always shown, ahead of the first of the rules it is shown under, as in “Shown when Age is at least 18”; the other rules follow on lines of their own, after “and” or “or”
+#: resources/js/components/schema/ConditionSummary.tsx
+msgid "Shown when"
+msgstr ""
+
+#. Button that submits the sign-in form
+#. Link in the page header, shown to visitors who are not signed in, leading to the sign-in page
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Sessions/Create.tsx
+msgctxt "button"
+msgid "Sign in"
+msgstr ""
+
+#. Button on the sign-in page; signs in with a passkey instead of an email address and password
+#: resources/js/components/PasskeySignIn.tsx
+msgid "Sign in with a passkey"
+msgstr ""
+
+#. Button next to another of the user's active sessions; signs that browser out
+#. Item of the header menu that ends the user's session
+#: resources/js/components/profile/Sessions.tsx
+#: resources/js/layouts/AppLayout.tsx
+msgid "Sign out"
+msgstr ""
+
+#. Accessible name of the Sign out button next to a session; {name} says which browser, as in "Firefox on Windows"
+#: resources/js/components/profile/Sessions.tsx
+msgid "Sign out of {name}"
+msgstr ""
+
+#. Button above the list of active sessions; signs the user out of every browser but the one they are using
+#: resources/js/components/profile/Sessions.tsx
+msgid "Sign out other sessions"
+msgstr ""
+
+#. Button that submits the sign-up form and creates the account
+#. Link in the page header, shown to visitors who are not signed in, leading to the page where they create an account
+#. Link on the home page, shown to visitors who are not signed in, leading to the page where they create an account
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Registrations/Create.tsx
+#: resources/js/pages/Welcome.tsx
+msgid "Sign up"
+msgstr ""
+
+#: resources/js/components/PasskeySignIn.tsx
+msgid "Signing in with a passkey didn't work. Try again, or use your password."
+msgstr ""
+
+#. Next to the state of a closed repository; {closedOn} is the day it was last closed
+#: resources/js/pages/Repositories/Show.tsx
+msgid "since {closedOn}"
+msgstr ""
+
+#. Next to the state of a published repository; {publishedOn} is the day it was last published or reopened
+#: resources/js/pages/Repositories/Show.tsx
+msgid "since {publishedOn}"
+msgstr ""
+
+#. Heading of the list of what is wrong with the answers of an application, which a reviewer can decide on all the same
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Some answers don't meet what the form asks for"
+msgstr ""
+
+#. Above the rules that show an element of a form, any of which is enough, when no answers meet some of them, such as an age below zero: a form can't be published with such rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Some of these rules can never be met."
+msgstr ""
+
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Some of what you changed was changed meanwhile"
+msgstr ""
+
+#. Followed by links to the pages of the form where the reviewer has to choose between their answers and somebody else's
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Some of what you changed was changed meanwhile. Choose what to keep on:"
+msgstr ""
+
+#. Above an application's form, when the server refused some of the answers, which their fields tell
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Some of your answers couldn't be saved."
+msgstr ""
+
+#. Followed by links to the pages of the form that hold answers the server refused
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Some of your answers have to be corrected on:"
+msgstr ""
+
+#. Heading of the list of the pages of an application form that still lack answers, before it is submitted
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Some pages are not complete"
+msgstr ""
+
+#. Why a form can't be published; {label} is one of its elements, which is shown when any of several rules is met, some of which no answers meet, such as an age below zero
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Some rules of the condition of {label} can never be met: correct them, or remove them. <0>Edit the form</0>"
+msgstr ""
+
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Somebody else changed this answer meanwhile. The latest is:"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Something that tells you what uses it, like \"Back office export\"."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Something that tells you where it is kept, like \"MacBook\" or \"Password manager\"."
+msgstr ""
+
+#. Accessible name of the tabs for where the imported options of a choice field come from
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Source"
+msgstr ""
+
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Square kilometres"
+msgstr ""
+
+#. Unit of area a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Square metres"
+msgstr ""
+
+#. Button on a repository's start page that creates a new application to it, as for a job or a grant
+#: resources/js/pages/Applications/Create.tsx
+msgid "Start a new application"
+msgstr ""
+
+#. Button that puts a submitted application under review
+#. Button that puts a submitted application under review
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Start review"
+msgstr ""
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Start the review without your corrections?"
+msgstr ""
+
+#. Label next to the day the user started an application
+#: resources/js/pages/Applications/Show.tsx
+msgid "Started on"
+msgstr ""
+
+#. Under an application in the user's list; {startedOn} is the day they started it
+#: resources/js/pages/Applications/Index.tsx
+msgid "Started on {startedOn}"
+msgstr ""
+
+#. Column of the applications table holding how far each application is in its review, such as submitted or approved
+#. Label next to the state of an application, such as Draft or Submitted
+#. Label of the field for whether a rule wants a switch of a form on or off
+#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "State"
+msgstr ""
+
+#. Tooltip of the button that stops a choice field from filling in another field
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Stop filling in"
+msgstr ""
+
+#. Accessible name of the button that stops a choice field from filling in another field; {label} is what the other field is called
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Stop filling in {label}"
+msgstr ""
+
+#. Heading in the menu that adds an element to a form, above the elements that group others
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Structure"
+msgstr ""
+
+#. Breadcrumb of the page that confirms an application was sent
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Submission"
+msgstr ""
+
+#. Button at the end of an application form that sends it, as for a job or a grant
+#. Button that puts on the application what a reviewer answered in the fields for the reviewers only, which the other reviewers then see
+#: resources/js/components/application/ApplicationForm.tsx
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Submit"
+msgstr ""
+
+#. State of an application that has been sent and awaits review
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Submitted"
+msgstr ""
+
+#. In the history of an answer: it is the one the application was submitted with
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Submitted answer"
+msgstr ""
+
+#. Heading above the table of the applications, as for a job or a grant, that were submitted to a repository
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Submitted applications"
+msgstr ""
+
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Submitted applications go to the default team, which can't be removed: make another team the default first."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Submitted applications will go to the new default team."
+msgstr ""
+
+#. Column of the applications table holding the date and time each application was submitted
+#. Label next to the date and time an application was submitted
+#: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Submitted at"
+msgstr ""
+
+#. Column of the applications table holding the email address of the user who submitted each application
+#: resources/js/pages/Repositories/Applications.tsx
+msgid "Submitted by"
+msgstr ""
+
+#. Label next to the day an application was submitted
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submitted on"
+msgstr ""
+
+#. Type of form element: a field that is switched on or off
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Switch"
+msgstr ""
+
+#. Heading of the home page, which presents the application to organisations
+#: resources/js/pages/Welcome.tsx
+msgid "Take applications in, and review them as a team"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Teal"
+msgstr ""
+
+#. Column of the applications table holding the name of the team each application was submitted to
+#. Label next to the name of the team an application was submitted to
+#. Label next to the name of the team an application was submitted to
+#. Label of the field that picks the team to assign to a repository
+#: resources/js/pages/Applications/Show.tsx
+#: resources/js/pages/Repositories/Application.tsx
+#: resources/js/pages/Repositories/Applications.tsx
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Team"
+msgstr ""
+
+#. Breadcrumb leading to the list of an organisation's teams
+#. Breadcrumb leading to the list of the teams the user belongs to
+#. Breadcrumb of the page listing the teams assigned to a repository
+#. Heading above the list of an organisation's teams
+#. Heading of the part of the new token form about teams
+#. Item of the header menu leading to the teams the user belongs to
+#. Tab on an organisation's pages that leads to its teams
+#. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
+#. Title of the page listing the teams assigned to a repository
+#: resources/js/components/Breadcrumbs.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/layouts/AppLayout.tsx
+#: resources/js/layouts/OrganizationLayout.tsx
+#: resources/js/pages/Organizations/Teams.tsx
+#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Teams.tsx
+#: resources/js/pages/Teams/Show.tsx
+msgid "Teams"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Teams it reaches"
+msgstr ""
+
+#. The teams an access token reaches, by name
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Teams: {names}"
+msgstr ""
+
+#. Said of an access token that reached the teams picked for it, once the user belongs to none of them any more
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Teams: none left of those it picked"
+msgstr ""
+
+#. Type of form element: a field that takes text
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Text"
+msgstr ""
+
+#. Title of the page shown once an application, as for a job or a grant, has been sent
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Thank you for your application"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "That confirmation link is invalid or has expired. Ask for a new one below."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "That reset link is invalid or has expired. Ask for a new one below."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "That session has been signed out."
+msgstr ""
+
+#. {name} is the team's name
+#: resources/js/pages/Teams/Edit.tsx
+msgid "The {name} team will be deleted, along with its pending invitations. This can't be undone."
+msgstr ""
+
+#. {teamName} is the team's name, {name} the repository's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The access token has been created. We've confirmed it by email."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The access token has been revoked. It no longer works."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The address has been added. We've sent it a link for you to confirm it."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The address has been removed."
+msgstr ""
+
+#. Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "The answers already given are kept as text. Once this is published, it stays a text field."
+msgstr ""
+
+#. Under the unit of a number field of a form that was already published without a unit, once one is picked for it
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "The answers already given will be counted in this unit, as they are."
+msgstr ""
+
+#. Under the switch that lets a text field of a form take several lines, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will be put on one line."
+msgstr ""
+
+#. Under the switch that lets a choice field of a form take several options, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will keep one option only."
+msgstr ""
+
+#. Under the switch that lets a number field of a form take decimals, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will lose their decimals."
+msgstr ""
+
+#. Under the switch that makes a date field of a form ask for a time of day, once it is turned off for a field that was published with it on
+#: resources/js/components/schema/nodeTypes.ts
+msgid "The answers already given will lose their time."
+msgstr ""
+
+#. Next to 'Reviewers only', above the fields of an application that only its reviewers see
+#: resources/js/components/application/AnswerSummary.tsx
+msgid "The applicant doesn't see this."
+msgstr ""
+
+#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
+msgid "The application as it was submitted on {submittedAt}, before anything changed."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is accepted."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is closed without being approved or rejected, such as one sent twice."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The application is now under review."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "The application is refused."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The applications started to {name} from now on, and those that still await a decision, will ask for the form as it is changed here. Those already decided on keep the form they were decided on."
+msgstr ""
+
+#. {teamName} is the team's name, {name} the repository's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "The applications submitted to {name} from now on will go to the {teamName} team. Those already submitted stay with their team."
+msgstr ""
+
+#: resources/js/components/profile/Sessions.tsx
+msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The changes to the form have been published."
+msgstr ""
+
+#. Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
+msgstr ""
+
+#. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "The date has to be in the past"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The decision has been taken back. The application is under review again."
+msgstr ""
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "The decision will be taken back, and the application will be under review again."
+msgstr ""
+
+#. Under what is wrong with the options a choice field already has, while a list that was imported for it is shown in their place
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "The element already has these options. Discard the list to correct them, then import it again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been added to the form."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been moved."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been removed from the form."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been updated."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
+msgstr ""
+
+#: resources/js/components/PathField.tsx
+msgid "The end of the link applicants start from, as in /start/research-grant"
+msgstr ""
+
+#. Under a repeated group of fields, when the server refused the entry just added without saying why
+#: resources/js/components/application/FormNodes.tsx
+msgid "The entry couldn't be added."
+msgstr ""
+
+#. Setting of the import of a file: its first row holds the names of its columns, not an option
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The first row names the columns"
+msgstr ""
+
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "The form has not been published yet."
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The form hasn't changed since it was last published: there is nothing to publish."
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The form hasn't changed since it was last published."
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The form is empty."
+msgstr ""
+
+#. Above the field that names the first page of a form that is still empty
+#: resources/js/components/schema/FirstPageForm.tsx
+msgid "The form is empty. Start with its first page: you can add others later."
+msgstr ""
+
+#. Above a form being built, when an element couldn't be moved or removed because somebody else had changed the form
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
+msgstr ""
+
+#. In place of the earlier answers of a field when they couldn't be fetched, as when the connection is lost
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "The history couldn't be loaded. Check your connection, then open it again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The invitation has been cancelled."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been added."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been deleted."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The label has been updated."
+msgstr ""
+
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgid "The language of the pages, and of the emails we send you."
+msgstr ""
+
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
+msgstr ""
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The list couldn't be read. Check that the file isn't too large, then try again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The member has been removed."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "The members of these teams review the applications submitted to {name}."
+msgstr ""
+
+#. Switch in the properties of a number field of a form: applicants can't give a negative number, but can give zero, as for a number of children
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "The number has to be positive or zero"
+msgstr ""
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "The options are imported once the element is saved."
+msgstr ""
+
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "The options change once the element is saved."
+msgstr ""
+
+#. Shown in place of the options of a choice field when they couldn't be fetched, as when the connection is lost
+#: resources/js/components/schema/OptionsUnavailable.tsx
+msgid "The options couldn't be loaded. Check your connection, then search again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The organisation has been updated."
+msgstr ""
+
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "The other columns can fill in the fields that come after this one. Add those fields to the form first."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The owner has been removed."
+msgstr ""
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "The owners of an application fill it in, submit it and follow its review together."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been added to the form."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been moved."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been removed from the form."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The page has been updated."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "The passkey couldn't be added. Try again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The passkey has been added. We've confirmed it by email."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The passkey has been removed. It no longer signs in to your account."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "The passkey wasn't added: the request was cancelled or timed out."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The path has been added to the repository."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The path has been released."
+msgstr ""
+
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has a new canonical path."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been closed."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been deleted."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been published."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been reopened."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The repository has been updated."
+msgstr ""
+
+#. {name} is the organisation's name
+#: resources/js/pages/Organizations/Repositories/Create.tsx
+msgid "The repository will belong to {name}. You can assign teams to it once it exists."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The review has been cancelled. The application is submitted again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The review of this application has started, so it can no longer be corrected."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The team has been assigned to the repository."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The team has been deleted."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The team has been updated."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The team is no longer assigned to the repository."
+msgstr ""
+
+#. {name} is the organisation's name
+#: resources/js/pages/Teams/Create.tsx
+msgid "The team will belong to {name}. You can add its members once it exists."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "The token couldn't be created. Try again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The view has been added."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The view has been deleted."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "The view has been renamed."
+msgstr ""
+
+#. {organizationName} is the organisation's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "There is no other team in {organizationName} to assign."
+msgstr ""
+
+#. In place of the list of the places an element of a form can be moved to, when there are none
+#: resources/js/components/schema/MoveNodeMenu.tsx
+msgid "There is nowhere else to move it."
+msgstr ""
+
+#. Heading of the list of the fields for the reviewers only that are left blank, without which they can't approve, reject or dismiss an application
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "These fields for reviewers only have to be answered before a decision"
+msgstr ""
+
+#. {organizationName} is the organisation's name
+#: resources/js/pages/Repositories/Paths.tsx
+msgid "These paths were released by repositories of {organizationName} and lead nowhere. Only its repositories can use them again."
+msgstr ""
+
+#. Above the rules that show an element of a form, when no answers meet them, such as an age both above 65 and below 18: a form can't be published with such rules
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "These rules can never be met: the element is never shown."
+msgstr ""
+
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
+msgstr ""
+
+#: resources/js/components/AddMemberForm.tsx
+msgid "They get an invitation by email, and join once they accept it."
+msgstr ""
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "They get an invitation by email, and own the application with you once they accept it."
+msgstr ""
+
+#. Under a field of an application form, when the server refused its answer without saying why
+#: resources/js/components/application/AnswerField.tsx
+msgid "This answer couldn't be saved."
+msgstr ""
+
+#: resources/js/components/application/ReviewStep.tsx
+msgid "This application can't be submitted yet: the repository has no team to review it."
+msgstr ""
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "This application or its form has changed since it was submitted. <0>See it as it was submitted</0>."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "This application was submitted meanwhile, so your last changes weren't saved."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "This browser can't create passkeys."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "This device or password manager already holds a passkey for your account."
+msgstr ""
+
+#: resources/js/pages/Organizations/Show.tsx
+msgid "This organisation has no repositories yet."
+msgstr ""
+
+#: resources/js/pages/Organizations/Teams.tsx
+msgid "This organisation has no teams yet."
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "This passkey isn't one of yours. Try another, or use your password."
+msgstr ""
+
+#: resources/js/components/PasskeySignIn.tsx
+msgid "This passkey wasn't accepted. The page may have been open for too long, or the passkey may have been removed from your account. Try again."
+msgstr ""
+
+#. {value} is the path being typed, which ends the link
+#: resources/js/components/PathField.tsx
+msgid "This path is available. Applicants will start from /start/{value}"
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "This repository can't be published yet:"
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "This repository can't be published yet: it needs a default team with at least one member to review its applications."
+msgstr ""
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "This repository can't be published yet: its form is empty."
+msgstr ""
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "This repository can't be reopened yet:"
+msgstr ""
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "This repository has as many labels as it can have. Delete one to add another."
+msgstr ""
+
+#: resources/js/pages/Repositories/Labels.tsx
+msgid "This repository has no labels yet."
+msgstr ""
+
+#. In the list of the labels to mark an application with, when its repository has none
+#: resources/js/components/ApplicationLabelsMenu.tsx
+msgid "This repository has no labels."
+msgstr ""
+
+#: resources/js/components/application/ReviewStep.tsx
+#: resources/js/pages/Applications/Create.tsx
+msgid "This repository is closed and no longer accepts applications."
+msgstr ""
+
+#. Badge next to the session the user is reading the page from, in the list of their active sessions
+#: resources/js/components/profile/Sessions.tsx
+msgid "This session"
+msgstr ""
+
+#: resources/js/pages/Teams/Edit.tsx
+msgid "This team has no members and no repositories, so it can be deleted."
+msgstr ""
+
+#: resources/js/pages/Teams/Show.tsx
+msgid "This team has no members yet."
+msgstr ""
+
+#. Between the state an application left and the one it went to
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "to"
+msgstr ""
+
+#. On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "To complete"
+msgstr ""
+
+#. Label of the field where users name an access token, to tell it from their others
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Token name"
+msgstr ""
+
+#. Unit of mass a number field of a form can be given: 1,000 kilograms
+#: resources/js/components/schema/units.ts
+msgid "Tonnes"
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+#: resources/js/components/PasskeySignIn.tsx
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Too many attempts. Wait a minute and try again."
+msgstr ""
+
+#. Switch in the properties of a field of a form that was already published, such as a number or a date: the field takes any text instead from now on
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "Turn it into a text field"
+msgstr ""
+
+#. Label of the field for the type of an element of a form
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "Type"
+msgstr ""
+
+#. A change to an element of a form: {before} is the type it had, such as Text, {after} the one it has now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Type: {before} → {after}"
+msgstr ""
+
+#. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Unconfirmed"
+msgstr ""
+
+#. State of an application that is being examined
+#: resources/js/components/ApplicationStateBadge.tsx
+msgid "Under review"
+msgstr ""
+
+#. Button that puts back the entry of a repeated group of fields that was just removed
+#. Button under a field the user corrected, which gives it back the answer it had
+#: resources/js/components/application/CorrectionNotes.tsx
+#: resources/js/components/application/FormNodes.tsx
+msgid "Undo"
+msgstr ""
+
+#. Tooltip of the button on a folded section of a form that shows what it holds
+#: resources/js/components/schema/NodeList.tsx
+msgid "Unfold"
+msgstr ""
+
+#. Accessible name of the button on a folded section of a form that shows what it holds; {label} is the section
+#: resources/js/components/schema/NodeList.tsx
+msgid "Unfold {label}"
+msgstr ""
+
+#. Label of the field for what the answers to a number field of a form are counted in, such as centimetres or hours
+#: resources/js/components/schema/AnswerSettings.tsx
+msgid "Unit"
+msgstr ""
+
+#. A change to a number field of a form: {before} is what its answers were counted in, such as cm or hours, and {after} what they are counted in now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Unit: {before} → {after}"
+msgstr ""
+
+#: resources/js/components/profile/Sessions.tsx
+msgid "Unknown browser"
+msgstr ""
+
+#. Tab of the dialog that imports the options of a choice field, for reading them from a file
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Upload a file"
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use one of your passkeys to continue."
+msgstr ""
+
+#. Button that takes the answer somebody else gave meanwhile, over the one the user corrected
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Use the latest"
+msgstr ""
+
+#. Button that puts an entry where somebody else moved it, over where the user did
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "Use the latest order"
+msgstr ""
+
+#. Button that confirms it is the user with one of their passkeys
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use your passkey"
+msgstr ""
+
+#. Button that confirms it is the user with their password rather than a passkey
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Use your password instead"
+msgstr ""
+
+#. Label of the field for what an option of a choice field is known by outside the form, such as a code
+#. Label of the field for what an option of a choice field is known by outside the form, such as a code
+#: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/SetOptionsEditor.tsx
+msgid "Value"
+msgstr ""
+
+#. A change to a choice field of a form: {label} is one of its options, {before} what its answers were known by outside the form, such as a code, and {after} what they are known by now
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Value of the option {label}: {before} → {after}"
+msgstr ""
+
+#. Label of the field for the column of an imported file that has the values of the options, what they are known by outside the form, such as a code
+#: resources/js/components/schema/OptionImportDialog.tsx
+msgid "Values"
+msgstr ""
+
+#. Accessible name of the row of controls above a repository's applications table that set up the view being shown
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "View"
+msgstr ""
+
+#. Accessible name of the tabs that lead to the views a reviewer keeps of a repository's applications table
+#: resources/js/components/views/ViewTabs.tsx
+msgid "Views"
+msgstr ""
+
+#. Heading in the properties of an element of a form, above the setting for who gets to see it
+#: resources/js/components/schema/GeneralProperties.tsx
+msgid "Visibility"
+msgstr ""
+
+#. Heading above the units of volume, in the list of units of a number field
+#: resources/js/components/schema/units.ts
+msgid "Volume"
+msgstr ""
+
+#. Level of a notice of a form that warns of something
+#. Marks a notice of a form that warns, rather than explains
+#: resources/js/components/schema/GeneralProperties.tsx
+#: resources/js/components/schema/NodeBadges.tsx
+msgid "Warning"
+msgstr ""
+
+#. A change to an element of a form, whose condition is another one; ahead of the first of the rules it was shown under, as in “Was shown when Age is at least 18”, with the rules it is shown under now right below
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Was shown when"
+msgstr ""
+
+#: resources/js/components/Form.tsx
+msgid "We couldn't check that it's you. Try again."
+msgstr ""
+
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "We'll send a link to this address for you to confirm it."
+msgstr ""
+
+#. {email} is the address the user signed up with
+#: resources/js/pages/EmailVerifications/Create.tsx
+msgid "We've sent a confirmation link to <bold>{email}</bold>. Open it to start using your account."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "We've sent you a new confirmation link."
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "weeks"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Weeks"
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Schema.tsx
+msgid "What applicants to {name} are asked to fill in, once it is published."
+msgstr ""
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Revisions.tsx
+msgid "What each publication changed of the form applicants to {name} fill in, and when the repository was closed and reopened. The changes that are still a draft are not listed."
+msgstr ""
+
+#. Label of the choice, when removing a page or a section of a form, of what becomes of the elements it holds
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "What it holds"
+msgstr ""
+
+#. In the dialog that removes a page or a section of a form that is shown under a condition, when what it holds stays in the form
+#: resources/js/components/schema/RemoveNodeDialog.tsx
+msgid "What it holds will no longer depend on its condition."
+msgstr ""
+
+#. Label of the choice of what a choice field that has options does with a list of options that was imported for it
+#: resources/js/components/schema/ChoiceOptions.tsx
+msgid "What to do with it"
+msgstr ""
+
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "What you changed in the fields for reviewers only will be lost, on every page. The application will stay as it is."
+msgstr ""
+
+#: resources/js/components/application/CorrectionForm.tsx
+msgid "What you changed will be lost, and the application will stay as it is."
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."
+msgstr ""
+
+#. To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "When"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which applications"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which organisations"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Which teams"
+msgstr ""
+
+#. Type of form element: a field that takes a number without decimals
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Whole number"
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is approved, if there is anything to say. The applicant will read it."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is dismissed. The applicant will read it."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "Why the application is rejected. The applicant will read it."
+msgstr ""
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "Why the decision is taken back. The applicant will read it."
+msgstr ""
+
+#. Under the switch that gives an element of a form a condition
+#: resources/js/components/schema/ConditionEditor.tsx
+msgid "Without one, it is always shown."
+msgstr ""
+
+#. Unit of time, after the field for a number counted in it
+#: resources/js/components/schema/units.ts
+msgid "years"
+msgstr ""
+
+#. Unit of time a number field of a form can be given
+#: resources/js/components/schema/units.ts
+msgid "Years"
+msgstr ""
+
+#. Colour of a label
+#: resources/js/components/LabelBadge.tsx
+msgid "Yellow"
+msgstr ""
+
+#. A switch of an application that was on, in the summary of its answers
+#: resources/js/components/application/summary.ts
+msgid "Yes"
+msgstr ""
+
+#. Badge next to the signed-in user's own entry in a list of members
+#. Badge next to the signed-in user's own entry in a list of members
+#. Badge next to the signed-in user's own entry in a list of members
+#: resources/js/pages/Applications/Owners.tsx
+#: resources/js/pages/Organizations/Members.tsx
+#: resources/js/pages/Teams/Show.tsx
+msgid "You"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You are already correcting this application as one of its owners. Send or discard those corrections first."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
+msgstr ""
+
+#: resources/js/pages/Organizations/Index.tsx
+msgid "You are not a member of any organisation yet."
+msgstr ""
+
+#: resources/js/pages/Teams/Index.tsx
+msgid "You are not a member of any team yet."
+msgstr ""
+
+#. Under a field the user corrected, above the answer it had
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "You changed this from:"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't belong to any organisation yet. The access you give here reaches the organisations you join later."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't belong to any team yet. The access you give here reaches the teams you join later."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You don't own any application yet. The access you give here reaches the applications you start later."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You have accepted the invitation."
+msgstr ""
+
+#: resources/js/components/application/DecisionDialog.tsx
+msgid "You have answers in the fields for reviewers only that you haven't submitted. They don't count towards the decision."
+msgstr ""
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "You have answers in the fields for reviewers only that you haven't submitted. What is below is the application without them, as the other reviewers see it."
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "You have as many access tokens as an account can hold. Revoke one first."
+msgstr ""
+
+#: resources/js/components/application/ReviewActions.tsx
+msgid "You have corrections that you haven't sent. Starting the review discards them. To keep them, send them first."
+msgstr ""
+
+#: resources/js/pages/Repositories/Application.tsx
+msgid "You have corrections that you haven't sent. What is below is the application without them, as everyone else sees it."
+msgstr ""
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You have declined the invitation."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You have left the organisation."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You have left the team."
+msgstr ""
+
+#: resources/js/pages/Profile/Tokens/Index.tsx
+msgid "You have no access tokens."
+msgstr ""
+
+#: resources/js/pages/Applications/Index.tsx
+msgid "You have not started any application yet."
+msgstr ""
+
+#: resources/js/components/application/AssessmentForm.tsx
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "You haven't changed anything yet."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "You no longer own the application."
+msgstr ""
+
+#. In a repeated group of fields the user corrects, above what an entry they removed held
+#: resources/js/components/application/CorrectionNotes.tsx
+msgid "You removed this entry:"
+msgstr ""
+
+#. {name} is the organisation's name
+#: resources/js/pages/Organizations/Members.tsx
+msgid "You will lose access to {name}. Another member can add you again."
+msgstr ""
+
+#: resources/js/pages/Applications/Owners.tsx
+msgid "You will lose access to this application. Another owner can invite you again."
+msgstr ""
+
+#. {name} is the team's name
+#: resources/js/pages/Teams/Show.tsx
+msgid "You will no longer be a member of the {name} team. A member of its organisation can add you again."
+msgstr ""
+
+#. {email} is the email address that is about to become the user's primary one
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "You will sign in with {email}, and it is where we will send password reset links."
+msgstr ""
+
+#. {name} is the organisation, the team, or the repository of the application the user was invited to join
+#: resources/js/components/ReceivedInvitations.tsx
+msgid "You won't join {name}, and won't be invited to it again until this invitation would have expired."
+msgstr ""
+
+#: resources/js/components/AddPasskeyForm.tsx
+msgid "Your account has as many passkeys as it can hold. Remove one first."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your account has been created. We've sent you a link to confirm your email address."
+msgstr ""
+
+#. Accessible name of the bar from which a reviewer submits what they answered for the reviewers only
+#: resources/js/components/application/AssessmentForm.tsx
+msgid "Your answers"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers changed nothing, so there was nothing to submit."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers have been submitted. The other reviewers can now see them."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your application has been started."
+msgstr ""
+
+#. {name} is the name of the repository the application was sent to
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Your application to {name} has been submitted. The team you submitted it to will review it."
+msgstr ""
+
+#. Heading above the reason of a decision on the user's application; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was approved on {date}"
+msgstr ""
+
+#. Heading above the reason of a decision on the user's application, closed without being approved or rejected; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was dismissed on {date}"
+msgstr ""
+
+#. Heading above the reason of a decision on the user's application; {date} is when it was made
+#: resources/js/components/application/ApplicationDecision.tsx
+msgid "Your application was rejected on {date}"
+msgstr ""
+
+#: resources/js/components/profile/NewAccessTokenForm.tsx
+msgid "Your browser didn't let the token be copied. Select it and copy it yourself."
+msgstr ""
+
+#. Heading of the list of what the user corrected in their application, before they send it
+#: resources/js/components/application/CorrectionStep.tsx
+msgid "Your changes"
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your changes have been discarded."
+msgstr ""
+
+#: resources/js/pages/Repositories/ApplicationCorrection.tsx
+msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
+msgstr ""
+
+#: resources/js/pages/Applications/Correction.tsx
+msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections changed nothing, so there was nothing to send."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections have been discarded."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections have been sent."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your decision has been recorded."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your email address is confirmed."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your language has been changed."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your last answers weren't saved: they were submitted or discarded from elsewhere."
+msgstr ""
+
+#. Under a repeated group of fields, when the server refused to remove, move or put back one of its entries; it may follow why
+#: resources/js/components/application/FormNodes.tsx
+msgid "Your last change to these entries couldn't be saved. Reload the page to see them as they are."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
+msgstr ""
+
+#. Above an application's form, when the server no longer takes its answers; followed by why
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Your latest answers couldn't be saved."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your other sessions have been signed out."
+msgstr ""
+
+#: resources/js/components/ConfirmIdentity.tsx
+msgid "Your password couldn't be checked. Try again."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
+msgstr ""
+
+#: resources/js/components/profile/EmailAddresses.tsx
+msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
+msgstr ""
+
+#: resources/js/components/Notice.tsx
+msgid "Your primary email address has been changed. We've told the previous one by email."
+msgstr ""
+
+#. Above an application's form, when the user's session ended before their latest answers were sent
+#: resources/js/components/application/SaveStatus.tsx
+msgid "Your session has ended. Sign in again and come back to this form to save your latest answers."
+msgstr ""

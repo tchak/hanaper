@@ -6,6 +6,8 @@ export interface AuthUser {
 export interface SharedProps {
   [key: string]: unknown;
   name: string;
+  /** The language the page is in. */
+  locale: string;
   /** What the page is called: the server gives it to each, along with that of the document. */
   title: string;
   auth: {

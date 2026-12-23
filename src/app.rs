@@ -4,7 +4,7 @@ use laravel::{Application, inertia, lang, model};
 
 use crate::config::appearance::Appearance;
 use crate::config::proxies::Proxies;
-use crate::http::middleware::{HandleInertiaRequests, localize, strip_null_characters};
+use crate::http::middleware::{HandleInertiaRequests, localize, localize_for_user, strip_null_characters};
 use crate::models::User;
 use crate::routes;
 
@@ -44,6 +44,8 @@ pub fn configure() -> ApplicationBuilder {
                 .append(LimitBody::bytes(MAX_BODY))
                 .append(LimitUploads::bytes(MAX_BODY));
             middleware.web(|web| {
+                // Ahead of Inertia, whose version tells the language.
+                web.append(localize_for_user);
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
         })

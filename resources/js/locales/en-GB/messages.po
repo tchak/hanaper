@@ -1159,6 +1159,12 @@ msgstr "Canonical"
 msgid "Centimetres"
 msgstr "Centimetres"
 
+#. Button that saves the language the user chose
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "button"
+msgid "Change language"
+msgstr "Change language"
+
 #. Button that saves the user's new password
 #: resources/js/components/profile/ChangePassword.tsx
 msgctxt "button"
@@ -2156,6 +2162,18 @@ msgstr "Label: {before} → {after}"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Labels"
 msgstr "Labels"
+
+#. Label of the field for the language of the application
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "field"
+msgid "Language"
+msgstr "Language"
+
+#. Heading above the form where users choose the language of the application
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgctxt "heading"
+msgid "Language"
+msgstr "Language"
 
 #. {lastActiveAt} is the date and time a session was last used
 #: resources/js/components/profile/Sessions.tsx
@@ -4117,6 +4135,10 @@ msgstr "The label has been deleted."
 msgid "The label has been updated."
 msgstr "The label has been updated."
 
+#: resources/js/components/profile/ChooseLanguage.tsx
+msgid "The language of the pages, and of the emails we send you."
+msgstr "The language of the pages, and of the emails we send you."
+
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
 msgstr "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
@@ -4932,6 +4954,10 @@ msgstr "Your decision has been recorded."
 #: resources/js/components/Notice.tsx
 msgid "Your email address is confirmed."
 msgstr "Your email address is confirmed."
+
+#: resources/js/components/Notice.tsx
+msgid "Your language has been changed."
+msgstr "Your language has been changed."
 
 #: resources/js/components/Notice.tsx
 msgid "Your last answers weren't saved: they were submitted or discarded from elsewhere."

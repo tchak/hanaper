@@ -2,6 +2,7 @@ use std::future::Future;
 
 use laravel::db;
 use laravel::lang;
+use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
@@ -57,10 +58,19 @@ impl Refusal {
 
 /// What is known of a person who can be invited, by an email address.
 pub struct Prospect<I> {
-    /// Whether the address is an account's.
-    registered: bool,
+    /// Whose account the address is, if it is one's.
+    user: Option<User>,
     /// The invitation they were sent before, which has expired.
     expired: Option<I>,
+}
+
+/// The address to write an invitation to: in the language of its account, or in that of whoever is
+/// inviting when it has none.
+pub(super) fn recipient(email: &str, invitee: Option<&User>) -> Address {
+    match invitee {
+        Some(user) => Address::new(email).with_locale(user.locale.code()),
+        None => Address::new(email),
+    }
 }
 
 /// Checks that the person an address belongs to can be invited to the organization, the team or
@@ -107,7 +117,7 @@ pub trait Invites: Sized + Sync {
 
     /// Tells the address that an invitation waits for it, and where to go to answer it: to sign in
     /// if it is an account's, to sign up otherwise.
-    async fn send_invitation(&self, email: &str, inviter: &User, registered: bool) -> laravel::Result<()>;
+    async fn send_invitation(&self, email: &str, inviter: &User, invitee: Option<&User>) -> laravel::Result<()>;
 
     /// The invitations sent to any of the addresses, whatever became of them.
     fn invitations_to(
@@ -158,10 +168,7 @@ pub trait Invites: Sized + Sync {
                 return Ok(Err(Refusal::TooManyInvited));
             }
 
-            Ok(Ok(Prospect {
-                registered: user.is_some(),
-                expired,
-            }))
+            Ok(Ok(Prospect { user, expired }))
         }
     }
 
@@ -182,7 +189,7 @@ pub trait Invites: Sized + Sync {
                 None => self.record_invitation(address, inviter).await?,
             }
 
-            self.send_invitation(address, inviter, prospect.registered).await?;
+            self.send_invitation(address, inviter, prospect.user.as_ref()).await?;
 
             Ok(Ok(()))
         })

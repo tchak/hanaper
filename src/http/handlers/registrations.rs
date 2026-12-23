@@ -9,7 +9,7 @@ use laravel::validation::{Rule, Rules};
 
 use crate::http::handlers::sessions;
 use crate::http::{Notice, render_page};
-use crate::models::{User, UserEmail};
+use crate::models::{Locale, User, UserEmail};
 
 #[laravel::input]
 #[validate(anyone, rules = Self::rules)]
@@ -43,6 +43,7 @@ pub async fn store(
         create!(User {
             email: &input.email,
             password: &input.password,
+            locale: Locale::current(),
         })
         .await
     })

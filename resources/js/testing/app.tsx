@@ -5,7 +5,10 @@ import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 import { onTestFinished, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-react';
 
-import { i18n } from '../i18n';
+import { loadLocale } from '../i18n';
+import { sourceLocale } from '../i18n/locales';
+
+const i18n = await loadLocale(sourceLocale);
 
 type Page = ComponentProps<typeof App>['initialPage'];
 
@@ -38,6 +41,7 @@ function pageWith(errors: Errors): Page {
     props: {
       errors: errors as Page['props']['errors'],
       name: 'Test',
+      locale: sourceLocale,
       title: 'Test page',
       auth: { user: null },
       navigation: {

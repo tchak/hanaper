@@ -6,6 +6,7 @@ mod application_history;
 mod application_table;
 mod ids;
 pub mod invitation;
+mod locale;
 mod option_set;
 mod organization;
 mod passkey;
@@ -36,6 +37,7 @@ pub use application_history::{AnswerVersion, HistoryEntry, HistoryEvent, MergedC
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};
+pub use locale::Locale;
 pub use option_set::{
     Cells, ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,
     LineProblem, OptionPage, OptionSet, READERS, ReadError, SetEdits, Table, listed, read_apart,
