@@ -15,6 +15,49 @@ interface Asked<T> {
   hasFailed: boolean;
 }
 
+interface Question {
+  answer: Promise<unknown>;
+  /** How many wait for the answer: the last to give up on it takes the question back. */
+  waiting: number;
+  controller: AbortController;
+}
+
+/** The questions on their way, by their URL. All that ask the same, as the entries of a repetition do, ask it once. */
+const questions = new Map<string, Question>();
+
+function ask(url: string): { answer: Promise<unknown>; giveUp: () => void } {
+  const question = questions.get(url) ?? send(url);
+  question.waiting += 1;
+
+  return {
+    answer: question.answer,
+    giveUp: () => {
+      question.waiting -= 1;
+      if (question.waiting > 0) return;
+
+      question.controller.abort();
+      if (questions.get(url) === question) questions.delete(url);
+    },
+  };
+}
+
+function send(url: string): Question {
+  const controller = new AbortController();
+  const answer = fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
+    .then((response) => {
+      if (!response.ok) throw new Error(`Answered with ${response.status}.`);
+
+      return response.json() as Promise<unknown>;
+    })
+    .finally(() => {
+      if (questions.get(url) === question) questions.delete(url);
+    });
+  const question: Question = { answer, waiting: 0, controller };
+  questions.set(url, question);
+
+  return question;
+}
+
 /** What the server answers to a question asked with a URL, once the user has stopped typing. */
 export function useAnswer<T>(url: string | null): Asked<T> {
   const [answer, setAnswer] = useState<Answer<T>>();
@@ -25,24 +68,28 @@ export function useAnswer<T>(url: string | null): Asked<T> {
   useEffect(() => {
     if (url === null) return;
 
-    const controller = new AbortController();
+    let isLeft = false;
+    let giveUp = () => {};
     const timer = setTimeout(async () => {
+      const question = ask(url);
+      giveUp = question.giveUp;
+
       try {
-        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+        const data = (await question.answer) as T;
+        // A question that was given up gave way to another, which has its own answer.
+        if (isLeft) return;
 
-        if (!response.ok) throw new Error(`Answered with ${response.status}.`);
-
-        setAnswer({ url, data: (await response.json()) as T });
+        setAnswer({ url, data });
         setFailed(null);
       } catch {
-        // A question that is aborted gave way to another, which has its own answer.
-        if (!controller.signal.aborted) setFailed(url);
+        if (!isLeft) setFailed(url);
       }
     }, pause);
 
     return () => {
+      isLeft = true;
       clearTimeout(timer);
-      controller.abort();
+      giveUp();
     };
   }, [url, attempt]);
 

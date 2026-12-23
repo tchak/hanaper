@@ -140,6 +140,24 @@ test('searches the options again once the connection is back', async () => {
   await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
 });
 
+test('looks up the options of a choice once for all the entries that ask for it', async () => {
+  fakeServer();
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json({ options: options('Lyon') }));
+  onTestFinished(() => spy.mockRestore());
+  const town = node('town', 'choice', { label: 'Town', options: { source: 'set', id: 'towns' } as never });
+  const nodes = [node('page', 'page', { children: [node('homes', 'repetition', { children: [town] })] })];
+  const rows = ['rbbb', 'rccc', 'rddd'].map((id, index) => ({ id, position: `a${index}` }));
+  await renderInApp(<Form nodes={nodes} answers={{ ...empty, rows: { homes: rows } }} />);
+
+  await page.getByRole('button', { name: /Town/ }).last().click();
+  await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await page.getByRole('button', { name: /Town/ }).first().click();
+  await expect.element(page.getByRole('option', { name: 'Lyon' })).toBeVisible();
+
+  expect(spy).toHaveBeenCalledOnce();
+});
+
 test('picks none of the options of an earlier search', async () => {
   const requests = fakeServer();
   const spy = vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
