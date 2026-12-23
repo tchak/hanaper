@@ -47,6 +47,9 @@ export function ChoiceField({ field, row, shown, error }: Props) {
     answer(field, row, next);
   }
 
+  // What was picked before a publication took it off the form, which the server doesn't take again.
+  const gone = options === null ? [] : picked.filter(({ id }) => !options.some((option) => option.id === id));
+  const isGone = ({ id }: ChoiceOption) => gone.some((option) => option.id === id);
   // A list goes in the order of its options, as the server keeps it.
   const inOrder = (ids: string[], among: ChoiceOption[]) => among.filter((option) => ids.includes(option.id));
   const clear = !isList && !field.required && picked.length > 0 && !isReadOnly && (
@@ -58,24 +61,26 @@ export function ChoiceField({ field, row, shown, error }: Props) {
   );
 
   if (options !== null && options.length <= fewOptions) {
+    const offered = [...options, ...gone];
+
     return isList ? (
       <CheckboxGroup
         {...common}
         value={picked.map((option) => option.id)}
         onChange={(ids) => pick(inOrder(ids, options))}
       >
-        {options.map((option) => (
+        {offered.map((option) => (
           <Checkbox key={option.id} value={option.id}>
-            {option.label}
+            <OptionName option={option} isGone={isGone(option)} />
           </Checkbox>
         ))}
       </CheckboxGroup>
     ) : (
       <div className="flex flex-col gap-2">
         <RadioGroup {...common} value={picked[0]?.id ?? null} onChange={(id) => pick(inOrder([id], options))}>
-          {options.map((option) => (
+          {offered.map((option) => (
             <Radio key={option.id} value={option.id}>
-              {option.label}
+              <OptionName option={option} isGone={isGone(option)} />
             </Radio>
           ))}
         </RadioGroup>
@@ -86,9 +91,19 @@ export function ChoiceField({ field, row, shown, error }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <SearchedChoice {...common} field={field} options={options} picked={picked} onPick={pick} />
+      <SearchedChoice {...common} field={field} options={options} picked={picked} isGone={isGone} onPick={pick} />
       {clear}
     </div>
+  );
+}
+
+function OptionName({ option: { label }, isGone }: { option: ChoiceOption; isGone: boolean }) {
+  if (!isGone) return label;
+
+  return (
+    <Trans comment="An option an applicant picked, {label}, that was taken off the form since">
+      {label} (no longer offered)
+    </Trans>
   );
 }
 
@@ -97,6 +112,8 @@ interface SearchedProps {
   /** All the options, when the page has them; none when the server is to be searched. */
   options: ChoiceOption[] | null;
   picked: ChoiceOption[];
+  /** Whether the option was picked, and is no longer one. */
+  isGone: (option: ChoiceOption) => boolean;
   onPick: (picked: ChoiceOption[]) => void;
   label: string;
   description?: string;
@@ -106,9 +123,9 @@ interface SearchedProps {
   errorMessage?: string;
 }
 
-function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedProps) {
+function SearchedChoice({ field, options, picked, isGone, onPick, ...props }: SearchedProps) {
   const { path } = useForm();
-  const { i18n } = useLingui();
+  const { t, i18n } = useLingui();
   const [search, setSearch] = useState('');
   const url = `${path}/fields/${field.id}/options?${new URLSearchParams({ search })}`;
   const { answer, hasFailed } = useAnswer<{ options: ChoiceOption[] }>(options === null ? url : null);
@@ -116,7 +133,17 @@ function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedPr
     options === null
       ? (!hasFailed && answer?.data.options) || []
       : options.filter((option) => folded(option.label, i18n.locale).includes(folded(search.trim(), i18n.locale)));
-  const named = (option: ChoiceOption) => ({ id: option.id, name: option.label });
+  const named = (option: ChoiceOption) => {
+    const { id, label } = option;
+    const name = isGone(option)
+      ? t({
+          comment: 'An option an applicant picked, {label}, that was taken off the form since',
+          message: `${label} (no longer offered)`,
+        })
+      : label;
+
+    return { id, name };
+  };
 
   return (
     <SearchSelect
@@ -127,7 +154,7 @@ function SearchedChoice({ field, options, picked, onPick, ...props }: SearchedPr
         const known = new Map(picked.map((option) => [option.id, option]));
         for (const { id, name } of added) known.set(id, { id, label: name, value: null });
 
-        onPick(ids.flatMap((id) => known.get(id) ?? []));
+        onPick(ids.flatMap((id) => known.get(id) ?? []).filter((option) => !isGone(option)));
       }}
       options={found.map(named)}
       picked={picked.map(named)}

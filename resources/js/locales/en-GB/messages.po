@@ -285,6 +285,12 @@ msgstr "{held, plural, one {{label} will be removed from the form, with the elem
 msgid "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
 msgstr "{invitations, plural, one {Menu, # invitation waiting for you} other {Menu, # invitations waiting for you}}"
 
+#. An option an applicant picked, {label}, that was taken off the form since
+#. An option an applicant picked, {label}, that was taken off the form since
+#: resources/js/components/application/ChoiceField.tsx
+msgid "{label} (no longer offered)"
+msgstr "{label} (no longer offered)"
+
 #. Form field label, followed by a marker saying the field may be left empty
 #: resources/js/components/FieldLabel.tsx
 msgid "{label} <0>(optional)</0>"

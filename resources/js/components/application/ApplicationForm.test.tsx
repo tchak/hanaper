@@ -158,6 +158,38 @@ test('looks up the options of a choice once for all the entries that ask for it'
   expect(spy).toHaveBeenCalledOnce();
 });
 
+test('shows an option that was picked and is no longer offered, until another is', async () => {
+  const requests = fakeServer();
+  const [green, red] = options('Green', 'Red');
+  const colours = node('colours', 'choice_list', {
+    label: 'Colours',
+    options: { source: 'inline', items: options('Red', 'Blue') },
+  });
+  const [form] = pages;
+  await renderInApp(
+    <Form
+      nodes={[{ ...form, children: [...form.children, colours] }]}
+      answers={{
+        ...empty,
+        values: { colour: { type: 'choice', value: green }, colours: { type: 'choice_list', value: [green, red] } },
+      }}
+    />,
+  );
+  const radio = page.getByRole('radio', { name: 'Green (no longer offered)' });
+  const checkbox = page.getByRole('checkbox', { name: 'Green (no longer offered)' });
+
+  await expect.element(radio).toBeChecked();
+  await expect.element(checkbox).toBeChecked();
+  await page.getByRole('radio', { name: 'Blue' }).click({ force: true });
+  await page.getByRole('checkbox', { name: 'Blue' }).click({ force: true });
+
+  await expect.element(radio).not.toBeInTheDocument();
+  await expect.element(checkbox).not.toBeInTheDocument();
+  await expect
+    .poll(() => requests.map(({ data }) => (data as { value: unknown }).value))
+    .toEqual(['blue', ['red', 'blue']]);
+});
+
 test('picks none of the options of an earlier search', async () => {
   const requests = fakeServer();
   const spy = vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
