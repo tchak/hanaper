@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { Button } from './Button';
 import { Link } from './Link';
@@ -45,16 +45,34 @@ interface PageButtonsProps {
 
 /** As `Pagination`, for a list that is shown a page at a time without leaving the page it is on. */
 export function PageButtons({ current, last, onChange }: PageButtonsProps) {
+  const previous = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const isPressed = useRef(false);
+
+  // The button that led to the first or the last page is of no use there, and loses the focus: the other takes it.
+  useEffect(() => {
+    if (!isPressed.current) return;
+
+    isPressed.current = false;
+    if (current >= last) previous.current?.focus();
+    else if (current <= 1) next.current?.focus();
+  }, [current, last]);
+
+  function go(page: number) {
+    isPressed.current = true;
+    onChange(page);
+  }
+
   if (last <= 1) return null;
 
   return (
-    <Pages current={current} last={last}>
-      <Button variant="secondary" isDisabled={current <= 1} onPress={() => onChange(current - 1)}>
+    <Pages current={current} last={last} isAnnounced>
+      <Button ref={previous} variant="secondary" isDisabled={current <= 1} onPress={() => go(current - 1)}>
         <Trans comment="Button under a long list, that shows the page of it that comes before the one shown">
           Previous
         </Trans>
       </Button>
-      <Button variant="secondary" isDisabled={current >= last} onPress={() => onChange(current + 1)}>
+      <Button ref={next} variant="secondary" isDisabled={current >= last} onPress={() => go(current + 1)}>
         <Trans comment="Button under a long list, that shows the page of it that comes after the one shown">Next</Trans>
       </Button>
     </Pages>
@@ -62,7 +80,18 @@ export function PageButtons({ current, last, onChange }: PageButtonsProps) {
 }
 
 /** Which page of a list is shown, with what leads to the pages around it. */
-function Pages({ current, last, children }: { current: number; last: number; children: ReactNode }) {
+function Pages({
+  current,
+  last,
+  isAnnounced = false,
+  children,
+}: {
+  current: number;
+  last: number;
+  /** Whether the list goes to another page without the app doing so, which has to be told. */
+  isAnnounced?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useLingui();
 
   return (
@@ -73,7 +102,7 @@ function Pages({ current, last, children }: { current: number; last: number; chi
       })}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
     >
-      <p className="text-sm text-fg-muted">
+      <p role={isAnnounced ? 'status' : undefined} className="text-sm text-fg-muted">
         <Trans comment="Under a long list shown a page at a time; {current} and {last} are page numbers">
           Page {current} of {last}
         </Trans>
