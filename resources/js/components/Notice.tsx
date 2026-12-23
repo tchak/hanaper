@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import { useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 
 // Keyed by the `Notice` the server flashes (src/http/notice.rs).
@@ -116,7 +116,7 @@ const DELAY = 100;
  */
 export function Notice() {
   const { t } = useLingui();
-  const { notice } = usePage().flash;
+  const { notice, lost_fills } = usePage().flash;
   const message = typeof notice === 'string' ? notices[notice] : undefined;
   const [isReady, setReady] = useState(false);
 
@@ -137,6 +137,14 @@ export function Notice() {
           }`}
         >
           {t(message)}
+          {lost_fills === true && (
+            <>
+              {' '}
+              <Trans comment="Follows the notice that an element of a form was moved, updated or removed, when a choice field that filled in another field no longer can">
+                A choice no longer fills in a field that it filled in: import its options again to have it do so.
+              </Trans>
+            </>
+          )}
         </p>
       )}
     </div>

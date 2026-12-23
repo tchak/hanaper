@@ -511,6 +511,52 @@ async fn an_import_keeps_or_replaces_what_the_options_fill_in(app: Application) 
 }
 
 #[laravel::test]
+async fn a_change_that_has_a_choice_fill_in_less_says_so(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = towns(&app, &fixture).await?;
+    let page = draft(&fixture.repository).await?.nodes()[0].id.clone();
+    let put = async |node: &NodeId, after: Option<&NodeId>| {
+        app.put(format!("{}/{node}/position", nodes(&fixture.repository)))
+            .acting_as(&fixture.manager)
+            .json(json!({ "parent": page, "after": after }))
+            .follow_redirects()
+            .await
+    };
+
+    put(&since, Some(&town))
+        .await
+        .assert_inertia()
+        .flash("notice", "node_moved")
+        .missing_flash("lost_fills");
+    put(&since, None)
+        .await
+        .assert_inertia()
+        .flash("notice", "node_moved")
+        .flash("lost_fills", true);
+    // It doesn't come back with the field.
+    put(&since, Some(&town))
+        .await
+        .assert_inertia()
+        .missing_flash("lost_fills");
+    assert_eq!(
+        fills_of(&draft(&fixture.repository).await?, &town),
+        std::slice::from_ref(&inhabitants)
+    );
+
+    // One that is told to stop isn't news, nor is one that goes with its field.
+    let removed = json!({ "kind": "choice", "label": "Town", "removed_fills": [inhabitants] });
+    save(&app, &fixture, &town, removed)
+        .await?
+        .assert_session_missing("lost_fills");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_field_that_is_filled_in_again_takes_nothing_from_when_it_last_was(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let Towns {

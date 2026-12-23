@@ -2,7 +2,7 @@ pub mod guards;
 pub mod handlers;
 pub mod middleware;
 mod no_address;
-mod notice;
+pub mod notice;
 mod single_line;
 
 pub use no_address::NoAddress;

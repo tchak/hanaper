@@ -106,3 +106,9 @@ impl Notice {
         inertia::flash("notice", self)
     }
 }
+
+/// Has the notice of a change to a form go on to tell that a choice lost a field it filled in, on
+/// top of whatever else it tells.
+pub fn flash_lost_fills() -> laravel::Result<()> {
+    inertia::flash("lost_fills", true)
+}

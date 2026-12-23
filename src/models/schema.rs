@@ -865,6 +865,24 @@ impl Schema {
         })
     }
 
+    /// Whether a choice that filled in a field `before` no longer does, though the form still has
+    /// both: see `settle_fills`. `edited` is a choice whose fills were changed on purpose, with the
+    /// fields it was to fill in from then on.
+    pub fn lost_fills(&self, before: &Schema, edited: Option<(&NodeId, &[NodeId])>) -> bool {
+        Placed::all(&self.nodes).iter().any(|placed| {
+            let choice = placed.node;
+            let is_lost =
+                |field: &NodeId| self.node(field).is_some() && !choice.fills().iter().any(|fill| fill.node == *field);
+
+            match edited {
+                Some((id, asked)) if *id == choice.id => asked.iter().any(is_lost),
+                _ => before
+                    .node(&choice.id)
+                    .is_some_and(|former| former.fills().iter().any(|fill| is_lost(&fill.node))),
+            }
+        })
+    }
+
     /// Applies the change to a copy, which replaces the schema only if the change succeeds and
     /// leaves it valid. Along with what the change returns come the nodes whose conditions it
     /// left to complete.

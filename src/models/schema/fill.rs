@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::{ChoiceOptions, Node, NodeId, NodeType, Placed, Schema, SchemaError, node_mut};
+use super::{ChoiceOptions, Node, NodeId, NodeKind, NodeType, Placed, Schema, SchemaError, node_mut};
 
 /// A field that picking an option of a choice fills in, from the column of the spreadsheet the
 /// options were imported from. The option set that keeps the options has what each of them fills
@@ -74,11 +74,14 @@ impl Schema {
 impl Node {
     /// The fields that picking one of its options fills in, for a choice.
     pub fn fills(&self) -> &[Fill] {
-        self.attributes
-            .kind
-            .options()
-            .map(ChoiceOptions::fills)
-            .unwrap_or_default()
+        self.attributes.kind.fills()
+    }
+}
+
+impl NodeKind {
+    /// As `Node::fills`.
+    pub fn fills(&self) -> &[Fill] {
+        self.options().map(ChoiceOptions::fills).unwrap_or_default()
     }
 }
 

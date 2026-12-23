@@ -1,8 +1,8 @@
 use laravel::prelude::*;
 
-use crate::http::Notice;
 use crate::http::handlers::repositories::nodes::NodeParams;
 use crate::http::handlers::repositories::schema;
+use crate::http::{Notice, notice};
 use crate::models::Repository;
 use crate::models::schema::{NodeId, NodeKind, Position};
 use crate::policies::RepositoryPolicy;
@@ -27,14 +27,19 @@ pub async fn update(
         after: input.after,
     };
 
-    let (is_page, incomplete, opened_first_page) = repository
+    let (is_page, incomplete, opened_first_page, lost_fills) = repository
         .edit_schema(|schema| {
             let before = schema.clone();
             let incomplete = schema.move_node(&params.node, position)?;
             let moved = schema.node(&params.node);
             let is_page = moved.is_some_and(|node| node.attributes.kind == NodeKind::Page);
 
-            Ok((is_page, incomplete, schema.opened_first_page(&before)))
+            Ok((
+                is_page,
+                incomplete,
+                schema.opened_first_page(&before),
+                schema.lost_fills(&before, None),
+            ))
         })
         .await?;
 
@@ -44,6 +49,10 @@ pub async fn update(
         true if is_page => Notice::PageMoved.flash()?,
         true => Notice::NodeMoved.flash()?,
         false => Notice::NodeMovedConditionsIncomplete.flash()?,
+    }
+
+    if lost_fills {
+        notice::flash_lost_fills()?;
     }
 
     Ok(redirect!(schema::show, &repository))

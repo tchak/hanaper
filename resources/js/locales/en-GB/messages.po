@@ -561,6 +561,11 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
+#. Follows the notice that an element of a form was moved, updated or removed, when a choice field that filled in another field no longer can
+#: resources/js/components/Notice.tsx
+msgid "A choice no longer fills in a field that it filled in: import its options again to have it do so."
+msgstr "A choice no longer fills in a field that it filled in: import its options again to have it do so."
+
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
 msgstr "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."

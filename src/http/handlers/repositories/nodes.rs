@@ -10,7 +10,7 @@ use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
 use crate::http::handlers::repositories::schema;
-use crate::http::{Notice, SingleLine};
+use crate::http::{Notice, SingleLine, notice};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
     NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
@@ -160,6 +160,7 @@ pub async fn update(
     let node_type = input.kind;
     let options = input.options();
     let mut attributes = input.into_attributes()?;
+    let mut lost_fills = false;
 
     let incomplete = repository
         .edit_node(
@@ -180,7 +181,12 @@ pub async fn update(
                     attributes.kind.set_options(options);
                 }
 
-                schema.update_node(&params.node, attributes, published)
+                let before = schema.clone();
+                let asked: Vec<NodeId> = attributes.kind.fills().iter().map(|fill| fill.node.clone()).collect();
+                let incomplete = schema.update_node(&params.node, attributes, published)?;
+                lost_fills = schema.lost_fills(&before, Some((&params.node, &asked)));
+
+                Ok(incomplete)
             },
         )
         .await
@@ -190,6 +196,10 @@ pub async fn update(
         true if node_type == NodeType::Page => Notice::PageUpdated.flash()?,
         true => Notice::NodeUpdated.flash()?,
         false => Notice::NodeUpdatedConditionsIncomplete.flash()?,
+    }
+
+    if lost_fills {
+        notice::flash_lost_fills()?;
     }
 
     Ok(redirect!(schema::show, &repository))
@@ -204,11 +214,13 @@ pub async fn destroy(
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
     let children = removal.children.unwrap_or_default();
+    let mut lost_fills = false;
 
     let (removed, incomplete, opened_first_page) = repository
         .edit_schema(|schema| {
             let before = schema.clone();
             let (removed, incomplete) = schema.remove_node(&params.node, children)?;
+            lost_fills = schema.lost_fills(&before, None);
 
             Ok((removed, incomplete, schema.opened_first_page(&before)))
         })
@@ -220,6 +232,10 @@ pub async fn destroy(
         true if removed.attributes.kind == NodeKind::Page => Notice::PageRemoved.flash()?,
         true => Notice::NodeRemoved.flash()?,
         false => Notice::NodeRemovedConditionsIncomplete.flash()?,
+    }
+
+    if lost_fills {
+        notice::flash_lost_fills()?;
     }
 
     Ok(redirect!(schema::show, &repository))
