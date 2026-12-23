@@ -2,7 +2,16 @@ import { useForm } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { LoaderCircle } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { FormValidationContext } from 'react-aria-components';
+import {
+  DatePickerContext,
+  FormValidationContext,
+  NumberFieldContext,
+  Provider,
+  RadioGroupContext,
+  SelectContext,
+  SwitchFieldContext,
+  TextFieldContext,
+} from 'react-aria-components';
 
 import { Button } from '../Button';
 import { Drawer } from '../Drawer';
@@ -144,24 +153,29 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
     if (refused > 0) element.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
   }, [refused]);
 
+  /** What is changed while the properties are on their way to the server wouldn't be saved with them. */
+  function edit(change: (current: NodeFormData) => NodeFormData) {
+    if (!isSaving) form.setData(change);
+  }
+
   function set<Field extends keyof NodeFormData>(field: Field, value: NodeFormData[Field]) {
-    form.setData((current) => ({ ...current, [field]: value }));
+    edit((current) => ({ ...current, [field]: value }));
     // The two ends of a range that are the wrong way round are told of under the first.
     form.clearErrors(...(ranges.find((ends) => ends.includes(field)) ?? [field]));
   }
 
   function setAudience(audience: NodeFormData['audience']) {
-    form.setData((current) => forAudience(current, audience, target));
+    edit((current) => forAudience(current, audience, target));
     form.clearErrors('audience', 'required');
   }
 
   function retype(kind: NodeType) {
-    form.setData((current) => retyped(current, kind));
+    edit((current) => retyped(current, kind));
     form.clearErrors('kind', 'min', 'max', 'earliest', 'latest');
   }
 
   function setUnit(unit: Unit | null) {
-    form.setData((current) => countedIn(current, unit, units, limits));
+    edit((current) => countedIn(current, unit, units, limits));
     form.clearErrors('unit', 'min', 'max');
   }
 
@@ -176,28 +190,28 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   }
 
   function setBounded(bounded: boolean) {
-    form.setData((current) => withBounds(current, bounded));
+    edit((current) => withBounds(current, bounded));
     form.clearErrors('min', 'max', 'earliest', 'latest');
   }
 
   function setOptions(options: OptionRow[], edited?: number) {
-    form.setData('options', options);
+    edit((current) => ({ ...current, options: options }));
     clearStale(staleFields(fields, 'options', edited));
   }
 
   function setImport(staged: StagedImport | null) {
-    form.setData('import', staged);
+    edit((current) => ({ ...current, import: staged }));
     // The options are no longer those the server refused: some were left out, or are back among the others.
     clearStale(['import', ...staleFields(fields, 'options')]);
   }
 
   function setSetEdits(edits: SetEdits) {
-    form.setData('set_edits', edits);
+    edit((current) => ({ ...current, set_edits: edits }));
     clearStale(fields.filter(isSetEditsField));
   }
 
   function setCondition(condition: ConditionForm, edited?: number) {
-    form.setData('condition', condition);
+    edit((current) => ({ ...current, condition: condition }));
     clearStale(staleFields(fields, 'condition', edited));
   }
 
@@ -247,7 +261,17 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   }
 
   return (
-    <FormValidationContext.Provider value={errors}>
+    <Provider
+      values={[
+        [FormValidationContext, errors],
+        [TextFieldContext, { isReadOnly: isSaving }],
+        [NumberFieldContext, { isReadOnly: isSaving }],
+        [DatePickerContext, { isReadOnly: isSaving }],
+        [SwitchFieldContext, { isReadOnly: isSaving }],
+        [RadioGroupContext, { isReadOnly: isSaving }],
+        [SelectContext, { isDisabled: isSaving }],
+      ]}
+    >
       <form ref={element} onSubmit={submit} className="flex flex-1 flex-col gap-4">
         <p className="flex items-center gap-2 text-sm text-fg-muted">
           <Icon className="size-4" />
@@ -372,6 +396,6 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
           </Button>
         </div>
       </form>
-    </FormValidationContext.Provider>
+    </Provider>
   );
 }

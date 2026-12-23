@@ -169,6 +169,27 @@ describe('saving', () => {
     expect(requests).toHaveLength(1);
   });
 
+  test('takes no change while it is saved, which would be lost', async () => {
+    const { requests, answer } = slowServer({ label: 'The label is taken.' });
+    const age = node('age', 'integer', { label: 'Age' });
+    await open(editing(age, ['float']), [age]);
+
+    await field('Label').fill('Agee');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByText('Saving…')).toBeVisible();
+    await expect.element(field('Label')).toHaveFocus();
+    await userEvent.keyboard('{Backspace}');
+    await toggle('Allow decimals');
+    await expect.element(field('Label')).toHaveValue('Agee');
+    await expect.element(page.getByRole('switch', { name: 'Allow decimals' })).not.toBeChecked();
+
+    answer();
+    await expect.element(page.getByText('The label is taken.')).toBeVisible();
+    await field('Label').fill('Age');
+    await button('Save').click();
+    await expect.poll(() => requests).toMatchObject([{ data: { label: 'Agee' } }, { data: { label: 'Age' } }]);
+  });
+
   test('stays open and says so until the server answers, then shows what it refuses', async () => {
     const { answer } = slowServer({ label: 'The label is too long.' });
     const name = node('name', 'text');
