@@ -3,15 +3,15 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 
 import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
-import { answerKey, type SentAnswers, fieldOfKey } from './answers';
+import { fieldOfKey, type SentAnswers } from './answers';
 import { changesOf, pagesInConflict, type SentCorrection } from './changes';
 import type { FormContextValue } from './FormContext';
 import { FormState, formOf } from './formState';
 import { shownNumbers } from './numbers';
-import { latestNow, refusalsByKey, refusedIn, type Unmet, unmetIn, visiblePages } from './pages';
+import { latestNow, refusalsByKey, refusedIn, unmetIn, visiblePages } from './pages';
 import { send } from './send';
 import { useReloadedOnReturn } from './useReloadedOnReturn';
-import { hiddenBy } from './visibility';
+import { hiddenBy, placed } from './visibility';
 
 export interface FormOptions {
   /** The address the answers are saved under. */
@@ -52,11 +52,16 @@ export function useApplicationForm({
   const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
   const main = correction?.main;
   const hiddenInMain = useMemo(() => (main ? hiddenBy(nodes, main) : new Set<string>()), [nodes, main]);
-  const changes = useMemo(() => (main ? changesOf(nodes, main, answers) : []), [nodes, main, answers]);
+  const changes = useMemo(
+    () => (main ? changesOf(nodes, main, answers, hiddenInMain, hidden) : []),
+    [nodes, main, answers, hiddenInMain, hidden],
+  );
   const pages = visiblePages(nodes, hidden);
   const now = latestNow();
   // The page that tells what was refused comes with the answers that were.
   const invalid = refusalsByKey(errors, unmetIn(pages, answers, hidden, now, audience), answers.values, sent.values);
+  // Why it did, by field.
+  const reasons = Object.fromEntries(Object.entries(invalid).map(([key, error]) => [fieldOfKey(key), error]));
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The step the form is shown at, while it is.
   const step = useRef<string | null>(null);
@@ -163,9 +168,9 @@ export function useApplicationForm({
     changes,
     inConflict: pagesInConflict(pages, correction?.conflicts ?? []),
     errors,
-    // Why the server refused the submission, by field, for those whose answer is still the one it refused.
-    reasons: Object.fromEntries(Object.entries(invalid).map(([key, error]) => [fieldOfKey(key), error])),
-    isInvalid: ({ field, row }: Unmet) => answerKey(field, row) in invalid,
+    reasons,
+    /** Whether the server refused the submission for a field of the page, whose answer is still the one it refused. */
+    isRefused: (page: SchemaNode) => placed([page]).some(({ node }) => node.id in reasons),
     submitTo,
     isSubmitting,
   };

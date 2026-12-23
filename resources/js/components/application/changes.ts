@@ -88,8 +88,13 @@ export function answersInRow(
  * What a correction changes of the latest version, in the order of the form. An answer that is hidden is none, before
  * and after: what the changes hide is taken away when they are sent.
  */
-export function changesOf(pages: SchemaNode[], main: Answers, corrected: Answers): Change[] {
-  const [hiddenBefore, hiddenAfter] = [hiddenBy(pages, main), hiddenBy(pages, corrected)];
+export function changesOf(
+  pages: SchemaNode[],
+  main: Answers,
+  corrected: Answers,
+  hiddenBefore = hiddenBy(pages, main),
+  hiddenAfter = hiddenBy(pages, corrected),
+): Change[] {
   const shownIn = (answers: Answers, hidden: Set<string>, field: SchemaNode, row: string | null) =>
     hidden.has(answerKey(field.id, row)) ? null : answerTo(answers, field, row);
   const changed = (field: SchemaNode, row: string | null): Change[] => {

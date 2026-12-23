@@ -7,7 +7,7 @@ import { CorrectionStep } from './CorrectionStep';
 import { FormContext } from './FormContext';
 import { FormNodes } from './FormNodes';
 import { type FinalStep, FormPages } from './FormPages';
-import { lacksOf, REVIEW, unmetIn } from './pages';
+import { lacksOf, REVIEW } from './pages';
 import { isSubmittable, ReviewStep, type Submission } from './ReviewStep';
 import { SaveStatus } from './SaveStatus';
 import { type FormOptions, useApplicationForm } from './useApplicationForm';
@@ -28,7 +28,7 @@ interface Props extends Omit<FormOptions, 'audience'> {
  */
 export function ApplicationForm({ action, submission, ...options }: Props) {
   const { t } = useLingui();
-  const { form, saving, pages, refused, now, changes, inConflict, errors, reasons, isInvalid, submitTo, isSubmitting } =
+  const { form, saving, pages, refused, now, changes, inConflict, errors, reasons, isRefused, submitTo, isSubmitting } =
     useApplicationForm(options);
   const { answers, hidden, correction } = form;
   const lacking = pages
@@ -115,9 +115,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
       <FormPages
         pages={pages}
         completed={pages.filter((page) => !lacking.some((lack) => lack.page === page)).map((page) => page.id)}
-        invalid={pages
-          .filter((page) => inConflict.includes(page) || unmetIn([page], answers, hidden, now).some(isInvalid))
-          .map((page) => page.id)}
+        invalid={pages.filter((page) => inConflict.includes(page) || isRefused(page)).map((page) => page.id)}
         final={finalStep()}
       >
         {(page) => <FormNodes nodes={page.children} row={null} depth={0} />}

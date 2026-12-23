@@ -72,15 +72,12 @@ export function lacksOf(
   now: string = latestNow(),
   audience: SchemaNode['audience'] = 'everyone',
 ): Lack[] {
-  const unmet = unmetIn([page], answers, hidden, now, audience);
   const lacks = new Map<string, Lack>();
 
   for (const { node, row } of shownFields([page], answers, hidden, audience)) {
     const requirement =
-      answerKey(node.id, row) in refused
-        ? 'saving'
-        : unmet.find((each) => each.field === node.id && each.row === row)?.requirement;
-    if (requirement === undefined) continue;
+      answerKey(node.id, row) in refused ? 'saving' : unmetBy(node, answerTo(answers, node, row), now);
+    if (!requirement) continue;
 
     const known = lacks.get(node.id);
     if (known) known.rows += 1;
