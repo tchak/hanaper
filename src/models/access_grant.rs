@@ -1,4 +1,5 @@
 use laravel::db::{self, Condition, col};
+use laravel::lang;
 use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -129,7 +130,7 @@ impl AccessGrant {
         if AccessGrant::query().filter(Self::of(user)).count().await? >= Self::MAX_PER_USER {
             return Err(laravel::abort_with(
                 409,
-                "This account has as many access tokens as it can hold. Revoke one first.",
+                lang::get!("This account has as many access tokens as it can hold. Revoke one first."),
             ));
         }
 

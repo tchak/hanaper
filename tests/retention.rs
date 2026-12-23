@@ -1,5 +1,5 @@
 use app::console::forget_what_was_left;
-use app::mail::DraftExpiring;
+use app::mail::{Day, DraftExpiring};
 use app::models::retention::warn_of_expiring_drafts;
 use app::models::{
     self, ApplicationChangeset, ApplicationOwnership, FieldKey, Repository, User, UserAgent, UserEmail, UserSession,
@@ -94,11 +94,8 @@ async fn the_owners_of_a_draft_are_warned_a_week_before_it_is_deleted(app: Appli
         mail.assert_queued_where::<DraftExpiring>(|queued| {
             queued.has_to(&owner.email)
                 && queued.subject() == "Your application to Research grant is about to be deleted"
-                && queued.mailable().expires_on
-                    == expires_at
-                        .timestamp()
-                        .max(laravel::now().plus(7.days()).timestamp())
-                        .format("%-d %B %Y")
+                && queued.mailable().expires_on.to_string()
+                    == Day(expires_at.timestamp().max(laravel::now().plus(7.days()).timestamp())).to_string()
         });
     }
 

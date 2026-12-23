@@ -4,6 +4,7 @@ use std::iter;
 
 use csv::{ReaderBuilder, Trim};
 use encoding_rs::{UTF_8, WINDOWS_1252};
+use laravel::lang;
 use laravel::task;
 use serde::Serialize;
 use tokio::sync::Semaphore;
@@ -66,24 +67,22 @@ pub struct ColumnTypes {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ReadError {
-    #[error("This file can't be read. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file.")]
+    #[error("{}", lang::get!("This file can't be read. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file."))]
     NotText,
-    #[error("This file is not a spreadsheet. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file.")]
+    #[error("{}", lang::get!("This file is not a spreadsheet. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file."))]
     NotATable,
-    #[error("This spreadsheet can't be read. Saving it again, or as CSV, may help.")]
+    #[error("{}", lang::get!("This spreadsheet can't be read. Saving it again, or as CSV, may help."))]
     Unreadable,
-    #[error(
-        "This spreadsheet holds too much to be read. Keeping only the options in it, or saving it as CSV, may help."
-    )]
+    #[error("{}", lang::get!("This spreadsheet holds too much to be read. Keeping only the options in it, or saving it as CSV, may help."))]
     TooLarge,
-    #[error("There is no option to import.")]
+    #[error("{}", lang::get!("There is no option to import."))]
     NoOptions,
-    #[error("A choice can have {max} options.", max = OptionSet::MAX_OPTIONS)]
+    #[error("{}", lang::get!("A choice can have :max options.", max = OptionSet::MAX_OPTIONS))]
     TooManyOptions,
-    #[error("The file has {0} columns.")]
+    #[error("{}", lang::choice!(.0, "The file has :count column.", "The file has :count columns."))]
     NoSuchColumn(usize),
     /// What is wrong with the first lines that have something wrong, and how many more do.
-    #[error("Some lines can't be imported.")]
+    #[error("{}", lang::get!("Some lines can't be imported."))]
     Lines { problems: Vec<LineProblem>, others: usize },
 }
 
@@ -99,23 +98,32 @@ pub enum LineProblem {
 
 impl fmt::Display for LineProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            LineProblem::NoLabel { line } => write!(f, "Line {line} has a value and no label."),
-            LineProblem::TooLong { line } => write!(
-                f,
-                "Line {line} is too long: a label or a value has {max} characters at most.",
-                max = MAX_LENGTH
+        f.write_str(&match self {
+            LineProblem::NoLabel { line } => lang::get!("Line :line has a value and no label.", line = line),
+            LineProblem::TooLong { line } => lang::get!(
+                "Line :line is too long: a label or a value has :max characters at most.",
+                line = line,
+                max = MAX_LENGTH,
             ),
             LineProblem::Unreadable { line } => {
-                write!(f, "Line {line} has a line break or a character that can't be shown.")
+                lang::get!(
+                    "Line :line has a line break or a character that can't be shown.",
+                    line = line
+                )
             }
-            LineProblem::SameLabel { line, first, label } => {
-                write!(f, "Lines {first} and {line} have the same label, `{label}`.")
-            }
-            LineProblem::SameValue { line, first, value } => {
-                write!(f, "Lines {first} and {line} have the same value, `{value}`.")
-            }
-        }
+            LineProblem::SameLabel { line, first, label } => lang::get!(
+                "Lines :first and :line have the same label, `:label`.",
+                first = first,
+                line = line,
+                label = label,
+            ),
+            LineProblem::SameValue { line, first, value } => lang::get!(
+                "Lines :first and :line have the same value, `:value`.",
+                first = first,
+                line = line,
+                value = value,
+            ),
+        })
     }
 }
 

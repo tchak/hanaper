@@ -26,6 +26,7 @@ mod applications;
 mod confirmation;
 mod creation_limits;
 mod email_verifications;
+mod localization;
 mod null_characters;
 mod option_fills;
 mod option_imports;

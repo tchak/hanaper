@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::db;
 use laravel::errors::Status;
+use laravel::lang;
 use laravel::model::{
     BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, model, update,
 };
@@ -227,7 +228,9 @@ impl Repository {
             let Some(draft) = draft else {
                 return Err(laravel::abort_with(
                     409,
-                    "The path of a repository that has been published can't be changed. Add another path instead.",
+                    lang::get!(
+                        "The path of a repository that has been published can't be changed. Add another path instead."
+                    ),
                 ));
             };
 
@@ -247,7 +250,7 @@ impl Repository {
             if self.locked().await?.state == RepositoryState::Draft {
                 return Err(laravel::abort_with(
                     409,
-                    "A draft repository has a single path, which is changed along with its details.",
+                    lang::get!("A draft repository has a single path, which is changed along with its details."),
                 ));
             }
 
@@ -303,7 +306,7 @@ impl Repository {
             Some(path) if path.is_alternative() => Ok(path),
             _ => Err(laravel::abort_with(
                 409,
-                "Only an alternative path of the repository can be released or made its canonical path.",
+                lang::get!("Only an alternative path of the repository can be released or made its canonical path."),
             )),
         }
     }
@@ -318,14 +321,14 @@ impl Repository {
             if current.has_applications().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "A repository that has applications can't be deleted.",
+                    lang::get!("A repository that has applications can't be deleted."),
                 ));
             }
 
             if !current.can_be_deleted() {
                 return Err(laravel::abort_with(
                     409,
-                    "A published repository can't be deleted. Close it first.",
+                    lang::get!("A published repository can't be deleted. Close it first."),
                 ));
             }
 
@@ -545,7 +548,10 @@ impl Repository {
             let current = self.locked().await?;
 
             if !current.can_be_closed() {
-                return Err(laravel::abort_with(409, "Only a published repository can be closed."));
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("Only a published repository can be closed."),
+                ));
             }
 
             let closed_at: Timestamp = laravel::now().into();
@@ -579,7 +585,7 @@ impl Repository {
         if !from_state.can_become(self.state) {
             return Err(laravel::abort_with(
                 409,
-                "This repository can't go from the state it is in to this one.",
+                lang::get!("This repository can't go from the state it is in to this one."),
             ));
         }
 
@@ -723,13 +729,13 @@ impl Repository {
                 .is_some();
 
             if !team_exists {
-                return Err(laravel::abort_with(409, "This team no longer exists."));
+                return Err(laravel::abort_with(409, lang::get!("This team no longer exists.")));
             }
 
             if current.has_team(team).await? {
                 return Err(laravel::abort_with(
                     409,
-                    "This team is already assigned to the repository.",
+                    lang::get!("This team is already assigned to the repository."),
                 ));
             }
 
@@ -753,7 +759,7 @@ impl Repository {
             if !current.has_team(team).await? {
                 return Err(laravel::abort_with(
                     409,
-                    "This team is no longer assigned to the repository.",
+                    lang::get!("This team is no longer assigned to the repository."),
                 ));
             }
 
@@ -763,7 +769,7 @@ impl Repository {
             if current.needs_reviewers() && !team.memberships().exists().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "A repository that is no longer a draft needs a default team with at least one member.",
+                    lang::get!("A repository that is no longer a draft needs a default team with at least one member."),
                 ));
             }
 
@@ -783,14 +789,16 @@ impl Repository {
             if current.is_default_team(team) {
                 return Err(laravel::abort_with(
                     409,
-                    "The default team can't be removed from the repository. Make another team the default first.",
+                    lang::get!(
+                        "The default team can't be removed from the repository. Make another team the default first."
+                    ),
                 ));
             }
 
             if current.has_applications_for(team).await? {
                 return Err(laravel::abort_with(
                     409,
-                    "A team that has applications assigned to it can't be removed from the repository.",
+                    lang::get!("A team that has applications assigned to it can't be removed from the repository."),
                 ));
             }
 
@@ -1027,7 +1035,7 @@ pub struct StateChange {
 
 /// The publication is no longer the one that was confirmed.
 #[derive(Clone, Copy, Debug, thiserror::Error, Status)]
-#[error("The repository or its form has changed since this page was opened. Check it again before you confirm.")]
+#[error("{}", lang::get!("The repository or its form has changed since this page was opened. Check it again before you confirm."))]
 #[status(409)]
 pub struct PublicationChanged;
 
@@ -1042,18 +1050,22 @@ impl Publication {
     }
 
     /// Why the repository can't be published as it is, unless it can.
-    pub fn refusal(&self) -> Option<&'static str> {
+    pub fn refusal(&self) -> Option<String> {
         if !self.has_reviewers {
-            return Some("A repository needs a default team with at least one member before it can be published.");
+            return Some(lang::get!(
+                "A repository needs a default team with at least one member before it can be published."
+            ));
         }
 
         if !self.issues.is_empty() {
-            return Some("The form of the repository has to be completed before it can be published.");
+            return Some(lang::get!(
+                "The form of the repository has to be completed before it can be published."
+            ));
         }
 
         // Only a published repository needs changes to publish: a closed one reopens as it was.
         if self.state == RepositoryState::Published && self.changes.is_empty() {
-            return Some("The form of the repository has no changes to publish.");
+            return Some(lang::get!("The form of the repository has no changes to publish."));
         }
 
         None

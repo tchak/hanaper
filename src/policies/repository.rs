@@ -1,4 +1,5 @@
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
 use crate::models::{Repository, RepositoryState, User};
 use crate::policies::manages;
@@ -14,7 +15,9 @@ impl RepositoryPolicy {
         }
 
         Ok(if manages(user.id, repository.organization_id).await? {
-            Access::deny("Only members of the teams assigned to this repository can review its applications.")
+            Access::deny(lang::get!(
+                "Only members of the teams assigned to this repository can review its applications."
+            ))
         } else {
             Access::deny_as_not_found()
         })
@@ -51,7 +54,7 @@ impl RepositoryPolicy {
             user,
             repository,
             repository.can_be_closed(),
-            "Only a published repository can be closed.",
+            lang::get!("Only a published repository can be closed."),
         )
         .await
     }
@@ -63,7 +66,7 @@ impl RepositoryPolicy {
                 user,
                 repository,
                 false,
-                "A repository that has applications can't be deleted.",
+                lang::get!("A repository that has applications can't be deleted."),
             )
             .await;
         }
@@ -72,7 +75,7 @@ impl RepositoryPolicy {
             user,
             repository,
             repository.can_be_deleted(),
-            "A published repository can't be deleted. Close it first.",
+            lang::get!("A published repository can't be deleted. Close it first."),
         )
         .await
     }
@@ -95,7 +98,7 @@ impl RepositoryPolicy {
         user: &User,
         repository: &Repository,
         allowed: bool,
-        otherwise: &'static str,
+        otherwise: String,
     ) -> laravel::Result<Access> {
         let access = Self::update(user, repository).await?;
 

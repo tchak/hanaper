@@ -6,6 +6,7 @@ use std::mem;
 use laravel::Enum;
 use laravel::db;
 use laravel::errors::Status;
+use laravel::lang;
 use laravel::str::Uuid;
 use laravel::time::{civil, tz};
 use serde::{Deserialize, Serialize};
@@ -324,136 +325,134 @@ pub enum Children {
 /// conflict; one that comes of the attributes a node was given is theirs to correct.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Status)]
 pub enum SchemaError {
-    #[error("There is no node `{0}` in the schema.")]
+    #[error("{}", lang::get!("There is no node `:id` in the schema.", id = .0))]
     #[status(404)]
     NodeNotFound(NodeId),
-    #[error("The node `{0}`, where the node is going, is no longer in the schema.")]
+    #[error("{}", lang::get!("The node `:id`, where the node is going, is no longer in the schema.", id = .0))]
     #[status(409)]
     ParentNotFound(NodeId),
-    #[error("Only a page, a section or a repetition can hold other nodes.")]
+    #[error("{}", lang::get!("Only a page, a section or a repetition can hold other nodes."))]
     #[status(409)]
     NotAContainer,
-    #[error("The node to come after is not where the node is going.")]
+    #[error("{}", lang::get!("The node to come after is not where the node is going."))]
     #[status(409)]
     NotASibling,
-    #[error("A node can't be moved into itself.")]
+    #[error("{}", lang::get!("A node can't be moved into itself."))]
     #[status(409)]
     IntoItself,
-    #[error("A node can't be moved into or out of a repetition.")]
+    #[error("{}", lang::get!("A node can't be moved into or out of a repetition."))]
     #[status(409)]
     CrossesRepetition,
-    #[error("A repetition can't hold another repetition.")]
+    #[error("{}", lang::get!("A repetition can't hold another repetition."))]
     #[status(409)]
     NestedRepetition,
-    #[error("A page can't be inside another node.")]
+    #[error("{}", lang::get!("A page can't be inside another node."))]
     #[status(409)]
     NestedPage,
-    #[error("An element has to be on a page.")]
+    #[error("{}", lang::get!("An element has to be on a page."))]
     #[status(409)]
     OutsidePage,
-    #[error("There is no other page for what the page holds to go to.")]
+    #[error("{}", lang::get!("There is no other page for what the page holds to go to."))]
     #[status(409)]
     NoOtherPage,
-    #[error("Sections can be nested {max} levels deep, and {repeated} level deep in a repetition.", max = Schema::MAX_SECTION_DEPTH, repeated = Schema::MAX_REPEATED_SECTION_DEPTH)]
+    #[error("{}", lang::get!("Sections can be nested :max levels deep, and :repeated level deep in a repetition.", max = Schema::MAX_SECTION_DEPTH, repeated = Schema::MAX_REPEATED_SECTION_DEPTH))]
     #[status(409)]
     TooDeep,
-    #[error("A schema can hold {max} nodes.", max = Schema::MAX_NODES)]
+    #[error("{}", lang::get!("A schema can hold :max nodes.", max = Schema::MAX_NODES))]
     #[status(409)]
     TooManyNodes,
-    #[error("The form holds more text than it can. Shorten or remove some of it first.")]
+    #[error("{}", lang::get!("The form holds more text than it can. Shorten or remove some of it first."))]
     #[status(409)]
     TooLarge,
-    #[error("The node has been changed since its properties were opened. Open them again to change it as it is now.")]
+    #[error("{}", lang::get!("The node has been changed since its properties were opened. Open them again to change it as it is now."))]
     #[status(409)]
     NodeChanged,
-    #[error("What the node holds has changed since it was shown. Look at it again before removing it.")]
+    #[error("{}", lang::get!("What the node holds has changed since it was shown. Look at it again before removing it."))]
     #[status(409)]
     ContentsChanged,
-    #[error("Only a field can change its type, and only to another type of field.")]
+    #[error("{}", lang::get!("Only a field can change its type, and only to another type of field."))]
     #[status(409)]
     TypeChange,
-    #[error("The node still holds other nodes.")]
+    #[error("{}", lang::get!("The node still holds other nodes."))]
     #[status(409)]
     NotEmpty,
-    #[error("A node that has been published can't become this type.")]
+    #[error("{}", lang::get!("A node that has been published can't become this type."))]
     #[status(409)]
     RetypeNotAllowed,
-    #[error("A node that has been published for the reviewers only can't be opened to everyone.")]
+    #[error("{}", lang::get!("A node that has been published for the reviewers only can't be opened to everyone."))]
     #[status(409)]
     AudienceWidened,
-    #[error("A page is always for everyone.")]
+    #[error("{}", lang::get!("A page is always for everyone."))]
     #[status(422)]
     PageForReviewers,
-    #[error("A number that has been published with a unit can't go without one.")]
+    #[error("{}", lang::get!("A number that has been published with a unit can't go without one."))]
     #[status(409)]
     UnitRemoved,
-    #[error("A number that has been published with a unit can only be given one that it converts to.")]
+    #[error("{}", lang::get!("A number that has been published with a unit can only be given one that it converts to."))]
     #[status(409)]
     UnitNotConvertible,
-    #[error("A node needs a label.")]
+    #[error("{}", lang::get!("A node needs a label."))]
     #[status(422)]
     BlankLabel,
-    #[error("A maximum length has to be between 1 and {max}.", max = NodeKind::MAX_TEXT_LENGTH)]
+    #[error("{}", lang::get!("A maximum length has to be between 1 and :max.", max = NodeKind::MAX_TEXT_LENGTH))]
     #[status(422)]
     MaxLengthOutOfRange,
-    #[error("A minimum can't be above the maximum.")]
+    #[error("{}", lang::get!("A minimum can't be above the maximum."))]
     #[status(422)]
     MinAboveMax,
-    #[error("A minimum or maximum is out of range.")]
+    #[error("{}", lang::get!("A minimum or maximum is out of range."))]
     #[status(422)]
     BoundOutOfRange,
-    #[error("This can't be negative, as the number has to be positive or zero.")]
+    #[error("{}", lang::get!("This can't be negative, as the number has to be positive or zero."))]
     #[status(422)]
     NegativeBounds { min: bool, max: bool },
-    #[error("A decimal number can have {max} decimals at most.", max = Schema::MAX_DECIMALS)]
+    #[error("{}", lang::get!("A decimal number can have :max decimals at most.", max = Schema::MAX_DECIMALS))]
     #[status(422)]
     TooManyDecimals,
-    #[error("An option needs a label.")]
+    #[error("{}", lang::get!("An option needs a label."))]
     #[status(422)]
     BlankOptionLabel,
-    #[error("Two options of a choice can't share the label `{0}`.")]
+    #[error("{}", lang::get!("Two options of a choice can't share the label `:label`.", label = .0))]
     #[status(422)]
     DuplicateOptionLabel(String),
-    #[error("Two options of a choice can't share the value `{0}`.")]
+    #[error("{}", lang::get!("Two options of a choice can't share the value `:value`.", value = .0))]
     #[status(422)]
     DuplicateOptionValue(String),
-    #[error("A choice needs at least one option.")]
+    #[error("{}", lang::get!("A choice needs at least one option."))]
     #[status(422)]
     NoOptions,
-    #[error("A choice can list {max} options itself.", max = Schema::MAX_INLINE_OPTIONS)]
+    #[error("{}", lang::get!("A choice can list :max options itself.", max = Schema::MAX_INLINE_OPTIONS))]
     #[status(422)]
     TooManyOptions,
-    #[error("The options of this choice are listed with it, not kept in an option set.")]
+    #[error("{}", lang::get!("The options of this choice are listed with it, not kept in an option set."))]
     #[status(422)]
     OptionsNotInSet,
-    #[error("The options of this choice are kept in an option set, which it can't list itself.")]
+    #[error("{}", lang::get!("The options of this choice are kept in an option set, which it can't list itself."))]
     #[status(422)]
     OptionsInSet,
-    #[error("Only a choice of a single option can fill in other fields.")]
+    #[error("{}", lang::get!("Only a choice of a single option can fill in other fields."))]
     #[status(422)]
     FillsFromSeveralOptions,
-    #[error(
-        "The field `{0}` can't be filled in from this choice. It has to come after it, in the same repetition if it is in one, and can't be for everyone when the choice is for the reviewers only."
-    )]
+    #[error("{}", lang::get!("The field `:field` can't be filled in from this choice. It has to come after it, in the same repetition if it is in one, and can't be for everyone when the choice is for the reviewers only.", field = .0))]
     #[status(422)]
     CantBeFilledIn(String),
-    #[error("The field `{0}` is filled in by another choice already.")]
+    #[error("{}", lang::get!("The field `:field` is filled in by another choice already.", field = .0))]
     #[status(422)]
     AlreadyFilledIn(String),
-    #[error("The option `{0}` is not one of the node's options.")]
+    #[error("{}", lang::get!("The option `:option` is not one of the node's options.", option = .0))]
     #[status(409)]
     UnknownOption(OptionId),
-    #[error("The option `{0}` is listed twice.")]
+    #[error("{}", lang::get!("The option `:option` is listed twice.", option = .0))]
     #[status(409)]
     DuplicateOption(OptionId),
-    #[error("The schema has no ids left.")]
+    #[error("{}", lang::get!("The schema has no ids left."))]
     #[status(409)]
     OutOfIds,
     #[error("{0}")]
     #[status(422)]
     ConditionMalformed(ParseError),
     /// With what the schema refuses of the condition: what it only lacks is left to complete.
-    #[error("A condition can't refer to this, or not this way.")]
+    #[error("{}", lang::get!("A condition can't refer to this, or not this way."))]
     #[status(422)]
     ConditionRefused(Vec<ConditionIssue>),
 }

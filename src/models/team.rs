@@ -1,4 +1,5 @@
 use laravel::db::{self, Condition};
+use laravel::lang;
 use laravel::mail;
 use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
@@ -76,7 +77,7 @@ impl Team {
             if last && self.is_relied_on().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "This team is the default team of a repository that is no longer a draft, so it must keep at least one member.",
+                    lang::get!("This team is the default team of a repository that is no longer a draft, so it must keep at least one member."),
                 ));
             }
 
@@ -130,7 +131,7 @@ impl Team {
             if !self.can_be_deleted().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "A team that has members or repositories can't be deleted.",
+                    lang::get!("A team that has members or repositories can't be deleted."),
                 ));
             }
 
@@ -143,8 +144,15 @@ impl Team {
 impl Invites for Team {
     type Invitation = TeamInvitation;
 
-    const NOUN: &str = "team";
-    const MEMBER: &str = "a member";
+    fn already_member() -> String {
+        lang::get!("This person is already a member of the team.")
+    }
+
+    fn too_many_invited() -> String {
+        lang::get!(
+            "Too many invitations to the team are waiting for an answer. Cancel some, or wait for them to expire."
+        )
+    }
 
     async fn lock(&self) -> laravel::Result<()> {
         self.locked().await?;

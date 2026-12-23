@@ -1,10 +1,10 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::{LimitBody, LimitUploads};
-use laravel::{Application, inertia, model};
+use laravel::{Application, inertia, lang, model};
 
 use crate::config::appearance::Appearance;
 use crate::config::proxies::Proxies;
-use crate::http::middleware::{HandleInertiaRequests, strip_null_characters};
+use crate::http::middleware::{HandleInertiaRequests, localize, strip_null_characters};
 use crate::models::User;
 use crate::routes;
 
@@ -27,6 +27,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_views(|views, config| {
             views.share("theme", config.section::<Appearance>().theme);
+            views.minijinja(|environment| environment.add_function("locale", lang::locale));
         })
         .with_middleware(|middleware, config| {
             let proxies = &config.section::<Proxies>().trusted;
@@ -38,6 +39,8 @@ pub fn configure() -> ApplicationBuilder {
 
             middleware
                 .prepend(strip_null_characters)
+                // Ahead of whatever may refuse the request, and says why.
+                .prepend(localize)
                 .append(LimitBody::bytes(MAX_BODY))
                 .append(LimitUploads::bytes(MAX_BODY));
             middleware.web(|web| {

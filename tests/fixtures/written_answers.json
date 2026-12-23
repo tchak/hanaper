@@ -1,5 +1,5 @@
 {
-  "about": "How an answer is written once the application is submitted, by example: in the summary of its answers and in its PDF alike. Each case gives the unit of the field, the answer as it is shown in the type of the field (`null` for none), and what is written of it (`null` for nothing). Dates are written in en-GB, the source locale, and none falls in September, which the server writes `Sep` and the frontend, following the locale, `Sept`. Whatever writes an answer, in any language, is held to these.",
+  "about": "How an answer is written once the application is submitted, by example: in the summary of its answers and in its PDF alike. Each case gives the unit of the field, the answer as it is shown in the type of the field (`null` for none), and what is written of it (`null` for nothing). They are written in en-GB, the source locale. Whatever writes an answer, in any programming language, is held to these.",
   "cases": [
     { "name": "a text", "unit": null, "shown": { "type": "text", "value": "Ada Lovelace" }, "written": "Ada Lovelace" },
     { "name": "a text of spaces", "unit": null, "shown": { "type": "text", "value": "   " }, "written": null },
@@ -29,6 +29,12 @@
     { "name": "part of a day", "unit": "day", "shown": { "type": "float", "value": 1.5 }, "written": "1.5 days" },
     { "name": "months", "unit": "month", "shown": { "type": "integer", "value": 18 }, "written": "18 months" },
     { "name": "a date", "unit": null, "shown": { "type": "date", "value": "2024-05-10" }, "written": "10 May 2024" },
+    {
+      "name": "a date in September",
+      "unit": null,
+      "shown": { "type": "date", "value": "2024-09-01" },
+      "written": "1 Sept 2024"
+    },
     {
       "name": "a date and time",
       "unit": null,

@@ -1,4 +1,5 @@
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
 use crate::models::{Invites, Team, TeamMembership, User};
 use crate::policies::manages;
@@ -25,7 +26,7 @@ impl TeamPolicy {
         }
 
         Ok(if team.has_member(user).await? {
-            Access::deny("Only members of the organisation can manage its teams.")
+            Access::deny(lang::get!("Only members of the organisation can manage its teams."))
         } else {
             Access::deny_as_not_found()
         })
@@ -45,7 +46,7 @@ impl TeamPolicy {
         let access = Self::update(user, team).await?;
 
         Ok(if access.allowed() && !team.can_be_deleted().await? {
-            Access::deny("A team that has members or repositories can't be deleted.")
+            Access::deny(lang::get!("A team that has members or repositories can't be deleted."))
         } else {
             access
         })

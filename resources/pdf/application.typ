@@ -1,6 +1,6 @@
 // The PDF of an application, from what `ApplicationDocument` gives it in `data.json`. Every text
-// that comes from the data is laid out as text, never read as markup. The wording is in en-GB,
-// as the pages' source locale.
+// that comes from the data is laid out as text, never read as markup. So is the wording, which is in
+// the language of the reader.
 
 #let data = json("/data.json")
 
@@ -12,17 +12,19 @@
 #let info-soft = rgb("#e0f2fe")
 #let info-line = rgb("#bae6fd")
 
-#let states = (
-  draft: "Draft",
-  submitted: "Submitted",
-  under_review: "Under review",
-  approved: "Approved",
-  rejected: "Rejected",
-  dismissed: "Dismissed",
-)
+#let wording = data.wording
+#let states = wording.states
+
+// A text of the wording with its placeholders filled in, such as `:page`.
+#let fill-in(sentence, ..values) = {
+  for (name, value) in values.named() {
+    sentence = sentence.replace(":" + name, str(value))
+  }
+  sentence
+}
 
 #set document(title: data.repository + " — " + data.organization)
-#set text(font: data.font, size: 10pt, fill: fg, lang: "en", region: "GB")
+#set text(font: data.font, size: 10pt, fill: fg, lang: data.language.code, region: data.language.region)
 #set par(leading: 0.6em)
 // A long word without spaces may break anywhere, rather than run off the page and be cut. Copied
 // from the PDF, it holds the zero-width spaces it may break at. An id is shorter, and kept whole.
@@ -32,9 +34,9 @@
   margin: (x: 2cm, top: 2cm, bottom: 2.4cm),
   footer: context {
     set text(size: 8pt, fill: muted)
-    [Made on #data.made_at]
+    data.made
     h(1fr)
-    counter(page).display((page, total) => [Page #page of #total], both: true)
+    counter(page).display((page, total) => fill-in(wording.page, page: page, total: total), both: true)
   },
 )
 #show heading: set text(weight: "semibold")
@@ -61,7 +63,7 @@
 
 #let answer(field) = pair(
   field.label,
-  if field.answer == none { text(fill: subtle)[Not answered] } else { written(field.answer) },
+  if field.answer == none { text(fill: subtle, wording.not_answered) } else { written(field.answer) },
 )
 
 #let blocks(items, depth) = for item in items {
@@ -88,7 +90,7 @@
     heading(level: calc.min(depth, 4), outlined: false, item.label)
     let count = item.entries.len()
     if count == 0 {
-      text(fill: muted)[No entries.]
+      text(fill: muted, wording.no_entries)
     }
     for (index, entry) in item.entries.enumerate() {
       block(
@@ -99,7 +101,7 @@
         inset: 10pt,
         below: 0.8em,
         {
-          text(size: 9pt, weight: "medium", fill: muted)[Entry #(index + 1) of #count]
+          text(size: 9pt, weight: "medium", fill: muted, fill-in(wording.entry, number: index + 1, total: count))
           v(0.4em)
           blocks(entry, depth + 1)
         },
@@ -122,10 +124,10 @@
             radius: 3pt,
             inset: (x: 5pt),
             outset: (y: 3pt),
-            text(size: 8pt, weight: "medium", fill: info)[Reviewers only],
+            text(size: 8pt, weight: "medium", fill: info, wording.reviewers_only),
           )
           h(0.6em)
-          text(size: 9pt, fill: muted)[The applicant doesn't see this.]
+          text(size: 9pt, fill: muted, wording.hidden_from_applicant)
         })
         blocks(item.blocks, depth)
       },
@@ -141,12 +143,12 @@
 
 #{
   let details = (
-    ("ID", data.id),
-    ("State", states.at(data.state)),
-    ("Submitted on", data.submitted_at),
-    ("Submitted by", data.submitted_by),
-    ("Team", data.team),
-    ("Labels", if data.labels.len() > 0 { data.labels.join(", ") }),
+    (wording.id, data.id),
+    (wording.state, states.at(data.state)),
+    (wording.submitted_on, data.submitted_at),
+    (wording.submitted_by, data.submitted_by),
+    (wording.team, data.team),
+    (wording.labels, if data.labels.len() > 0 { data.labels.join(", ") }),
   )
 
   for (label, value) in details {
@@ -166,7 +168,7 @@
     inset: 12pt,
     above: 1.2em,
     {
-      text(weight: "semibold")[#states.at(decision.state) on #decision.decided_at]
+      text(weight: "semibold", decision.headline)
       if decision.reason != none {
         parbreak()
         written(decision.reason)
@@ -183,20 +185,20 @@
 }
 
 #if data.pages.len() == 0 {
-  text(fill: muted)[The form has nothing to answer.]
+  text(fill: muted, wording.nothing_to_answer)
 }
 
 // Each change of its state and each correction sent, the first first.
 
-#heading(level: 2)[History]
+#heading(level: 2, wording.history)
 
 #for entry in data.history {
   block(breakable: true, below: 0.9em, {
     text(weight: "medium", if entry.type == "correction" {
-      if entry.role == "reviewer" [Answers corrected by a reviewer] else [Answers corrected]
-    } else if entry.type == "review" [Fields for reviewers only answered] else [
-      #states.at(entry.from_state) → #states.at(entry.to_state)
-    ])
+      if entry.role == "reviewer" { wording.corrected_by_reviewer } else { wording.corrected }
+    } else if entry.type == "review" { wording.reviewed } else {
+      states.at(entry.from_state) + " → " + states.at(entry.to_state)
+    })
     linebreak()
     text(size: 9pt, fill: muted, {
       if entry.by != none [#entry.by, ]

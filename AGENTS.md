@@ -85,7 +85,11 @@ Build every new UI component on top of [React Aria Components](https://react-ari
 
 ## Localization
 
-Frontend strings are localized with [Lingui](https://lingui.dev). `en-GB` is the source locale and the only one for now, so write messages in British English (`organisation`, not `organization`). Code, URLs and identifiers keep their own spelling.
+`en-GB` is the source locale and the only one for now, on both sides, so write messages in British English (`organisation`, not `organization`). Code, URLs and identifiers keep their own spelling.
+
+### Frontend
+
+Frontend strings are localized with [Lingui](https://lingui.dev).
 
 - Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes, page titles) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
 - Leave brand names, user data and values coming from the server (such as validation errors) unwrapped.
@@ -93,6 +97,22 @@ Frontend strings are localized with [Lingui](https://lingui.dev). `en-GB` is the
 - Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a page title and a button.
 - After adding or changing a message, run `npm run i18n:extract` and commit the updated `resources/js/locales/en-GB/messages.po`. CI fails on a stale catalog (`npm run i18n:check`).
 - Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.
+
+### Server
+
+Server strings are localized with `laravel::lang`, from the JSON files of `lang/`. The `localize` middleware picks the one the browser prefers among those there are.
+
+- Never hardcode what a user reads. Wrap it in `lang::get!`, or in `lang::choice!` when it depends on a count, and in `__` or `trans_choice` in a view. `invalid!`, `abort_with`, `Access::deny`, `errors.add` and `#[error]` don't translate what they are given. `field.reject`, `.message`, a `label` and the `subject` of a mailable do: give them the text itself.
+- Write whole sentences with `:placeholders`, not pieces to put together. Leave logs, panics and configuration errors in English, unwrapped.
+- Write numbers, dates and lists with `Language` (`src/language.rs`), never with `strftime` or a format of your own: it goes by the same data as `Intl` in the browser. What is stored, compared or counted takes `Language::source()`, so it doesn't change with who reads it.
+- Have an email write its dates and sentences once it is built, as `Moment` does in `src/mail.rs`, rather than in its constructor: only then is it in the language of its recipient.
+- A template of `resources/pdf/` gets its wording from its data.
+- `lang::get!` panics outside the application: a test that reads a message takes an `Application`.
+- After adding or changing a text, run `npm run i18n:extract`, which updates `lang/` too, and commit it.
+
+### Adding a locale
+
+Add it to `resources/js/i18n/locales.ts` and have `resources/js/i18n/index.ts` load it by the `lang` of the page, which the server sets. Copy `lang/en-GB.json` to `lang/<locale>.json`, and run `laravel lang:publish <locale>` to add the messages of the framework. Name both alike, with a hyphen before the region.
 
 ## Skills
 

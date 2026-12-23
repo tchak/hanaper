@@ -2,6 +2,7 @@ pub mod promotion;
 
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, invalid};
 use serde_json::json;
@@ -72,10 +73,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<NewPath>) -> lara
         repository.locked().await?;
 
         if repository.paths().count().await? >= RepositoryPath::MAX_PER_REPOSITORY {
-            invalid!(path => format!(
-                "A repository can't have more than {} paths. Release one first.",
-                RepositoryPath::MAX_PER_REPOSITORY
-            ));
+            invalid!(path => lang::get!("A repository can't have more than :max paths. Release one first.", max = RepositoryPath::MAX_PER_REPOSITORY));
         }
 
         repository.add_path(&input.path).await

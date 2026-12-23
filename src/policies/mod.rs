@@ -23,6 +23,7 @@ pub use team_invitation::TeamInvitationPolicy;
 pub use user_email::UserEmailPolicy;
 
 use laravel::auth::Access;
+use laravel::lang;
 use laravel::str::Uuid;
 
 use crate::models::{AccessGrant, Granted, Invitation, OrganizationMembership, Permission, User, UserEmail};
@@ -68,7 +69,7 @@ async fn invitee(user: &User, invitation: &impl Invitation) -> laravel::Result<A
     Ok(if !sent_to_them {
         Access::deny_as_not_found()
     } else if !invitation.is_waiting() {
-        Access::deny("This invitation is no longer waiting for an answer.")
+        Access::deny(lang::get!("This invitation is no longer waiting for an answer."))
     } else {
         Access::allow()
     })

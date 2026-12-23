@@ -1,10 +1,13 @@
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use crate::config::appearance::{Appearance, Theme};
 use crate::config::documents::Documents;
+use crate::language::Language;
 use crate::models::schema::{Audience, Node, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationState, Form, HistoryEntry, HistoryEvent, Repository, RepositoryLabel, RowId,
@@ -39,10 +42,13 @@ impl Reader {
 
 /// A submitted application as its PDF lays it out, which `resources/pdf/application.typ` reads:
 /// what its page shows the reader, and its answers as they are now, written out under the
-/// questions they answer as the page's summary writes them. The texts are written in en-GB, and
-/// the times in the time zone of `Documents`.
+/// questions they answer as the page's summary writes them. It is in the language of the request,
+/// with the times in the time zone of `Documents`.
 #[derive(Debug, Serialize)]
 pub struct ApplicationDocument {
+    language: DocumentLanguage,
+    /// What the template says itself.
+    wording: Value,
     reader: Reader,
     /// The family of the theme's font.
     font: &'static str,
@@ -61,13 +67,20 @@ pub struct ApplicationDocument {
     /// is for one of them.
     pages: Vec<DocumentPage>,
     history: Vec<DocumentEntry>,
-    made_at: String,
+    made: String,
+}
+
+/// The language as Typst takes it, which hyphenates and tells screen readers by it.
+#[derive(Debug, Serialize)]
+struct DocumentLanguage {
+    code: String,
+    region: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 struct DocumentDecision {
-    state: ApplicationState,
-    decided_at: String,
+    /// What was decided and when: `Approved on 19 Dec 2026, 14:30 CET`.
+    headline: String,
     reason: Option<String>,
 }
 
@@ -104,9 +117,6 @@ struct DocumentEntry {
     at: String,
 }
 
-/// A time as a document writes it, with its time zone: `19 Dec 2026, 14:30 CET`.
-const TIME: &str = "%-d %b %Y, %H:%M %Z";
-
 impl ApplicationDocument {
     /// The application, once it is submitted, as the reader is shown it. A draft has none: what
     /// its owners write isn't the application yet.
@@ -117,7 +127,13 @@ impl ApplicationDocument {
 
         let config = laravel::config();
         let zone = &config.section::<Documents>().time_zone.0;
-        let written = |at: Timestamp| at.to_zoned_datetime(zone.clone()).strftime(TIME).to_string();
+        let language = Language::current();
+        // A time with its time zone: `19 Dec 2026, 14:30 CET`.
+        let written = |at: Timestamp| {
+            let at = at.to_zoned_datetime(zone.clone());
+
+            format!("{} {}", language.date_time(at.datetime()), at.strftime("%Z"))
+        };
 
         let mut application = application.clone();
         application
@@ -146,8 +162,7 @@ impl ApplicationDocument {
 
         let decision = match application.decided_at {
             Some(decided_at) => Some(DocumentDecision {
-                state: application.state,
-                decided_at: written(decided_at),
+                headline: decided(application.state, &written(decided_at)),
                 reason: application.decision_reason().await?,
             }),
             None => None,
@@ -164,6 +179,11 @@ impl ApplicationDocument {
             .collect();
 
         Ok(ApplicationDocument {
+            language: DocumentLanguage {
+                code: language.code().to_owned(),
+                region: language.region().map(ToOwned::to_owned),
+            },
+            wording: wording(),
             reader,
             font: font_of(config.section::<Appearance>().theme),
             id: application.id,
@@ -183,7 +203,7 @@ impl ApplicationDocument {
             decision,
             pages,
             history,
-            made_at: written(laravel::now().timestamp()),
+            made: lang::get!("Made on :date", date = written(laravel::now().timestamp())),
         })
     }
 
@@ -278,6 +298,48 @@ fn block(node: &Node, row: Option<&RowId>, answers: &Form, numbering: &mut Numbe
                 .and_then(|shown| shown.written(kind.unit())),
         },
     }
+}
+
+/// What was decided on an application, and when. Only the states a decision leads to have a date.
+fn decided(state: ApplicationState, at: &str) -> String {
+    match state {
+        ApplicationState::Approved => lang::get!("Approved on :date", date = at),
+        ApplicationState::Rejected => lang::get!("Rejected on :date", date = at),
+        ApplicationState::Dismissed => lang::get!("Dismissed on :date", date = at),
+        _ => at.to_owned(),
+    }
+}
+
+/// What the template says itself, by the names it has there. It fills in the placeholders that are
+/// left, which only it knows.
+fn wording() -> Value {
+    json!({
+        "states": {
+            "draft": lang::get!("Draft"),
+            "submitted": lang::get!("Submitted"),
+            "under_review": lang::get!("Under review"),
+            "approved": lang::get!("Approved"),
+            "rejected": lang::get!("Rejected"),
+            "dismissed": lang::get!("Dismissed"),
+        },
+        "id": lang::get!("ID"),
+        "state": lang::get!("State"),
+        "submitted_on": lang::get!("Submitted on"),
+        "submitted_by": lang::get!("Submitted by"),
+        "team": lang::get!("Team"),
+        "labels": lang::get!("Labels"),
+        "page": lang::get!("Page :page of :total"),
+        "not_answered": lang::get!("Not answered"),
+        "no_entries": lang::get!("No entries."),
+        "entry": lang::get!("Entry :number of :total"),
+        "reviewers_only": lang::get!("Reviewers only"),
+        "hidden_from_applicant": lang::get!("The applicant doesn't see this."),
+        "nothing_to_answer": lang::get!("The form has nothing to answer."),
+        "history": lang::get!("History"),
+        "corrected": lang::get!("Answers corrected"),
+        "corrected_by_reviewer": lang::get!("Answers corrected by a reviewer"),
+        "reviewed": lang::get!("Fields for reviewers only answered"),
+    })
 }
 
 fn font_of(theme: Theme) -> &'static str {

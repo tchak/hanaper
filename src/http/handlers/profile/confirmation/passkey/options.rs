@@ -1,3 +1,4 @@
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -16,7 +17,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, session: Session) ->
         .collect::<laravel::Result<Vec<_>>>()?;
 
     if credentials.is_empty() {
-        return Err(laravel::abort_with(404, "You have no passkeys."));
+        return Err(laravel::abort_with(404, lang::get!("You have no passkeys.")));
     }
 
     let (challenge, authentication) = Passkey::relying_party()?

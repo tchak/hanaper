@@ -2,6 +2,7 @@ pub mod options;
 
 use laravel::auth::Auth;
 use laravel::http::header::LOCATION;
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 use webauthn_rs::prelude::{DiscoverableAuthentication, DiscoverableKey, PublicKeyCredential};
@@ -25,7 +26,7 @@ pub async fn store(
     session: Session,
     Valid(input): Valid<PasskeySignIn>,
 ) -> laravel::Result<Json<Value>> {
-    let refused = || laravel::abort_with(422, "This passkey doesn't match any account.");
+    let refused = || laravel::abort_with(422, lang::get!("This passkey doesn't match any account."));
 
     let authentication: DiscoverableAuthentication = session.pull(AUTHENTICATION).ok_or_else(refused)?;
     let response: PublicKeyCredential = serde_json::from_value(input.credential).map_err(|_| refused())?;

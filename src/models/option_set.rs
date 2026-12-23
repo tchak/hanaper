@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db::{self, Condition};
 use laravel::errors::Status;
+use laravel::lang;
 use laravel::model::{BelongsTo, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -122,13 +123,13 @@ pub enum ImportMode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, Status)]
 pub enum ImportError {
-    #[error("An import needs at least one option.")]
+    #[error("{}", lang::get!("An import needs at least one option."))]
     #[status(422)]
     NoOptions,
-    #[error("A choice can have {max} options.", max = OptionSet::MAX_OPTIONS)]
+    #[error("{}", lang::get!("A choice can have :max options.", max = OptionSet::MAX_OPTIONS))]
     #[status(422)]
     TooManyOptions,
-    #[error("The imported list is no longer there. Import it again.")]
+    #[error("{}", lang::get!("The imported list is no longer there. Import it again."))]
     #[status(422)]
     Gone,
 }

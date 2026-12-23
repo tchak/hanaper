@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use laravel::lang;
 use laravel::str::Uuid;
 use laravel::time::civil;
 use laravel::validation::invalid;
@@ -28,7 +29,7 @@ pub enum RowRef {
 
 /// A key or a row that is named the way neither is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("This names no field or row.")]
+#[error("{}", lang::get!("This names no field or row."))]
 pub struct Unnamed;
 
 impl FromStr for FieldKey {
@@ -76,7 +77,7 @@ impl Answer {
                 let value = text(sent, *max_length)?;
 
                 if value.as_deref().is_some_and(text::breaks_the_line) {
-                    invalid!(value => "A line of text can't break or hold characters that can't be shown.");
+                    invalid!(value => lang::get!("A line of text can't break or hold characters that can't be shown."));
                 }
 
                 Answer::Text { value }
@@ -88,7 +89,7 @@ impl Answer {
                 let value = sent.map(|sent| sent.as_i64().filter(|number| NodeKind::is_in_range(*number as f64)));
 
                 if let Some(None) = value {
-                    invalid!(value => "The answer has to be a whole number.");
+                    invalid!(value => lang::get!("The answer has to be a whole number."));
                 }
 
                 Answer::Integer {
@@ -103,7 +104,7 @@ impl Answer {
                 });
 
                 if let Some(None) = value {
-                    invalid!(value => "The answer has to be a number, of 3 decimals at most.");
+                    invalid!(value => lang::get!("The answer has to be a number, of 3 decimals at most."));
                 }
 
                 Answer::Float {
@@ -119,7 +120,7 @@ impl Answer {
                 });
 
                 if let Some(None) = value {
-                    invalid!(value => "The answer has to be a date, written as 2024-05-10.");
+                    invalid!(value => lang::get!("The answer has to be a date, written as 2024-05-10."));
                 }
 
                 Answer::Date { value: value.flatten() }
@@ -133,7 +134,7 @@ impl Answer {
                 });
 
                 if let Some(None) = value {
-                    invalid!(value => "The answer has to be a date and a time, written as 2024-05-10T14:30.");
+                    invalid!(value => lang::get!("The answer has to be a date and a time, written as 2024-05-10T14:30."));
                 }
 
                 Answer::DateTime { value: value.flatten() }
@@ -142,7 +143,7 @@ impl Answer {
                 let value = sent.map(|sent| sent.as_bool());
 
                 if let Some(None) = value {
-                    invalid!(value => "The answer has to be true or false.");
+                    invalid!(value => lang::get!("The answer has to be true or false."));
                 }
 
                 Answer::Boolean { value: value.flatten() }
@@ -151,7 +152,7 @@ impl Answer {
                 let value = match sent {
                     None => None,
                     Some(Value::String(id)) => Some(picked(options, vec![OptionId::from(id)]).await?.remove(0)),
-                    Some(_) => invalid!(value => "The answer has to be the id of one of the options."),
+                    Some(_) => invalid!(value => lang::get!("The answer has to be the id of one of the options.")),
                 };
 
                 Answer::Choice { value }
@@ -169,7 +170,7 @@ impl Answer {
                     Some(_) => None,
                 };
                 let Some(ids) = ids else {
-                    invalid!(value => "The answer has to be a list of the ids of some of the options.");
+                    invalid!(value => lang::get!("The answer has to be a list of the ids of some of the options."));
                 };
 
                 Answer::ChoiceList {
@@ -180,7 +181,7 @@ impl Answer {
                 }
             }
             NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => {
-                return Err(laravel::abort_with(404, "This is not a field."));
+                return Err(laravel::abort_with(404, lang::get!("This is not a field.")));
             }
         })
     }
@@ -193,11 +194,11 @@ fn text(sent: Option<Value>, max_length: Option<u32>) -> laravel::Result<Option<
     let value = match sent {
         None => return Ok(None),
         Some(Value::String(text)) => text,
-        Some(_) => invalid!(value => "The answer has to be a text."),
+        Some(_) => invalid!(value => lang::get!("The answer has to be a text.")),
     };
 
     if value.chars().count() > max_length as usize {
-        invalid!(value => format!("The answer can be {max_length} characters long."));
+        invalid!(value => lang::choice!(max_length, "The answer can be :count character long.", "The answer can be :count characters long."));
     }
 
     Ok(Some(value).filter(|text| !text.is_empty()))
@@ -211,7 +212,7 @@ async fn picked(options: &ChoiceOptions, ids: Vec<OptionId>) -> laravel::Result<
     let options = OptionSet::among(options, &ids).await?;
 
     if options.len() != ids.len() {
-        invalid!(value => "The answer has to be among the options of the field, each of them once.");
+        invalid!(value => lang::get!("The answer has to be among the options of the field, each of them once."));
     }
 
     Ok(options)

@@ -1,8 +1,14 @@
+use std::fmt;
+
+use laravel::lang;
 use laravel::mail::Mailable;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::tz::TimeZone;
+use serde::{Serialize, Serializer};
 
 use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
+use crate::language::Language;
 use crate::models::{
     AccessGrant, Application, ApplicationState, ApplicationTransition, Organization, Passkey, Repository, Team, User,
     UserEmail, invitation,
@@ -109,8 +115,7 @@ impl InvitedToApplication {
 #[derive(Mailable)]
 #[mail(subject = "Your password was changed")]
 pub struct PasswordChanged {
-    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
-    pub changed_at: String,
+    pub changed_at: Moment,
     /// Where someone who didn't change it takes their account back.
     pub url: String,
 }
@@ -118,7 +123,7 @@ pub struct PasswordChanged {
 impl PasswordChanged {
     pub fn now() -> laravel::Result<Self> {
         Ok(Self {
-            changed_at: laravel::now().format("%-d %B %Y at %H:%M UTC"),
+            changed_at: Moment(laravel::now().timestamp()),
             url: route!(password_reset_links::create)?,
         })
     }
@@ -168,8 +173,7 @@ impl PrimaryEmailChanged {
 #[mail(subject = "A passkey was added to your account")]
 pub struct PasskeyAdded {
     pub name: String,
-    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
-    pub added_at: String,
+    pub added_at: Moment,
     pub url: String,
 }
 
@@ -177,7 +181,7 @@ impl PasskeyAdded {
     pub fn new(passkey: &Passkey) -> laravel::Result<Self> {
         Ok(Self {
             name: passkey.name.clone(),
-            added_at: passkey.created_at.format("%-d %B %Y at %H:%M UTC"),
+            added_at: Moment(passkey.created_at),
             url: route!(profile::show)?,
         })
     }
@@ -188,9 +192,8 @@ impl PasskeyAdded {
 #[mail(subject = "An access token was created for your account")]
 pub struct AccessTokenCreated {
     pub name: String,
-    /// When, written out: the reader may be in any timezone, so it is said to be UTC.
-    pub created_at: String,
-    pub expires_on: String,
+    pub created_at: Moment,
+    pub expires_on: Day,
     pub url: String,
 }
 
@@ -198,8 +201,8 @@ impl AccessTokenCreated {
     pub fn new(grant: &AccessGrant, expires_at: Timestamp) -> laravel::Result<Self> {
         Ok(Self {
             name: grant.name.clone(),
-            created_at: grant.created_at.format("%-d %B %Y at %H:%M UTC"),
-            expires_on: expires_at.format("%-d %B %Y"),
+            created_at: Moment(grant.created_at),
+            expires_on: Day(expires_at),
             url: route!(profile::tokens::index)?,
         })
     }
@@ -208,9 +211,9 @@ impl AccessTokenCreated {
 /// Tells an owner of an application that it went from one state to another, and why when the
 /// reviewer said so. It never says which reviewer: the owners only know that the team did.
 #[derive(Mailable)]
-#[mail(subject = "{headline}")]
+#[mail(subject = Self::subject)]
 pub struct ApplicationTransitioned {
-    pub headline: String,
+    pub headline: Headline,
     /// What the application is made to.
     pub repository: String,
     pub organization: String,
@@ -230,21 +233,14 @@ impl ApplicationTransitioned {
         organization: &Organization,
         submitted_by: Option<&User>,
     ) -> laravel::Result<Self> {
-        use ApplicationState::{Approved, Dismissed, Draft, Rejected, Submitted, UnderReview};
-
         let repository = repository.name.clone();
-        let headline = match (transition.from_state, transition.to_state) {
-            (Draft, _) => format!("Your application to {repository} was submitted"),
-            (Submitted, _) => format!("Your application to {repository} is under review"),
-            (UnderReview, Submitted) => format!("The review of your application to {repository} was cancelled"),
-            (UnderReview, Approved) => format!("Your application to {repository} was approved"),
-            (UnderReview, Rejected) => format!("Your application to {repository} was rejected"),
-            (UnderReview, Dismissed) => format!("Your application to {repository} was dismissed"),
-            _ => format!("Your application to {repository} is under review again"),
-        };
 
         Ok(Self {
-            headline,
+            headline: Headline {
+                from_state: transition.from_state,
+                to_state: transition.to_state,
+                repository: repository.clone(),
+            },
             repository,
             organization: organization.name.clone(),
             from_state: transition.from_state,
@@ -252,6 +248,43 @@ impl ApplicationTransitioned {
             submitted_by: submitted_by.map(|user| user.email.clone()),
             reason: transition.reason.clone(),
             url: route!(applications::show, application)?,
+        })
+    }
+
+    fn subject(&self) -> String {
+        self.headline.to_string()
+    }
+}
+
+/// What became of an application, in a sentence.
+pub struct Headline {
+    from_state: ApplicationState,
+    to_state: ApplicationState,
+    repository: String,
+}
+
+impl fmt::Display for Headline {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use ApplicationState::{Approved, Dismissed, Draft, Rejected, Submitted, UnderReview};
+
+        let name = &self.repository;
+
+        formatter.write_str(&match (self.from_state, self.to_state) {
+            (Draft, _) => lang::get!("Your application to :repository was submitted", repository = name),
+            (Submitted, _) => lang::get!("Your application to :repository is under review", repository = name),
+            (UnderReview, Submitted) => {
+                lang::get!(
+                    "The review of your application to :repository was cancelled",
+                    repository = name
+                )
+            }
+            (UnderReview, Approved) => lang::get!("Your application to :repository was approved", repository = name),
+            (UnderReview, Rejected) => lang::get!("Your application to :repository was rejected", repository = name),
+            (UnderReview, Dismissed) => lang::get!("Your application to :repository was dismissed", repository = name),
+            _ => lang::get!(
+                "Your application to :repository is under review again",
+                repository = name
+            ),
         })
     }
 }
@@ -263,7 +296,7 @@ pub struct DraftExpiring {
     /// What the application is made to.
     pub repository: String,
     pub organization: String,
-    pub expires_on: String,
+    pub expires_on: Day,
     pub url: String,
 }
 
@@ -277,8 +310,51 @@ impl DraftExpiring {
         Ok(Self {
             repository: repository.name.clone(),
             organization: organization.name.clone(),
-            expires_on: expires_at.format("%-d %B %Y"),
+            expires_on: Day(expires_at),
             url: route!(applications::show, application)?,
         })
     }
 }
+
+/// A moment as an email writes it. The reader may be in any time zone, so it is said to be UTC.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment(pub Timestamp);
+
+impl fmt::Display for Moment {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let at = self.0.to_zoned_datetime(TimeZone::UTC);
+        let language = Language::current();
+
+        formatter.write_str(&lang::get!(
+            ":date at :time UTC",
+            date = language.long_date(at.date()),
+            time = language.time(at.time()),
+        ))
+    }
+}
+
+/// The day of a moment as an email writes it, in UTC.
+#[derive(Clone, Copy, Debug)]
+pub struct Day(pub Timestamp);
+
+impl fmt::Display for Day {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let day = self.0.to_zoned_datetime(TimeZone::UTC).date();
+
+        formatter.write_str(&Language::current().long_date(day))
+    }
+}
+
+/// Has an email write these out when it is built rather than when it is made: only then is it in
+/// the language of its recipient.
+macro_rules! written_when_built {
+    ($($type:ty),+) => {
+        $(impl Serialize for $type {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.collect_str(self)
+            }
+        })+
+    };
+}
+
+written_when_built!(Headline, Moment, Day);

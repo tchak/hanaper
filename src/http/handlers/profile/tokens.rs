@@ -1,5 +1,6 @@
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::prelude::*;
@@ -309,7 +310,7 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
     {
         errors.add(
             "organizations.permission",
-            "Give the token access to something: organisations, teams or applications.",
+            lang::get!("Give the token access to something: organisations, teams or applications."),
         );
     }
 
@@ -319,7 +320,7 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
     if reaches_all && input.lifetime.days() > Lifetime::MAX_DAYS_REACHING_ALL {
         errors.add(
             "lifetime",
-            "A token that reaches all of your organisations, teams or applications lasts 30 days at most.",
+            lang::get!("A token that reaches all of your organisations, teams or applications lasts 30 days at most."),
         );
     }
 
@@ -329,12 +330,15 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
         ("applications", &input.applications),
     ] {
         if scope.permission.is_some() && scope.reach == Reach::Picked && scope.ids.is_empty() {
-            errors.add(format!("{kind}.ids"), "Pick at least one, or give access to all.");
+            errors.add(
+                format!("{kind}.ids"),
+                lang::get!("Pick at least one, or give access to all."),
+            );
         }
         if scope.permission.is_some() && scope.reach == Reach::Repositories && scope.repository_ids.is_empty() {
             errors.add(
                 format!("{kind}.repository_ids"),
-                "Pick at least one repository, or give access to all.",
+                lang::get!("Pick at least one repository, or give access to all."),
             );
         }
     }
@@ -344,19 +348,19 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
             "organizations",
             &input.organizations,
             Repository::managed_by(user),
-            "Pick only repositories of organisations you belong to.",
+            lang::get!("Pick only repositories of organisations you belong to."),
         ),
         (
             "teams",
             &input.teams,
             Repository::with_member(user),
-            "Pick only repositories your teams review.",
+            lang::get!("Pick only repositories your teams review."),
         ),
         (
             "applications",
             &input.applications,
             Repository::applied_to_by(user),
-            "Pick only repositories you have applications on.",
+            lang::get!("Pick only repositories you have applications on."),
         ),
     ] {
         if !all_among(scope.repositories(), theirs).await? {
@@ -365,13 +369,16 @@ async fn check(user: &User, input: &NewAccessToken) -> laravel::Result<()> {
     }
 
     if !all_among(input.organizations.picked(), Organization::with_member(user)).await? {
-        errors.add("organizations.ids", "Pick only organisations you belong to.");
+        errors.add(
+            "organizations.ids",
+            lang::get!("Pick only organisations you belong to."),
+        );
     }
     if !all_among(input.teams.picked(), Team::with_member(user)).await? {
-        errors.add("teams.ids", "Pick only teams you belong to.");
+        errors.add("teams.ids", lang::get!("Pick only teams you belong to."));
     }
     if !all_among(input.applications.picked(), Application::with_owner(user)).await? {
-        errors.add("applications.ids", "Pick only applications you own.");
+        errors.add("applications.ids", lang::get!("Pick only applications you own."));
     }
 
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

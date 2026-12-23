@@ -834,7 +834,7 @@ async fn what_cant_be_imported_is_told_on_the_field_it_came_from(app: Applicatio
     import_file(&app, &fixture, "towns.csv", "Town\nParis\n", &[("label_column", "3")])
         .await
         .assert_status(422)
-        .assert_json_path("errors.file", json!(["The file has 1 columns."]));
+        .assert_json_path("errors.file", json!(["The file has 1 column."]));
     import_file(&app, &fixture, "towns.pdf", "Paris\n", &[])
         .await
         .assert_invalid(&["file"]);

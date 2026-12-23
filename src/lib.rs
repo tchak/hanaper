@@ -2,6 +2,7 @@ mod app;
 pub mod config;
 pub mod console;
 pub mod http;
+pub mod language;
 pub mod listeners;
 pub mod mail;
 pub mod models;

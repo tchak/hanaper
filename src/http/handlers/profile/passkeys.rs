@@ -1,6 +1,7 @@
 pub mod options;
 
 use laravel::db;
+use laravel::lang;
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -32,7 +33,7 @@ pub async fn store(
     session: Session,
     Valid(input): Valid<NewPasskey>,
 ) -> laravel::Result<Json<Value>> {
-    let refused = || laravel::abort_with(422, "The passkey couldn't be added. Try again.");
+    let refused = || laravel::abort_with(422, lang::get!("The passkey couldn't be added. Try again."));
 
     // What `options::show` started stays in the session, where it mustn't outlast the confirmation.
     confirmation::require(&session)?;

@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use laravel::db;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
@@ -46,13 +47,10 @@ impl Refusal {
     /// Says it to whoever is inviting the person to a `To`.
     pub fn message<To: Invites>(self) -> String {
         match self {
-            Refusal::AlreadyMember => format!("This person is already {} of the {}.", To::MEMBER, To::NOUN),
-            Refusal::AlreadyInvited => "This person has already been invited.".to_owned(),
-            Refusal::Declined => "This person declined an invitation that hasn't expired yet.".to_owned(),
-            Refusal::TooManyInvited => format!(
-                "Too many invitations to the {} are waiting for an answer. Cancel some, or wait for them to expire.",
-                To::NOUN
-            ),
+            Refusal::AlreadyMember => To::already_member(),
+            Refusal::AlreadyInvited => lang::get!("This person has already been invited."),
+            Refusal::Declined => lang::get!("This person declined an invitation that hasn't expired yet."),
+            Refusal::TooManyInvited => To::too_many_invited(),
         }
     }
 }
@@ -89,12 +87,12 @@ impl<To: Invites + Send> ValidationRule for Invitable<To> {
 pub trait Invites: Sized + Sync {
     type Invitation: Invitation + Send;
 
-    /// What it is called in a sentence.
-    const NOUN: &str;
+    /// Says that the person joined it already. A whole sentence, as is the next one: how its name
+    /// fits in one is up to each language.
+    fn already_member() -> String;
 
-    /// What one of the people who joined it is called in a sentence, after an article: the owners
-    /// of an application aren't its members.
-    const MEMBER: &str;
+    /// Says that as many invitations to it are waiting as can.
+    fn too_many_invited() -> String;
 
     /// Has whoever else invites a person, or answers an invitation, wait until the transaction ends.
     async fn lock(&self) -> laravel::Result<()>;
@@ -232,12 +230,12 @@ pub trait Invites: Sized + Sync {
             match self.invitations_to(&[invitation.email().to_owned()]).await?.pop() {
                 Some(invitation) if invitation.is_declined() && !invitation.is_expired() => Err(laravel::abort_with(
                     409,
-                    "This person declined the invitation. It can't be removed until it expires.",
+                    lang::get!("This person declined the invitation. It can't be removed until it expires."),
                 )),
                 Some(invitation) => invitation.withdraw().await,
                 None => Err(laravel::abort_with(
                     409,
-                    "This invitation was answered or cancelled meanwhile.",
+                    lang::get!("This invitation was answered or cancelled meanwhile."),
                 )),
             }
         })
@@ -251,7 +249,7 @@ pub trait Invites: Sized + Sync {
             .await?
             .pop()
             .filter(Invitation::is_waiting)
-            .ok_or_else(|| laravel::abort_with(409, "This invitation is no longer waiting for an answer."))
+            .ok_or_else(|| laravel::abort_with(409, lang::get!("This invitation is no longer waiting for an answer.")))
     }
 }
 

@@ -7,6 +7,7 @@ pub mod teams;
 
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
@@ -82,7 +83,7 @@ pub async fn store(
             .await?;
 
         if created >= Organization::MAX_PER_CREATOR {
-            invalid!(name => format!("You can't create more than {} organisations.", Organization::MAX_PER_CREATOR));
+            invalid!(name => lang::get!("You can't create more than :max organisations.", max = Organization::MAX_PER_CREATOR));
         }
 
         create!(Organization {

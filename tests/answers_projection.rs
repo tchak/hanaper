@@ -2,6 +2,8 @@ use app::models::schema::{
     Audience, ChoiceOption, ChoiceOptions, Node, NodeAttributes, NodeId, NodeKind, OptionId, SchemaError, Unit,
 };
 use app::models::{Answer, Schema, Shown};
+use laravel::lang;
+use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde::Deserialize;
 
@@ -160,7 +162,7 @@ fn an_answer_is_shown_in_the_type_its_node_has_come_to_have() -> Result<(), Sche
     assert_eq!(morning.shown_as(date_only), Some(Shown::Date(date(2024, 9, 5))));
     assert_eq!(
         morning.shown_as(text),
-        Some(Shown::Text("5 Sep 2024, 09:05".to_owned()))
+        Some(Shown::Text("5 Sept 2024, 09:05".to_owned()))
     );
 
     let yes = Answer::Boolean { value: Some(true) };
@@ -330,8 +332,8 @@ struct WrittenCase {
     written: Option<String>,
 }
 
-#[test]
-fn an_answer_is_written_as_the_vectors_have_it() {
+#[laravel::test]
+async fn an_answer_is_written_as_the_vectors_have_it(_app: Application) {
     let vectors: WrittenVectors =
         serde_json::from_str(include_str!("fixtures/written_answers.json")).expect("the vectors are well written");
 
@@ -340,4 +342,37 @@ fn an_answer_is_written_as_the_vectors_have_it() {
 
         assert_eq!(written, case.written, "{}", case.name);
     }
+}
+
+/// A cast to text is an answer, which has to be the same for everyone who works on the application.
+#[laravel::test]
+async fn an_answer_is_written_in_the_language_of_its_reader_but_cast_in_the_source_one(_app: Application) {
+    lang::set_locale("fr");
+
+    let day = date(2024, 5, 10);
+    let distance = Shown::Float(12000.5);
+    let options = Shown::ChoiceList(vec![picked("a", "Red"), picked("b", "Green"), picked("c", "Blue")]);
+
+    assert_eq!(Shown::Date(day).written(None).as_deref(), Some("10 mai 2024"));
+    assert_eq!(
+        distance.written(Some(Unit::Kilometre)).as_deref(),
+        Some("12\u{202f}000,5\u{a0}km")
+    );
+    assert_eq!(options.written(None).as_deref(), Some("Red, Green et Blue"));
+
+    let (schema, ids) = nodes(vec![text()]).expect("a form takes a text");
+    let node = schema.node(&ids[0]).expect("the text is on the form");
+    let cast = |answer: Answer| answer.shown_as(node);
+
+    assert_eq!(
+        cast(Answer::Date { value: Some(day) }),
+        Some(Shown::Text("10 May 2024".to_owned()))
+    );
+    assert_eq!(
+        cast(Answer::Float {
+            unit: Some(Unit::Kilometre),
+            value: Some(12000.5),
+        }),
+        Some(Shown::Text("12,000.5\u{a0}km".to_owned()))
+    );
 }

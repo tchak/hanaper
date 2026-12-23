@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::db;
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::str::Uuid;
@@ -56,13 +57,16 @@ impl User {
             let email = self.emails().filter(UserEmail::id.eq(email.id)).first().await?;
 
             let Some(email) = email else {
-                return Err(laravel::abort_with(409, "This address is no longer one of yours."));
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("This address is no longer one of yours."),
+                ));
             };
 
             if !email.is_confirmed() {
                 return Err(laravel::abort_with(
                     409,
-                    "Confirm this address before making it your primary one.",
+                    lang::get!("Confirm this address before making it your primary one."),
                 ));
             }
 
@@ -90,7 +94,7 @@ impl User {
             if email.is_primary_of(&self.locked().await?) {
                 return Err(laravel::abort_with(
                     409,
-                    "Make another address your primary one before removing this one.",
+                    lang::get!("Make another address your primary one before removing this one."),
                 ));
             }
 

@@ -1,3 +1,4 @@
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
@@ -25,7 +26,7 @@ pub async fn update(repository: Repository, Valid(input): Valid<DefaultTeam>) ->
         .await?;
 
     let Some(team) = team else {
-        invalid!(team_id => "Choose one of the repository's teams.");
+        invalid!(team_id => lang::get!("Choose one of the repository's teams."));
     };
 
     repository.make_default(&team).await?;

@@ -15,7 +15,8 @@ export default defineConfig({
     printWidth: 120,
     tabWidth: 2,
     singleQuote: true,
-    ignorePatterns: ['**/*.md', 'resources/views/**'],
+    // `laravel lang:publish` has its own way of writing lang/.
+    ignorePatterns: ['**/*.md', 'resources/views/**', 'lang/**'],
   },
   test: {
     projects: [

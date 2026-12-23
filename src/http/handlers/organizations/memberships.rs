@@ -1,4 +1,5 @@
 use laravel::db;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, invalid};
 
@@ -60,7 +61,7 @@ pub async fn destroy(
         if !others.exists().await? {
             return Err(laravel::abort_with(
                 409,
-                "An organisation must keep at least one member.",
+                lang::get!("An organisation must keep at least one member."),
             ));
         }
 

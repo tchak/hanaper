@@ -1,4 +1,5 @@
 use laravel::http::UploadedFile;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use serde_json::{Value, json};
@@ -125,15 +126,15 @@ async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Resu
     for FillInput { column, node } in fills {
         let node_type = draft.schema.node(&node).map(|node| node.attributes.kind.node_type());
         let Some(node_type) = node_type.filter(|node_type| node_type.reads_cells()) else {
-            invalid!("fills" => "One of the fields to fill in is no longer there, or can't be filled in from a file.");
+            invalid!("fills" => lang::get!("One of the fields to fill in is no longer there, or can't be filled in from a file."));
         };
 
         if filled.iter().any(|(_, other, _)| *other == node) {
-            invalid!("fills" => "A field can only be filled in from one column.");
+            invalid!("fills" => lang::get!("A field can only be filled in from one column."));
         }
 
         if filled.iter().any(|(other, ..)| *other == column) {
-            invalid!("fills" => "A column can only fill in one field.");
+            invalid!("fills" => lang::get!("A column can only fill in one field."));
         }
 
         filled.push((column, node, node_type));
@@ -172,7 +173,14 @@ pub(super) fn refused(field: &str, error: ReadError) -> laravel::Error {
             }
 
             if others > 0 {
-                errors.add(field, format!("{others} more lines have something wrong."));
+                errors.add(
+                    field,
+                    lang::choice!(
+                        others,
+                        ":count more line has something wrong.",
+                        ":count more lines have something wrong.",
+                    ),
+                );
             }
         }
         error => {

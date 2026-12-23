@@ -1,4 +1,5 @@
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
 use crate::models::{Application, User};
 
@@ -46,7 +47,9 @@ impl ApplicationPolicy {
         let access = Self::view(user, application).await?;
 
         Ok(if access.allowed() && !application.can_be_submitted() {
-            Access::deny("This application has been submitted: its answers can no longer be changed.")
+            Access::deny(lang::get!(
+                "This application has been submitted: its answers can no longer be changed."
+            ))
         } else {
             access
         })
@@ -61,9 +64,11 @@ impl ApplicationPolicy {
         }
 
         Ok(if !application.can_be_submitted() {
-            Access::deny("This application has already been submitted.")
+            Access::deny(lang::get!("This application has already been submitted."))
         } else if !application.repository().await?.accepts_applications() {
-            Access::deny("This repository is closed and no longer accepts applications.")
+            Access::deny(lang::get!(
+                "This repository is closed and no longer accepts applications."
+            ))
         } else {
             access
         })

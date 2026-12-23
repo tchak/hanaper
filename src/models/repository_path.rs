@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use laravel::db::{self, Condition};
+use laravel::lang;
 use laravel::model::{BelongsTo, create, model, update};
 use laravel::prelude::*;
 use laravel::str::{Str, Uuid};
@@ -146,7 +147,7 @@ impl RepositoryPath {
 
         attached.map_err(|error| {
             if db::is_unique_violation(&error) {
-                laravel::abort_with(409, "This path is already taken.")
+                laravel::abort_with(409, lang::get!("This path is already taken."))
             } else {
                 error
             }

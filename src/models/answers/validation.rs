@@ -4,12 +4,14 @@
 
 use std::collections::{HashMap, HashSet};
 
+use laravel::lang;
 use laravel::time::civil;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use super::Form;
-use super::projection::{DATE, DATE_TIME, quantity};
+use super::projection::quantity;
+use crate::language::Language;
 use crate::models::schema::condition::Value;
 use crate::models::schema::{Answered, Audience, Hidden, Node, NodeId, NodeKind, Unit};
 use crate::models::{RowId, Schema};
@@ -137,8 +139,8 @@ impl Requirement {
         let kind = &field.attributes.kind;
 
         match (self, kind) {
-            (Requirement::Required, NodeKind::Boolean { .. }) => "This has to be switched on.".to_owned(),
-            (Requirement::Required, _) => "This field has to be answered.".to_owned(),
+            (Requirement::Required, NodeKind::Boolean { .. }) => lang::get!("This has to be switched on."),
+            (Requirement::Required, _) => lang::get!("This field has to be answered."),
             (
                 Requirement::MaxLength,
                 NodeKind::Text {
@@ -149,21 +151,25 @@ impl Requirement {
                     max_length: Some(max_length),
                     ..
                 },
-            ) => format!("The answer can be {max_length} characters long."),
-            (Requirement::MaxLength, _) => "The answer is too long.".to_owned(),
-            (Requirement::Positive, _) => "The answer can't be negative.".to_owned(),
+            ) => lang::choice!(
+                max_length,
+                "The answer can be :count character long.",
+                "The answer can be :count characters long."
+            ),
+            (Requirement::MaxLength, _) => lang::get!("The answer is too long."),
+            (Requirement::Positive, _) => lang::get!("The answer can't be negative."),
             (Requirement::Min, _) => match bound(kind, Bound::Min) {
-                Some(Written::Number(min)) => format!("The answer can't be less than {min}."),
-                Some(Written::Date(min)) => format!("The date can't be before {min}."),
-                None => "The answer is too small.".to_owned(),
+                Some(Written::Number(min)) => lang::get!("The answer can't be less than :min.", min = min),
+                Some(Written::Date(min)) => lang::get!("The date can't be before :min.", min = min),
+                None => lang::get!("The answer is too small."),
             },
             (Requirement::Max, _) => match bound(kind, Bound::Max) {
-                Some(Written::Number(max)) => format!("The answer can't be more than {max}."),
-                Some(Written::Date(max)) => format!("The date can't be after {max}."),
-                None => "The answer is too large.".to_owned(),
+                Some(Written::Number(max)) => lang::get!("The answer can't be more than :max.", max = max),
+                Some(Written::Date(max)) => lang::get!("The date can't be after :max.", max = max),
+                None => lang::get!("The answer is too large."),
             },
-            (Requirement::Past, NodeKind::DateTime { .. }) => "The date and time can't be in the future.".to_owned(),
-            (Requirement::Past, _) => "The date can't be after today.".to_owned(),
+            (Requirement::Past, NodeKind::DateTime { .. }) => lang::get!("The date and time can't be in the future."),
+            (Requirement::Past, _) => lang::get!("The date can't be after today."),
         }
     }
 }
@@ -243,17 +249,16 @@ enum Written {
 
 /// A bound of the field, written as its answers are: a number with its unit, a date as it is read.
 fn bound(kind: &NodeKind, which: Bound) -> Option<Written> {
-    let number = |number: f64, unit: Option<Unit>| Written::Number(quantity(number, unit));
+    let language = Language::current();
+    let number = |number: f64, unit: Option<Unit>| Written::Number(quantity(number, unit, &language));
 
     match kind {
         NodeKind::Integer { min, max, unit, .. } => which.of(*min, *max).map(|bound| number(bound as f64, *unit)),
         NodeKind::Float { min, max, unit, .. } => which.of(*min, *max).map(|bound| number(bound, *unit)),
-        NodeKind::Date { min, max, .. } => which
-            .of(*min, *max)
-            .map(|date| Written::Date(date.strftime(DATE).to_string())),
+        NodeKind::Date { min, max, .. } => which.of(*min, *max).map(|date| Written::Date(language.date(date))),
         NodeKind::DateTime { min, max, .. } => which
             .of(*min, *max)
-            .map(|moment| Written::Date(moment.strftime(DATE_TIME).to_string())),
+            .map(|moment| Written::Date(language.date_time(moment))),
         _ => None,
     }
 }

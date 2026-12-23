@@ -1,5 +1,6 @@
 pub mod options;
 
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential};
@@ -23,7 +24,7 @@ pub async fn store(
     session: Session,
     Valid(input): Valid<PasskeyConfirmation>,
 ) -> laravel::Result<Json<Value>> {
-    let refused = || laravel::abort_with(422, "This passkey isn't one of yours.");
+    let refused = || laravel::abort_with(422, lang::get!("This passkey isn't one of yours."));
 
     let authentication: PasskeyAuthentication = session.pull(AUTHENTICATION).ok_or_else(refused)?;
     let response: PublicKeyCredential = serde_json::from_value(input.credential).map_err(|_| refused())?;

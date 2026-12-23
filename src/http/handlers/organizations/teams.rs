@@ -1,5 +1,6 @@
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
@@ -57,7 +58,7 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewTeam>) -> 
         organization.locked().await?;
 
         if organization.teams().count().await? >= Team::MAX_PER_ORGANIZATION {
-            invalid!(name => format!("An organisation can't have more than {} teams.", Team::MAX_PER_ORGANIZATION));
+            invalid!(name => lang::get!("An organisation can't have more than :max teams.", max = Team::MAX_PER_ORGANIZATION));
         }
 
         create!(Team {

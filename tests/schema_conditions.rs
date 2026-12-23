@@ -9,6 +9,7 @@ use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, NodeType, OptionId, Position,
     SchemaError, SchemaIssue, Unit,
 };
+use laravel::testing::prelude::*;
 use laravel::time::civil::{self, date};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -402,8 +403,8 @@ fn a_condition_is_serialized_as_it_is_written() {
     );
 }
 
-#[test]
-fn what_is_not_a_condition_is_told_with_where_it_goes_wrong() {
+#[laravel::test]
+async fn what_is_not_a_condition_is_told_with_where_it_goes_wrong(_app: Application) {
     let whole = serde_json::from_str::<Condition>(r#"{"and":[]}"#).expect_err("an object is no condition");
     let within = serde_json::from_str::<Condition>(r#"["or",["~","node:jqbms",1]]"#).expect_err("`~` is no operator");
 

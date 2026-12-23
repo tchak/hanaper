@@ -1,4 +1,5 @@
 use laravel::auth::{Access, policy};
+use laravel::lang;
 
 use crate::models::{User, UserEmail};
 
@@ -19,7 +20,9 @@ impl UserEmailPolicy {
         let access = Self::update(user, email).await?;
 
         Ok(if access.allowed() && email.is_primary_of(user) {
-            Access::deny("Make another address your primary one before removing this one.")
+            Access::deny(lang::get!(
+                "Make another address your primary one before removing this one."
+            ))
         } else {
             access
         })

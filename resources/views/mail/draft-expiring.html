@@ -2,15 +2,15 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>Your application to {{ repository }} is about to be deleted</h1>
-    <p>You started an application to {{ repository }} of {{ organization }} on {{ app_name }}, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.</p>
-    <p>It will be deleted with its answers after {{ expires_on }}. To keep it, change one of its answers or submit it before then.</p>
+    <h1>{{ __("Your application to :repository is about to be deleted", repository=repository) }}</h1>
+    <p>{{ __("You started an application to :repository of :organization on :app, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.", repository=repository, organization=organization, app=app_name) }}</p>
+    <p>{{ __("It will be deleted with its answers after :expires_on. To keep it, change one of its answers or submit it before then.", expires_on=expires_on) }}</p>
 
-    {{ mail.button("See your application", url) }}
+    {{ mail.button(__("See your application"), url) }}
 
-    <p>If you no longer need it, you have nothing to do.</p>
+    <p>{{ __("If you no longer need it, you have nothing to do.") }}</p>
 {% endblock %}
 
 {% block subcopy %}
-    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

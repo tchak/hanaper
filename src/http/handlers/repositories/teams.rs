@@ -1,4 +1,5 @@
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
@@ -88,11 +89,11 @@ pub async fn store(repository: Repository, Valid(input): Valid<Assignment>) -> l
         .await?;
 
     let Some(team) = team else {
-        invalid!(team_id => "Choose a team of the repository's organisation.");
+        invalid!(team_id => lang::get!("Choose a team of the repository's organisation."));
     };
 
     if repository.has_team(&team).await? {
-        invalid!(team_id => "This team is already assigned to the repository.");
+        invalid!(team_id => lang::get!("This team is already assigned to the repository."));
     }
 
     repository.assign(&team).await?;

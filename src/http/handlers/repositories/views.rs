@@ -1,4 +1,5 @@
 use laravel::db;
+use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
@@ -35,7 +36,7 @@ pub async fn store(
         user.locked().await?;
 
         if RepositoryView::of(&repository, &user).await?.len() >= RepositoryView::LIMIT {
-            invalid!(name => "You have as many views of this repository as it takes. Delete one first.");
+            invalid!(name => lang::get!("You have as many views of this repository as it takes. Delete one first."));
         }
 
         RepositoryView::add(&repository, &user, &input.name).await
@@ -56,7 +57,7 @@ pub async fn update(
         let available = ViewColumn::available(&repository.aggregate_schema().await?);
 
         let Some(columns) = ViewColumns::chosen(names, &available) else {
-            invalid!(columns => "Choose columns of the applications table.");
+            invalid!(columns => lang::get!("Choose columns of the applications table."));
         };
 
         update!(repository_view { columns }).await?;

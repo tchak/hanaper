@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 
 use laravel::db;
+use laravel::lang;
 use laravel::model::{BelongsTo, create, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -32,9 +33,6 @@ impl RepositoryView {
     /// How many views a reviewer has of a repository at most.
     pub const LIMIT: usize = 20;
 
-    /// What the view every reviewer starts from is called.
-    const FIRST_NAME: &str = "Submitted";
-
     /// The views the reviewer has of the repository, in the order they added them. A reviewer who
     /// has none yet is given the one they all start from.
     pub async fn of(repository: &Repository, reviewer: &User) -> laravel::Result<Vec<RepositoryView>> {
@@ -54,7 +52,8 @@ impl RepositoryView {
                 return Ok(views);
             }
 
-            Ok(vec![Self::add(repository, reviewer, Self::FIRST_NAME).await?])
+            // Named in the language of the reviewer, whose view it is.
+            Ok(vec![Self::add(repository, reviewer, &lang::get!("Submitted")).await?])
         })
         .await
     }
@@ -87,7 +86,7 @@ impl RepositoryView {
             if last {
                 return Err(laravel::abort_with(
                     409,
-                    "This is your only view of the repository, which keeps at least one.",
+                    lang::get!("This is your only view of the repository, which keeps at least one."),
                 ));
             }
 

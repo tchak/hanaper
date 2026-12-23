@@ -1,3 +1,4 @@
+use laravel::lang;
 use std::fmt;
 use std::str::FromStr;
 
@@ -22,27 +23,27 @@ pub struct ParseError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, thiserror::Error)]
 #[serde(rename_all = "snake_case")]
 pub enum Malformed {
-    #[error("A condition is written as a list.")]
+    #[error("{}", lang::get!("A condition is written as a list."))]
     NotAList,
-    #[error("A rule is written as its operator, its source, then its values.")]
+    #[error("{}", lang::get!("A rule is written as its operator, its source, then its values."))]
     ShortRule,
-    #[error("`and` and `or` take at least one condition.")]
+    #[error("{}", lang::get!("`and` and `or` take at least one condition."))]
     EmptyGroup,
-    #[error("`and` and `or` can't hold another `and` or `or`.")]
+    #[error("{}", lang::get!("`and` and `or` can't hold another `and` or `or`."))]
     TooDeep,
-    #[error("A condition can hold {max} rules.", max = Condition::MAX_RULES)]
+    #[error("{}", lang::get!("A condition can hold :max rules.", max = Condition::MAX_RULES))]
     TooManyRules,
-    #[error("An operator is written as one of {}, or as `null` until it is chosen.", operators())]
+    #[error("{}", lang::get!("An operator is written as one of :operators, or as `null` until it is chosen.", operators = operators()))]
     UnknownOperator,
-    #[error("A source is written as `node:` followed by the id of a node, or as `null` until it is chosen.")]
+    #[error("{}", lang::get!("A source is written as `node:` followed by the id of a node, or as `null` until it is chosen."))]
     UnknownColumn,
-    #[error("A value is written as a number, as `true` or `false`, or as a text.")]
+    #[error("{}", lang::get!("A value is written as a number, as `true` or `false`, or as a text."))]
     NotAValue,
-    #[error("A value can be {max} characters long.", max = Condition::MAX_VALUE_LENGTH)]
+    #[error("{}", lang::get!("A value can be :max characters long.", max = Condition::MAX_VALUE_LENGTH))]
     ValueTooLong,
-    #[error("The operator doesn't take that many values.")]
+    #[error("{}", lang::get!("The operator doesn't take that many values."))]
     TooManyValues,
-    #[error("Values come with an operator.")]
+    #[error("{}", lang::get!("Values come with an operator."))]
     ValuesWithoutOperator,
 }
 
@@ -50,15 +51,17 @@ impl fmt::Display for ParseError {
     /// The reason, and where it is found when not in the condition as a whole, the way JSON
     /// points to a value: `/2/1`.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.reason)?;
-
         if self.path.is_empty() {
-            return Ok(());
+            return self.reason.fmt(formatter);
         }
 
         let pointer: String = self.path.iter().map(|index| format!("/{index}")).collect();
 
-        write!(formatter, " See `{pointer}`.")
+        formatter.write_str(&lang::get!(
+            ":reason See `:pointer`.",
+            reason = self.reason,
+            pointer = pointer
+        ))
     }
 }
 

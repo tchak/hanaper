@@ -2,6 +2,7 @@ use laravel::time::civil;
 use serde::{Deserialize, Serialize};
 
 use super::Answer;
+use crate::language::Language;
 use crate::models::Schema;
 use crate::models::schema::condition::Value;
 use crate::models::schema::{ChoiceOption, Node, NodeType, Unit};
@@ -53,7 +54,7 @@ impl Answer {
                 match to {
                     NodeType::Date => Some(Shown::Date(date)),
                     NodeType::DateTime => Some(Shown::DateTime(date.to_datetime(civil::Time::midnight()))),
-                    to if is_text(to) => Some(Shown::Text(date.strftime(DATE).to_string())),
+                    to if is_text(to) => Some(Shown::Text(Language::source().date(date))),
                     _ => None,
                 }
             }
@@ -63,7 +64,7 @@ impl Answer {
                 match to {
                     NodeType::DateTime => Some(Shown::DateTime(moment)),
                     NodeType::Date => Some(Shown::Date(moment.date())),
-                    to if is_text(to) => Some(Shown::Text(moment.strftime(DATE_TIME).to_string())),
+                    to if is_text(to) => Some(Shown::Text(Language::source().date_time(moment))),
                     _ => None,
                 }
             }
@@ -72,7 +73,7 @@ impl Answer {
 
                 match to {
                     NodeType::Boolean => Some(Shown::Boolean(boolean)),
-                    to if is_text(to) => Some(Shown::Text(if boolean { "Yes" } else { "No" }.to_owned())),
+                    to if is_text(to) => Some(Shown::Text(yes_or_no(boolean, &Language::source()))),
                     _ => None,
                 }
             }
@@ -137,24 +138,22 @@ impl Shown {
     /// The answer as it is read once the application is submitted, as `writtenAnswer` in
     /// components/application/summary.ts writes it: a number in the unit of its field, a date as
     /// it was written, the labels of the options in their order. None for a blank text, and for
-    /// a list with no option.
+    /// a list with no option. It is written in the language of its reader.
     pub fn written(&self, unit: Option<Unit>) -> Option<String> {
+        let language = Language::current();
+
         match self {
             Shown::Text(text) => (!text.trim().is_empty()).then(|| text.clone()),
-            Shown::Integer(number) => Some(quantity(*number as f64, unit)),
-            Shown::Float(number) => Some(quantity(*number, unit)),
-            Shown::Date(date) => Some(date.strftime(DATE).to_string()),
-            Shown::DateTime(moment) => Some(moment.strftime(DATE_TIME).to_string()),
-            Shown::Boolean(boolean) => Some(if *boolean { "Yes" } else { "No" }.to_owned()),
+            Shown::Integer(number) => Some(quantity(*number as f64, unit, &language)),
+            Shown::Float(number) => Some(quantity(*number, unit, &language)),
+            Shown::Date(date) => Some(language.date(*date)),
+            Shown::DateTime(moment) => Some(language.date_time(*moment)),
+            Shown::Boolean(boolean) => Some(yes_or_no(*boolean, &language)),
             Shown::Choice(option) => Some(option.label.clone()),
             Shown::ChoiceList(options) => {
                 let labels: Vec<&str> = options.iter().map(|option| option.label.as_str()).collect();
 
-                match labels.split_last() {
-                    None => None,
-                    Some((last, [])) => Some((*last).to_owned()),
-                    Some((last, others)) => Some(format!("{} and {last}", others.join(", "))),
-                }
+                (!labels.is_empty()).then(|| language.list(&labels))
             }
         }
     }
@@ -185,7 +184,11 @@ fn shown_number(number: f64, unit: Option<Unit>, node: &Node) -> Option<Shown> {
     match node.attributes.kind.node_type() {
         NodeType::Integer => Some(Shown::Integer(counted(number, unit, node, 0) as i64)),
         NodeType::Float => Some(Shown::Float(counted(number, unit, node, Schema::MAX_DECIMALS))),
-        to if is_text(to) => Some(Shown::Text(quantity(number, unit.or(node.first_unit)))),
+        to if is_text(to) => Some(Shown::Text(quantity(
+            number,
+            unit.or(node.first_unit),
+            &Language::source(),
+        ))),
         _ => None,
     }
 }
@@ -229,24 +232,22 @@ fn units(unit: Option<Unit>, node: &Node) -> Option<(Unit, Unit)> {
     from.converts_to(to).then_some((from, to))
 }
 
-// A cast to text is written in en-GB, the source locale, the way the frontend writes the same
-// value: see `quantity` in components/schema/units.ts and `dateAsWritten` in
-// components/schema/dates.ts.
+// A cast to text is an answer like another: it counts towards the length of the text, and is
+// compared with others. So it is written in the source language, whoever reads it, where `written`
+// goes by the language of its reader.
 
-/// A date as it is read: `10 May 2024`. September is `Sep`, where the frontend follows the
-/// locale to `Sept`.
-pub(super) const DATE: &str = "%-d %b %Y";
-pub(super) const DATE_TIME: &str = "%-d %b %Y, %H:%M";
+fn yes_or_no(boolean: bool, language: &Language) -> String {
+    match boolean {
+        true => language.text("Yes"),
+        false => language.text("No"),
+    }
+}
 
-/// A number counted in its unit when it has one: `12,000 km`, `3 hours`, `50%`.
-pub(super) fn quantity(number: f64, unit: Option<Unit>) -> String {
-    let written = grouped(number);
-    let spelled = |word: &str| match number == 1.0 {
-        true => format!("{written} {word}"),
-        false => format!("{written} {word}s"),
-    };
+/// A number counted in its unit when it has one, as `quantity` in components/schema/units.ts writes
+/// it: `12,000 km`, `3 hours`, `50%`.
+pub(super) fn quantity(number: f64, unit: Option<Unit>, language: &Language) -> String {
     let symbol = match unit {
-        None => return written,
+        None => return language.number(number),
         Some(Unit::Millimetre) => "mm",
         Some(Unit::Centimetre) => "cm",
         Some(Unit::Metre) => "m",
@@ -259,41 +260,15 @@ pub(super) fn quantity(number: f64, unit: Option<Unit>) -> String {
         Some(Unit::SquareKilometre) => "km²",
         Some(Unit::Litre) => "L",
         Some(Unit::CubicMetre) => "m³",
-        Some(Unit::Minute) => return spelled("minute"),
-        Some(Unit::Hour) => return spelled("hour"),
-        Some(Unit::Day) => return spelled("day"),
-        Some(Unit::Week) => return spelled("week"),
-        Some(Unit::Month) => return spelled("month"),
-        Some(Unit::Year) => return spelled("year"),
-        Some(Unit::Percent) => return format!("{written}%"),
+        Some(Unit::Minute) => return language.counted(number, ":count minute", ":count minutes"),
+        Some(Unit::Hour) => return language.counted(number, ":count hour", ":count hours"),
+        Some(Unit::Day) => return language.counted(number, ":count day", ":count days"),
+        Some(Unit::Week) => return language.counted(number, ":count week", ":count weeks"),
+        Some(Unit::Month) => return language.counted(number, ":count month", ":count months"),
+        Some(Unit::Year) => return language.counted(number, ":count year", ":count years"),
+        Some(Unit::Percent) => return language.counted(number, ":count%", ":count%"),
     };
 
     // A symbol is set apart from its number by a space that doesn't break.
-    format!("{written}\u{a0}{symbol}")
-}
-
-/// A number with its thousands grouped, and its decimals as far as a number keeps them:
-/// `-1,234,567.125`.
-fn grouped(number: f64) -> String {
-    let rounded = format!("{:.*}", Schema::MAX_DECIMALS, number.abs());
-    let (whole, decimals) = rounded.split_once('.').unwrap_or((&rounded, ""));
-    let decimals = decimals.trim_end_matches('0');
-
-    let mut written = String::new();
-
-    if number < 0.0 && (whole != "0" || !decimals.is_empty()) {
-        written.push('-');
-    }
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index) % 3 == 0 {
-            written.push(',');
-        }
-        written.push(digit);
-    }
-    if !decimals.is_empty() {
-        written.push('.');
-        written.push_str(decimals);
-    }
-
-    written
+    format!("{}\u{a0}{symbol}", language.number(number))
 }

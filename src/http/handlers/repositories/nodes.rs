@@ -3,6 +3,7 @@ pub mod position;
 
 use std::str::FromStr;
 
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::civil;
@@ -379,21 +380,26 @@ fn condition(sent: &Sometimes<Option<serde_json::Value>>) -> laravel::Result<Opt
 fn date(field: &str, bound: Option<String>) -> laravel::Result<Option<civil::Date>> {
     let is_in_range = |date: &civil::Date| NodeKind::is_date_in_range(*date);
 
-    written(field, bound, is_in_range, "This has to be a date.")
+    written(field, bound, is_in_range, lang::get!("This has to be a date."))
 }
 
 /// The bound of a date and a time, which the form writes out.
 fn moment(field: &str, bound: Option<String>) -> laravel::Result<Option<civil::DateTime>> {
     let is_in_range = |moment: &civil::DateTime| NodeKind::is_date_in_range(moment.date());
 
-    written(field, bound, is_in_range, "This has to be a date and a time.")
+    written(
+        field,
+        bound,
+        is_in_range,
+        lang::get!("This has to be a date and a time."),
+    )
 }
 
 fn written<T: FromStr>(
     field: &str,
     bound: Option<String>,
     is_in_range: impl Fn(&T) -> bool,
-    message: &str,
+    message: String,
 ) -> laravel::Result<Option<T>> {
     let Some(bound) = bound else {
         return Ok(None);
@@ -401,7 +407,7 @@ fn written<T: FromStr>(
 
     match bound.parse().ok().filter(is_in_range) {
         Some(bound) => Ok(Some(bound)),
-        None => invalid!(field.to_owned() => message.to_owned()),
+        None => invalid!(field.to_owned() => message),
     }
 }
 
@@ -426,7 +432,10 @@ fn check_past(kind: &NodeKind) -> laravel::Result<()> {
 
     let mut errors = InvalidInput::new();
     for field in future {
-        errors.add(field, "This can't be in the future, as the date has to be in the past.");
+        errors.add(
+            field,
+            lang::get!("This can't be in the future, as the date has to be in the past."),
+        );
     }
 
     Err(errors.into())
@@ -448,9 +457,9 @@ fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
     };
 
     if bound.fract() != 0.0 || bound.abs() > NodeKind::MAX_SAFE_INTEGER as f64 {
-        invalid!(field.to_owned() => format!(
-            "This has to be a whole number, between -{max} and {max}.",
-            max = NodeKind::MAX_SAFE_INTEGER
+        invalid!(field.to_owned() => lang::get!(
+            "This has to be a whole number, between -:max and :max.",
+            max = NodeKind::MAX_SAFE_INTEGER,
         ));
     }
 
@@ -460,9 +469,9 @@ fn whole(field: &str, bound: Option<f64>) -> laravel::Result<Option<i64>> {
 /// The bound of a decimal number, which keeps only so many decimals.
 fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
     if bound.is_some_and(|bound| !NodeKind::is_in_range(bound)) {
-        invalid!(field.to_owned() => format!(
-            "This has to be a number between -{max} and {max}.",
-            max = NodeKind::MAX_SAFE_INTEGER
+        invalid!(field.to_owned() => lang::get!(
+            "This has to be a number between -:max and :max.",
+            max = NodeKind::MAX_SAFE_INTEGER,
         ));
     }
 

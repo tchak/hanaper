@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use laravel::auth::MustVerifyEmail;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -188,7 +189,7 @@ pub(crate) async fn write_to_open<T>(
     let written = async {
         let open = ApplicationChangeset::open_to(application, kind, editor)
             .await?
-            .ok_or_else(|| laravel::abort_with(409, "This application can no longer be written to."))?;
+            .ok_or_else(|| laravel::abort_with(409, lang::get!("This application can no longer be written to.")))?;
 
         write(open).await
     }

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db;
+use laravel::lang;
 use laravel::model::{row, update};
 use laravel::str::Uuid;
 use laravel::validation::InvalidInput;
@@ -380,7 +381,10 @@ impl ApplicationChangeset {
             kind.check_taken_by(&application)?;
 
             let Some(changeset) = ApplicationChangeset::open_of(&application, kind, author).await? else {
-                return Err(laravel::abort_with(409, "These changes were merged or discarded."));
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("These changes were merged or discarded."),
+                ));
             };
             let schema = application.schema().await?;
             let overlay = Overlay::of(&application, &changeset, &schema).await?;
@@ -485,7 +489,7 @@ fn check_rows(schema: &Schema, form: &Form) -> laravel::Result<()> {
         if form.rows(&place.node.id).len() > NodeKind::MAX_ROWS {
             errors.add(
                 place.node.id.to_string(),
-                format!("A repetition holds {} rows at most.", NodeKind::MAX_ROWS),
+                lang::get!("A repetition holds :max rows at most.", max = NodeKind::MAX_ROWS),
             );
         }
     }

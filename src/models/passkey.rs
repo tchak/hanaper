@@ -1,5 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use laravel::lang;
 use laravel::model::{BelongsTo, model, update};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -40,7 +41,7 @@ impl Passkey {
         if user.passkeys().count().await? >= Self::MAX_PER_USER {
             return Err(laravel::abort_with(
                 409,
-                "This account has as many passkeys as it can hold. Remove one first.",
+                lang::get!("This account has as many passkeys as it can hold. Remove one first."),
             ));
         }
 

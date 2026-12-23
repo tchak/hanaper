@@ -2,6 +2,7 @@ pub mod promotion;
 pub mod verification;
 
 use laravel::db;
+use laravel::lang;
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -41,7 +42,7 @@ pub async fn store(
         user.locked().await?;
 
         if user.emails().count().await? >= UserEmail::MAX_PER_USER {
-            invalid!(email => format!("You can't have more than {} email addresses.", UserEmail::MAX_PER_USER));
+            invalid!(email => lang::get!("You can't have more than :max email addresses.", max = UserEmail::MAX_PER_USER));
         }
 
         UserEmail::release(&input.email).await?;

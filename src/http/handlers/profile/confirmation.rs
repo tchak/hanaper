@@ -1,6 +1,7 @@
 pub mod passkey;
 
 use laravel::hash::Password;
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -44,7 +45,7 @@ pub fn require(session: &Session) -> laravel::Result<()> {
     if is_recent(session) {
         Ok(())
     } else {
-        Err(laravel::abort_with(403, "Confirm it's you first."))
+        Err(laravel::abort_with(403, lang::get!("Confirm it's you first.")))
     }
 }
 

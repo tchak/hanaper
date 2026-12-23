@@ -2,22 +2,22 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>Work on an application to {{ repository }}</h1>
-    <p>{{ inviter }} invited you to own their application to {{ repository }} of {{ organization }} on {{ app_name }} with them. Its owners fill it in and follow its review together.</p>
+    <h1>{{ __("Work on an application to :repository", repository=repository) }}</h1>
+    <p>{{ __(":inviter invited you to own their application to :repository of :organization on :app with them. Its owners fill it in and follow its review together.", inviter=inviter, repository=repository, organization=organization, app=app_name) }}</p>
 
     {% if registered %}
-        <p>Sign in to accept or decline the invitation. If you haven't confirmed this address on your account yet, confirm it from your profile first.</p>
+        <p>{{ __("Sign in to accept or decline the invitation. If you haven't confirmed this address on your account yet, confirm it from your profile first.") }}</p>
 
-        {{ mail.button("See the invitation", url) }}
+        {{ mail.button(__("See the invitation"), url) }}
     {% else %}
-        <p>Create an account with this email address, then confirm it, to accept or decline the invitation. If you already have an account, sign in to it and confirm this address from your profile instead.</p>
+        <p>{{ __("Create an account with this email address, then confirm it, to accept or decline the invitation. If you already have an account, sign in to it and confirm this address from your profile instead.") }}</p>
 
-        {{ mail.button("Create an account", url) }}
+        {{ mail.button(__("Create an account"), url) }}
     {% endif %}
 
-    <p>This invitation expires in {{ days }} days. If you weren't expecting it, you can ignore this email.</p>
+    <p>{{ __("This invitation expires in :days days. If you weren't expecting it, you can ignore this email.", days=days) }}</p>
 {% endblock %}
 
 {% block subcopy %}
-    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

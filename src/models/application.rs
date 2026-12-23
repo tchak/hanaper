@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
+use laravel::lang;
 use laravel::mail;
 use laravel::model::{BelongsTo, BelongsToMany, HasMany, create, model, update};
 use laravel::prelude::*;
@@ -145,7 +146,7 @@ impl Application {
             if !repository.accepts_applications() {
                 return Err(laravel::abort_with(
                     409,
-                    "This repository is closed and no longer accepts applications.",
+                    lang::get!("This repository is closed and no longer accepts applications."),
                 ));
             }
 
@@ -186,7 +187,10 @@ impl Application {
             let others = self.ownerships().filter(ApplicationOwnership::id.ne(ownership.id));
 
             if !others.exists().await? {
-                return Err(laravel::abort_with(409, "An application must keep at least one owner."));
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("An application must keep at least one owner."),
+                ));
             }
 
             // Their correction goes with what let them open it.
@@ -297,20 +301,23 @@ impl Application {
             let current = self.locked().await?;
 
             if !current.can_be_submitted() {
-                return Err(laravel::abort_with(409, "This application has already been submitted."));
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("This application has already been submitted."),
+                ));
             }
 
             if !repository.accepts_applications() {
                 return Err(laravel::abort_with(
                     409,
-                    "This repository is closed and no longer accepts applications.",
+                    lang::get!("This repository is closed and no longer accepts applications."),
                 ));
             }
 
             let Some(team) = repository.default_team_id else {
                 return Err(laravel::abort_with(
                     409,
-                    "This repository has no team to review applications yet.",
+                    lang::get!("This repository has no team to review applications yet."),
                 ));
             };
 
@@ -320,7 +327,7 @@ impl Application {
 
             ApplicationChangeset::open_draft_of(&current)
                 .await?
-                .ok_or_else(|| laravel::abort_with(409, "This application has already been submitted."))?
+                .ok_or_else(|| laravel::abort_with(409, lang::get!("This application has already been submitted.")))?
                 .merge_draft(&current, user, user_agent, submitted_at)
                 .await?;
 
@@ -358,7 +365,7 @@ impl Application {
             if !current.can_be_put_under_review() {
                 return Err(laravel::abort_with(
                     409,
-                    "Only an application that was submitted can be put under review.",
+                    lang::get!("Only an application that was submitted can be put under review."),
                 ));
             }
 
@@ -396,7 +403,7 @@ impl Application {
             if !current.can_have_its_review_cancelled() {
                 return Err(laravel::abort_with(
                     409,
-                    "Only an application under review can have its review cancelled.",
+                    lang::get!("Only an application under review can have its review cancelled."),
                 ));
             }
 
@@ -459,14 +466,16 @@ impl Application {
             if !current.can_be_decided_on() {
                 return Err(laravel::abort_with(
                     409,
-                    "Only an application under review can be approved, rejected or dismissed.",
+                    lang::get!("Only an application under review can be approved, rejected or dismissed."),
                 ));
             }
 
             if current.lacks_review().await? {
                 return Err(laravel::abort_with(
                     409,
-                    "An application can't be decided on until the reviewers have answered what they have to.",
+                    lang::get!(
+                        "An application can't be decided on until the reviewers have answered what they have to."
+                    ),
                 ));
             }
 
@@ -516,7 +525,7 @@ impl Application {
             if !current.can_be_reopened() {
                 return Err(laravel::abort_with(
                     409,
-                    "Only an application that was approved, rejected or dismissed can be reopened.",
+                    lang::get!("Only an application that was approved, rejected or dismissed can be reopened."),
                 ));
             }
 
@@ -576,7 +585,7 @@ impl Application {
         if !from_state.can_become(self.state) {
             return Err(laravel::abort_with(
                 409,
-                "This application can't go from the state it is in to this one.",
+                lang::get!("This application can't go from the state it is in to this one."),
             ));
         }
 
@@ -599,8 +608,15 @@ impl Application {
 impl Invites for Application {
     type Invitation = ApplicationInvitation;
 
-    const NOUN: &str = "application";
-    const MEMBER: &str = "an owner";
+    fn already_member() -> String {
+        lang::get!("This person is already an owner of the application.")
+    }
+
+    fn too_many_invited() -> String {
+        lang::get!(
+            "Too many invitations to the application are waiting for an answer. Cancel some, or wait for them to expire."
+        )
+    }
 
     async fn lock(&self) -> laravel::Result<()> {
         self.locked().await?;

@@ -5,29 +5,29 @@
     <h1>{{ headline }}</h1>
 
     {% if from_state == "draft" %}
-        <p>{{ submitted_by }} submitted your application to {{ repository }} of {{ organization }} on {{ app_name }}. It waits for its reviewers to look at it. Until they start, its owners can still correct it.</p>
+        <p>{{ __(":submitted_by submitted your application to :repository of :organization on :app. It waits for its reviewers to look at it. Until they start, its owners can still correct it.", submitted_by=submitted_by, repository=repository, organization=organization, app=app_name) }}</p>
     {% elif from_state == "submitted" %}
-        <p>The reviewers of {{ repository }} of {{ organization }} started to review your application. You will hear from them once they have decided on it.</p>
+        <p>{{ __("The reviewers of :repository of :organization started to review your application. You will hear from them once they have decided on it.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "submitted" %}
-        <p>The reviewers of {{ repository }} of {{ organization }} stopped reviewing your application for now. It is back among the submitted applications and waits for its review to start again.</p>
+        <p>{{ __("The reviewers of :repository of :organization stopped reviewing your application for now. It is back among the submitted applications and waits for its review to start again.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "approved" %}
-        <p>The reviewers of {{ repository }} of {{ organization }} approved your application.</p>
+        <p>{{ __("The reviewers of :repository of :organization approved your application.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "rejected" %}
-        <p>The reviewers of {{ repository }} of {{ organization }} rejected your application.</p>
+        <p>{{ __("The reviewers of :repository of :organization rejected your application.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "dismissed" %}
-        <p>The reviewers of {{ repository }} of {{ organization }} dismissed your application.</p>
+        <p>{{ __("The reviewers of :repository of :organization dismissed your application.", repository=repository, organization=organization) }}</p>
     {% else %}
-        <p>The reviewers of {{ repository }} of {{ organization }} took back their decision on your application, and are reviewing it again.</p>
+        <p>{{ __("The reviewers of :repository of :organization took back their decision on your application, and are reviewing it again.", repository=repository, organization=organization) }}</p>
     {% endif %}
 
     {% if reason %}
-        <p>The reviewers gave this reason:</p>
+        <p>{{ __("The reviewers gave this reason:") }}</p>
         {% call mail.panel() %}{% for line in reason | lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
     {% endif %}
 
-    {{ mail.button("See your application", url) }}
+    {{ mail.button(__("See your application"), url) }}
 {% endblock %}
 
 {% block subcopy %}
-    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

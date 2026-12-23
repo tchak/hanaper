@@ -1,5 +1,6 @@
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, invalid};
@@ -55,10 +56,7 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewRepository
         organization.locked().await?;
 
         if organization.repositories().count().await? >= Repository::MAX_PER_ORGANIZATION {
-            invalid!(name => format!(
-                "An organisation can't have more than {} repositories.",
-                Repository::MAX_PER_ORGANIZATION
-            ));
+            invalid!(name => lang::get!("An organisation can't have more than :max repositories.", max = Repository::MAX_PER_ORGANIZATION));
         }
 
         let repository = create!(Repository {

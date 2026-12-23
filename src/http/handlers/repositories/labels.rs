@@ -1,5 +1,6 @@
 use laravel::db;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
@@ -55,10 +56,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<LabelDetails>) ->
         repository.locked().await?;
 
         if repository.labels().count().await? >= RepositoryLabel::LIMIT as u64 {
-            invalid!(name => format!(
-                "A repository can't have more than {} labels. Delete one first.",
-                RepositoryLabel::LIMIT
-            ));
+            invalid!(name => lang::get!("A repository can't have more than :max labels. Delete one first.", max = RepositoryLabel::LIMIT));
         }
 
         if RepositoryLabel::is_taken(&repository, &input.name, None).await? {
@@ -130,5 +128,5 @@ pub async fn destroy(
 }
 
 fn name_is_taken<T>() -> laravel::Result<T> {
-    invalid!(name => "The repository already has a label with this name.")
+    invalid!(name => lang::get!("The repository already has a label with this name."))
 }

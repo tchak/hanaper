@@ -1,4 +1,5 @@
 use laravel::db;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
@@ -32,7 +33,9 @@ pub async fn store(
 
     match application.labels().attach_missing([input.label_id]).await {
         Err(error) if db::is_unique_violation(&error) => {}
-        Err(error) if db::is_foreign_key_violation(&error) => invalid!(label_id => "This label no longer exists."),
+        Err(error) if db::is_foreign_key_violation(&error) => {
+            invalid!(label_id => lang::get!("This label no longer exists."))
+        }
         attached => {
             attached?;
         }

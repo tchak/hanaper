@@ -1,4 +1,5 @@
 use laravel::db::{self, Condition};
+use laravel::lang;
 use laravel::mail;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
@@ -54,8 +55,15 @@ impl Organization {
 impl Invites for Organization {
     type Invitation = OrganizationInvitation;
 
-    const NOUN: &str = "organisation";
-    const MEMBER: &str = "a member";
+    fn already_member() -> String {
+        lang::get!("This person is already a member of the organisation.")
+    }
+
+    fn too_many_invited() -> String {
+        lang::get!(
+            "Too many invitations to the organisation are waiting for an answer. Cancel some, or wait for them to expire."
+        )
+    }
 
     async fn lock(&self) -> laravel::Result<()> {
         self.locked().await?;
