@@ -94,6 +94,15 @@ test('tells what is changed, and what that hides, in the order of the form', () 
   ]);
 });
 
+test('tells which entry an answer that is changed is in', () => {
+  const corrected = { ...main, values: { ...main.values, name: text('Ada King'), 'child:rc': text('Anne') } };
+  const entries = changesOf(pages, main, corrected).map(
+    (change) => change.type === 'answer' && change.entry && [change.entry.repetition.id, change.entry.number],
+  );
+
+  expect(entries).toEqual([null, ['children', 2]]);
+});
+
 test('tells the rows that are added, removed and moved', () => {
   const rows = [
     { key: 'rc', position: 'Zz' },

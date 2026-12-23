@@ -1,4 +1,4 @@
-use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
+use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
     AtomKind, ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowMarker, RowRef, TeamMembership, User,
@@ -277,6 +277,68 @@ impl Fixture {
         Ok(reviewer)
     }
 
+    /// Answers the note, which the owners aren't shown, in a review merged as the sequence 2.
+    async fn annotate(&self) -> laravel::Result<ApplicationChangeset> {
+        let review = create!(ApplicationChangeset {
+            application: &self.application,
+            author: &self.other,
+            kind: ChangesetKind::Review,
+            sequence: 2,
+            repository_revision_id: self.application.repository_revision_id,
+            merged_at: laravel::now(),
+            user_agent: "Tests",
+        })
+        .await?;
+        let data = AtomData::Value(Answer::Text {
+            value: Some("Seen".to_owned()),
+        });
+        create!(ApplicationAtom {
+            application_id: self.application.id,
+            changeset_id: review.id,
+            node_id: self.fields.note.clone(),
+            kind: data.kind(),
+            data,
+            since: 2,
+        })
+        .await?;
+
+        Ok(review)
+    }
+
+    /// The last changeset merged.
+    async fn last_merged(&self) -> laravel::Result<ApplicationChangeset> {
+        ApplicationChangeset::query()
+            .filter(ApplicationChangeset::application_id.eq(self.application.id))
+            .filter(ApplicationChangeset::sequence.is_not_null())
+            .order_by(ApplicationChangeset::sequence.desc())
+            .first_or_fail()
+            .await
+    }
+
+    /// What the versions of the answer are told as at the address of the application.
+    async fn versions(&self, app: &Application, reader: &User, path: String, key: &str) -> laravel::Result<Vec<Value>> {
+        let response = app
+            .get(format!("{path}/answers/{key}/versions"))
+            .acting_as(reader)
+            .await;
+        response.assert_ok();
+        let told: Value = response.json();
+
+        Ok(told["versions"]
+            .as_array()
+            .expect("the versions")
+            .iter()
+            .map(|version| {
+                json!([
+                    version["kind"],
+                    version["user"],
+                    version["answer"]["value"],
+                    version["unit"]
+                ])
+            })
+            .collect())
+    }
+
     async fn open_as_reviewer(&self, app: &Application, reviewer: &User) {
         app.post(self.reviewed("/correction"))
             .acting_as(reviewer)
@@ -496,29 +558,7 @@ async fn a_correction_clears_what_it_hides_and_that_only(app: Application) -> la
     let Fields {
         member, number, note, ..
     } = &fixture.fields;
-    // What a reviewer wrote, which the owners aren't shown.
-    let review = create!(ApplicationChangeset {
-        application: &fixture.application,
-        author: &fixture.other,
-        kind: ChangesetKind::Review,
-        sequence: 2,
-        repository_revision_id: fixture.application.repository_revision_id,
-        merged_at: laravel::now(),
-        user_agent: "Tests",
-    })
-    .await?;
-    let data = AtomData::Value(Answer::Text {
-        value: Some("Seen".to_owned()),
-    });
-    create!(ApplicationAtom {
-        application_id: fixture.application.id,
-        changeset_id: review.id,
-        node_id: note.clone(),
-        kind: data.kind(),
-        data,
-        since: 2,
-    })
-    .await?;
+    fixture.annotate().await?;
 
     let owner = &fixture.owner;
     fixture.open(&app, owner).await;
@@ -1652,6 +1692,239 @@ async fn two_corrections_dont_both_add_the_last_row(app: Application) -> laravel
         .await
         .assert_redirect_to(fixture.path("/correction?page=review-and-submit"));
     assert_eq!(fixture.main().await?.rows(children).len(), NodeKind::MAX_ROWS);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_history_shows_what_a_correction_changed(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let stranger = User::factory().create().await?;
+    let Fields {
+        member, number, note, ..
+    } = &fixture.fields;
+    let review = fixture.annotate().await?;
+    let draft = ApplicationChangeset::query()
+        .filter(ApplicationChangeset::kind.eq(ChangesetKind::Draft))
+        .first_or_fail()
+        .await?;
+    fixture
+        .corrected(&app, &fixture.owner, member.as_str(), json!(false))
+        .await?;
+    let correction = fixture.last_merged().await?;
+    // What comes later isn't part of it.
+    fixture
+        .corrected(&app, &fixture.other, member.as_str(), json!(true))
+        .await?;
+
+    let changes = format!("/changesets/{}", correction.id);
+    app.get(fixture.path(&changes))
+        .acting_as(&fixture.other)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Changeset")
+        .equals("changes.entry.type", "correction")
+        .equals("changes.entry.role", "owner")
+        .equals("changes.entry.user", &fixture.owner.email)
+        .equals(&format!("changes.before.values.{member}.value"), true)
+        .equals(&format!("changes.before.values.{number}.value"), "42")
+        .equals(&format!("changes.after.values.{member}.value"), false)
+        .missing(&format!("changes.after.values.{number}"))
+        // The note it hid goes too, which only the reviewers are told.
+        .satisfies("changes", |changes: Value| {
+            let changes = changes.to_string();
+
+            !changes.contains(&format!("\"{note}\"")) && !changes.contains("Seen")
+        });
+    app.get(fixture.reviewed(&changes))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Repositories/ApplicationChangeset")
+        .equals("changes.entry.user", &fixture.owner.email)
+        .equals(&format!("changes.before.values.{note}.value"), "Seen")
+        .missing(&format!("changes.after.values.{note}"));
+
+    // The owners aren't told of a review, nor anyone of the draft or of what isn't merged.
+    app.get(fixture.reviewed(&format!("/changesets/{}", review.id)))
+        .acting_as(&reviewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("changes.entry.type", "review");
+    fixture.open(&app, &fixture.owner).await;
+    let open = ApplicationChangeset::open_of(&fixture.application, ChangesetKind::OwnerCorrection, &fixture.owner)
+        .await?
+        .expect("an open correction");
+    for (reader, path) in [
+        (&fixture.owner, fixture.path(&format!("/changesets/{}", review.id))),
+        (&fixture.owner, fixture.path(&format!("/changesets/{}", draft.id))),
+        (&fixture.owner, fixture.path(&format!("/changesets/{}", open.id))),
+        (&reviewer, fixture.reviewed(&format!("/changesets/{}", draft.id))),
+        (&reviewer, fixture.reviewed(&format!("/changesets/{}", open.id))),
+        (&reviewer, fixture.path(&changes)),
+        (&fixture.owner, fixture.reviewed(&changes)),
+        (&stranger, fixture.path(&changes)),
+        (&stranger, fixture.reviewed(&changes)),
+    ] {
+        app.get(path).acting_as(reader).await.assert_not_found();
+    }
+
+    // Nor is it reached through another application of theirs.
+    let another = models::Application::start(&fixture.repository, &fixture.owner).await?;
+    app.get(format!("/applications/{}{changes}", another.id))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_has_a_history(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let reviewer = fixture.reviewer().await?;
+    let stranger = User::factory().create().await?;
+    let Fields { name, note, child, .. } = &fixture.fields;
+    let (owner, other) = (&fixture.owner, &fixture.other);
+    let byron = format!("{child}:{}", fixture.byron);
+
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .await
+        .assert_inertia()
+        .has_count("changed", 0);
+
+    fixture.annotate().await?;
+    fixture.corrected(&app, other, name.as_str(), json!("Ada King")).await?;
+    fixture.corrected(&app, owner, &byron, json!("Ralph")).await?;
+    let sequence = fixture.main().await?.sequence();
+    fixture.open_as_reviewer(&app, &reviewer).await;
+    fixture
+        .write_as_reviewer(&app, &reviewer, name.as_str(), json!("Ada Lovelace"), sequence)
+        .await
+        .assert_no_content();
+    fixture
+        .send_as_reviewer(&app, &reviewer)
+        .await
+        .assert_redirect_to(fixture.reviewed(""));
+    // What isn't sent isn't told.
+    fixture.open(&app, owner).await;
+    fixture
+        .write(&app, owner, name.as_str(), json!("Countess"), sequence + 1)
+        .await
+        .assert_no_content();
+
+    let mut changed = vec![name.to_string(), byron.clone()];
+    changed.sort();
+    app.get(fixture.path(""))
+        .acting_as(owner)
+        .await
+        .assert_inertia()
+        .equals("changed", json!(changed));
+    changed.push(note.to_string());
+    changed.sort();
+    app.get(fixture.reviewed(""))
+        .acting_as(&reviewer)
+        .await
+        .assert_inertia()
+        .equals("changed", json!(changed));
+
+    for (reader, path, corrected_by) in [
+        (owner, fixture.path(""), Value::Null),
+        (&reviewer, fixture.reviewed(""), json!(reviewer.email)),
+    ] {
+        assert_eq!(
+            fixture.versions(&app, reader, path.clone(), name.as_str()).await?,
+            [
+                json!(["draft", owner.email, "Ada", null]),
+                json!(["owner_correction", other.email, "Ada King", null]),
+                json!(["reviewer_correction", corrected_by, "Ada Lovelace", null]),
+            ]
+        );
+        assert_eq!(
+            fixture.versions(&app, reader, path, &byron).await?,
+            [
+                json!(["draft", owner.email, "Byron", null]),
+                json!(["owner_correction", owner.email, "Ralph", null]),
+            ]
+        );
+    }
+    assert_eq!(
+        fixture
+            .versions(&app, &reviewer, fixture.reviewed(""), note.as_str())
+            .await?,
+        [json!(["review", null, "Seen", null])]
+    );
+
+    let versions = |key: &str| format!("/answers/{key}/versions");
+    for (reader, path) in [
+        // The field is for the reviewers only.
+        (owner, fixture.path(&versions(note.as_str()))),
+        (owner, fixture.path(&versions(fixture.fields.children.as_str()))),
+        (owner, fixture.path(&versions("zzzz"))),
+        (owner, fixture.path(&versions(&format!("{child}:{}", str::uuid())))),
+        (owner, fixture.reviewed(&versions(name.as_str()))),
+        (&reviewer, fixture.path(&versions(name.as_str()))),
+        (&stranger, fixture.path(&versions(name.as_str()))),
+        (&stranger, fixture.reviewed(&versions(name.as_str()))),
+    ] {
+        app.get(path).acting_as(reader).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_history_shows_an_answer_on_the_form_as_it_was_then(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let owner = fixture.owner.clone();
+    let publisher = User::factory().create().await?;
+    let height = |unit: Unit| {
+        field(
+            "Height",
+            NodeKind::Float {
+                required: false,
+                positive: false,
+                min: None,
+                max: None,
+                unit: Some(unit),
+            },
+        )
+    };
+
+    let id = fixture
+        .repository
+        .edit_schema(|schema| schema.add_node(height(Unit::Metre), support::first()))
+        .await?;
+    fixture.repository.publish(&publisher, &browser()).await?;
+    fixture.corrected(&app, &owner, id.as_str(), json!(2)).await?;
+    let correction = fixture.last_merged().await?;
+
+    fixture
+        .repository
+        .edit_schema(|schema| schema.update_node(&id, height(Unit::Centimetre), None).map(|_| ()))
+        .await?;
+    fixture.repository.publish(&publisher, &browser()).await?;
+    fixture.corrected(&app, &owner, id.as_str(), json!(181.5)).await?;
+
+    assert_eq!(
+        fixture.versions(&app, &owner, fixture.path(""), id.as_str()).await?,
+        [
+            json!(["owner_correction", owner.email, 2.0, "m"]),
+            json!(["owner_correction", owner.email, 181.5, "cm"]),
+        ]
+    );
+    app.get(fixture.path(&format!("/changesets/{}", correction.id)))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("changes.nodes.0.children.0.unit", "m")
+        .missing(&format!("changes.before.values.{id}"))
+        .equals(&format!("changes.after.values.{id}.value"), 2.0);
 
     Ok(())
 }

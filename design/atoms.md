@@ -458,8 +458,9 @@ one is.
   - the current one is main now, on `applications.repository_revision_id`;
   - the application as it was submitted is main as of sequence 1, the merge of the draft, on
     `applications.submitted_repository_revision_id`, which is the revision of that changeset. It
-    is projected like any other view. This is the one past view that is shown, though main can
-    be read as of any sequence the same way.
+    is projected like any other view;
+  - what a merge changed is main as of the sequence before it and as of its own, both on the
+    revision of its changeset, compared as the form showed them.
 
 ## Uploads
 

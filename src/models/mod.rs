@@ -32,7 +32,7 @@ pub use application::{
     Application, ApplicationInvitation, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision,
 };
 pub use application_document::{ApplicationDocument, Reader};
-pub use application_history::{HistoryEntry, HistoryEvent};
+pub use application_history::{AnswerVersion, HistoryEntry, HistoryEvent, MergedChanges};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};

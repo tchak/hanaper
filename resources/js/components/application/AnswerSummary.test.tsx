@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 
 import { renderInApp } from '../../testing/app';
@@ -116,4 +116,54 @@ test('numbers the sections but for those for the reviewers only', async () => {
   for (const name of ['1. Contact', '1.1. Address', 'Assessment', '2. Project']) {
     await expect.element(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
+});
+
+test('lists the answers a field had, next to one that was changed', async () => {
+  const versions = [
+    {
+      id: '1',
+      kind: 'draft',
+      user: 'ada@example.com',
+      at: '2026-12-01T10:00:00Z',
+      answer: { type: 'integer', value: 2 },
+      unit: 'm',
+    },
+    { id: '2', kind: 'owner_correction', user: 'ada@example.com', at: '2026-12-02T10:00:00Z', answer: null, unit: 'm' },
+    {
+      id: '3',
+      kind: 'reviewer_correction',
+      at: '2026-12-03T10:00:00Z',
+      answer: { type: 'float', value: 180.5 },
+      unit: 'cm',
+    },
+  ];
+  const fetched = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json({ versions }));
+  onTestFinished(() => fetched.mockRestore());
+
+  await renderInApp(
+    <AnswerSummary
+      nodes={pages}
+      answers={{ read_at: 1, sequence: 4, values: { height: { type: 'float', value: 180.5 } }, rows: {} }}
+      history={{ path: '/applications/1', changed: ['height'] }}
+    />,
+  );
+
+  const button = page.getByRole('button', { name: /^History of/ });
+  expect(button.elements()).toHaveLength(1);
+  await button.click();
+
+  const dialog = page.getByRole('dialog', { name: 'History of “Height”' });
+  await expect.element(dialog.getByRole('listitem').first()).toBeVisible();
+  const told = dialog
+    .getByRole('listitem')
+    .elements()
+    .map((item) => item.textContent.replaceAll('\u00a0', ' '));
+  expect(told[0]).toMatch(/^Submitted answerby ada@example\.com on .*2 m$/);
+  expect(told[1]).toMatch(/^Corrected.*No answer$/);
+  // Each is counted in the unit the field had then.
+  expect(told[2]).toMatch(/^Corrected by a reviewer(?!by).*180\.5 cm$/);
+  expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/applications/1/answers/height/versions']);
+
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
 });

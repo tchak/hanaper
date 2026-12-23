@@ -311,6 +311,11 @@ msgstr "{label} is never shown, as its condition can never be met: correct it, o
 msgid "{label} will be removed from the form."
 msgstr "{label} will be removed from the form."
 
+#. Above a field that was corrected, the entry of a repeated group of fields it is in, as in: Children, entry 2
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}, entry {number}"
+msgstr "{label}, entry {number}"
+
 #. A field that is filled in from the option picked in a choice field: {label} is the field, and {number} the place of the column of the imported file it is filled in from
 #: resources/js/components/schema/FilledFields.tsx
 msgid "{label}, from column {number}"
@@ -343,17 +348,17 @@ msgid "{label}: {reason}"
 msgstr "{label}: {reason}"
 
 #. A correction to a repeated group of fields, as in: Children: an entry added
-#: resources/js/components/application/CorrectionStep.tsx
+#: resources/js/components/application/AnswerChanges.tsx
 msgid "{label}: an entry added"
 msgstr "{label}: an entry added"
 
-#. A correction to a repeated group of fields, as in: Children: an entry moved, and is now entry 2
-#: resources/js/components/application/CorrectionStep.tsx
-msgid "{label}: an entry moved, and is now entry {number}"
-msgstr "{label}: an entry moved, and is now entry {number}"
+#. A correction to a repeated group of fields, as in: Children: an entry moved, to be entry 2
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "{label}: an entry moved, to be entry {number}"
+msgstr "{label}: an entry moved, to be entry {number}"
 
 #. A correction to a repeated group of fields, as in: Children: an entry removed
-#: resources/js/components/application/CorrectionStep.tsx
+#: resources/js/components/application/AnswerChanges.tsx
 msgid "{label}: an entry removed"
 msgstr "{label}: an entry removed"
 
@@ -835,6 +840,11 @@ msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
 msgid "Added on {addedOn} · Never used"
 msgstr "Added on {addedOn} · Never used"
 
+#. Label next to the answer a past correction gave to a field
+#: resources/js/components/application/AnswerChanges.tsx
+msgid "After"
+msgstr "After"
+
 #. Place an element of a form can be moved to: right after another element, {label}
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "After {label}"
@@ -936,6 +946,11 @@ msgstr "Another reviewer changed this application meanwhile, so nothing was done
 msgid "Answer"
 msgstr "Answer"
 
+#. In the history of an answer to a field that only the reviewers see: one of them gave it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Answered by a reviewer"
+msgstr "Answered by a reviewer"
+
 #. In the history of an application: one of its owners sent corrections to it, once it was submitted
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "Answers corrected"
@@ -987,11 +1002,13 @@ msgstr "Application from {email}, as submitted"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Heading of the part of the new token form about applications
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #. Title of the page listing what the user has applied for, such as jobs or grants; not software
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Applications/Changeset.tsx
 #: resources/js/pages/Applications/Correction.tsx
 #: resources/js/pages/Applications/Index.tsx
 #: resources/js/pages/Applications/Owners.tsx
@@ -1071,7 +1088,7 @@ msgid "Back"
 msgstr "Back"
 
 #. Label next to the answer a field had before it was corrected
-#: resources/js/components/application/CorrectionStep.tsx
+#: resources/js/components/application/AnswerChanges.tsx
 msgid "Before"
 msgstr "Before"
 
@@ -1197,6 +1214,23 @@ msgstr "Change your primary address?"
 msgid "Changed"
 msgstr "Changed"
 
+#. Breadcrumb of the page of what a correction changed of an application
+#. Breadcrumb of the page of what a correction changed of an application
+#: resources/js/pages/Applications/Changeset.tsx
+#: resources/js/pages/Repositories/ApplicationChangeset.tsx
+msgid "Changes"
+msgstr "Changes"
+
+#. Title of the page of what a correction changed of an application, for the applicant; {name} is what they applied for
+#: resources/js/pages/Applications/Changeset.tsx
+msgid "Changes to {name}"
+msgstr "Changes to {name}"
+
+#. Title of the page of what a correction changed of an application, for its reviewers; {email} is the applicant
+#: resources/js/pages/Repositories/ApplicationChangeset.tsx
+msgid "Changes to the application from {email}"
+msgstr "Changes to the application from {email}"
+
 #. Heading above the list of what publishing a repository changes of the form applicants fill in
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Changes to the form"
@@ -1245,6 +1279,8 @@ msgid "Clear"
 msgstr "Clear"
 
 #. Button on a published repository's page that closes it; a verb
+#. Button that closes a dialog there is only something to read in
+#: resources/js/components/application/AnswerVersions.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Close"
 msgstr "Close"
@@ -1367,6 +1403,16 @@ msgstr "Copy"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Copy your token now: you won't be able to see it again."
 msgstr "Copy your token now: you won't be able to see it again."
+
+#. In the history of an answer: one of the applicants corrected it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Corrected"
+msgstr "Corrected"
+
+#. In the history of an answer: a reviewer corrected what the applicant answered
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Corrected by a reviewer"
+msgstr "Corrected by a reviewer"
 
 #. Breadcrumb of the page where a reviewer corrects the application they review
 #. Breadcrumb of the page where an applicant corrects the application they submitted
@@ -1751,6 +1797,11 @@ msgstr "Entry {0} removed."
 msgid "Entry {number} of {count}"
 msgstr "Entry {number} of {count}"
 
+#. On the page of what a correction to an application changed, when it left every answer reading as it did, as when it only confirmed one
+#: resources/js/components/application/MergedChanges.tsx
+msgid "Every answer still read the same afterwards."
+msgstr "Every answer still read the same afterwards."
+
 #. Status of an invitation that can no longer be used; {date} is when it stopped being valid
 #: resources/js/components/Invitations.tsx
 msgid "Expired on {date}"
@@ -1908,10 +1959,20 @@ msgstr "Hectares"
 msgid "History"
 msgstr "History"
 
+#. Title of the list of the answers a field of an application had, and name of the button that opens it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "History of “{label}”"
+msgstr "History of “{label}”"
+
 #. Browser tab title of the page listing what each publication changed of the form of a repository; {name} is the repository's name
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "History of the form of {name}"
 msgstr "History of the form of {name}"
+
+#. Tooltip of the button next to an answer that was changed, which lists the earlier ones
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "History of this answer"
+msgstr "History of this answer"
 
 #. Unit of time, after the field for a number counted in it
 #: resources/js/components/schema/units.ts
@@ -2272,6 +2333,11 @@ msgstr "Limit the number to a range"
 #: resources/js/components/schema/units.ts
 msgid "Litres"
 msgstr "Litres"
+
+#. In place of the earlier answers of a field while they are fetched
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Loading the history…"
+msgstr "Loading the history…"
 
 #. Shown in place of the options of a choice field while they are fetched
 #: resources/js/components/schema/SetOptionsEditor.tsx
@@ -2731,7 +2797,7 @@ msgid "Notice"
 msgstr "Notice"
 
 #. Label next to the answer a field has once it is corrected
-#: resources/js/components/application/CorrectionStep.tsx
+#: resources/js/components/application/AnswerChanges.tsx
 msgid "Now"
 msgstr "Now"
 
@@ -3626,6 +3692,11 @@ msgstr "Search…"
 msgid "Section"
 msgstr "Section"
 
+#. Link next to a correction in the history of an application, to the answers it changed
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "See what changed"
+msgstr "See what changed"
+
 #. Button that emails the user a new link to confirm their address
 #: resources/js/components/application/ConfirmAddress.tsx
 #: resources/js/pages/EmailVerifications/Create.tsx
@@ -3847,6 +3918,11 @@ msgstr "Submit"
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Submitted"
 msgstr "Submitted"
+
+#. In the history of an answer: it is the one the application was submitted with
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Submitted answer"
+msgstr "Submitted answer"
 
 #. Heading above the table of the applications, as for a job or a grant, that were submitted to a repository
 #: resources/js/pages/Repositories/Applications.tsx
@@ -4167,6 +4243,11 @@ msgstr "The form was changed meanwhile, so it was loaded again. Try again if you
 #: resources/js/components/Notice.tsx
 msgid "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
 msgstr "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
+
+#. In place of the earlier answers of a field when they couldn't be fetched, as when the connection is lost
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "The history couldn't be loaded. Check your connection, then open it again."
+msgstr "The history couldn't be loaded. Check your connection, then open it again."
 
 #: resources/js/components/Notice.tsx
 msgid "The invitation has been cancelled."

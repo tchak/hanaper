@@ -17,12 +17,13 @@ own, comes with its tests, and leaves the app working.
 | 4b    | The corrections of reviewers           | done  |
 | 4c    | The fields for reviewers only          | done  |
 | 5     | Fills                                  | next  |
-| 6     | History                                |       |
+| 6     | History                                | done  |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-The order is 5, then 6. Phase 7b can be done at any point. Phase 8 comes last.
+Phase 5 is next, 6 having been done ahead of it. Phase 7b can be done at any point. Phase 8 comes
+last.
 
 ## Done
 
@@ -285,6 +286,36 @@ shows them in. The PDF shows them too.
   of main, which a `review` raises.
 - The history tells the reviewers of the `review`s merged, and the applicants nothing of them.
 
+### 6: History
+
+Built ahead of the fills, which it only has to leave out of what an owner is told.
+
+- **What a merge changed** has a page of its own, linked from each correction and each `review` in
+  the history of the application: `/applications/{application}/changesets/{changeset}`, and the same
+  under `/repositories/{repository}` for the reviewers (`Application::changes_merged_in`).
+  - It is main as of the sequence before the merge and as of its own, both on the revision of the
+    changeset. The page compares the two (`changesOf`), as the last step of a correction does, and
+    lists them the same way (`AnswerChanges.tsx`).
+  - It goes by what the form showed and not by the atoms. What the merge hid is told as taken away,
+    and a merge that only confirmed what a field showed in part says that every answer still read the
+    same.
+  - An owner is sent the nodes and the answers for everyone only. The fields for reviewers only that
+    their correction cleared are left out of it, and so will be those a fill across audiences writes.
+    The reviewers are told of them.
+  - A `review` is a 404 for an owner, and the draft for everyone: its merge is the submission, which
+    `as-submitted` shows.
+- **The history of a field** opens in a dialog from a button next to its answer in the summary, for
+  the answers that came to main after sequence 1 (`Answers::changed_since`). The page is sent their
+  keys, and the versions are asked for when the dialog opens: `…/answers/{key}/versions`
+  (`Application::versions_of`).
+  - A version is an atom that has a `since`: its answer, who wrote it, when it was merged, and in
+    which kind of changeset. An applicant isn't told which reviewer wrote one.
+  - Each is shown on the revision it was merged on, in the unit the field had then, and not cast to
+    what the field has become: the two histories read the same.
+  - The fields of the form as it is now have one. Those that were removed from it, and those of a
+    row that was deleted, are only in the pages of the merges.
+- The review mode, `as-submitted` and the PDF don't have either.
+
 ### 7a: Answers in the reviewers' table
 
 - The node columns of a view show what main answers, read from the live atoms and projected on the
@@ -352,16 +383,9 @@ shows them in. The PDF shows them too.
 - The query parameters that fill fields when an application is started.
 - The fills that cross audiences, made by the merge (step 4), the draft's included, and shown in a
   reviewer's correction as what the merge will fill in.
+- The history of a field tells which of its answers were filled in, and by what. Until it does, a
+  fill that crosses audiences reads as written by whoever merged it.
 - The API and external sources are left for later.
-
-### 6: History
-
-- The history of a field: its atoms that have a `since`, with their writer and changeset.
-- The history of the merges, by kind, with what each changed. The history of an application
-  already tells of its corrections (4a), but not what is in them.
-- An owner's leaves out the fields for reviewers only, and the atoms a fill across audiences added
-  to their changesets.
-- The history of an application tells the reviewers of the `review`s merged too (4c).
 
 ### 7b: Filtering
 

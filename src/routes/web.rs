@@ -158,6 +158,8 @@ pub fn routes(route: &mut Router) {
                 resource!(applications::rows::{store, update, destroy});
             });
         resource!(applications::fields::options::{index});
+        resource!(applications::answers::versions::{index});
+        resource!(applications::changesets::{show}).parameters([("changesets", "application_changeset")]);
 
         route.middleware(RequireVerifiedEmail).group(|route| {
             // Their forms are checked as they are typed in.
@@ -259,6 +261,9 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .middleware(throttle_reviews());
             resource!(repositories::applications::as_submitted::{show}).single();
+            resource!(repositories::applications::answers::versions::{index});
+            resource!(repositories::applications::changesets::{show})
+                .parameters([("changesets", "application_changeset")]);
             resource!(repositories::applications::correction::{show, store, destroy})
                 .single()
                 .middleware_for([Action::Store, Action::Destroy], throttle_corrections());

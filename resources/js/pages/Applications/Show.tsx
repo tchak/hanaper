@@ -55,6 +55,8 @@ interface Props {
     /** How many entries a repetition holds at most. */
     max_rows: number;
   };
+  /** The keys of the answers that were changed since the application was submitted. */
+  changed: string[];
   /** How the review of the application ended, and why, once it did. */
   decision: Decision | null;
   /** Each change of the application's state and each correction sent, the first first. */
@@ -76,6 +78,7 @@ export default function Show({
   organization,
   has_confirmed_email: hasConfirmedEmail,
   form,
+  changed,
   decision,
   history,
   has_correction: hasCorrection,
@@ -83,6 +86,7 @@ export default function Show({
 }: Props) {
   const { url } = usePage();
   const { name } = repository;
+  const path = `/applications/${application.id}`;
   const dates = useDates({ dateStyle: 'long' });
   const startedOn = dates.format(new Date(application.created_at));
   const expiresOn = application.expires_at && dates.format(new Date(application.expires_at));
@@ -113,21 +117,19 @@ export default function Show({
             )}
           </div>
           <div className="flex shrink-0 gap-2">
-            <Link variant="secondary" href={`/applications/${application.id}/owners`}>
+            <Link variant="secondary" href={`${path}/owners`}>
               <Trans comment="Link at the top of an application's page to the people who own it with the user, and those invited to">
                 Owners
               </Trans>
             </Link>
             {application.submitted_at && (
-              <Link variant="secondary" href={`/applications/${application.id}/pdf`} download>
+              <Link variant="secondary" href={`${path}/pdf`} download>
                 <Trans comment="Link at the top of a submitted application's page to a PDF of it, which the browser saves">
                   Download PDF
                 </Trans>
               </Link>
             )}
-            {can.correct && (
-              <CorrectionButton path={`/applications/${application.id}/correction`} hasCorrection={hasCorrection} />
-            )}
+            {can.correct && <CorrectionButton path={`${path}/correction`} hasCorrection={hasCorrection} />}
             {can.write && (
               <Link variant="secondary" href={urlOf(url, REVIEW)}>
                 <Trans comment="Link at the top of a draft application's page to the step from which it is sent, after its pages">
@@ -203,12 +205,12 @@ export default function Show({
           </dl>
         </Card>
 
-        {history.length > 0 && <ApplicationHistory entries={history} />}
+        {history.length > 0 && <ApplicationHistory entries={history} path={path} />}
 
         {can.write ? (
           <ApplicationForm
-            path={`/applications/${application.id}`}
-            action={`/applications/${application.id}/submission`}
+            path={path}
+            action={`${path}/submission`}
             nodes={form.nodes}
             answers={form.answers}
             listed={form.listed}
@@ -221,7 +223,7 @@ export default function Show({
             }}
           />
         ) : (
-          <AnswerSummary nodes={form.nodes} answers={form.answers} />
+          <AnswerSummary nodes={form.nodes} answers={form.answers} history={{ path, changed }} />
         )}
       </div>
     </AppLayout>

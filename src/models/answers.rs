@@ -134,6 +134,15 @@ impl Answers {
         self.sequence
     }
 
+    /// The fields whose answer came to main after it was at the sequence, with their row for those
+    /// in a repetition.
+    pub fn changed_since(&self, sequence: i32) -> impl Iterator<Item = (&NodeId, Option<&RowId>)> {
+        self.atoms
+            .values()
+            .filter(move |atom| atom.kind == AtomKind::Value && atom.since.is_some_and(|since| since > sequence))
+            .map(|atom| (&atom.node_id, atom.row_id.as_ref()))
+    }
+
     /// The answers as the schema shows them, or the aggregate of a form's schemas. An atom whose
     /// node it doesn't have is left out, and so are the values of a row that is deleted or that
     /// its repetition doesn't have. A boolean that was never answered, or was cleared, is false.

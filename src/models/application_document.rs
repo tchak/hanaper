@@ -8,6 +8,7 @@ use crate::config::documents::Documents;
 use crate::models::schema::{Audience, Node, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationState, Form, HistoryEntry, HistoryEvent, Repository, RepositoryLabel, RowId,
+    Schema,
 };
 use crate::pdf::{self, Template};
 
@@ -19,6 +20,21 @@ pub enum Reader {
     Applicant,
     /// A member of the team it was submitted to.
     Reviewer,
+}
+
+impl Reader {
+    /// Whether what is for the audience is for them.
+    pub fn reads(self, audience: Audience) -> bool {
+        self == Reader::Reviewer || audience == Audience::Everyone
+    }
+
+    /// The pages of the form, with the nodes that are for them.
+    pub fn pages_of(self, schema: &Schema) -> Vec<Node> {
+        match self {
+            Reader::Applicant => schema.for_everyone(),
+            Reader::Reviewer => schema.nodes().to_vec(),
+        }
+    }
 }
 
 /// A submitted application as its PDF lays it out, which `resources/pdf/application.typ` reads:
@@ -117,10 +133,7 @@ impl ApplicationDocument {
 
         let schema = application.schema().await?;
         let answers = Answers::main(&application).await?.on(&schema);
-        let nodes = match reader {
-            Reader::Applicant => schema.for_everyone(),
-            Reader::Reviewer => schema.nodes().to_vec(),
-        };
+        let nodes = reader.pages_of(&schema);
         let mut numbering = Numbering::default();
         let pages = nodes
             .iter()

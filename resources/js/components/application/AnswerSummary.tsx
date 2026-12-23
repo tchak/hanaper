@@ -6,6 +6,7 @@ import { Card } from '../Card';
 import { muted } from '../styles';
 import { SectionNumber } from '../schema/SectionNumber';
 import { holdsNodes, type SchemaNode } from '../schema/types';
+import { AnswerVersions } from './AnswerVersions';
 import { type Answers, answerKey, answersOf, answerTo, type SentAnswers } from './answers';
 import { FormPages } from './FormPages';
 import { shownNumbers } from './numbers';
@@ -20,6 +21,15 @@ interface Props {
   answers: SentAnswers;
   /** What a card of what is for the reviewers only is answered from, given the key of the card. */
   cardAction?: (card: string) => ReactNode;
+  history?: AnswerHistory;
+}
+
+/** The answers that were changed since the application was submitted, whose earlier versions can be asked for. */
+export interface AnswerHistory {
+  /** The address of the application, for whoever reads. */
+  path: string;
+  /** The keys of the answers. */
+  changed: string[];
 }
 
 /** What stands in the summary for what the reviewers answer in it. */
@@ -42,6 +52,7 @@ export interface ShownAnswers {
 
 interface Shown extends ShownAnswers {
   cardAction?: Props['cardAction'];
+  history?: AnswerHistory;
   fillable?: Fillable;
 }
 
@@ -58,13 +69,13 @@ function useShown(nodes: SchemaNode[], answers: Answers): ShownAnswers {
  * a time as the form has them. What the answers hide is left out, as the form leaves it out, and so are the notices,
  * which were said to whoever filled it in. What is for the reviewers only is set apart in cards of its own.
  */
-export function AnswerSummary({ nodes, answers: sent, cardAction }: Props) {
+export function AnswerSummary({ nodes, answers: sent, cardAction, history }: Props) {
   const answers = useMemo(() => answersOf(sent), [sent]);
   const shown = useShown(nodes, answers);
 
   return (
     <FormPages pages={visiblePages(nodes, shown.hidden)}>
-      {(page) => <Nodes holder={page} row={null} depth={0} shown={{ ...shown, cardAction }} />}
+      {(page) => <Nodes holder={page} row={null} depth={0} shown={{ ...shown, cardAction, history }} />}
     </FormPages>
   );
 }
@@ -155,7 +166,7 @@ function Run({ nodes, row, depth, shown }: Place & { nodes: SchemaNode[] }) {
     ) : (
       <dl key={run[0].id} className="flex flex-col gap-3 text-sm">
         {run.map((field) => (
-          <Answer key={field.id} field={field} row={row} answers={shown.answers} />
+          <Answer key={field.id} field={field} row={row} shown={shown} />
         ))}
       </dl>
     ),
@@ -220,19 +231,28 @@ function ReviewersCard({
   );
 }
 
-function Answer({ field, row, answers }: { field: SchemaNode; row: string | null; answers: Answers }) {
+function Answer({ field, row, shown }: { field: SchemaNode; row: string | null; shown: Shown }) {
   const { i18n } = useLingui();
+  const { answers, history } = shown;
+  const key = answerKey(field.id, row);
   const written = writtenAnswer(i18n, field, answerTo(answers, field, row));
 
   return (
     <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6">
       <dt className="text-fg-muted">{field.label}</dt>
-      <dd className="wrap-anywhere whitespace-pre-line text-fg">
-        {written ?? (
-          <span className="text-fg-subtle italic">
-            <Trans comment="In the summary of a submitted application, in place of the answer to a field left blank">
-              Not answered
-            </Trans>
+      <dd className="flex items-start justify-between gap-4 text-fg">
+        <span className="min-w-0 wrap-anywhere whitespace-pre-line">
+          {written ?? (
+            <span className="text-fg-subtle italic">
+              <Trans comment="In the summary of a submitted application, in place of the answer to a field left blank">
+                Not answered
+              </Trans>
+            </span>
+          )}
+        </span>
+        {history?.changed.includes(key) && (
+          <span className="-my-1.5 flex shrink-0">
+            <AnswerVersions label={field.label} url={`${history.path}/answers/${key}/versions`} />
           </span>
         )}
       </dd>

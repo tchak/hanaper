@@ -1,3 +1,5 @@
+pub mod versions;
+
 use laravel::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;

@@ -26,7 +26,15 @@ export interface FieldAnswer {
 
 /** What a correction changes, as the reviewers will see it. */
 export type Change =
-  | { type: 'answer'; field: SchemaNode; row: string | null; before: Shown | null; after: Shown | null }
+  | {
+      type: 'answer';
+      field: SchemaNode;
+      row: string | null;
+      /** Which of the entries of a repetition it is in: none for a field outside any. */
+      entry: { repetition: SchemaNode; number: number } | null;
+      before: Shown | null;
+      after: Shown | null;
+    }
   | { type: 'row_added' | 'row_removed'; repetition: SchemaNode; row: string; answers: FieldAnswer[] }
   | { type: 'row_moved'; repetition: SchemaNode; row: string; number: number };
 
@@ -97,11 +105,15 @@ export function changesOf(
 ): Change[] {
   const shownIn = (answers: Answers, hidden: Set<string>, field: SchemaNode, row: string | null) =>
     hidden.has(answerKey(field.id, row)) ? null : answerTo(answers, field, row);
-  const changed = (field: SchemaNode, row: string | null): Change[] => {
+  const changed = (
+    field: SchemaNode,
+    row: string | null,
+    entry: Extract<Change, { type: 'answer' }>['entry'],
+  ): Change[] => {
     const before = shownIn(main, hiddenBefore, field, row);
     const after = shownIn(corrected, hiddenAfter, field, row);
 
-    return saysTheSame(before, after) ? [] : [{ type: 'answer', field, row, before, after }];
+    return saysTheSame(before, after) ? [] : [{ type: 'answer', field, row, entry, before, after }];
   };
 
   return placed(pages).flatMap(({ node, repetition }) => {
@@ -130,13 +142,15 @@ export function changesOf(
             ...(moved.has(row.key)
               ? [{ type: 'row_moved' as const, repetition: node, row: row.key, number: index + 1 }]
               : []),
-            ...fieldsOf(node.children).flatMap((field) => changed(field, row.key)),
+            ...fieldsOf(node.children).flatMap((field) =>
+              changed(field, row.key, { repetition: node, number: index + 1 }),
+            ),
           ];
         }),
       ];
     }
 
-    return repetition === null && isField(node) ? changed(node, null) : [];
+    return repetition === null && isField(node) ? changed(node, null, null) : [];
   });
 }
 

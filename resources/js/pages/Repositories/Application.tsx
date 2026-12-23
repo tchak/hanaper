@@ -45,6 +45,8 @@ interface Props {
     nodes: SchemaNode[];
     answers: SentAnswers;
   };
+  /** The keys of the answers that were changed since the application was submitted. */
+  changed: string[];
   /** Each change of the application's state, each correction sent and each review submitted, the first first. */
   history: HistoryEntry[];
   /** What the reviewer has open of the fields for the reviewers only, while they fill them in. */
@@ -66,6 +68,7 @@ export default function Application({
   application,
   labels,
   form,
+  changed,
   history,
   assessment,
   has_assessment: hasAssessment,
@@ -195,7 +198,7 @@ export default function Application({
         </dl>
       </Card>
 
-      <ApplicationHistory entries={history} />
+      <ApplicationHistory entries={history} path={path} />
 
       {application.changed_since_submitted && (
         <p className={muted}>
@@ -211,6 +214,7 @@ export default function Application({
         <AnswerSummary
           nodes={form.nodes}
           answers={form.answers}
+          history={{ path, changed }}
           cardAction={(card) => (
             <AssessmentButton
               path={`${path}/assessment`}

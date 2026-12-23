@@ -1,9 +1,13 @@
+use std::collections::HashMap;
+
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
+use crate::models::schema::{NodeId, Unit};
 use crate::models::{
-    Application, ApplicationChangeset, ApplicationState, ApplicationTransition, ChangesetKind, Reader, User,
+    Answers, Application, ApplicationAtom, ApplicationChangeset, ApplicationState, ApplicationTransition, AtomData,
+    ChangesetKind, Form, Reader, RepositoryRevision, RowId, Schema, Shown, User,
 };
 
 /// Something that happened to an application, as a reader is told of it.
@@ -41,27 +45,78 @@ pub enum HistoryEvent {
     Review,
 }
 
+/// What a merge changed of an application: main as it found it and as it left it, both on the
+/// revision the application answered then, which is how whoever made it saw them.
+#[derive(Debug)]
+pub struct MergedChanges {
+    pub entry: HistoryEntry,
+    pub schema: Schema,
+    pub before: Form,
+    pub after: Form,
+}
+
+/// An answer that main had to a field at some point, as a reader is told of it.
+#[derive(Clone, Debug, Serialize)]
+pub struct AnswerVersion {
+    pub id: Uuid,
+    /// The flow it was merged in.
+    pub kind: ChangesetKind,
+    /// The email address of who wrote it, if the reader is told.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    /// When it came to main.
+    pub at: Timestamp,
+    /// The answer as the revision it was merged on shows it, counted in the unit the field had
+    /// there. None for a field that was cleared.
+    pub answer: Option<Shown>,
+    pub unit: Option<Unit>,
+}
+
+impl HistoryEntry {
+    /// The entry of a changeset that was merged. None for one the reader isn't told of, and for a
+    /// draft, whose submission is a change of state.
+    fn of_merge(changeset: &ApplicationChangeset, reader: Reader) -> Option<HistoryEntry> {
+        let event = match changeset.kind {
+            ChangesetKind::OwnerCorrection => HistoryEvent::Correction { role: Role::Owner },
+            ChangesetKind::ReviewerCorrection => HistoryEvent::Correction { role: Role::Reviewer },
+            ChangesetKind::Review if reader == Reader::Reviewer => HistoryEvent::Review,
+            ChangesetKind::Review | ChangesetKind::Draft => return None,
+        };
+
+        Some(HistoryEntry {
+            id: changeset.id,
+            event,
+            user: reader.told_of(changeset.kind, &changeset.author),
+            at: changeset.merged_at?,
+        })
+    }
+}
+
+impl Reader {
+    /// The email address of who wrote or merged something of the kind, if the reader is told: the
+    /// reviewers stay behind their team for an applicant.
+    fn told_of(self, kind: ChangesetKind, user: &Option<User>) -> Option<String> {
+        match self {
+            Reader::Applicant if ChangesetKind::OF_REVIEWERS.contains(&kind) => None,
+            _ => email(user),
+        }
+    }
+}
+
 impl Application {
     /// The changes of its state and what was merged since it was submitted, the first first. An applicant
     /// isn't told which reviewer changed its state or corrected it, the reviewers staying behind
     /// their team, but is told which of its owners corrected it. Nor are they told that the fields
     /// for the reviewers only were answered.
     pub async fn history(&self, reader: Reader) -> laravel::Result<Vec<HistoryEntry>> {
-        let email = |user: &Option<User>| user.as_ref().map(|user| user.email.clone());
-
         let transitions = self
             .transitions()
             .with(ApplicationTransition::user)
             .order_by(ApplicationTransition::created_at)
             .get()
             .await?;
-        let kinds = match reader {
-            Reader::Applicant => ChangesetKind::CORRECTIONS.to_vec(),
-            Reader::Reviewer => [&ChangesetKind::CORRECTIONS[..], &[ChangesetKind::Review]].concat(),
-        };
         let merged = ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.id))
-            .filter(ApplicationChangeset::kind.is_in(kinds))
             .filter(ApplicationChangeset::sequence.is_not_null())
             .with(ApplicationChangeset::author)
             .order_by(ApplicationChangeset::sequence)
@@ -83,28 +138,106 @@ impl Application {
                 },
                 at: transition.created_at,
             })
-            .chain(merged.iter().filter_map(|changeset| {
-                let event = match changeset.kind {
-                    ChangesetKind::OwnerCorrection => HistoryEvent::Correction { role: Role::Owner },
-                    ChangesetKind::ReviewerCorrection => HistoryEvent::Correction { role: Role::Reviewer },
-                    ChangesetKind::Review => HistoryEvent::Review,
-                    // Its submission is a change of state.
-                    ChangesetKind::Draft => return None,
-                };
-
-                Some(HistoryEntry {
-                    id: changeset.id,
-                    event,
-                    user: match (reader, changeset.kind) {
-                        (Reader::Applicant, ChangesetKind::ReviewerCorrection) => None,
-                        _ => email(&changeset.author),
-                    },
-                    at: changeset.merged_at?,
-                })
-            }))
+            .chain(
+                merged
+                    .iter()
+                    .filter_map(|changeset| HistoryEntry::of_merge(changeset, reader)),
+            )
             .collect();
         history.sort_by_key(|entry| entry.at);
 
         Ok(history)
     }
+
+    /// What the merge of one of its changesets changed. None for one that isn't in the history the
+    /// reader is told: see `history`.
+    pub async fn changes_merged_in(
+        &self,
+        changeset: &ApplicationChangeset,
+        reader: Reader,
+    ) -> laravel::Result<Option<MergedChanges>> {
+        let mut changeset = changeset.clone();
+        changeset.load(ApplicationChangeset::author).await?;
+
+        let (Some(entry), Some(sequence), Some(revision)) = (
+            HistoryEntry::of_merge(&changeset, reader).filter(|_| changeset.application_id == self.id),
+            changeset.sequence,
+            changeset.repository_revision_id,
+        ) else {
+            return Ok(None);
+        };
+        let schema = RepositoryRevision::find_or_fail(revision).await?.schema;
+        let before = Answers::as_of(self, sequence - 1).await?.on(&schema);
+        let after = Answers::as_of(self, sequence).await?.on(&schema);
+
+        Ok(Some(MergedChanges {
+            entry,
+            schema,
+            before,
+            after,
+        }))
+    }
+
+    /// Every answer main had to the field, in the row for one in a repetition, the first first.
+    /// None for what isn't a field of the form, or not one for the reader.
+    pub async fn versions_of(
+        &self,
+        field: &NodeId,
+        row: Option<&RowId>,
+        reader: Reader,
+    ) -> laravel::Result<Option<Vec<AnswerVersion>>> {
+        let schema = self.schema().await?;
+        let is_theirs = schema
+            .node(field)
+            .is_some_and(|node| node.attributes.kind.is_field() && reader.reads(node.attributes.audience));
+
+        if !is_theirs {
+            return Ok(None);
+        }
+
+        let atoms = ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.id))
+            .filter(ApplicationAtom::node_id.eq(field))
+            .filter(match row {
+                Some(row) => ApplicationAtom::row_id.eq(row),
+                None => ApplicationAtom::row_id.is_null(),
+            })
+            .filter(ApplicationAtom::since.is_not_null())
+            .with((ApplicationAtom::changeset, ApplicationAtom::written_by))
+            .order_by(ApplicationAtom::since)
+            .get()
+            .await?;
+        let revisions: HashMap<Uuid, Schema> = RepositoryRevision::query()
+            .filter(RepositoryRevision::id.is_in(atoms.iter().filter_map(|atom| atom.changeset.repository_revision_id)))
+            .get()
+            .await?
+            .into_iter()
+            .map(|revision| (revision.id, revision.schema))
+            .collect();
+
+        let versions = atoms
+            .iter()
+            .filter_map(|atom| {
+                let AtomData::Value(answer) = &atom.data else {
+                    return None;
+                };
+                let node = revisions.get(&atom.changeset.repository_revision_id?)?.node(field)?;
+
+                Some(AnswerVersion {
+                    id: atom.id,
+                    kind: atom.changeset.kind,
+                    user: reader.told_of(atom.changeset.kind, &atom.written_by),
+                    at: atom.changeset.merged_at?,
+                    answer: answer.shown_as(node),
+                    unit: node.attributes.kind.unit(),
+                })
+            })
+            .collect();
+
+        Ok(Some(versions))
+    }
+}
+
+fn email(user: &Option<User>) -> Option<String> {
+    user.as_ref().map(|user| user.email.clone())
 }

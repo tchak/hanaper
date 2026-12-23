@@ -1,5 +1,7 @@
+pub mod answers;
 pub mod as_submitted;
 pub mod assessment;
+pub mod changesets;
 pub mod correction;
 pub mod decision;
 pub mod labels;
@@ -13,7 +15,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::http::Notice;
-use crate::http::handlers::applications::answers_for_reviewers;
+use crate::http::handlers::applications::{answers_for_reviewers, changed_answers};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationTable, ChangesetKind, Organization, Reader, Repository,
     RepositoryLabel, RepositoryView, User, ViewColumn,
@@ -143,7 +145,9 @@ async fn page(
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
-    let answers = Answers::main(&application).await?.on(&schema);
+    let answers = Answers::main(&application).await?;
+    let changed = changed_answers(&answers, &schema, Reader::Reviewer);
+    let answers = answers.on(&schema);
 
     let has_correction = application.can_be_corrected()
         && ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, user)
@@ -175,6 +179,8 @@ async fn page(
                 "nodes": schema.nodes(),
                 "answers": answers_for_reviewers(&answers, &schema),
             }),
+            // The answers whose earlier versions there are to show.
+            changed,
             // Each change of its state and each changeset merged, the first first.
             history => application.history(Reader::Reviewer).await?,
             // What the reviewer has open of the fields for them only, while they fill them in.

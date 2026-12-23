@@ -1,4 +1,5 @@
 pub mod answers;
+pub mod changesets;
 pub mod correction;
 pub mod fields;
 pub mod invitations;
@@ -8,7 +9,7 @@ pub mod pdf;
 pub mod rows;
 pub mod submission;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use laravel::auth::MustVerifyEmail;
 use laravel::inertia::{self, Page, props};
@@ -19,7 +20,7 @@ use crate::http::Notice;
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
-    Repository, RepositoryPath, Schema, User, retention,
+    Repository, RepositoryPath, RowId, Schema, User, retention,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -107,6 +108,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
         }
         false => (Answers::main(&application).await?, None),
     };
+    let changed = changed_answers(&answers, &schema, Reader::Applicant);
     let answers = answers.on(&schema);
     let has_correction = application.can_be_corrected()
         && ApplicationChangeset::open_of(&application, ChangesetKind::OwnerCorrection, &user)
@@ -137,6 +139,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             // Without a confirmed address, a draft is filled in but not submitted.
             has_confirmed_email => user.has_verified_email(),
             form => form_to_fill_in(&answers, &schema).await?,
+            // The answers whose earlier versions there are to show.
+            changed,
             // How its review ended.
             decision => application.decided_at.map(|decided_at| json!({
                 "state": application.state,
@@ -250,14 +254,35 @@ pub(crate) fn answers_for_reviewers(answers: &Form, schema: &Schema) -> Value {
     answers_to(answers, &all)
 }
 
+/// The answers the reader sees that were changed since the application was submitted, by the keys of
+/// `answers_for_everyone`.
+pub(crate) fn changed_answers(answers: &Answers, schema: &Schema, reader: Reader) -> BTreeSet<String> {
+    let theirs: HashSet<&NodeId> = schema
+        .placed()
+        .into_iter()
+        .filter(|place| reader.reads(place.node.attributes.audience))
+        .map(|place| &place.node.id)
+        .collect();
+
+    answers
+        .changed_since(1)
+        .filter(|(field, _)| theirs.contains(field))
+        .map(|(field, row)| key_of(field, row))
+        .collect()
+}
+
+fn key_of(field: &NodeId, row: Option<&RowId>) -> String {
+    match row {
+        Some(row) => format!("{field}:{row}"),
+        None => field.to_string(),
+    }
+}
+
 fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
     let values: BTreeMap<String, _> = answers
         .values()
         .filter(|(field, _, _)| nodes.contains(field))
-        .map(|(field, row, shown)| match row {
-            Some(row) => (format!("{field}:{row}"), shown),
-            None => (field.to_string(), shown),
-        })
+        .map(|(field, row, shown)| (key_of(field, row), shown))
         .collect();
     let rows: BTreeMap<&NodeId, Vec<Value>> = nodes
         .iter()
