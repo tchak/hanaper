@@ -44,6 +44,8 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
             // The option set each choice was published with, for those that left their options to
             // one, which a choice that is no longer one goes back to.
             published_option_sets => published.sets_by_choice(),
+            // The fields that such a choice fills in again once it is one.
+            published_fills => published.fills_by_choice(),
             // How many options each of these option sets has, and the first of them: the page
             // lists none of the others.
             option_sets => OptionSet::summaries(sets).await?,

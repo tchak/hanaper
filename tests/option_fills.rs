@@ -557,6 +557,32 @@ async fn a_change_that_has_a_choice_fill_in_less_says_so(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_editor_is_told_what_a_former_choice_goes_back_to_filling_in(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = towns(&app, &fixture).await?;
+    let manager = fixture.manager.clone();
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    save(&app, &fixture, &town, json!({ "kind": "text", "label": "Town" }))
+        .await?
+        .assert_redirect();
+
+    app.get(route!(schema::show, &fixture.repository)?)
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(&format!("published_fills.{town}.0.node"), inhabitants.as_str())
+        .equals(&format!("published_fills.{town}.1.node"), since.as_str());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_field_that_is_filled_in_again_takes_nothing_from_when_it_last_was(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
     let Towns {

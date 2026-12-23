@@ -33,6 +33,7 @@ function editing(type: NodeType, properties: Partial<SchemaNode> = {}): DrawerTa
     published: null,
     publishedUnit: null,
     publishedOptions: [],
+    publishedFills: [],
     optionSet: null,
     lock: null,
   };

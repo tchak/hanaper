@@ -28,6 +28,7 @@ import {
 import {
   type ChoiceOption,
   count,
+  type Fill,
   type NodeType,
   onPage,
   type Place,
@@ -67,6 +68,8 @@ interface Props {
   published_options: Record<string, ChoiceOption[]>;
   /** The option set each choice was published with, as its `setKey`, by id, for those that left their options to one. */
   published_option_sets: Record<string, string>;
+  /** What each choice was published filling in, by id, for those that did. */
+  published_fills: Record<string, Fill[]>;
   /** How many options each option set of the form has, and the first of them, by the `setKey` of the set. */
   option_sets: Record<string, OptionSetSummary>;
   /** What the options the conditions name are called, for those an option set keeps. */
@@ -222,6 +225,7 @@ export default function Schema(props: Props) {
       published: rest.published_types[node.id] ?? null,
       publishedUnit: rest.published_units[node.id] ?? null,
       publishedOptions: rest.published_options[node.id] ?? [],
+      publishedFills: rest.published_fills[node.id] ?? [],
       optionSet: set ? (rest.option_sets[set] ?? { count: 0, first: [] }) : null,
       lock: place?.isForReviewers ? 'parent' : isKept ? 'published' : null,
     };

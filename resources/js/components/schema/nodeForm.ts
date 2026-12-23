@@ -7,6 +7,7 @@ import { changedOptionsOf, hasSetEdits, isSetEditsField, noSetEdits, type SetEdi
 import {
   type AudienceLock,
   type ChoiceOption,
+  type Fill,
   hasOptions,
   isText,
   type NodeType,
@@ -30,6 +31,7 @@ export type DrawerTarget = { lock: AudienceLock | null } & (
       published: NodeType | null;
       publishedUnit: Unit | null;
       publishedOptions: ChoiceOption[];
+      publishedFills: Fill[];
       optionSet: OptionSetSummary | null;
     }
 );

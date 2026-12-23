@@ -12,6 +12,7 @@ import { OptionRefusals } from './OptionRefusals';
 import { OptionsEditor } from './OptionsEditor';
 import { type OptionRefusal, refusalsAt, type SetEdits } from './setEdits';
 import { SetOptionsEditor } from './SetOptionsEditor';
+import type { Fill } from './types';
 
 interface Props {
   data: Pick<NodeFormData, 'kind' | 'options' | 'import' | 'import_mode' | 'set_edits' | 'removed_fills'>;
@@ -48,8 +49,7 @@ export function ChoiceOptions({
 }: Props) {
   const set = target.mode === 'edit' ? target.optionSet : null;
   const staged = data.import;
-  const options = target.mode === 'edit' ? target.node.options : undefined;
-  const fills = options?.source === 'option_set' ? (options.fills ?? []) : [];
+  const fills = target.mode === 'edit' ? fillsOf(target) : [];
 
   if (staged) {
     return (
@@ -261,6 +261,13 @@ function StagedOptions({
       </Button>
     </div>
   );
+}
+
+/** What the choice fills in or, for a node that is no longer one, what it goes back to filling in. */
+function fillsOf({ node: { options }, publishedFills }: Extract<DrawerTarget, { mode: 'edit' }>): Fill[] {
+  if (!options) return publishedFills;
+
+  return options.source === 'option_set' ? (options.fills ?? []) : [];
 }
 
 /** How many options a list has, and the first of them. */

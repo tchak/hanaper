@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,15 @@ pub struct Fill {
 }
 
 impl Schema {
+    /// What each choice that fills in fields fills in.
+    pub fn fills_by_choice(&self) -> HashMap<&NodeId, &[Fill]> {
+        Placed::all(&self.nodes)
+            .into_iter()
+            .map(|placed| (&placed.node.id, placed.node.fills()))
+            .filter(|(_, fills)| !fills.is_empty())
+            .collect()
+    }
+
     /// Holds what the choices fill in to the schema as a change left it. A fill is kept as long as
     /// its choice takes one option, and its field comes after the choice, in the same repetition if
     /// in any, is seen by no one who doesn't see the choice, and is filled in by no other. One the choice

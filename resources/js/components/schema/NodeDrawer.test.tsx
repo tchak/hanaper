@@ -120,6 +120,7 @@ function editing(edited: SchemaNode, retypes: NodeType[] = []): DrawerTarget {
     published: null,
     publishedUnit: null,
     publishedOptions: [],
+    publishedFills: [],
     optionSet: null,
     lock: null,
   };
@@ -914,6 +915,26 @@ describe('importing the options of a choice', () => {
     await button('Save').click();
 
     await expect.poll(() => requests).toMatchObject([{ data: { removed_fills: ['inhabitants'] } }]);
+  });
+
+  test('shows what a node that was a choice goes back to filling in', async () => {
+    const requests = fakeServer();
+    serveOptions([{ id: 'paris', label: 'Paris' }]);
+    const town = node('town', 'text');
+    const target = {
+      ...editing(town, ['choice']),
+      published: 'choice' as const,
+      publishedFills: [{ node: 'notes', column: 2, header: null }],
+      optionSet: { count: 1, first: ['Paris'] },
+    };
+    await open(target, [town, node('notes', 'text')]);
+
+    await toggle('Turn it into a text field');
+    await tab('Options').click();
+    await button('Stop filling in notes').click();
+    await button('Save').click();
+
+    await expect.poll(() => requests).toMatchObject([{ data: { kind: 'choice', removed_fills: ['notes'] } }]);
   });
 
   test('tells of every line the server refuses, and stays open', async () => {

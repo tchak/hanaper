@@ -41,6 +41,7 @@ async function openPages(initial: SchemaNode[], issues: SchemaIssue[] = []) {
         published_units={{}}
         published_options={{}}
         published_option_sets={{}}
+        published_fills={{}}
         option_sets={{}}
         set_options={{}}
         units={ratios}
