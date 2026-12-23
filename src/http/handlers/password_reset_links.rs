@@ -18,7 +18,8 @@ pub async fn create() -> Page {
 }
 
 /// Emails a reset link to the account that signs in with the address, if there is one. The answer
-/// is the same when there isn't, so it doesn't tell who has an account.
+/// reads the same when there isn't. It isn't kept secret all the same: this takes less time, and
+/// signing up tells that an address is taken.
 pub async fn store(passwords: Passwords<User>, Valid(input): Valid<ForgottenPassword>) -> laravel::Result<Redirect> {
     passwords.send_reset_link(&input.email).await?;
 
