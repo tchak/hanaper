@@ -10,6 +10,7 @@ import { SearchSelect } from '../SearchSelect';
 import { OptionsUnavailable } from '../schema/OptionsUnavailable';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import type { Shown } from './answers';
+import { actOnField } from './focus';
 import { useForm } from './FormContext';
 
 interface Props {
@@ -49,7 +50,7 @@ export function ChoiceField({ field, row, shown, error }: Props) {
   // A list goes in the order of its options, as the server keeps it.
   const inOrder = (ids: string[], among: ChoiceOption[]) => among.filter((option) => ids.includes(option.id));
   const clear = !isList && !field.required && picked.length > 0 && !isReadOnly && (
-    <Button variant="secondary" className="self-start" onPress={() => pick([])}>
+    <Button variant="secondary" className="self-start" onPress={(event) => actOnField(event, () => pick([]))}>
       <Trans comment="Button under a choice that may be left unanswered, which takes back the option that was picked">
         Clear
       </Trans>

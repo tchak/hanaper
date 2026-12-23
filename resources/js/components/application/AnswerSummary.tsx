@@ -12,6 +12,7 @@ import { shownNumbers } from './numbers';
 import { visiblePages } from './pages';
 import { writtenAnswer } from './summary';
 import { hiddenBy } from './visibility';
+import { landing } from './focus';
 
 interface Props {
   /** The pages of the form, with the nodes for the reviewers only when it is one of them who reads. */
@@ -261,14 +262,19 @@ function Container({ node, row, depth, shown }: { node: SchemaNode; row: string 
   const count = rows.length;
 
   return (
-    <section className="flex flex-col gap-4">
+    <section data-repetition tabIndex={shown.fillable && -1} className={`flex flex-col gap-4 ${landing}`}>
       {heading}
       {shown.fillable?.rows(node)}
       {rows.map((entry, index) => {
         const number = index + 1;
 
         return (
-          <div key={entry.key} className="flex flex-col gap-3 rounded-control border border-line p-4">
+          <div
+            key={entry.key}
+            data-row={entry.key}
+            tabIndex={shown.fillable && -1}
+            className={`flex flex-col gap-3 rounded-control border border-line p-4 ${landing}`}
+          >
             <p className="text-sm font-medium text-fg-muted">
               <Trans comment="Heading of one of the entries of a repeated group of fields, such as one child of a list of children">
                 Entry {number} of {count}

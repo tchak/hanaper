@@ -93,6 +93,27 @@ test('tells what an answer was, and gives it back', async () => {
   await expect.poll(() => sent(requests).at(-1)).toBe('delete /applications/app/answers/name');
 });
 
+test('leaves the focus on what a button that goes was about, for whoever goes by the keyboard', async () => {
+  fakeServer();
+  const conflicts: Conflict[] = [{ type: 'answer', field: 'name', row: null }];
+  await renderInApp(<Correction answers={named('Ada King')} conflicts={conflicts} />);
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  const press = async (button: string) => {
+    page.getByRole('button', { name: button }).element().focus();
+    await userEvent.keyboard('{Enter}');
+  };
+
+  await press('Keep mine');
+  await expect.element(name).toHaveFocus();
+  await press('Undo');
+  await expect.element(name).toHaveValue('Ada');
+  await expect.element(name).toHaveFocus();
+
+  await page.getByRole('button', { name: 'Remove' }).first().click();
+  await press('Put back');
+  await expect.element(page.getByRole('group', { name: 'Entry 1 of 2' })).toHaveFocus();
+});
+
 test('puts back an entry it removed', async () => {
   const requests = fakeServer();
   await renderInApp(<Correction />);

@@ -413,8 +413,9 @@ test('puts back the row last removed, with what it held', async () => {
   await page.getByRole('button', { name: 'Remove' }).first().click();
   await expect.element(page.getByRole('button', { name: 'Undo' })).toHaveFocus();
   await expect.element(page.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Entry 1 removed.');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await userEvent.keyboard('{Enter}');
 
+  await expect.element(page.getByRole('group', { name: 'Entry 1 of 2' })).toHaveFocus();
   await expect.element(page.getByRole('textbox', { name: 'First name (optional)' }).first()).toHaveValue('Ada');
   await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   await expect

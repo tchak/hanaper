@@ -11,6 +11,7 @@ import type { SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
 import { answerKey, repetitionOfKey, type Row } from './answers';
 import { AnswerNote, RemovedRows, RowConflicts } from './CorrectionNotes';
+import { actOnRow, landing } from './focus';
 import { useForm } from './FormContext';
 
 /** The nodes that the answers don't hide, in the row they are in when they are repeated. */
@@ -49,7 +50,7 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
       );
     default:
       return (
-        <div className="flex flex-col gap-2">
+        <div data-field className="flex flex-col gap-2">
           <AnswerField field={node} row={row} />
           <AnswerNote field={node} row={row} />
         </div>
@@ -87,7 +88,7 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
   const [removed, setRemoved] = useState<{ row: Row; number: number } | null>(null);
 
   return (
-    <section className="flex flex-col gap-4">
+    <section data-repetition tabIndex={-1} className={`flex flex-col gap-4 ${landing}`}>
       <Heading node={repetition} row={null} depth={depth} />
       <RowConflicts repetition={repetition} />
       {rows.map((row, index) => {
@@ -99,7 +100,9 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
             key={row.key}
             role="group"
             aria-labelledby={heading}
-            className="flex flex-col gap-6 rounded-control border border-line p-4"
+            data-row={row.key}
+            tabIndex={-1}
+            className={`flex flex-col gap-6 rounded-control border border-line p-4 ${landing}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2">
@@ -184,10 +187,12 @@ function Repetition({ repetition, depth }: { repetition: SchemaNode; depth: numb
             // The button that removed the entry went with it.
             autoFocus
             aria-describedby={`${id}-removed`}
-            onPress={() => {
-              restoreRow(repetition, removed.row);
-              setRemoved(null);
-            }}
+            onPress={(event) =>
+              actOnRow(event, removed.row.key, () => {
+                restoreRow(repetition, removed.row);
+                setRemoved(null);
+              })
+            }
           >
             <Trans comment="Button that puts back the entry of a repeated group of fields that was just removed">
               Undo

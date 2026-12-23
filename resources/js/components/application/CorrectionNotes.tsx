@@ -1,10 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Button } from '../Button';
 import { muted } from '../styles';
 import type { SchemaNode } from '../schema/types';
 import { answerKey, answerTo } from './answers';
+import { actOnField, actOnRow, landing } from './focus';
 import { answersInRow, type Conflict, type FieldAnswer, saysTheSame } from './changes';
 import { useForm } from './FormContext';
 import { writtenAnswer } from './summary';
@@ -33,12 +35,20 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
         label={field.label}
         actions={
           <>
-            <Button variant="secondary" isDisabled={isReadOnly} onPress={() => answer(field, row, mine)}>
+            <Button
+              variant="secondary"
+              isDisabled={isReadOnly}
+              onPress={(event) => actOnField(event, () => answer(field, row, mine))}
+            >
               <Trans comment="Button that keeps the answer the user corrected, over the one somebody else gave meanwhile">
                 Keep mine
               </Trans>
             </Button>
-            <Button variant="secondary" isDisabled={isReadOnly} onPress={() => revertAnswer(field, row)}>
+            <Button
+              variant="secondary"
+              isDisabled={isReadOnly}
+              onPress={(event) => actOnField(event, () => revertAnswer(field, row))}
+            >
               <Trans comment="Button that takes the answer somebody else gave meanwhile, over the one the user corrected">
                 Use the latest
               </Trans>
@@ -65,7 +75,11 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
         <Written>{written}</Written>
       </div>
       {!isReadOnly && (
-        <Button variant="secondary" aria-describedby={`${id}-field ${id}`} onPress={() => revertAnswer(field, row)}>
+        <Button
+          variant="secondary"
+          aria-describedby={`${id}-field ${id}`}
+          onPress={(event) => actOnField(event, () => revertAnswer(field, row))}
+        >
           <Trans comment="Button under a field the user corrected, which gives it back the answer it had">Undo</Trans>
         </Button>
       )}
@@ -98,13 +112,21 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
               <>
                 {/* A reviewer who answered in an entry of the applicant's has no say in whether it is there. */}
                 {repetition.audience === audience && (
-                  <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.restoreDeletedRow(conflict)}>
+                  <Button
+                    variant="secondary"
+                    isDisabled={isReadOnly}
+                    onPress={(event) => actOnRow(event, row, () => form.restoreDeletedRow(conflict))}
+                  >
                     <Trans comment="Button that puts back an entry somebody else removed while the user changed it">
                       Put it back
                     </Trans>
                   </Button>
                 )}
-                <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.revertRow(repetition, row)}>
+                <Button
+                  variant="secondary"
+                  isDisabled={isReadOnly}
+                  onPress={(event) => actOnRow(event, row, () => form.revertRow(repetition, row))}
+                >
                   <Trans comment="Button that accepts that an entry the user changed was removed by somebody else">
                     Leave it removed
                   </Trans>
@@ -125,12 +147,20 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
             label={repetition.label}
             actions={
               <>
-                <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.removeRow(repetition, row)}>
+                <Button
+                  variant="secondary"
+                  isDisabled={isReadOnly}
+                  onPress={(event) => actOnRow(event, row, () => form.removeRow(repetition, row))}
+                >
                   <Trans comment="Button that removes an entry again, which somebody else changed after the user removed it">
                     Remove it anyway
                   </Trans>
                 </Button>
-                <Button variant="secondary" isDisabled={isReadOnly} onPress={() => form.revertRow(repetition, row)}>
+                <Button
+                  variant="secondary"
+                  isDisabled={isReadOnly}
+                  onPress={(event) => actOnRow(event, row, () => form.revertRow(repetition, row))}
+                >
                   <Trans comment="Button that keeps an entry the user had removed, as somebody else changed it since">
                     Keep it
                   </Trans>
@@ -156,7 +186,7 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
                   <Button
                     variant="secondary"
                     isDisabled={isReadOnly}
-                    onPress={() => form.placeRow(repetition, row, mine.position)}
+                    onPress={(event) => actOnRow(event, row, () => form.placeRow(repetition, row, mine.position))}
                   >
                     <Trans comment="Button that keeps an entry where the user moved it, over where somebody else did">
                       Keep my order
@@ -165,7 +195,7 @@ export function RowConflicts({ repetition }: { repetition: SchemaNode }) {
                   <Button
                     variant="secondary"
                     isDisabled={isReadOnly}
-                    onPress={() => form.placeRow(repetition, row, latest.position)}
+                    onPress={(event) => actOnRow(event, row, () => form.placeRow(repetition, row, latest.position))}
                   >
                     <Trans comment="Button that puts an entry where somebody else moved it, over where the user did">
                       Use the latest order
@@ -210,7 +240,7 @@ export function RemovedRows({ repetition, lastRemoved }: { repetition: SchemaNod
             // The button that removed the entry went with it.
             autoFocus={key === lastRemoved}
             aria-describedby={`${id}-${key}`}
-            onPress={() => revertRow(repetition, key)}
+            onPress={(event) => actOnRow(event, key, () => revertRow(repetition, key))}
           >
             <Trans comment="Button that puts back an entry the user removed, as it was">Put back</Trans>
           </Button>
@@ -230,6 +260,7 @@ export function RowSummary({ answers }: { answers: FieldAnswer[] }) {
 /** An answer as it is read, which a long one is cut short of until it is asked for whole. */
 export function Written({ children }: { children: string | null }) {
   const [isWhole, setIsWhole] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
 
   if (children === null) {
     return (
@@ -246,10 +277,17 @@ export function Written({ children }: { children: string | null }) {
   const isLong = characters.length > 200;
 
   return (
-    <span className="wrap-anywhere whitespace-pre-line">
+    <span ref={text} tabIndex={isWhole ? -1 : undefined} className={`wrap-anywhere whitespace-pre-line ${landing}`}>
       {isLong && !isWhole ? `${characters.slice(0, 200).join('')}… ` : children}
       {isLong && !isWhole && (
-        <Button variant="secondary" onPress={() => setIsWhole(true)}>
+        <Button
+          variant="secondary"
+          onPress={() => {
+            flushSync(() => setIsWhole(true));
+            // The button went.
+            text.current?.focus();
+          }}
+        >
           <Trans comment="Button after the beginning of a long answer, which shows all of it">Show it all</Trans>
         </Button>
       )}
