@@ -20,14 +20,14 @@ use laravel::validation::{Rule, Rules};
 use serde_json::json;
 
 use crate::http::handlers::organizations;
-use crate::http::{Notice, SingleLine};
+use crate::http::{NoAddress, Notice, SingleLine};
 use crate::models::{Application, Organization, Repository, RepositoryState, Slug, Untaken, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
 #[validate(authorize(RepositoryPolicy::update, route), rules = Self::rules)]
 pub struct RepositoryChanges {
-    #[validate(required, max_length(255), SingleLine)]
+    #[validate(required, max_length(255), SingleLine, NoAddress)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,

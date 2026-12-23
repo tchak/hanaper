@@ -36,3 +36,11 @@ pub fn is_invisible(text: &str) -> bool {
             )
     })
 }
+
+/// Whether the text holds a web address that says it is one. A bare domain isn't told from a word
+/// with a dot in it.
+pub fn holds_an_address(text: &str) -> bool {
+    let text = text.to_lowercase();
+
+    text.contains("://") || text.contains("www.")
+}

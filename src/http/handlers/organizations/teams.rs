@@ -5,15 +5,15 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::SingleLine;
 use crate::http::handlers::teams;
+use crate::http::{NoAddress, SingleLine};
 use crate::models::{Organization, Team, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Team)]
 #[validate(authorize(OrganizationPolicy::update, route))]
 pub struct NewTeam {
-    #[validate(required, max_length(255), SingleLine)]
+    #[validate(required, max_length(255), SingleLine, NoAddress)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,

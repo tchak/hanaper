@@ -57,6 +57,23 @@ async fn the_new_organization_page_renders(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
+async fn a_name_holds_no_web_address(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    for name in ["Sign in at https://evil.example", "WWW.evil.example"] {
+        app.post("/organizations")
+            .acting_as(&user)
+            .form([("name", name)])
+            .await
+            .assert_invalid(&["name"]);
+    }
+
+    app.assert_database_count("organizations", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn users_become_the_first_member_of_the_organizations_they_create(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 

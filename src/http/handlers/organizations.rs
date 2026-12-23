@@ -12,14 +12,14 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::{Notice, SingleLine};
+use crate::http::{NoAddress, Notice, SingleLine};
 use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
 #[validate(authenticated)]
 pub struct NewOrganization {
-    #[validate(required, max_length(255), SingleLine)]
+    #[validate(required, max_length(255), SingleLine, NoAddress)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,
@@ -28,7 +28,7 @@ pub struct NewOrganization {
 #[laravel::input(fills = Organization)]
 #[validate(authorize(OrganizationPolicy::update, route))]
 pub struct OrganizationChanges {
-    #[validate(required, max_length(255), SingleLine)]
+    #[validate(required, max_length(255), SingleLine, NoAddress)]
     pub name: String,
     #[validate(max_length(2000))]
     pub description: Option<String>,
