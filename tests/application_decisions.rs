@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::{
     Application as Submission, ApplicationState, ApplicationTransition, Decision, Organization, OrganizationMembership,
     Repository, Team, User, UserAgent,
@@ -73,7 +74,7 @@ async fn reviewers_take_an_application_through_its_review(app: Application) -> l
         .await
         .assert_inertia()
         .component("Repositories/Application")
-        .flash("notice", "review_started")
+        .flash("notice", Notice::ReviewStarted)
         .equals("application.state", "under_review")
         .equals("can.start_review", false)
         .equals("can.cancel_review", true)
@@ -87,7 +88,7 @@ async fn reviewers_take_an_application_through_its_review(app: Application) -> l
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "review_cancelled")
+        .flash("notice", Notice::ReviewCancelled)
         .equals("application.state", "submitted");
 
     app.travel(1.minute());
@@ -107,7 +108,7 @@ async fn reviewers_take_an_application_through_its_review(app: Application) -> l
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "application_decided")
+        .flash("notice", Notice::ApplicationDecided)
         .equals("application.state", "rejected")
         .equals("can.decide", false)
         .equals("can.reopen_review", true)
@@ -130,7 +131,7 @@ async fn reviewers_take_an_application_through_its_review(app: Application) -> l
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "review_reopened")
+        .flash("notice", Notice::ReviewReopened)
         .equals("application.state", "under_review")
         .equals("history.5.reason", "Some was left over.");
 
@@ -213,7 +214,7 @@ async fn what_another_reviewer_did_meanwhile_is_left_as_it_is(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "application_changed_meanwhile");
+        .flash("notice", Notice::ApplicationChangedMeanwhile);
 
     app.delete(review(&repository, &application))
         .acting_as(&reviewer)
@@ -221,7 +222,7 @@ async fn what_another_reviewer_did_meanwhile_is_left_as_it_is(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "application_changed_meanwhile");
+        .flash("notice", Notice::ApplicationChangedMeanwhile);
 
     app.post(decision(&repository, &application))
         .acting_as(&reviewer)
@@ -230,7 +231,7 @@ async fn what_another_reviewer_did_meanwhile_is_left_as_it_is(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "application_changed_meanwhile");
+        .flash("notice", Notice::ApplicationChangedMeanwhile);
 
     application.reopen_review("Too soon.", &reviewer, &browser).await?;
 
@@ -241,7 +242,7 @@ async fn what_another_reviewer_did_meanwhile_is_left_as_it_is(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "application_changed_meanwhile");
+        .flash("notice", Notice::ApplicationChangedMeanwhile);
 
     assert_eq!(state_of(&application).await?, ApplicationState::UnderReview);
     assert_eq!(application.transitions().count().await?, transitions + 1);

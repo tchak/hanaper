@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::repositories::schema;
 use app::models::schema::condition::Value;
 use app::models::schema::{
@@ -530,18 +531,19 @@ async fn a_change_that_has_a_choice_fill_in_less_says_so(app: Application) -> la
     put(&since, Some(&town))
         .await
         .assert_inertia()
-        .flash("notice", "node_moved")
-        .missing_flash("lost_fills");
-    put(&since, None)
-        .await
-        .assert_inertia()
-        .flash("notice", "node_moved")
-        .flash("lost_fills", true);
+        .flash("notice", Notice::NodeMoved);
+    put(&since, None).await.assert_inertia().flash(
+        "notice",
+        json!({
+            "message": "The element has been moved. A choice no longer fills in a field that it filled in: import its options again to have it do so.",
+            "is_refusal": false,
+        }),
+    );
     // It doesn't come back with the field.
     put(&since, Some(&town))
         .await
         .assert_inertia()
-        .missing_flash("lost_fills");
+        .flash("notice", Notice::NodeMoved);
     assert_eq!(
         fills_of(&draft(&fixture.repository).await?, &town),
         std::slice::from_ref(&inhabitants)
@@ -549,9 +551,14 @@ async fn a_change_that_has_a_choice_fill_in_less_says_so(app: Application) -> la
 
     // One that is told to stop isn't news, nor is one that goes with its field.
     let removed = json!({ "kind": "choice", "label": "Town", "removed_fills": [inhabitants] });
-    save(&app, &fixture, &town, removed)
-        .await?
-        .assert_session_missing("lost_fills");
+    let edits = draft(&fixture.repository).await?.node(&town).expect("the node").edits;
+    app.put(format!("{}/{town}?edits={edits}", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(removed)
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("notice", Notice::NodeUpdated);
 
     Ok(())
 }

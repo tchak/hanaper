@@ -8,6 +8,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use serde_json::json;
 
 /// Each language of the server has its texts, and the interface is translated into it too.
 #[laravel::test]
@@ -92,7 +93,11 @@ async fn users_change_their_language(app: Application) -> laravel::Result<()> {
         .await
         .assert_inertia()
         .component("Profile/Show")
-        .flash("notice", "language_changed");
+        // Written once the language has changed, for the page that is in the new one.
+        .flash(
+            "notice",
+            json!({ "message": "Votre langue a été changée.", "is_refusal": false }),
+        );
 
     assert_eq!(user.fresh().await?.expect("the user").locale, Locale::Fr);
 
@@ -182,6 +187,20 @@ async fn a_reset_link_is_sent_in_the_language_of_its_user(app: Application) -> l
         .assert_redirect();
 
     mail.assert_queued_where::<ResetPasswordEmail>(|queued| queued.html().unwrap_or_default().contains(r#"lang="fr""#));
+
+    // It signs them in, on a page that is in their language too, and so is what it says.
+    let link = mail.queued::<ResetPasswordEmail>()[0].mailable().clone();
+    app.post("/reset-password")
+        .header("accept-language", "en-GB")
+        .form([
+            ("token", link.token.as_str()),
+            ("email", user.email.as_str()),
+            ("password", "correct horse battery"),
+        ])
+        .follow_redirects()
+        .await
+        .assert_see_html(r#"<html lang="fr""#)
+        .assert_see("Votre mot de passe a été réinitialisé.");
 
     Ok(())
 }

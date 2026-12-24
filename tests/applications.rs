@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{applications, sessions};
 use app::models::{
     self, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState, Team, User, UserAgent,
@@ -111,7 +112,7 @@ async fn an_unverified_user_starts_an_application(app: Application) -> laravel::
         .assert_inertia()
         .component("Applications/Show")
         .equals("application.state", "draft")
-        .flash("notice", "application_started");
+        .flash("notice", Notice::ApplicationStarted);
 
     let application = models::Application::with_owner(&user).first_or_fail().await?;
 

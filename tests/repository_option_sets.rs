@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use app::http::Notice;
 use app::http::handlers::repositories::{self, schema};
 use app::models::schema::{Node, NodeId, OptionId, SetVersion};
 use app::models::{Cells, ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
@@ -844,7 +845,7 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "node_updated");
+        .flash("notice", Notice::NodeUpdated);
 
     let edits = street.edits;
     let street = node_labelled(&fixture.repository, "Street").await?;
@@ -861,7 +862,7 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has(app: Applicat
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "node_updated_conditions_incomplete");
+        .flash("notice", Notice::NodeUpdatedConditionsIncomplete);
 
     let street = node_labelled(&fixture.repository, "Street").await?;
     assert_eq!(json!(street.attributes.condition), json!(["in", source]));
@@ -907,7 +908,7 @@ async fn a_condition_loses_the_options_an_option_set_no_longer_has_from_each_of_
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "node_updated_conditions_incomplete");
+        .flash("notice", Notice::NodeUpdatedConditionsIncomplete);
 
     let street = node_labelled(&fixture.repository, "Street").await?;
     assert_eq!(
@@ -1632,7 +1633,7 @@ async fn a_condition_loses_the_options_that_are_removed_from_an_option_set(app: 
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("notice", "node_updated");
+        .flash("notice", Notice::NodeUpdated);
 
     let street = node_labelled(&fixture.repository, "Street").await?;
     assert_eq!(json!(street.attributes.condition), json!(["in", source, saved[1].0]));

@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::teams;
 use app::mail::InvitedToTeam;
 use app::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
@@ -35,7 +36,7 @@ async fn people_with_an_account_are_invited_too(app: Application) -> laravel::Re
         .component("Teams/Show")
         .has_count("members", 0)
         .has_count("invitations", 1)
-        .flash("notice", "member_invited");
+        .flash("notice", Notice::MemberInvited);
 
     app.assert_database_has(
         "team_invitations",
@@ -72,7 +73,7 @@ async fn people_without_an_account_are_invited(app: Application) -> laravel::Res
         .has_count("members", 0)
         .has_count("invitations", 1)
         .equals("invitations.0.email", "taylor@example.com")
-        .flash("notice", "member_invited");
+        .flash("notice", Notice::MemberInvited);
 
     let invitation = TeamInvitation::first_where(TeamInvitation::email.eq("taylor@example.com"))
         .await?
@@ -249,7 +250,7 @@ async fn team_members_can_leave(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Teams/Index")
         .has_count("teams", 0)
-        .flash("notice", "team_left");
+        .flash("notice", Notice::TeamLeft);
 
     app.assert_model_missing(&own).await;
     app.assert_model_exists(&other).await;

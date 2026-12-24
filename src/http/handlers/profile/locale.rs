@@ -1,3 +1,4 @@
+use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
 
@@ -19,6 +20,8 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     update!(user { locale: input.locale }).await?;
 
+    // The notice is read in the new language.
+    lang::set_locale(input.locale.code());
     Notice::LanguageChanged.flash()?;
 
     Ok(redirect!(profile::show))

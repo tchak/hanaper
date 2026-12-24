@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{organizations, teams};
 use app::models::{self, Organization, Repository, Team, TeamInvitation, User, UserAgent, invitation};
 use laravel::model::create;
@@ -326,7 +327,7 @@ async fn organization_members_delete_a_team_nobody_uses(app: Application) -> lar
         .component("Organizations/Teams")
         .url(&format!("/organizations/{}/teams", organization.id))
         .has_count("teams", 0)
-        .flash("notice", "team_deleted");
+        .flash("notice", Notice::TeamDeleted);
 
     app.assert_model_missing(&team).await;
     app.assert_database_count("team_invitations", 0).await;

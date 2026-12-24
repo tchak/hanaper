@@ -1,9 +1,10 @@
-use laravel::inertia;
+use laravel::{inertia, lang};
 use serde::Serialize;
 
-/// A confirmation shown once on the next page. The frontend owns the wording, so it can be localized.
+/// What the previous request did, or didn't do, told once on the next page. It is sent as what it
+/// says, in the current language.
 #[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(into = "Shown")]
 pub enum Notice {
     AccountCreated,
     VerificationLinkSent,
@@ -102,14 +103,195 @@ pub enum Notice {
     PasswordReset,
 }
 
+/// What the page is given of a notice.
+#[derive(Serialize)]
+struct Shown {
+    message: String,
+    is_refusal: bool,
+}
+
 impl Notice {
     pub fn flash(self) -> laravel::Result<()> {
         inertia::flash("notice", self)
     }
+
+    /// Flashes the notice of a change to a form, which goes on to tell whether a choice lost a field
+    /// it filled in, on top of whatever else it tells.
+    pub fn flash_with_lost_fills(self, lost_fills: bool) -> laravel::Result<()> {
+        let mut shown = Shown::from(self);
+
+        if lost_fills {
+            shown.message.push(' ');
+            shown.message.push_str(&lang::get!(
+                "A choice no longer fills in a field that it filled in: import its options again to have it do so."
+            ));
+        }
+
+        inertia::flash("notice", shown)
+    }
+
+    fn message(self) -> String {
+        match self {
+            Self::AccountCreated => {
+                lang::get!("Your account has been created. We've sent you a link to confirm your email address.")
+            }
+            Self::VerificationLinkSent => lang::get!("We've sent you a new confirmation link."),
+            Self::VerificationLinkInvalid => {
+                lang::get!("That confirmation link is invalid or has expired. Ask for a new one below.")
+            }
+            Self::EmailVerified => lang::get!("Your email address is confirmed."),
+            Self::OrganizationUpdated => lang::get!("The organisation has been updated."),
+            Self::TeamUpdated => lang::get!("The team has been updated."),
+            Self::TeamDeleted => lang::get!("The team has been deleted."),
+            Self::RepositoryUpdated => lang::get!("The repository has been updated."),
+            Self::RepositoryPublished => lang::get!("The repository has been published."),
+            Self::FormPublished => lang::get!("The changes to the form have been published."),
+            Self::RepositoryReopened => lang::get!("The repository has been reopened."),
+            Self::RepositoryClosed => lang::get!("The repository has been closed."),
+            Self::RepositoryDeleted => lang::get!("The repository has been deleted."),
+            Self::ApplicationStarted => lang::get!("Your application has been started."),
+            Self::SubmittedMeanwhile => {
+                lang::get!("This application was submitted meanwhile, so your last changes weren't saved.")
+            }
+            Self::FormChangedMeanwhile => lang::get!(
+                "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
+            ),
+            Self::CorrectionSent => lang::get!("Your corrections have been sent."),
+            Self::CorrectionUnchanged => lang::get!("Your corrections changed nothing, so there was nothing to send."),
+            Self::CorrectionDiscarded => lang::get!("Your corrections have been discarded."),
+            Self::CorrectionInConflict => lang::get!(
+                "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
+            ),
+            Self::CorrectionClosedMeanwhile => lang::get!(
+                "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
+            ),
+            Self::ReviewStartedMeanwhile => {
+                lang::get!("The review of this application has started, so it can no longer be corrected.")
+            }
+            Self::CorrectionOpenAsOwner => lang::get!(
+                "You are already correcting this application as one of its owners. Send or discard those corrections first."
+            ),
+            Self::CorrectionOpenAsReviewer => lang::get!(
+                "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
+            ),
+            Self::AssessmentSubmitted => {
+                lang::get!("Your answers have been submitted. The other reviewers can now see them.")
+            }
+            Self::AssessmentUnchanged => lang::get!("Your answers changed nothing, so there was nothing to submit."),
+            Self::AssessmentDiscarded => lang::get!("Your changes have been discarded."),
+            Self::AssessmentInConflict => lang::get!(
+                "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
+            ),
+            Self::AssessmentClosedMeanwhile => {
+                lang::get!("Your last answers weren't saved: they were submitted or discarded from elsewhere.")
+            }
+            Self::DecisionLacksAnswers => {
+                lang::get!("No decision was made: some fields for reviewers only have to be answered first.")
+            }
+            Self::ReviewStarted => lang::get!("The application is now under review."),
+            Self::ReviewCancelled => lang::get!("The review has been cancelled. The application is submitted again."),
+            Self::ApplicationDecided => lang::get!("Your decision has been recorded."),
+            Self::ReviewReopened => {
+                lang::get!("The decision has been taken back. The application is under review again.")
+            }
+            Self::ApplicationChangedMeanwhile => lang::get!(
+                "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
+            ),
+            Self::TeamAssigned => lang::get!("The team has been assigned to the repository."),
+            Self::TeamUnassigned => lang::get!("The team is no longer assigned to the repository."),
+            Self::DefaultTeamChanged => lang::get!("Submitted applications will go to the new default team."),
+            Self::PathAdded => lang::get!("The path has been added to the repository."),
+            Self::PathPromoted => lang::get!("The repository has a new canonical path."),
+            Self::PathReleased => lang::get!("The path has been released."),
+            Self::NodeAdded => lang::get!("The element has been added to the form."),
+            Self::NodeUpdated => lang::get!("The element has been updated."),
+            Self::NodeMoved => lang::get!("The element has been moved."),
+            Self::NodeRemoved => lang::get!("The element has been removed from the form."),
+            Self::PageAdded => lang::get!("The page has been added to the form."),
+            Self::PageUpdated => lang::get!("The page has been updated."),
+            Self::PageMoved => lang::get!("The page has been moved."),
+            Self::PageRemoved => lang::get!("The page has been removed from the form."),
+            Self::PageMovedFirstPageOpened => lang::get!(
+                "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
+            ),
+            Self::PageRemovedFirstPageOpened => lang::get!(
+                "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
+            ),
+            Self::NodeUpdatedConditionsIncomplete => lang::get!(
+                "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
+            ),
+            Self::NodeMovedConditionsIncomplete => lang::get!(
+                "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
+            ),
+            Self::NodeRemovedConditionsIncomplete => lang::get!(
+                "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
+            ),
+            Self::LabelAdded => lang::get!("The label has been added."),
+            Self::LabelUpdated => lang::get!("The label has been updated."),
+            Self::LabelDeleted => lang::get!("The label has been deleted."),
+            Self::ViewAdded => lang::get!("The view has been added."),
+            Self::ViewRenamed => lang::get!("The view has been renamed."),
+            Self::ViewDeleted => lang::get!("The view has been deleted."),
+            Self::MemberInvited => lang::get!("An invitation has been sent. They will join once they accept it."),
+            Self::MemberRemoved => lang::get!("The member has been removed."),
+            Self::OwnerRemoved => lang::get!("The owner has been removed."),
+            Self::OrganizationLeft => lang::get!("You have left the organisation."),
+            Self::TeamLeft => lang::get!("You have left the team."),
+            Self::ApplicationLeft => lang::get!("You no longer own the application."),
+            Self::InvitationCancelled => lang::get!("The invitation has been cancelled."),
+            Self::InvitationAccepted => lang::get!("You have accepted the invitation."),
+            Self::InvitationDeclined => lang::get!("You have declined the invitation."),
+            Self::LanguageChanged => lang::get!("Your language has been changed."),
+            Self::PasswordChanged => lang::get!(
+                "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
+            ),
+            Self::SessionEnded => lang::get!("That session has been signed out."),
+            Self::OtherSessionsEnded => lang::get!("Your other sessions have been signed out."),
+            Self::EmailAdded => lang::get!("The address has been added. We've sent it a link for you to confirm it."),
+            Self::EmailRemoved => lang::get!("The address has been removed."),
+            Self::PrimaryEmailChanged => {
+                lang::get!("Your primary email address has been changed. We've told the previous one by email.")
+            }
+            Self::PasskeyAdded => lang::get!("The passkey has been added. We've confirmed it by email."),
+            Self::PasskeyRemoved => lang::get!("The passkey has been removed. It no longer signs in to your account."),
+            Self::AccessTokenCreated => lang::get!("The access token has been created. We've confirmed it by email."),
+            Self::AccessTokenRevoked => lang::get!("The access token has been revoked. It no longer works."),
+            Self::ResetLinkSent => {
+                lang::get!("If an account signs in with that address, we've sent it a link to choose a new password.")
+            }
+            Self::ResetLinkInvalid => lang::get!("That reset link is invalid or has expired. Ask for a new one below."),
+            Self::PasswordReset => lang::get!(
+                "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
+            ),
+        }
+    }
+
+    /// Whether it tells of something that wasn't done.
+    fn is_refusal(self) -> bool {
+        matches!(
+            self,
+            Self::SubmittedMeanwhile
+                | Self::FormChangedMeanwhile
+                | Self::CorrectionInConflict
+                | Self::CorrectionClosedMeanwhile
+                | Self::ReviewStartedMeanwhile
+                | Self::AssessmentInConflict
+                | Self::AssessmentClosedMeanwhile
+                | Self::DecisionLacksAnswers
+                | Self::CorrectionOpenAsOwner
+                | Self::CorrectionOpenAsReviewer
+                | Self::ApplicationChangedMeanwhile
+                | Self::VerificationLinkInvalid
+                | Self::ResetLinkInvalid
+        )
+    }
 }
 
-/// Has the notice of a change to a form go on to tell that a choice lost a field it filled in, on
-/// top of whatever else it tells.
-pub fn flash_lost_fills() -> laravel::Result<()> {
-    inertia::flash("lost_fills", true)
+impl From<Notice> for Shown {
+    fn from(notice: Notice) -> Self {
+        Self {
+            message: notice.message(),
+            is_refusal: notice.is_refusal(),
+        }
+    }
 }

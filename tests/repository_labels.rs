@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::repositories;
 use app::models::{LabelColor, Organization, Repository, RepositoryLabel, Team, User, UserAgent};
 use laravel::model::create;
@@ -53,7 +54,7 @@ async fn managers_add_labels_to_a_repository(app: Application) -> laravel::Resul
         .equals("labels.0.applications_count", 0)
         .equals("labels.1.name", "Archive")
         .equals("labels.1.color", "gray")
-        .flash("notice", "label_added");
+        .flash("notice", Notice::LabelAdded);
 
     Ok(())
 }
@@ -137,7 +138,7 @@ async fn managers_rename_and_recolour_a_label(app: Application) -> laravel::Resu
         .assert_inertia()
         .equals("labels.0.name", "URGENT")
         .equals("labels.0.color", "orange")
-        .flash("notice", "label_updated");
+        .flash("notice", Notice::LabelUpdated);
 
     app.put(label(&urgent))
         .acting_as(&manager)
@@ -174,7 +175,7 @@ async fn deleting_a_label_takes_it_off_the_applications(app: Application) -> lar
         .assert_ok()
         .assert_inertia()
         .has_count("labels", 0)
-        .flash("notice", "label_deleted");
+        .flash("notice", Notice::LabelDeleted);
 
     app.assert_model_missing(&urgent).await;
     assert_eq!(application.labels().count().await?, 0);

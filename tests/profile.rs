@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::mail::PasswordChanged;
 use app::models::{User, UserSession};
 use laravel::mail;
@@ -114,7 +115,7 @@ async fn users_change_their_password(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("Profile/Show")
-        .flash("notice", "password_changed");
+        .flash("notice", Notice::PasswordChanged);
 
     // The user is told by email, in case the change isn't theirs.
     mail.assert_queued_where::<PasswordChanged>(|queued| {
@@ -217,7 +218,7 @@ async fn users_sign_out_of_another_browser(app: Application) -> laravel::Result<
         .component("Profile/Show")
         .has_count("sessions", 1)
         .equals("sessions.0.current", true)
-        .flash("notice", "session_ended");
+        .flash("notice", Notice::SessionEnded);
 
     // The session being used ends by signing out.
     let current = session_ids_of(&user).await?;
@@ -253,7 +254,7 @@ async fn users_sign_out_of_their_other_browsers(app: Application) -> laravel::Re
         .component("Profile/Show")
         .has_count("sessions", 1)
         .equals("sessions.0.current", true)
-        .flash("notice", "other_sessions_ended");
+        .flash("notice", Notice::OtherSessionsEnded);
 
     assert_eq!(session_ids_of(&user).await?.len(), 1);
     assert_eq!(session_ids_of(&stranger).await?, ["stranger-session-id"]);

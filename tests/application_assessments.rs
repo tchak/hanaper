@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{
     self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationState, ChangesetKind,
@@ -347,7 +348,7 @@ async fn reviewers_answer_the_fields_for_them_only(app: Application) -> laravel:
         .with_cookies_from(&submitted)
         .await
         .assert_inertia()
-        .flash("notice", "assessment_submitted")
+        .flash("notice", Notice::AssessmentSubmitted)
         .equals("has_assessment", false);
 
     let [review] = &fixture.reviews().await?[..] else {
@@ -581,7 +582,7 @@ async fn an_application_is_decided_on_once_the_reviewers_have_answered(app: Appl
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "decision_lacks_answers")
+        .flash("notice", Notice::DecisionLacksAnswers)
         .equals("application.state", "under_review");
     assert!(
         fixture
@@ -641,7 +642,7 @@ async fn a_review_is_discarded_by_its_reviewer_or_with_their_place(app: Applicat
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "assessment_closed_meanwhile");
+        .flash("notice", Notice::AssessmentClosedMeanwhile);
 
     // It is open along with a correction, and goes with it.
     ApplicationChangeset::open(&fixture.application, ChangesetKind::ReviewerCorrection, reviewer).await?;

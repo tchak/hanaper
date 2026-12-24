@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{applications, registrations};
 use app::mail::InvitedToApplication;
 use app::models::{
@@ -59,7 +60,7 @@ async fn owners_invite_people_with_an_account(app: Application) -> laravel::Resu
         .has_count("owners", 1)
         .has_count("invitations", 1)
         .equals("invitations.0.email", "taylor@example.com")
-        .flash("notice", "member_invited");
+        .flash("notice", Notice::MemberInvited);
 
     app.assert_database_has(
         "application_invitations",
@@ -249,7 +250,7 @@ async fn owners_remove_each_other(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Applications/Owners")
         .has_count("owners", 1)
-        .flash("notice", "owner_removed");
+        .flash("notice", Notice::OwnerRemoved);
 
     app.assert_model_missing(&other).await;
 
@@ -275,7 +276,7 @@ async fn owners_can_leave_but_the_last_one_cannot(app: Application) -> laravel::
         .assert_ok()
         .assert_inertia()
         .component("Applications/Index")
-        .flash("notice", "application_left");
+        .flash("notice", Notice::ApplicationLeft);
 
     app.assert_model_missing(&first).await;
     app.get(format!("/applications/{}", application.id))

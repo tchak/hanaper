@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::repositories;
 use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
@@ -101,7 +102,7 @@ async fn organization_members_assign_teams_to_a_repository(app: Application) -> 
         .has_count("teams", 1)
         .equals("teams.0.name", "Rockets")
         .has_count("available_teams", 1)
-        .flash("notice", "team_assigned");
+        .flash("notice", Notice::TeamAssigned);
 
     app.post(teams(&repository))
         .acting_as(&manager)
@@ -293,7 +294,7 @@ async fn organization_members_make_another_team_the_default(app: Application) ->
         .assert_inertia()
         .component("Repositories/Teams")
         .url(&teams(&repository))
-        .flash("notice", "default_team_changed")
+        .flash("notice", Notice::DefaultTeamChanged)
         .equals("teams.0.name", "Anvils")
         .equals("teams.0.is_default", true)
         .equals("teams.0.can_remove", false)

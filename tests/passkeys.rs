@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::applications;
 use app::mail::PasskeyAdded;
 use app::models::{Passkey, User};
@@ -128,7 +129,7 @@ async fn users_add_a_passkey(app: Application) -> laravel::Result<()> {
         .equals("passkeys.0.id", passkey.id)
         .equals("passkeys.0.name", "MacBook")
         .equals("passkeys.0.last_used_at", Value::Null)
-        .flash("notice", "passkey_added");
+        .flash("notice", Notice::PasskeyAdded);
 
     // What makes the passkey work stays on the server.
     assert!(!profile.text().contains("credential"));
@@ -348,7 +349,7 @@ async fn users_remove_a_passkey(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Profile/Show")
         .has_count("passkeys", 0)
-        .flash("notice", "passkey_removed");
+        .flash("notice", Notice::PasskeyRemoved);
 
     // It doesn't sign in any more.
     sign_in_with_passkey(&app, &mut authenticator, &credential, &user)

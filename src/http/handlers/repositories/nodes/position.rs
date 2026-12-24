@@ -1,8 +1,8 @@
 use laravel::prelude::*;
 
+use crate::http::Notice;
 use crate::http::handlers::repositories::nodes::NodeParams;
 use crate::http::handlers::repositories::schema;
-use crate::http::{Notice, notice};
 use crate::models::Repository;
 use crate::models::schema::{NodeId, NodeKind, Position};
 use crate::policies::RepositoryPolicy;
@@ -43,17 +43,14 @@ pub async fn update(
         })
         .await?;
 
-    match incomplete.is_empty() {
+    let notice = match incomplete.is_empty() {
         // Nothing in the form shows that the condition is gone, unlike those left to complete.
-        _ if opened_first_page => Notice::PageMovedFirstPageOpened.flash()?,
-        true if is_page => Notice::PageMoved.flash()?,
-        true => Notice::NodeMoved.flash()?,
-        false => Notice::NodeMovedConditionsIncomplete.flash()?,
-    }
-
-    if lost_fills {
-        notice::flash_lost_fills()?;
-    }
+        _ if opened_first_page => Notice::PageMovedFirstPageOpened,
+        true if is_page => Notice::PageMoved,
+        true => Notice::NodeMoved,
+        false => Notice::NodeMovedConditionsIncomplete,
+    };
+    notice.flash_with_lost_fills(lost_fills)?;
 
     Ok(redirect!(schema::show, &repository))
 }

@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{applications, email_verifications, organizations, teams};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User};
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
@@ -73,7 +74,7 @@ async fn users_can_ask_for_a_new_link(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("EmailVerifications/Create")
-        .flash("notice", "verification_link_sent");
+        .flash("notice", Notice::VerificationLinkSent);
 
     mail.assert_queued_to::<VerificationEmail>(&user.email);
 

@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::repositories;
 use app::models::{Repository, RepositoryView, Team, User};
 use laravel::model::create;
@@ -101,7 +102,7 @@ async fn reviewers_add_views_of_a_repository(app: Application) -> laravel::Resul
             "view.columns",
             json!(["id", "state", "submitted_at", "submitted_by", "labels"]),
         )
-        .flash("notice", "view_added");
+        .flash("notice", Notice::ViewAdded);
 
     let added = RepositoryView::query()
         .filter(RepositoryView::name.eq("To approve"))
@@ -282,7 +283,7 @@ async fn reviewers_rename_their_views(app: Application) -> laravel::Result<()> {
             "view.columns",
             json!(["id", "state", "submitted_at", "submitted_by", "labels"]),
         )
-        .flash("notice", "view_renamed");
+        .flash("notice", Notice::ViewRenamed);
 
     app.put(self::view(&view))
         .acting_as(&reviewer)
@@ -307,7 +308,7 @@ async fn reviewers_delete_their_views_but_the_last(app: Application) -> laravel:
         .assert_inertia()
         .has_count("views", 1)
         .equals("view.id", second.id)
-        .flash("notice", "view_deleted");
+        .flash("notice", Notice::ViewDeleted);
 
     app.delete(view(&second)).acting_as(&reviewer).await.assert_conflict();
     app.assert_model_exists(&second).await;

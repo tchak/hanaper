@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{applications, organizations};
 use app::models::User;
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
@@ -75,7 +76,7 @@ async fn signing_up_tells_the_user_to_confirm_their_email(app: Application) {
         .assert_ok()
         .assert_inertia()
         .component("Applications/Index")
-        .flash("notice", "account_created");
+        .flash("notice", Notice::AccountCreated);
 }
 
 #[laravel::test]

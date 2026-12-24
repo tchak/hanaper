@@ -66,6 +66,8 @@ pub async fn store(
 
     auth.login(&user).await?;
 
+    // The notice is read signed in, in the language of the user rather than of the browser.
+    lang::set_locale(user.locale.code());
     Notice::PasswordReset.flash()?;
 
     sessions::start(&user).await

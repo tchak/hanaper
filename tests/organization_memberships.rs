@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{organizations, registrations};
 use app::mail::InvitedToOrganization;
 use app::models::invitation::MAX_WAITING;
@@ -33,7 +34,7 @@ async fn people_with_an_account_are_invited_too(app: Application) -> laravel::Re
         .component("Organizations/Members")
         .has_count("members", 1)
         .has_count("invitations", 1)
-        .flash("notice", "member_invited");
+        .flash("notice", Notice::MemberInvited);
 
     app.assert_database_has(
         "organization_invitations",
@@ -106,7 +107,7 @@ async fn people_without_an_account_are_invited(app: Application) -> laravel::Res
         .has_count("invitations", 1)
         .equals("invitations.0.email", "taylor@example.com")
         .equals("invitations.0.expired", false)
-        .flash("notice", "member_invited");
+        .flash("notice", Notice::MemberInvited);
 
     let invitation = OrganizationInvitation::first_where(OrganizationInvitation::email.eq("taylor@example.com"))
         .await?

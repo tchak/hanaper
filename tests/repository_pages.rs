@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{Node, NodeId};
 use app::models::{Organization, Repository, User};
 use laravel::model::create;
@@ -83,7 +84,7 @@ async fn a_form_is_given_pages(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "page_added")
+        .flash("notice", Notice::PageAdded)
         .has_count("nodes", 1)
         .equals("nodes.0.type", "page")
         .equals("nodes.0.label", "Household");
@@ -121,7 +122,7 @@ async fn a_page_that_becomes_the_first_is_told_to_have_lost_its_condition(app: A
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "page_moved_first_page_opened");
+        .flash("notice", Notice::PageMovedFirstPageOpened);
 
     assert_eq!(fixture.pages().await?[0].attributes.condition, None);
 
@@ -132,7 +133,7 @@ async fn a_page_that_becomes_the_first_is_told_to_have_lost_its_condition(app: A
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "page_moved");
+        .flash("notice", Notice::PageMoved);
 
     Ok(())
 }
@@ -148,7 +149,7 @@ async fn a_page_is_removed_with_or_without_what_it_holds(app: Application) -> la
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "page_removed_first_page_opened")
+        .flash("notice", Notice::PageRemovedFirstPageOpened)
         .has_count("nodes", 1)
         .equals("nodes.0.id", work.as_str())
         .equals("nodes.0.children.0.label", "Age");
@@ -159,7 +160,7 @@ async fn a_page_is_removed_with_or_without_what_it_holds(app: Application) -> la
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "page_removed")
+        .flash("notice", Notice::PageRemoved)
         .has_count("nodes", 0);
 
     Ok(())

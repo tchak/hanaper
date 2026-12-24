@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::{organizations, password_reset_links};
 use app::mail::PasswordChanged;
 use app::models::{Organization, OrganizationInvitation, User, UserEmail};
@@ -63,7 +64,7 @@ async fn users_ask_for_a_reset_link(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("PasswordResetLinks/Create")
-        .flash("notice", "reset_link_sent");
+        .flash("notice", Notice::ResetLinkSent);
 
     mail.assert_queued_where::<ResetPasswordEmail>(|queued| {
         queued.has_to(&user.email) && queued.mailable().url.contains("/reset-password/")
@@ -95,7 +96,7 @@ async fn the_answer_does_not_tell_who_has_an_account(app: Application) -> larave
             .assert_ok()
             .assert_inertia()
             .component("PasswordResetLinks/Create")
-            .flash("notice", "reset_link_sent");
+            .flash("notice", Notice::ResetLinkSent);
     }
 
     mail.assert_nothing_sent();
@@ -132,7 +133,7 @@ async fn a_link_that_is_not_good_any_more_sends_the_user_to_ask_for_another(app:
         .assert_ok()
         .assert_inertia()
         .component("PasswordResetLinks/Create")
-        .flash("notice", "reset_link_invalid");
+        .flash("notice", Notice::ResetLinkInvalid);
     app.get(format!("/reset-password/{}?email=abigail@example.com", link.token))
         .await
         .assert_redirect_to(&forgot);
@@ -190,7 +191,7 @@ async fn users_choose_a_new_password(app: Application) -> laravel::Result<()> {
         .assert_authenticated_as(&user)
         .assert_inertia()
         .component("Applications/Index")
-        .flash("notice", "password_reset");
+        .flash("notice", Notice::PasswordReset);
 
     // The account is told, and how to take it back if the change isn't theirs.
     mail.assert_queued_where::<PasswordChanged>(|queued| {

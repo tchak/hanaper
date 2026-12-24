@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, Unit,
 };
@@ -532,7 +533,7 @@ async fn only_the_owners_of_a_draft_write_to_it(app: Application) -> laravel::Re
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "submitted_meanwhile");
+        .flash("notice", Notice::SubmittedMeanwhile);
     add_row(&app, &fixture, str::uuid(), "a0").await.assert_status(409);
 
     Ok(())
@@ -800,7 +801,7 @@ async fn a_row_whose_repetition_left_the_form_is_written_to_no_more(app: Applica
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "form_changed_meanwhile");
+        .flash("notice", Notice::FormChangedMeanwhile);
     write(&app, &fixture, &format!("{child}:{row}"), json!("Ada"))
         .await
         .assert_status(410);

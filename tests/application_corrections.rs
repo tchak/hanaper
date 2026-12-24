@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
@@ -446,7 +447,7 @@ async fn owners_correct_a_submitted_application(app: Application) -> laravel::Re
         .with_cookies_from(&sent)
         .await
         .assert_inertia()
-        .flash("notice", "correction_sent")
+        .flash("notice", Notice::CorrectionSent)
         .equals("has_correction", false)
         .equals("form.answers.sequence", 2)
         .equals(&format!("form.answers.values.{name}.value"), "Ada Lovelace");
@@ -745,7 +746,7 @@ async fn a_correction_that_changes_nothing_is_not_kept(app: Application) -> lara
         .with_cookies_from(&sent)
         .await
         .assert_inertia()
-        .flash("notice", "correction_unchanged")
+        .flash("notice", Notice::CorrectionUnchanged)
         .equals("form.answers.sequence", 1);
     assert!(fixture.corrections().await?.is_empty());
 
@@ -781,7 +782,7 @@ async fn an_answer_changed_meanwhile_is_kept_or_given_up(app: Application) -> la
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "correction_in_conflict")
+        .flash("notice", Notice::CorrectionInConflict)
         .equals(
             "correction.conflicts",
             json!([
@@ -1090,7 +1091,7 @@ async fn a_correction_is_discarded(app: Application) -> laravel::Result<()> {
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "correction_closed_meanwhile");
+        .flash("notice", Notice::CorrectionClosedMeanwhile);
     assert_eq!(fixture.main().await?.sequence(), 1);
 
     Ok(())
@@ -1347,7 +1348,7 @@ async fn reviewers_correct_a_submitted_application_as_its_owners_do(app: Applica
         .with_cookies_from(&sent)
         .await
         .assert_inertia()
-        .flash("notice", "correction_sent")
+        .flash("notice", Notice::CorrectionSent)
         .equals("has_correction", false);
     app.get(fixture.path(""))
         .acting_as(&fixture.owner)
@@ -1427,7 +1428,7 @@ async fn the_start_of_a_review_ends_the_corrections_of_reviewers(app: Applicatio
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "correction_closed_meanwhile")
+        .flash("notice", Notice::CorrectionClosedMeanwhile)
         .equals("can.correct", false)
         .equals("has_correction", false);
     for path in ["/correction", "/correction/merge"] {
@@ -1525,7 +1526,7 @@ async fn an_owner_who_reviews_too_corrects_as_one_at_a_time(app: Application) ->
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "correction_open_as_owner")
+        .flash("notice", Notice::CorrectionOpenAsOwner)
         .equals("has_correction", false);
     assert!(
         ApplicationChangeset::open(&fixture.application, ChangesetKind::ReviewerCorrection, both)
@@ -1542,7 +1543,7 @@ async fn an_owner_who_reviews_too_corrects_as_one_at_a_time(app: Application) ->
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .flash("notice", "correction_open_as_reviewer")
+        .flash("notice", Notice::CorrectionOpenAsReviewer)
         .equals("has_correction", false);
     // What is written as an owner doesn't go to the correction they have open as a reviewer.
     fixture

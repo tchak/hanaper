@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::repositories::schema;
 use app::models::schema::{Audience, Node, NodeId, NodeKind, Unit};
 use app::models::{Organization, Repository, User, UserAgent};
@@ -138,7 +139,7 @@ async fn managers_see_the_schema_of_the_draft(app: Application) -> laravel::Resu
         .component("Repositories/Schema")
         .has_count("nodes.0.children", 2)
         .equals("nodes.0.children.0.label", "Consent")
-        .flash("notice", "node_added");
+        .flash("notice", Notice::NodeAdded);
 
     Ok(())
 }
@@ -1249,7 +1250,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "node_updated_conditions_incomplete")
+        .flash("notice", Notice::NodeUpdatedConditionsIncomplete)
         .has_count("issues", 1)
         .equals("issues.0.issue", "incomplete_condition")
         .equals("issues.0.id", notes.as_str())
@@ -1273,7 +1274,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "node_updated")
+        .flash("notice", Notice::NodeUpdated)
         .has_count("issues", 0);
 
     app.put(position(&fixture.repository, &age))
@@ -1283,7 +1284,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "node_moved_conditions_incomplete")
+        .flash("notice", Notice::NodeMovedConditionsIncomplete)
         .has_count("issues", 1);
 
     assert_eq!(condition_of(&fixture.repository, 0).await?, json!(["present?", null]));
@@ -1295,7 +1296,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "node_moved");
+        .flash("notice", Notice::NodeMoved);
     app.put(node_seen(&fixture.repository, &notes, 3))
         .acting_as(&fixture.manager)
         .json(json!({ "kind": "text", "label": "Notes", "condition": answered }))
@@ -1308,7 +1309,7 @@ async fn a_change_that_leaves_conditions_to_complete_says_so(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "node_removed_conditions_incomplete")
+        .flash("notice", Notice::NodeRemovedConditionsIncomplete)
         .has_count("nodes.0.children", 1)
         .has_count("issues", 1);
 

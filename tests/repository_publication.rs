@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeKind, Position, Unit};
 use app::models::{self, ApplicationState, Decision, Organization, Repository, RepositoryState, Team, User, UserAgent};
 use laravel::model::{create, update};
@@ -392,7 +393,7 @@ async fn a_published_repository_publishes_the_changes_to_its_form(app: Applicati
         .equals("repository.state", "published")
         .equals("has_changes", false)
         .equals("can.close", true)
-        .flash("notice", "form_published");
+        .flash("notice", Notice::FormPublished);
 
     let repository = fresh(&repository).await?;
     let published = repository
@@ -492,7 +493,7 @@ async fn a_closed_repository_reopens_with_or_without_changes_to_its_form(app: Ap
         .assert_ok()
         .assert_inertia()
         .equals("repository.state", "published")
-        .flash("notice", "repository_reopened");
+        .flash("notice", Notice::RepositoryReopened);
 
     Ok(())
 }

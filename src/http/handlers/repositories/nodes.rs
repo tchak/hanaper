@@ -11,7 +11,7 @@ use laravel::validation::{InvalidInput, Sometimes, invalid};
 use serde::Deserialize;
 
 use crate::http::handlers::repositories::schema;
-use crate::http::{Notice, SingleLine, notice};
+use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
     NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
@@ -195,15 +195,12 @@ pub async fn update(
         .await
         .map_err(|error| for_the_form(error, node_type))?;
 
-    match incomplete.is_empty() {
-        true if node_type == NodeType::Page => Notice::PageUpdated.flash()?,
-        true => Notice::NodeUpdated.flash()?,
-        false => Notice::NodeUpdatedConditionsIncomplete.flash()?,
-    }
-
-    if lost_fills {
-        notice::flash_lost_fills()?;
-    }
+    let notice = match incomplete.is_empty() {
+        true if node_type == NodeType::Page => Notice::PageUpdated,
+        true => Notice::NodeUpdated,
+        false => Notice::NodeUpdatedConditionsIncomplete,
+    };
+    notice.flash_with_lost_fills(lost_fills)?;
 
     Ok(redirect!(schema::show, &repository))
 }
@@ -233,17 +230,14 @@ pub async fn destroy(
         })
         .await?;
 
-    match incomplete.is_empty() {
+    let notice = match incomplete.is_empty() {
         // Nothing in the form shows that the condition is gone, unlike those left to complete.
-        _ if opened_first_page => Notice::PageRemovedFirstPageOpened.flash()?,
-        true if removed.attributes.kind == NodeKind::Page => Notice::PageRemoved.flash()?,
-        true => Notice::NodeRemoved.flash()?,
-        false => Notice::NodeRemovedConditionsIncomplete.flash()?,
-    }
-
-    if lost_fills {
-        notice::flash_lost_fills()?;
-    }
+        _ if opened_first_page => Notice::PageRemovedFirstPageOpened,
+        true if removed.attributes.kind == NodeKind::Page => Notice::PageRemoved,
+        true => Notice::NodeRemoved,
+        false => Notice::NodeRemovedConditionsIncomplete,
+    };
+    notice.flash_with_lost_fills(lost_fills)?;
 
     Ok(redirect!(schema::show, &repository))
 }

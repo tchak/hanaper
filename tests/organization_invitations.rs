@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::organizations;
 use app::models::{
     Invitation, Invites, Organization, OrganizationInvitation, OrganizationMembership, Refusal, TeamInvitation, User,
@@ -168,7 +169,7 @@ async fn invited_people_join_by_accepting(app: Application) -> laravel::Result<(
         .assert_ok()
         .assert_inertia()
         .component("Organizations/Show")
-        .flash("notice", "invitation_accepted");
+        .flash("notice", Notice::InvitationAccepted);
 
     app.assert_database_has(
         "organization_memberships",
@@ -253,7 +254,7 @@ async fn invited_people_can_decline(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Organizations/Index")
         .has_count("invitations", 0)
-        .flash("notice", "invitation_declined");
+        .flash("notice", Notice::InvitationDeclined);
 
     let declined = invitation.fresh().await?.expect("the invitation is kept");
 

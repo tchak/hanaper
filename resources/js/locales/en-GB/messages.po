@@ -566,11 +566,6 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
-#. Follows the notice that an element of a form was moved, updated or removed, when a choice field that filled in another field no longer can
-#: resources/js/components/Notice.tsx
-msgid "A choice no longer fills in a field that it filled in: import its options again to have it do so."
-msgstr "A choice no longer fills in a field that it filled in: import its options again to have it do so."
-
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
 msgstr "A CSV, Excel (.xlsx) or OpenDocument (.ods) file of 5 MB at most. The first sheet of a spreadsheet is read."
@@ -906,18 +901,10 @@ msgstr "An entry you moved was moved elsewhere meanwhile:"
 msgid "An entry you removed was changed meanwhile. It is now:"
 msgstr "An entry you removed was changed meanwhile. It is now:"
 
-#: resources/js/components/Notice.tsx
-msgid "An invitation has been sent. They will join once they accept it."
-msgstr "An invitation has been sent. They will join once they accept it."
-
 #. Joins the rules that show an element of a form when all of them have to hold, as in "Age is at least 18 and Country is France"
 #: resources/js/components/schema/conditionWording.tsx
 msgid "and"
 msgstr "and"
-
-#: resources/js/components/Notice.tsx
-msgid "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
-msgstr "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
 
 #. Button on a card of fields for the reviewers only, which lets the reviewer fill them in
 #. Heading in the properties of a field of a form, above the settings for the kind of answer it takes, such as a number with or without decimals
@@ -1915,10 +1902,6 @@ msgstr "How the rules are joined"
 msgid "ID"
 msgstr "ID"
 
-#: resources/js/components/Notice.tsx
-msgid "If an account signs in with that address, we've sent it a link to choose a new password."
-msgstr "If an account signs in with that address, we've sent it a link to choose a new password."
-
 #. Button that reads the options of a choice field from the list or the file that was given
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Import"
@@ -2588,10 +2571,6 @@ msgstr "No application has been submitted to your teams yet."
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "No changes to the form."
 msgstr "No changes to the form."
-
-#: resources/js/components/Notice.tsx
-msgid "No decision was made: some fields for reviewers only have to be answered first."
-msgstr "No decision was made: some fields for reviewers only have to be answered first."
 
 #. Under the heading of a repeated group of fields, such as children, while it has no entry
 #: resources/js/components/application/FormNodes.tsx
@@ -3829,10 +3808,6 @@ msgstr "Submitted applications"
 msgid "Submitted applications go to the default team, which can't be removed: make another team the default first."
 msgstr "Submitted applications go to the default team, which can't be removed: make another team the default first."
 
-#: resources/js/components/Notice.tsx
-msgid "Submitted applications will go to the new default team."
-msgstr "Submitted applications will go to the new default team."
-
 #. Column of the applications table holding the date and time each application was submitted
 #. Label next to the date and time an application was submitted
 #: resources/js/pages/Repositories/Application.tsx
@@ -3920,18 +3895,6 @@ msgstr "Text"
 msgid "Thank you for your application"
 msgstr "Thank you for your application"
 
-#: resources/js/components/Notice.tsx
-msgid "That confirmation link is invalid or has expired. Ask for a new one below."
-msgstr "That confirmation link is invalid or has expired. Ask for a new one below."
-
-#: resources/js/components/Notice.tsx
-msgid "That reset link is invalid or has expired. Ask for a new one below."
-msgstr "That reset link is invalid or has expired. Ask for a new one below."
-
-#: resources/js/components/Notice.tsx
-msgid "That session has been signed out."
-msgstr "That session has been signed out."
-
 #. {name} is the team's name
 #: resources/js/pages/Teams/Edit.tsx
 msgid "The {name} team will be deleted, along with its pending invitations. This can't be undone."
@@ -3941,22 +3904,6 @@ msgstr "The {name} team will be deleted, along with its pending invitations. Thi
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
-
-#: resources/js/components/Notice.tsx
-msgid "The access token has been created. We've confirmed it by email."
-msgstr "The access token has been created. We've confirmed it by email."
-
-#: resources/js/components/Notice.tsx
-msgid "The access token has been revoked. It no longer works."
-msgstr "The access token has been revoked. It no longer works."
-
-#: resources/js/components/Notice.tsx
-msgid "The address has been added. We've sent it a link for you to confirm it."
-msgstr "The address has been added. We've sent it a link for you to confirm it."
-
-#: resources/js/components/Notice.tsx
-msgid "The address has been removed."
-msgstr "The address has been removed."
 
 #. Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field
 #: resources/js/components/schema/AnswerSettings.tsx
@@ -4005,10 +3952,6 @@ msgstr "The application is accepted."
 msgid "The application is closed without being approved or rejected, such as one sent twice."
 msgstr "The application is closed without being approved or rejected, such as one sent twice."
 
-#: resources/js/components/Notice.tsx
-msgid "The application is now under review."
-msgstr "The application is now under review."
-
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "The application is refused."
 msgstr "The application is refused."
@@ -4032,10 +3975,6 @@ msgstr "The browsers you are signed in from. A session ends by itself once it is
 msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 msgstr "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 
-#: resources/js/components/Notice.tsx
-msgid "The changes to the form have been published."
-msgstr "The changes to the form have been published."
-
 #. Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
@@ -4046,10 +3985,6 @@ msgstr "The condition of {label} is not complete: complete it, or remove it. <0>
 msgid "The date has to be in the past"
 msgstr "The date has to be in the past"
 
-#: resources/js/components/Notice.tsx
-msgid "The decision has been taken back. The application is under review again."
-msgstr "The decision has been taken back. The application is under review again."
-
 #: resources/js/components/application/ReviewActions.tsx
 msgid "The decision will be taken back, and the application will be under review again."
 msgstr "The decision will be taken back, and the application will be under review again."
@@ -4058,34 +3993,6 @@ msgstr "The decision will be taken back, and the application will be under revie
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "The element already has these options. Discard the list to correct them, then import it again."
 msgstr "The element already has these options. Discard the list to correct them, then import it again."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been added to the form."
-msgstr "The element has been added to the form."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been moved."
-msgstr "The element has been moved."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
-msgstr "The element has been moved. Conditions that depended on where it was are no longer complete: check the elements they belong to."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been removed from the form."
-msgstr "The element has been removed from the form."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
-msgstr "The element has been removed from the form. Conditions that depended on it are no longer complete: check the elements they belong to."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been updated."
-msgstr "The element has been updated."
-
-#: resources/js/components/Notice.tsx
-msgid "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
-msgstr "The element has been updated. Conditions that depended on it are no longer complete: check the elements they belong to."
 
 #: resources/js/components/PathField.tsx
 msgid "The end of the link applicants start from, as in /start/research-grant"
@@ -4127,30 +4034,10 @@ msgstr "The form is empty. Start with its first page: you can add others later."
 msgid "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
 msgstr "The form was changed meanwhile, so it was loaded again. Try again if you still need to."
 
-#: resources/js/components/Notice.tsx
-msgid "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
-msgstr "The form was changed meanwhile. Your last answer was to something it no longer asks for, so it wasn't saved."
-
 #. In place of the earlier answers of a field when they couldn't be fetched, as when the connection is lost
 #: resources/js/components/application/AnswerVersions.tsx
 msgid "The history couldn't be loaded. Check your connection, then open it again."
 msgstr "The history couldn't be loaded. Check your connection, then open it again."
-
-#: resources/js/components/Notice.tsx
-msgid "The invitation has been cancelled."
-msgstr "The invitation has been cancelled."
-
-#: resources/js/components/Notice.tsx
-msgid "The label has been added."
-msgstr "The label has been added."
-
-#: resources/js/components/Notice.tsx
-msgid "The label has been deleted."
-msgstr "The label has been deleted."
-
-#: resources/js/components/Notice.tsx
-msgid "The label has been updated."
-msgstr "The label has been updated."
 
 #: resources/js/components/profile/ChooseLanguage.tsx
 msgid "The language of the pages, and of the emails we send you."
@@ -4163,10 +4050,6 @@ msgstr "The link is valid for one hour. If it hasn't arrived or has expired, ask
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The list couldn't be read. Check that the file isn't too large, then try again."
 msgstr "The list couldn't be read. Check that the file isn't too large, then try again."
-
-#: resources/js/components/Notice.tsx
-msgid "The member has been removed."
-msgstr "The member has been removed."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Teams.tsx
@@ -4191,131 +4074,35 @@ msgstr "The options change once the element is saved."
 msgid "The options couldn't be loaded. Check your connection, then search again."
 msgstr "The options couldn't be loaded. Check your connection, then search again."
 
-#: resources/js/components/Notice.tsx
-msgid "The organisation has been updated."
-msgstr "The organisation has been updated."
-
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The other columns can fill in the fields that come after this one. Add those fields to the form first."
 msgstr "The other columns can fill in the fields that come after this one. Add those fields to the form first."
-
-#: resources/js/components/Notice.tsx
-msgid "The owner has been removed."
-msgstr "The owner has been removed."
 
 #: resources/js/pages/Applications/Owners.tsx
 msgid "The owners of an application fill it in, submit it and follow its review together."
 msgstr "The owners of an application fill it in, submit it and follow its review together."
 
-#: resources/js/components/Notice.tsx
-msgid "The page has been added to the form."
-msgstr "The page has been added to the form."
-
-#: resources/js/components/Notice.tsx
-msgid "The page has been moved."
-msgstr "The page has been moved."
-
-#: resources/js/components/Notice.tsx
-msgid "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
-msgstr "The page has been moved. The first page of a form is always shown, so the one that is now first has lost its condition."
-
-#: resources/js/components/Notice.tsx
-msgid "The page has been removed from the form."
-msgstr "The page has been removed from the form."
-
-#: resources/js/components/Notice.tsx
-msgid "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
-msgstr "The page has been removed from the form. The first page of a form is always shown, so the one that is now first has lost its condition."
-
-#: resources/js/components/Notice.tsx
-msgid "The page has been updated."
-msgstr "The page has been updated."
-
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "The passkey couldn't be added. Try again."
 msgstr "The passkey couldn't be added. Try again."
-
-#: resources/js/components/Notice.tsx
-msgid "The passkey has been added. We've confirmed it by email."
-msgstr "The passkey has been added. We've confirmed it by email."
-
-#: resources/js/components/Notice.tsx
-msgid "The passkey has been removed. It no longer signs in to your account."
-msgstr "The passkey has been removed. It no longer signs in to your account."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "The passkey wasn't added: the request was cancelled or timed out."
 msgstr "The passkey wasn't added: the request was cancelled or timed out."
 
-#: resources/js/components/Notice.tsx
-msgid "The path has been added to the repository."
-msgstr "The path has been added to the repository."
-
-#: resources/js/components/Notice.tsx
-msgid "The path has been released."
-msgstr "The path has been released."
-
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
 msgstr "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has a new canonical path."
-msgstr "The repository has a new canonical path."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has been closed."
-msgstr "The repository has been closed."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has been deleted."
-msgstr "The repository has been deleted."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has been published."
-msgstr "The repository has been published."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has been reopened."
-msgstr "The repository has been reopened."
-
-#: resources/js/components/Notice.tsx
-msgid "The repository has been updated."
-msgstr "The repository has been updated."
 
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Repositories/Create.tsx
 msgid "The repository will belong to {name}. You can assign teams to it once it exists."
 msgstr "The repository will belong to {name}. You can assign teams to it once it exists."
 
-#: resources/js/components/Notice.tsx
-msgid "The review has been cancelled. The application is submitted again."
-msgstr "The review has been cancelled. The application is submitted again."
-
-#: resources/js/components/Notice.tsx
-msgid "The review of this application has started, so it can no longer be corrected."
-msgstr "The review of this application has started, so it can no longer be corrected."
-
 #. Error page
 #: resources/js/pages/Error.tsx
 msgid "The service is unavailable. Try again later."
 msgstr "The service is unavailable. Try again later."
-
-#: resources/js/components/Notice.tsx
-msgid "The team has been assigned to the repository."
-msgstr "The team has been assigned to the repository."
-
-#: resources/js/components/Notice.tsx
-msgid "The team has been deleted."
-msgstr "The team has been deleted."
-
-#: resources/js/components/Notice.tsx
-msgid "The team has been updated."
-msgstr "The team has been updated."
-
-#: resources/js/components/Notice.tsx
-msgid "The team is no longer assigned to the repository."
-msgstr "The team is no longer assigned to the repository."
 
 #. {name} is the organisation's name
 #: resources/js/pages/Teams/Create.tsx
@@ -4325,18 +4112,6 @@ msgstr "The team will belong to {name}. You can add its members once it exists."
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "The token couldn't be created. Try again."
 msgstr "The token couldn't be created. Try again."
-
-#: resources/js/components/Notice.tsx
-msgid "The view has been added."
-msgstr "The view has been added."
-
-#: resources/js/components/Notice.tsx
-msgid "The view has been deleted."
-msgstr "The view has been deleted."
-
-#: resources/js/components/Notice.tsx
-msgid "The view has been renamed."
-msgstr "The view has been renamed."
 
 #. {organizationName} is the organisation's name
 #: resources/js/pages/Repositories/Teams.tsx
@@ -4387,10 +4162,6 @@ msgstr "This application can't be submitted yet: the repository has no team to r
 #: resources/js/pages/Repositories/Application.tsx
 msgid "This application or its form has changed since it was submitted. <0>See it as it was submitted</0>."
 msgstr "This application or its form has changed since it was submitted. <0>See it as it was submitted</0>."
-
-#: resources/js/components/Notice.tsx
-msgid "This application was submitted meanwhile, so your last changes weren't saved."
-msgstr "This application was submitted meanwhile, so your last changes weren't saved."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This browser can't create passkeys."
@@ -4661,10 +4432,6 @@ msgstr "We'll send a link to this address for you to confirm it."
 msgid "We've sent a confirmation link to <bold>{email}</bold>. Open it to start using your account."
 msgstr "We've sent a confirmation link to <bold>{email}</bold>. Open it to start using your account."
 
-#: resources/js/components/Notice.tsx
-msgid "We've sent you a new confirmation link."
-msgstr "We've sent you a new confirmation link."
-
 #. Unit of time, after the field for a number counted in it
 #: resources/js/components/schema/units.ts
 msgid "weeks"
@@ -4789,14 +4556,6 @@ msgstr "Yes"
 msgid "You"
 msgstr "You"
 
-#: resources/js/components/Notice.tsx
-msgid "You are already correcting this application as one of its owners. Send or discard those corrections first."
-msgstr "You are already correcting this application as one of its owners. Send or discard those corrections first."
-
-#: resources/js/components/Notice.tsx
-msgid "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
-msgstr "You are already correcting this application as one of its reviewers. Send or discard those corrections first."
-
 #: resources/js/pages/Organizations/Index.tsx
 msgid "You are not a member of any organisation yet."
 msgstr "You are not a member of any organisation yet."
@@ -4827,10 +4586,6 @@ msgstr "You don't have access to this page."
 msgid "You don't own any application yet. The access you give here reaches the applications you start later."
 msgstr "You don't own any application yet. The access you give here reaches the applications you start later."
 
-#: resources/js/components/Notice.tsx
-msgid "You have accepted the invitation."
-msgstr "You have accepted the invitation."
-
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "You have answers in the fields for reviewers only that you haven't submitted. They don't count towards the decision."
 msgstr "You have answers in the fields for reviewers only that you haven't submitted. They don't count towards the decision."
@@ -4855,18 +4610,6 @@ msgstr "You have corrections that you haven't sent. What is below is the applica
 msgid "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
 msgstr "You have corrections that you haven't sent. What is below is your application without them, as the reviewers see it."
 
-#: resources/js/components/Notice.tsx
-msgid "You have declined the invitation."
-msgstr "You have declined the invitation."
-
-#: resources/js/components/Notice.tsx
-msgid "You have left the organisation."
-msgstr "You have left the organisation."
-
-#: resources/js/components/Notice.tsx
-msgid "You have left the team."
-msgstr "You have left the team."
-
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "You have no access tokens."
 msgstr "You have no access tokens."
@@ -4879,10 +4622,6 @@ msgstr "You have not started any application yet."
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "You haven't changed anything yet."
 msgstr "You haven't changed anything yet."
-
-#: resources/js/components/Notice.tsx
-msgid "You no longer own the application."
-msgstr "You no longer own the application."
 
 #. In a repeated group of fields the user corrects, above what an entry they removed held
 #: resources/js/components/application/CorrectionNotes.tsx
@@ -4917,30 +4656,10 @@ msgstr "You won't join {name}, and won't be invited to it again until this invit
 msgid "Your account has as many passkeys as it can hold. Remove one first."
 msgstr "Your account has as many passkeys as it can hold. Remove one first."
 
-#: resources/js/components/Notice.tsx
-msgid "Your account has been created. We've sent you a link to confirm your email address."
-msgstr "Your account has been created. We've sent you a link to confirm your email address."
-
 #. Accessible name of the bar from which a reviewer submits what they answered for the reviewers only
 #: resources/js/components/application/AssessmentForm.tsx
 msgid "Your answers"
 msgstr "Your answers"
-
-#: resources/js/components/Notice.tsx
-msgid "Your answers changed nothing, so there was nothing to submit."
-msgstr "Your answers changed nothing, so there was nothing to submit."
-
-#: resources/js/components/Notice.tsx
-msgid "Your answers have been submitted. The other reviewers can now see them."
-msgstr "Your answers have been submitted. The other reviewers can now see them."
-
-#: resources/js/components/Notice.tsx
-msgid "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
-msgstr "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again."
-
-#: resources/js/components/Notice.tsx
-msgid "Your application has been started."
-msgstr "Your application has been started."
 
 #. {name} is the name of the repository the application was sent to
 #: resources/js/pages/Applications/Submission.tsx
@@ -4971,10 +4690,6 @@ msgstr "Your browser didn't let the token be copied. Select it and copy it yours
 msgid "Your changes"
 msgstr "Your changes"
 
-#: resources/js/components/Notice.tsx
-msgid "Your changes have been discarded."
-msgstr "Your changes have been discarded."
-
 #: resources/js/pages/Repositories/ApplicationCorrection.tsx
 msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
 msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will then see that a reviewer corrected their answers, but not who. They are discarded if the review of the application starts first."
@@ -4983,75 +4698,23 @@ msgstr "Your corrections are saved as you make them, but nobody else sees them u
 msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
 msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
 
-#: resources/js/components/Notice.tsx
-msgid "Your corrections changed nothing, so there was nothing to send."
-msgstr "Your corrections changed nothing, so there was nothing to send."
-
-#: resources/js/components/Notice.tsx
-msgid "Your corrections have been discarded."
-msgstr "Your corrections have been discarded."
-
-#: resources/js/components/Notice.tsx
-msgid "Your corrections have been sent."
-msgstr "Your corrections have been sent."
-
-#: resources/js/components/Notice.tsx
-msgid "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
-msgstr "Your corrections weren't sent: some of what you changed was changed meanwhile. Choose what to keep, then send them again."
-
-#: resources/js/components/Notice.tsx
-msgid "Your decision has been recorded."
-msgstr "Your decision has been recorded."
-
-#: resources/js/components/Notice.tsx
-msgid "Your email address is confirmed."
-msgstr "Your email address is confirmed."
-
-#: resources/js/components/Notice.tsx
-msgid "Your language has been changed."
-msgstr "Your language has been changed."
-
-#: resources/js/components/Notice.tsx
-msgid "Your last answers weren't saved: they were submitted or discarded from elsewhere."
-msgstr "Your last answers weren't saved: they were submitted or discarded from elsewhere."
-
 #. Under a repeated group of fields, when the server refused to remove, move or put back one of its entries; it may follow why
 #: resources/js/components/application/FormNodes.tsx
 msgid "Your last change to these entries couldn't be saved. Reload the page to see them as they are."
 msgstr "Your last change to these entries couldn't be saved. Reload the page to see them as they are."
-
-#: resources/js/components/Notice.tsx
-msgid "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
-msgstr "Your last corrections weren't saved: they were sent or discarded from elsewhere, or the review of the application has started."
 
 #. Above an application's form, when the server no longer takes its answers; followed by why
 #: resources/js/components/application/SaveStatus.tsx
 msgid "Your latest answers couldn't be saved."
 msgstr "Your latest answers couldn't be saved."
 
-#: resources/js/components/Notice.tsx
-msgid "Your other sessions have been signed out."
-msgstr "Your other sessions have been signed out."
-
 #: resources/js/components/ConfirmIdentity.tsx
 msgid "Your password couldn't be checked. Try again."
 msgstr "Your password couldn't be checked. Try again."
 
-#: resources/js/components/Notice.tsx
-msgid "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
-msgstr "Your password has been changed. We've confirmed it by email and signed you out of your other sessions."
-
-#: resources/js/components/Notice.tsx
-msgid "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
-msgstr "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
-
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
 msgstr "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
-
-#: resources/js/components/Notice.tsx
-msgid "Your primary email address has been changed. We've told the previous one by email."
-msgstr "Your primary email address has been changed. We've told the previous one by email."
 
 #. Above an application's form, when the user's session ended before their latest answers were sent
 #: resources/js/components/application/SaveStatus.tsx

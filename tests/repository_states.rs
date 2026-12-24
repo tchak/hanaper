@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::models::schema::{Audience, NodeAttributes, NodeKind};
 use app::models::{Organization, Repository, RepositoryState, RepositoryTransition, Team, User, UserAgent};
 use laravel::model::{create, update};
@@ -86,7 +87,7 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
         // The next draft starts from what was published.
         .equals("has_changes", false)
         .equals("can.close", true)
-        .flash("notice", "repository_published");
+        .flash("notice", Notice::RepositoryPublished);
 
     let published = fresh(&repository).await?;
     let first_published_at = published.published_at.expect("publishing dates the repository");
@@ -104,7 +105,7 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
         .assert_inertia()
         .equals("repository.state", "closed")
         .equals("can.close", false)
-        .flash("notice", "repository_closed");
+        .flash("notice", Notice::RepositoryClosed);
 
     let closed = fresh(&repository).await?;
     let closed_at = closed.closed_at.expect("closing dates the repository");
@@ -123,7 +124,7 @@ async fn a_repository_is_published_closed_and_reopened(app: Application) -> lara
         .assert_inertia()
         .url(&page)
         .equals("repository.state", "published")
-        .flash("notice", "repository_reopened");
+        .flash("notice", Notice::RepositoryReopened);
 
     let reopened = fresh(&repository).await?;
 

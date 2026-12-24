@@ -1,3 +1,4 @@
+use app::http::Notice;
 use app::http::handlers::profile;
 use app::mail::{ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User, UserEmail};
@@ -152,7 +153,7 @@ async fn users_add_an_address(app: Application) -> laravel::Result<()> {
         .equals("emails.2.email", "taylor@work.example")
         .equals("emails.2.primary", false)
         .equals("emails.2.confirmed", false)
-        .flash("notice", "email_added");
+        .flash("notice", Notice::EmailAdded);
 
     // The link goes to the address that was added, not to the one the user is known by.
     mail.assert_queued_where::<ConfirmEmailAddress>(|queued| {
@@ -240,7 +241,7 @@ async fn users_confirm_an_address_with_the_link_sent_to_it(app: Application) -> 
         .assert_inertia()
         .component("Profile/Show")
         .equals("emails.1.confirmed", true)
-        .flash("notice", "email_verified");
+        .flash("notice", Notice::EmailVerified);
 
     // Opening the link again changes nothing.
     app.get(&link)
@@ -291,7 +292,7 @@ async fn a_link_that_is_not_good_any_more_confirms_nothing(app: Application) -> 
             .assert_ok()
             .assert_inertia()
             .component("Profile/Show")
-            .flash("notice", "verification_link_invalid");
+            .flash("notice", Notice::VerificationLinkInvalid);
     }
 
     app.travel(61.minutes());
@@ -302,7 +303,7 @@ async fn a_link_that_is_not_good_any_more_confirms_nothing(app: Application) -> 
         .await
         .assert_ok()
         .assert_inertia()
-        .flash("notice", "verification_link_invalid");
+        .flash("notice", Notice::VerificationLinkInvalid);
 
     assert!(!is_confirmed(&email).await?);
 
@@ -324,7 +325,7 @@ async fn users_ask_for_the_link_again(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("Profile/Show")
-        .flash("notice", "verification_link_sent");
+        .flash("notice", Notice::VerificationLinkSent);
 
     mail.assert_queued_to::<ConfirmEmailAddress>("taylor@work.example");
     assert_eq!(mail.queued::<ConfirmEmailAddress>().len(), 1);
@@ -385,7 +386,7 @@ async fn users_make_a_confirmed_address_their_primary_one(app: Application) -> l
         .assert_ok()
         .assert_inertia()
         .component("Profile/Show")
-        .flash("notice", "primary_email_changed");
+        .flash("notice", Notice::PrimaryEmailChanged);
 
     app.get("/profile")
         .acting_as(&user.fresh().await?.expect("the user exists"))
@@ -453,7 +454,7 @@ async fn a_user_who_mistyped_their_address_replaces_it(app: Application) -> lara
         .assert_ok()
         .assert_inertia()
         .has_count("emails", 1)
-        .flash("notice", "email_removed");
+        .flash("notice", Notice::EmailRemoved);
 
     Ok(())
 }
@@ -480,7 +481,7 @@ async fn users_remove_an_address_that_is_not_their_primary_one(app: Application)
         .assert_inertia()
         .component("Profile/Show")
         .has_count("emails", 1)
-        .flash("notice", "email_removed");
+        .flash("notice", Notice::EmailRemoved);
 
     app.assert_database_missing("user_emails", json!({ "email": "taylor@work.example" }))
         .await;
