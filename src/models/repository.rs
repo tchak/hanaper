@@ -59,6 +59,9 @@ pub struct Repository {
     pub published_at: Option<Timestamp>,
     /// When the repository was last closed. Kept once it is reopened.
     pub closed_at: Option<Timestamp>,
+    /// Whether the drafts started before the repository closed can still be submitted once it is.
+    #[default]
+    pub accepts_drafts_once_closed: bool,
     /// The team submitted applications go to: the first one assigned, until another is made the
     /// default. A repository has none until a team is assigned to it.
     pub default_team_id: Option<Uuid>,
@@ -173,9 +176,16 @@ impl Repository {
             .filter(Repository::state.ne(RepositoryState::Draft))
     }
 
-    /// A draft takes applications like a published repository does; a closed one takes none.
+    /// Whether applications can be started. A draft takes them like a published repository does; a
+    /// closed one takes none.
     pub fn accepts_applications(&self) -> bool {
         self.state != RepositoryState::Closed
+    }
+
+    /// Whether the applications that were started can be submitted. Those a closed repository has
+    /// were all started before it closed.
+    pub fn accepts_submissions(&self) -> bool {
+        self.accepts_applications() || self.accepts_drafts_once_closed
     }
 
     pub async fn has_applications(&self) -> laravel::Result<bool> {
@@ -565,6 +575,21 @@ impl Repository {
 
             self.record_transition(current.state, published, user, user_agent, closed_at)
                 .await
+        })
+        .await
+    }
+
+    /// Changes what becomes of the repository's drafts once it is closed, which it may be already.
+    pub async fn set_closing(&self, accepts_drafts_once_closed: bool) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let mut current = self.locked().await?;
+
+            update!(current {
+                accepts_drafts_once_closed
+            })
+            .await?;
+
+            Ok(())
         })
         .await
     }

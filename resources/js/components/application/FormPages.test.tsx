@@ -42,7 +42,7 @@ function Form() {
       listed={{}}
       fewOptions={7}
       maxRows={100}
-      submission={{ hasDefaultTeam: true, acceptsApplications: true, hasConfirmedEmail: true }}
+      submission={{ hasDefaultTeam: true, acceptsSubmissions: true, hasConfirmedEmail: true }}
     />
   );
 }

@@ -20,6 +20,8 @@ interface Props {
     published_at: string | null;
     /** When the repository was last closed. */
     closed_at: string | null;
+    /** Whether the drafts started before the repository closed can still be submitted once it is. */
+    accepts_drafts_once_closed: boolean;
   };
   organization: {
     id: string;
@@ -61,6 +63,14 @@ export default function Show({ repository, organization, has_reviewers, has_chan
                 since {closedOn}
               </Trans>
             )}
+            {state === 'closed' && repository.accepts_drafts_once_closed && (
+              <>
+                ·{' '}
+                <Trans comment="On a closed repository's page, after the day it was closed: the applications started before that can still be submitted">
+                  drafts can still be submitted
+                </Trans>
+              </>
+            )}
           </p>
           {repository.description && (
             <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
@@ -101,7 +111,17 @@ export default function Show({ repository, organization, has_reviewers, has_chan
               action={`${path}/closure`}
               method="post"
             >
-              <Trans comment="{name} is the repository's name">{name} will be closed. You can reopen it later.</Trans>
+              {repository.accepts_drafts_once_closed ? (
+                <Trans comment="{name} is the repository's name">
+                  {name} will take no new applications, but the drafts already started can still be submitted. You can
+                  reopen it later.
+                </Trans>
+              ) : (
+                <Trans comment="{name} is the repository's name">
+                  {name} will take no new applications, and the drafts already started can't be submitted any more. You
+                  can reopen it later.
+                </Trans>
+              )}
             </ConfirmDialog>
           )}
         </div>
@@ -175,6 +195,16 @@ export default function Show({ repository, organization, has_reviewers, has_chan
           }
         >
           <Trans>Choose the labels reviewers mark the applications with.</Trans>
+        </CardLink>
+        <CardLink
+          href={`${path}/closing/edit`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun">
+              Closing
+            </Trans>
+          }
+        >
+          <Trans>Choose what becomes of the drafts once the repository is closed.</Trans>
         </CardLink>
       </div>
     </AppLayout>

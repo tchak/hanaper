@@ -135,6 +135,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "name": repository.name,
                 "description": repository.description,
                 "accepts_applications": repository.accepts_applications(),
+                // A closed repository may still take the drafts it has.
+                "accepts_submissions": repository.accepts_submissions(),
                 // Without a default team, a draft has nobody to be submitted to.
                 "has_default_team": repository.default_team_id.is_some(),
             }),

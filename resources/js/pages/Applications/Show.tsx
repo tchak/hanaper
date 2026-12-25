@@ -33,8 +33,10 @@ interface Props {
   repository: {
     name: string;
     description: string | null;
-    /** False once the repository is closed, which keeps a draft from being submitted. */
+    /** False once the repository is closed. */
     accepts_applications: boolean;
+    /** Whether a draft can be submitted: a closed repository may still take those it has. */
+    accepts_submissions: boolean;
     /** Whether the repository has a default team, which a draft is submitted to. */
     has_default_team: boolean;
   };
@@ -151,6 +153,15 @@ export default function Show({
           </p>
         )}
 
+        {can.write && !repository.accepts_applications && repository.accepts_submissions && (
+          <p
+            role="note"
+            className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg"
+          >
+            <Trans>This repository is closed to new applications, but this one can still be submitted.</Trans>
+          </p>
+        )}
+
         {decision && <ApplicationDecision decision={decision} />}
 
         <Card>
@@ -217,7 +228,7 @@ export default function Show({
             maxRows={form.max_rows}
             submission={{
               hasDefaultTeam: repository.has_default_team,
-              acceptsApplications: repository.accepts_applications,
+              acceptsSubmissions: repository.accepts_submissions,
               hasConfirmedEmail,
             }}
           />

@@ -17,15 +17,15 @@ import { type Lack, type Lacking, urlOf } from './pages';
 export interface Submission {
   /** Whether the repository has a default team, which the draft is submitted to. */
   hasDefaultTeam: boolean;
-  /** False once the repository is closed, which keeps a draft from being submitted. */
-  acceptsApplications: boolean;
+  /** False once the repository is closed, unless it still takes the drafts it has. */
+  acceptsSubmissions: boolean;
   /** Whether the user confirmed their email address, which only submitting the draft takes. */
   hasConfirmedEmail: boolean;
 }
 
 /** Whether the draft can be submitted at all, whatever its answers: else the step says why not. */
-export function isSubmittable({ hasDefaultTeam, acceptsApplications, hasConfirmedEmail }: Submission) {
-  return acceptsApplications && hasDefaultTeam && hasConfirmedEmail;
+export function isSubmittable({ hasDefaultTeam, acceptsSubmissions, hasConfirmedEmail }: Submission) {
+  return acceptsSubmissions && hasDefaultTeam && hasConfirmedEmail;
 }
 
 interface Props {
@@ -71,7 +71,7 @@ export function ReviewStep({ path, form, nodes, shown, lacking, errors, submissi
 
       <WholeSummary nodes={nodes} shown={shown} />
 
-      {!submission.acceptsApplications ? (
+      {!submission.acceptsSubmissions ? (
         <p className={muted}>
           <Trans>This repository is closed and no longer accepts applications.</Trans>
         </p>

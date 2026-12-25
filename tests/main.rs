@@ -42,6 +42,7 @@ mod profile_tokens;
 mod proxies;
 mod registrations;
 mod repositories;
+mod repository_closing;
 mod repository_labels;
 mod repository_nodes;
 mod repository_option_sets;

@@ -51,7 +51,7 @@ beforeEach(() => {
 
 const empty: SentAnswers = { read_at: 3, sequence: 3, values: {}, rows: {} };
 
-const submittable = { hasDefaultTeam: true, acceptsApplications: true, hasConfirmedEmail: true };
+const submittable = { hasDefaultTeam: true, acceptsSubmissions: true, hasConfirmedEmail: true };
 
 function Form({
   answers = empty,

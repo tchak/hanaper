@@ -381,11 +381,6 @@ msgstr "{more, plural, one {Repositories it reviews: {names} and # other} other 
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 msgstr "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 
-#. {name} is the repository's name
-#: resources/js/pages/Repositories/Show.tsx
-msgid "{name} will be closed. You can reopen it later."
-msgstr "{name} will be closed. You can reopen it later."
-
 #. {name} is what a reviewer called the view of the applications table being deleted
 #: resources/js/components/views/ViewToolbar.tsx
 msgid "{name} will be deleted. The applications stay as they are."
@@ -400,6 +395,16 @@ msgstr "{name} will be deleted. This can't be undone."
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} will be published again, along with the changes made to its form since it was last published."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will take no new applications, and the drafts already started can't be submitted any more. You can reopen it later."
+msgstr "{name} will take no new applications, and the drafts already started can't be submitted any more. You can reopen it later."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will take no new applications, but the drafts already started can still be submitted. You can reopen it later."
+msgstr "{name} will take no new applications, but the drafts already started can still be submitted. You can reopen it later."
 
 #. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
 #: resources/js/components/schema/ChoiceOptions.tsx
@@ -988,6 +993,10 @@ msgstr "Applications: {names}"
 msgid "Applications: none left of those it picked"
 msgstr "Applications: none left of those it picked"
 
+#: resources/js/components/ClosingForm.tsx
+msgid "Applies however the repository is closed. No new application can be started once it is, either way."
+msgstr "Applies however the repository is closed. No new application can be started once it is, either way."
+
 #. Choice that approves an application under review, as for a job or a grant
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Approve"
@@ -1111,9 +1120,11 @@ msgstr "can't be negative"
 #. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
+#. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/ClosingForm.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/DetailsForm.tsx
@@ -1216,6 +1227,10 @@ msgstr "Choose the links applicants start their applications from."
 msgid "Choose the teams whose members review the applications."
 msgstr "Choose the teams whose members review the applications."
 
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose what becomes of the drafts once the repository is closed."
+msgstr "Choose what becomes of the drafts once the repository is closed."
+
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "Choose what to keep on these pages before you send your corrections:"
 msgstr "Choose what to keep on these pages before you send your corrections:"
@@ -1250,6 +1265,13 @@ msgstr "Closed"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Closed on {on}"
 msgstr "Closed on {on}"
+
+#. Breadcrumb of the page where how a repository closes is set; a noun
+#. Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun
+#: resources/js/pages/Repositories/Closing.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Closing"
+msgstr "Closing"
 
 #. Label of the choice of the colour of a label applications are marked with
 #: resources/js/pages/Repositories/Labels.tsx
@@ -1631,6 +1653,16 @@ msgstr "Download PDF"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Draft"
 msgstr "Draft"
+
+#. On a closed repository's page, after the day it was closed: the applications started before that can still be submitted
+#: resources/js/pages/Repositories/Show.tsx
+msgid "drafts can still be submitted"
+msgstr "drafts can still be submitted"
+
+#. Label of a switch, on the form that sets how a repository closes
+#: resources/js/components/ClosingForm.tsx
+msgid "Drafts can still be submitted once the repository is closed"
+msgstr "Drafts can still be submitted once the repository is closed"
 
 #. Heading above the units of time from minutes to weeks, in the list of units of a number field
 #: resources/js/components/schema/units.ts
@@ -4235,6 +4267,10 @@ msgstr "This repository has no labels."
 #: resources/js/pages/Applications/Create.tsx
 msgid "This repository is closed and no longer accepts applications."
 msgstr "This repository is closed and no longer accepts applications."
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "This repository is closed to new applications, but this one can still be submitted."
+msgstr "This repository is closed to new applications, but this one can still be submitted."
 
 #. Error page
 #: resources/js/pages/Error.tsx

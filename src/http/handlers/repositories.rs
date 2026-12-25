@@ -1,4 +1,5 @@
 pub mod applications;
+pub mod closing;
 pub mod closure;
 pub mod default_team;
 pub mod labels;

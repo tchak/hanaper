@@ -307,7 +307,7 @@ impl Application {
                 ));
             }
 
-            if !repository.accepts_applications() {
+            if !repository.accepts_submissions() {
                 return Err(laravel::abort_with(
                     409,
                     lang::get!("This repository is closed and no longer accepts applications."),

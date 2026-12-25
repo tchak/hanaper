@@ -55,7 +55,7 @@ impl ApplicationPolicy {
         })
     }
 
-    /// An owner submits a draft, as long as its repository still accepts applications.
+    /// An owner submits a draft, as long as its repository still accepts it.
     pub async fn submit(user: &User, application: &Application) -> laravel::Result<Access> {
         let access = Self::view(user, application).await?;
 
@@ -65,7 +65,7 @@ impl ApplicationPolicy {
 
         Ok(if !application.can_be_submitted() {
             Access::deny(lang::get!("This application has already been submitted."))
-        } else if !application.repository().await?.accepts_applications() {
+        } else if !application.repository().await?.accepts_submissions() {
             Access::deny(lang::get!(
                 "This repository is closed and no longer accepts applications."
             ))

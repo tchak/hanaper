@@ -381,11 +381,6 @@ msgstr "{more, plural, one {Démarches qu’il instruit : {names} et # autre} o
 msgid "{name} gives your organisation one place to publish a form, receive the applications made to it and review them together: for a grant, a job, a permit, or anything else that starts with a form."
 msgstr "{name} donne à votre organisation un seul endroit où publier un formulaire, recevoir les dossiers déposés et les instruire à plusieurs : pour une subvention, un emploi, un permis ou tout ce qui commence par un formulaire."
 
-#. {name} is the repository's name
-#: resources/js/pages/Repositories/Show.tsx
-msgid "{name} will be closed. You can reopen it later."
-msgstr "{name} sera fermée. Vous pourrez la rouvrir plus tard."
-
 #. {name} is what a reviewer called the view of the applications table being deleted
 #: resources/js/components/views/ViewToolbar.tsx
 msgid "{name} will be deleted. The applications stay as they are."
@@ -400,6 +395,16 @@ msgstr "{name} sera supprimée. Cette action est irréversible."
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} sera de nouveau publiée, avec les modifications apportées à son formulaire depuis sa dernière publication."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will take no new applications, and the drafts already started can't be submitted any more. You can reopen it later."
+msgstr "{name} n’acceptera plus de nouveaux dossiers, et les brouillons déjà commencés ne pourront plus être déposés. Vous pourrez la rouvrir plus tard."
+
+#. {name} is the repository's name
+#: resources/js/pages/Repositories/Show.tsx
+msgid "{name} will take no new applications, but the drafts already started can still be submitted. You can reopen it later."
+msgstr "{name} n’acceptera plus de nouveaux dossiers, mais les brouillons déjà commencés pourront encore être déposés. Vous pourrez la rouvrir plus tard."
 
 #. Shown before a choice field of a form is saved with more options than it lists itself; # is how many it lists
 #: resources/js/components/schema/ChoiceOptions.tsx
@@ -988,6 +993,10 @@ msgstr "Dossiers : {names}"
 msgid "Applications: none left of those it picked"
 msgstr "Dossiers : plus aucun de ceux qui ont été choisis"
 
+#: resources/js/components/ClosingForm.tsx
+msgid "Applies however the repository is closed. No new application can be started once it is, either way."
+msgstr "S’applique quelle que soit la façon dont la démarche est fermée. Dans tous les cas, aucun nouveau dossier ne peut être commencé ensuite."
+
 #. Choice that approves an application under review, as for a job or a grant
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Approve"
@@ -1111,9 +1120,11 @@ msgstr "la réponse ne peut pas être négative"
 #. Button that closes the dialog that imports the options of a choice field without importing any
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
+#. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/ClosingForm.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/DetailsForm.tsx
@@ -1216,6 +1227,10 @@ msgstr "Choisissez les liens depuis lesquels les demandeurs commencent leur doss
 msgid "Choose the teams whose members review the applications."
 msgstr "Choisissez les équipes dont les membres instruisent les dossiers."
 
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose what becomes of the drafts once the repository is closed."
+msgstr "Choisissez ce que deviennent les brouillons une fois la démarche fermée."
+
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "Choose what to keep on these pages before you send your corrections:"
 msgstr "Choisissez ce que vous gardez sur ces pages avant d’envoyer vos corrections :"
@@ -1250,6 +1265,13 @@ msgstr "Fermée"
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "Closed on {on}"
 msgstr "Fermée le {on}"
+
+#. Breadcrumb of the page where how a repository closes is set; a noun
+#. Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun
+#: resources/js/pages/Repositories/Closing.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Closing"
+msgstr "Fermeture"
 
 #. Label of the choice of the colour of a label applications are marked with
 #: resources/js/pages/Repositories/Labels.tsx
@@ -1631,6 +1653,16 @@ msgstr "Télécharger le PDF"
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Draft"
 msgstr "Brouillon"
+
+#. On a closed repository's page, after the day it was closed: the applications started before that can still be submitted
+#: resources/js/pages/Repositories/Show.tsx
+msgid "drafts can still be submitted"
+msgstr "les brouillons peuvent encore être déposés"
+
+#. Label of a switch, on the form that sets how a repository closes
+#: resources/js/components/ClosingForm.tsx
+msgid "Drafts can still be submitted once the repository is closed"
+msgstr "Les brouillons peuvent encore être déposés une fois la démarche fermée"
 
 #. Heading above the units of time from minutes to weeks, in the list of units of a number field
 #: resources/js/components/schema/units.ts
@@ -4235,6 +4267,10 @@ msgstr "Cette démarche n’a pas d’étiquette."
 #: resources/js/pages/Applications/Create.tsx
 msgid "This repository is closed and no longer accepts applications."
 msgstr "Cette démarche est fermée et n’accepte plus de dossiers."
+
+#: resources/js/pages/Applications/Show.tsx
+msgid "This repository is closed to new applications, but this one can still be submitted."
+msgstr "Cette démarche est fermée aux nouveaux dossiers, mais celui-ci peut encore être déposé."
 
 #. Error page
 #: resources/js/pages/Error.tsx

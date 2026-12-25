@@ -673,6 +673,7 @@ async fn a_draft_cannot_be_submitted_to_a_closed_repository(app: Application) ->
         .assert_ok()
         .assert_inertia()
         .equals("repository.accepts_applications", false)
+        .equals("repository.accepts_submissions", false)
         .equals("can.submit", false);
 
     app.post(submission(&application))
