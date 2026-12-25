@@ -202,6 +202,7 @@
     linebreak()
     text(size: 9pt, fill: muted, {
       if entry.by != none [#entry.by, ]
+      if entry.at("automatic", default: false) [#wording.automatically, ]
       entry.at
     })
     if entry.at("reason", default: none) != none {

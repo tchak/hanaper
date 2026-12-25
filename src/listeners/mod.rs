@@ -56,11 +56,18 @@ pub async fn create_primary_email(event: Event<Created<User>>) -> laravel::Resul
 
 /// Every owner of an application hears of each change of its state, from a worker. Each email is
 /// queued on its own, so a failed delivery is retried without sending the others again. Only when
-/// this fails in between may its next try write again to those it had come to.
+/// this fails in between may its next try write again to those it had come to. That a review started
+/// by itself goes untold: the email about the submission, made at the same time, says what it means.
 #[listener(queued, tries = 3, backoff = 1.minutes())]
 pub async fn notify_application_owners(event: Event<Created<ApplicationTransition>>) -> laravel::Result<()> {
     let transition = &event.model;
+
+    if transition.is_automatic() && transition.to_state == ApplicationState::UnderReview {
+        return Ok(());
+    }
+
     let application = transition.application().first_or_fail().await?;
+    let can_be_corrected = !application.went_on_to(ApplicationState::UnderReview).await?;
     let repository = application.repository().await?;
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let submitted_by = match transition.from_state {
@@ -78,6 +85,7 @@ pub async fn notify_application_owners(event: Event<Created<ApplicationTransitio
                 &repository,
                 &organization,
                 submitted_by.as_ref(),
+                can_be_corrected,
             )?)
             .await?;
     }

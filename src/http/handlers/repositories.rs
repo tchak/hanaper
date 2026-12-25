@@ -10,6 +10,7 @@ pub mod paths;
 pub mod publication;
 pub mod revisions;
 pub mod schema;
+pub mod submission;
 pub mod teams;
 pub mod views;
 

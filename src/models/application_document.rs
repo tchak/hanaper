@@ -336,6 +336,7 @@ fn wording() -> Value {
         "hidden_from_applicant": lang::get!("The applicant doesn't see this."),
         "nothing_to_answer": lang::get!("The form has nothing to answer."),
         "history": lang::get!("History"),
+        "automatically": lang::get!("Automatically"),
         "corrected": lang::get!("Answers corrected"),
         "corrected_by_reviewer": lang::get!("Answers corrected by a reviewer"),
         "reviewed": lang::get!("Fields for reviewers only answered"),

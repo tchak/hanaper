@@ -557,6 +557,14 @@ impl Schema {
         Placed::fillable(&self.nodes)
     }
 
+    /// Whether it can have the reviewers answer a field before they decide on an application.
+    pub fn requires_review(&self) -> bool {
+        self.placed()
+            .iter()
+            .map(|place| &place.node.attributes)
+            .any(|attributes| attributes.audience == Audience::Reviewers && attributes.kind.is_required())
+    }
+
     /// Every node, in the order of the schema, with where it is.
     pub fn placed(&self) -> Vec<Placed<'_>> {
         Placed::all(&self.nodes)

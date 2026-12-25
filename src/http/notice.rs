@@ -19,6 +19,7 @@ pub enum Notice {
     RepositoryReopened,
     RepositoryClosed,
     ClosingUpdated,
+    SubmissionUpdated,
     RepositoryDeleted,
     ApplicationStarted,
     /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
@@ -150,6 +151,9 @@ impl Notice {
             Self::RepositoryReopened => lang::get!("The repository has been reopened."),
             Self::RepositoryClosed => lang::get!("The repository has been closed."),
             Self::ClosingUpdated => lang::get!("The closing of the repository has been updated."),
+            Self::SubmissionUpdated => {
+                lang::get!("What becomes of the applications submitted from now on has been updated.")
+            }
             Self::RepositoryDeleted => lang::get!("The repository has been deleted."),
             Self::ApplicationStarted => lang::get!("Your application has been started."),
             Self::SubmittedMeanwhile => {

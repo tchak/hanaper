@@ -21,6 +21,8 @@ export interface Submission {
   acceptsSubmissions: boolean;
   /** Whether the user confirmed their email address, which only submitting the draft takes. */
   hasConfirmedEmail: boolean;
+  /** Whether the application can still be corrected once it is submitted, until its review starts. */
+  allowsCorrections: boolean;
 }
 
 /** Whether the draft can be submitted at all, whatever its answers: else the step says why not. */
@@ -64,7 +66,11 @@ export function ReviewStep({ path, form, nodes, shown, lacking, errors, submissi
             role="note"
             className="rounded-box border border-info-line bg-info-soft px-4 py-3 text-sm text-info-soft-fg"
           >
-            <Trans>Once submitted, an application can't go back to being a draft.</Trans>
+            {submission.allowsCorrections ? (
+              <Trans>Once submitted, an application can't go back to being a draft.</Trans>
+            ) : (
+              <Trans>Check your answers: once submitted, this application can't be corrected.</Trans>
+            )}
           </p>
         )
       )}

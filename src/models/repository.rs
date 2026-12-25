@@ -46,6 +46,19 @@ impl RepositoryState {
     }
 }
 
+/// What becomes of an application to a repository once it is submitted, without its reviewers. It
+/// only counts as an application is submitted: see `Application::submit`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum OnSubmission {
+    /// It stays submitted, and can be corrected until a reviewer starts to review it.
+    Wait,
+    /// It is put under review at once, so its owners can't correct it.
+    StartReview,
+    /// It is approved at once, unless its reviewers have a field to answer first.
+    Approve,
+}
+
 #[model]
 pub struct Repository {
     pub id: Uuid,
@@ -65,6 +78,8 @@ pub struct Repository {
     /// Whether the drafts started before the repository closed can still be submitted once it is.
     #[default]
     pub accepts_drafts_once_closed: bool,
+    #[default]
+    pub on_submission: OnSubmission,
     /// The team submitted applications go to: the first one assigned, until another is made the
     /// default. A repository has none until a team is assigned to it.
     pub default_team_id: Option<Uuid>,
@@ -210,6 +225,12 @@ impl Repository {
         self.accepts_applications() || self.accepts_drafts_once_closed
     }
 
+    /// Whether the owners of an application can correct it once it is submitted, until its review
+    /// starts.
+    pub fn allows_corrections(&self) -> bool {
+        self.on_submission == OnSubmission::Wait
+    }
+
     pub async fn has_applications(&self) -> laravel::Result<bool> {
         self.applications().exists().await
     }
@@ -233,6 +254,18 @@ impl Repository {
         match self.published_revision().value(RepositoryRevision::id).await? {
             Some(published) => Ok(published),
             None => self.draft_revision().value(RepositoryRevision::id).await?.or_abort(404),
+        }
+    }
+
+    /// The form new applications answer: see `active_revision_id`.
+    pub async fn active_schema(&self) -> laravel::Result<Schema> {
+        match self.published_revision().value(RepositoryRevision::schema).await? {
+            Some(published) => Ok(published),
+            None => self
+                .draft_revision()
+                .value(RepositoryRevision::schema)
+                .await?
+                .or_abort(404),
         }
     }
 
@@ -673,6 +706,18 @@ impl Repository {
             .await?;
 
             Ok(())
+        })
+        .await
+    }
+
+    /// Changes what becomes of the applications submitted from now on. Those that were submitted
+    /// already stay as they are.
+    pub async fn set_on_submission(&self, on_submission: OnSubmission) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            // A submission waits here, and is waited for: it goes by what is set as it is made.
+            let mut current = self.locked().await?;
+
+            update!(current { on_submission }).await
         })
         .await
     }

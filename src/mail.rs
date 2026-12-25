@@ -221,6 +221,10 @@ pub struct ApplicationTransitioned {
     pub to_state: ApplicationState,
     /// The owner who submitted it, when that is the transition.
     pub submitted_by: Option<String>,
+    /// Whether its submission left it to its owners to correct, until its review starts.
+    pub can_be_corrected: bool,
+    /// Whether the application went on by itself, rather than by its reviewers.
+    pub automatic: bool,
     pub reason: Option<String>,
     pub url: String,
 }
@@ -232,6 +236,7 @@ impl ApplicationTransitioned {
         repository: &Repository,
         organization: &Organization,
         submitted_by: Option<&User>,
+        can_be_corrected: bool,
     ) -> laravel::Result<Self> {
         let repository = repository.name.clone();
 
@@ -246,6 +251,8 @@ impl ApplicationTransitioned {
             from_state: transition.from_state,
             to_state: transition.to_state,
             submitted_by: submitted_by.map(|user| user.email.clone()),
+            can_be_corrected,
+            automatic: transition.is_automatic(),
             reason: transition.reason.clone(),
             url: route!(applications::show, application)?,
         })

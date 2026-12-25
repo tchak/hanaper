@@ -4,12 +4,16 @@
 {% block content %}
     <h1>{{ headline }}</h1>
 
-    {% if from_state == "draft" %}
+    {% if from_state == "draft" and not can_be_corrected %}
+        <p>{{ __(":submitted_by submitted your application to :repository of :organization on :app. It can no longer be corrected. You will get another email once there is a decision on it.", submitted_by=submitted_by, repository=repository, organization=organization, app=app_name) }}</p>
+    {% elif from_state == "draft" %}
         <p>{{ __(":submitted_by submitted your application to :repository of :organization on :app. It waits for its reviewers to look at it. Until they start, its owners can still correct it.", submitted_by=submitted_by, repository=repository, organization=organization, app=app_name) }}</p>
     {% elif from_state == "submitted" %}
         <p>{{ __("The reviewers of :repository of :organization started to review your application. You will hear from them once they have decided on it.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "submitted" %}
         <p>{{ __("The reviewers of :repository of :organization stopped reviewing your application for now. It is back among the submitted applications and waits for its review to start again.", repository=repository, organization=organization) }}</p>
+    {% elif to_state == "approved" and automatic %}
+        <p>{{ __("Your application to :repository of :organization was approved.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "approved" %}
         <p>{{ __("The reviewers of :repository of :organization approved your application.", repository=repository, organization=organization) }}</p>
     {% elif to_state == "rejected" %}

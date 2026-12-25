@@ -36,6 +36,8 @@ export type HistoryEntry =
       to_state: ApplicationState;
       /** Why the reviewer made it, which is addressed to the applicant. */
       reason: string | null;
+      /** Whether nobody made it: the application went on by itself once it was submitted. */
+      automatic: boolean;
     });
 
 interface Props {
@@ -88,7 +90,7 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
               <MergeName entry={entry} />
             </span>
           )}
-          <DoneBy {...entry} />
+          <DoneBy user={entry.user} at={entry.at} automatic={entry.type === 'state_change' && entry.automatic} />
         </div>
         {entry.type !== 'state_change' && (
           <Link href={`${path}/changesets/${entry.id}`} aria-describedby={id} className="text-sm">
@@ -126,8 +128,8 @@ export function MergeName({ entry }: { entry: MergeEntry }) {
   );
 }
 
-/** When something was done, and by whom when the reader is told. */
-export function DoneBy({ user, at }: Pick<Entry, 'user' | 'at'>) {
+/** When something was done, and by whom when the reader is told, or that nobody did it. */
+export function DoneBy({ user, at, automatic }: Pick<Entry, 'user' | 'at'> & { automatic?: boolean }) {
   const date = useDates({ dateStyle: 'long', timeStyle: 'short' }).format(new Date(at));
 
   return (
@@ -135,6 +137,10 @@ export function DoneBy({ user, at }: Pick<Entry, 'user' | 'at'>) {
       {user ? (
         <Trans comment="After a change of an application's state, or a correction to it: {user} made it, on {date}">
           by {user} on {date}
+        </Trans>
+      ) : automatic ? (
+        <Trans comment="After a change of an application's state that nobody made: it was put under review, or approved, as it was submitted, on {date}">
+          automatically on {date}
         </Trans>
       ) : (
         date

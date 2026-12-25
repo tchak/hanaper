@@ -41,6 +41,8 @@ interface Props {
     submission_deadline: string | null;
     /** Whether the repository has a default team, which a draft is submitted to. */
     has_default_team: boolean;
+    /** Whether an application can still be corrected once it is submitted, until its review starts. */
+    allows_corrections: boolean;
   };
   organization: {
     name: string;
@@ -244,6 +246,7 @@ export default function Show({
               hasDefaultTeam: repository.has_default_team,
               acceptsSubmissions: repository.accepts_submissions,
               hasConfirmedEmail,
+              allowsCorrections: repository.allows_corrections,
             }}
           />
         ) : (

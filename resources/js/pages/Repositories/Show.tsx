@@ -209,6 +209,18 @@ export default function Show({ repository, organization, has_reviewers, has_chan
           <Trans>Choose the labels reviewers mark the applications with.</Trans>
         </CardLink>
         <CardLink
+          href={`${path}/submission/edit`}
+          title={
+            <Trans comment="Title of a card on the page where a repository is managed; leads to the form that sets what becomes of the applications once they are sent; a noun">
+              Submission
+            </Trans>
+          }
+        >
+          <Trans>
+            Choose whether the applications go under review, or are approved, as soon as they are submitted.
+          </Trans>
+        </CardLink>
+        <CardLink
           href={`${path}/closing/edit`}
           title={
             <Trans comment="Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun">

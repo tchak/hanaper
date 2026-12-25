@@ -23,7 +23,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
         "Applications/Submission",
         &repository.name,
         props! {
-            application => json!({ "id": application.id }),
+            application => json!({ "id": application.id, "state": application.state }),
             repository => json!({ "name": repository.name }),
             organization => json!({ "name": repository.organization.name }),
         },

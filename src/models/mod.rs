@@ -49,7 +49,7 @@ pub use organization::{
 };
 pub use passkey::Passkey;
 pub use repository::{
-    Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
+    OnSubmission, Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
     RepositoryState, RepositoryTransition,
 };
 pub use repository_label::{ApplicationLabel, LabelColor, RepositoryLabel, RepositoryLabelFactory};

@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::InvitedToApplication;
 use crate::models::{
-    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, Organization, Repository,
-    RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail, invitation,
-    validation,
+    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, OnSubmission, Organization,
+    Repository, RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail,
+    invitation, validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -115,10 +115,11 @@ pub struct Application {
     /// The team of the repository the application was submitted to, which reviews it.
     #[belongs_to]
     pub team: BelongsTo<Option<Team>>,
-    /// The reviewer who put the application under review.
+    /// The reviewer who put the application under review. None when it was on its submission.
     #[belongs_to]
     pub review_started_by: BelongsTo<Option<User>>,
-    /// The reviewer who approved, rejected or dismissed the application.
+    /// The reviewer who approved, rejected or dismissed the application. None when it was approved
+    /// on its submission.
     #[belongs_to]
     pub decided_by: BelongsTo<Option<User>>,
     #[has_many]
@@ -286,7 +287,7 @@ impl Application {
     }
 
     /// Submits a draft in the name of the user, who is one of its owners, to its repository's
-    /// default team.
+    /// default team. It then goes as far as the repository takes it on its own: see `OnSubmission`.
     pub async fn submit(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Changing the default team waits here, so the application reaches the one read. The
@@ -346,10 +347,33 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, None, user, user_agent, submitted_at)
-                .await
+            self.record_transition(current.state, None, Some(user), user_agent, submitted_at)
+                .await?;
+
+            self.go_on(repository.on_submission, submitted_at).await
         })
         .await
+    }
+
+    /// Takes the application, which was just submitted, as far as its repository does without its
+    /// reviewers, in nobody's name. No application goes back to being a draft, so this is done
+    /// once, whatever becomes of it later.
+    async fn go_on(&mut self, on_submission: OnSubmission, submitted_at: Timestamp) -> laravel::Result<()> {
+        if on_submission == OnSubmission::Wait {
+            return Ok(());
+        }
+
+        let user_agent = UserAgent::new("redpoll (submission)");
+
+        self.mark_under_review(None, &user_agent, submitted_at).await?;
+
+        // An approval takes the same answers from the reviewers whoever makes it.
+        if on_submission == OnSubmission::Approve && !self.lacks_review().await? {
+            self.mark_decided(Decision::Approved, None, None, &user_agent, submitted_at)
+                .await?;
+        }
+
+        Ok(())
     }
 
     /// Whether its owners can still correct it: once it is submitted, until its review starts.
@@ -379,20 +403,33 @@ impl Application {
                 .delete()
                 .await?;
 
-            let review_started_at: Timestamp = laravel::now().into();
+            // What is written is compared with the application as it is, not as it was read.
+            *self = current;
 
-            update!(self {
-                state: ApplicationState::UnderReview,
-                review_started_at,
-                review_started_by: user,
-                repository_revision_id: current.repository_revision_id,
-            })
-            .await?;
-
-            self.record_transition(current.state, None, user, user_agent, review_started_at)
+            self.mark_under_review(Some(user), user_agent, laravel::now().into())
                 .await
         })
         .await
+    }
+
+    /// Puts the application under review, which is locked and as it is now.
+    async fn mark_under_review(
+        &mut self,
+        user: Option<&User>,
+        user_agent: &UserAgent,
+        review_started_at: Timestamp,
+    ) -> laravel::Result<()> {
+        let from_state = self.state;
+
+        update!(self {
+            state: ApplicationState::UnderReview,
+            review_started_at,
+            review_started_by_id: user.map(|user| user.id),
+        })
+        .await?;
+
+        self.record_transition(from_state, None, user, user_agent, review_started_at)
+            .await
     }
 
     pub fn can_have_its_review_cancelled(&self) -> bool {
@@ -420,7 +457,7 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, None, user, user_agent, laravel::now().into())
+            self.record_transition(current.state, None, Some(user), user_agent, laravel::now().into())
                 .await
         })
         .await
@@ -484,20 +521,35 @@ impl Application {
                 ));
             }
 
-            let decided_at: Timestamp = laravel::now().into();
+            // What is written is compared with the application as it is, not as it was read.
+            *self = current;
 
-            update!(self {
-                state: decision.state(),
-                decided_at,
-                decided_by: user,
-                repository_revision_id: current.repository_revision_id,
-            })
-            .await?;
-
-            self.record_transition(current.state, reason, user, user_agent, decided_at)
+            self.mark_decided(decision, reason, Some(user), user_agent, laravel::now().into())
                 .await
         })
         .await
+    }
+
+    /// Ends the review of the application, which is locked and as it is now.
+    async fn mark_decided(
+        &mut self,
+        decision: Decision,
+        reason: Option<&str>,
+        user: Option<&User>,
+        user_agent: &UserAgent,
+        decided_at: Timestamp,
+    ) -> laravel::Result<()> {
+        let from_state = self.state;
+
+        update!(self {
+            state: decision.state(),
+            decided_at,
+            decided_by_id: user.map(|user| user.id),
+        })
+        .await?;
+
+        self.record_transition(from_state, reason, user, user_agent, decided_at)
+            .await
     }
 
     pub fn can_be_reopened(&self) -> bool {
@@ -542,10 +594,25 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(current.state, Some(reason), user, user_agent, laravel::now().into())
-                .await
+            self.record_transition(
+                current.state,
+                Some(reason),
+                Some(user),
+                user_agent,
+                laravel::now().into(),
+            )
+            .await
         })
         .await
+    }
+
+    /// Whether the application went on by itself to the state, on its submission: see `OnSubmission`.
+    pub async fn went_on_to(&self, state: ApplicationState) -> laravel::Result<bool> {
+        self.transitions()
+            .filter(ApplicationTransition::to_state.eq(state))
+            .filter(ApplicationTransition::user_id.is_null())
+            .exists()
+            .await
     }
 
     /// Why the application is in the state it is in, once it was decided on: the reason given
@@ -583,7 +650,7 @@ impl Application {
         &self,
         from_state: ApplicationState,
         reason: Option<&str>,
-        user: &User,
+        user: Option<&User>,
         user_agent: &UserAgent,
         at: Timestamp,
     ) -> laravel::Result<()> {
@@ -599,7 +666,7 @@ impl Application {
             from_state,
             to_state: self.state,
             reason,
-            user,
+            user_id: user.map(|user| user.id),
             repository_revision_id: self.repository_revision_id,
             user_agent: user_agent.as_str(),
             created_at: at,
@@ -703,7 +770,7 @@ pub struct ApplicationTransition {
     pub application_id: Uuid,
     pub from_state: ApplicationState,
     pub to_state: ApplicationState,
-    /// None when no user made the transition, such as a job of the application's own.
+    /// None when no user made the transition: see `is_automatic`.
     pub user_id: Option<Uuid>,
     /// The revision the application answered at the time.
     pub repository_revision_id: Uuid,
@@ -721,6 +788,14 @@ pub struct ApplicationTransition {
     pub user: BelongsTo<Option<User>>,
     #[belongs_to]
     pub repository_revision: BelongsTo<RepositoryRevision>,
+}
+
+impl ApplicationTransition {
+    /// Whether the application went on by itself, as its repository has it do: see `OnSubmission`.
+    /// A user who made a transition can't be deleted, so one without a user never had any.
+    pub fn is_automatic(&self) -> bool {
+        self.user_id.is_none()
+    }
 }
 
 #[model]

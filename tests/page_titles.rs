@@ -63,6 +63,10 @@ async fn a_page_tells_what_it_is_about(app: Application) -> laravel::Result<()> 
             format!("/repositories/{}/publication/create", closed.id),
             "Reopen Permits",
         ),
+        (
+            format!("/repositories/{}/submission/edit", draft.id),
+            "Submission to Grants",
+        ),
     ] {
         assert_title(&app, &user, url, title).await;
     }

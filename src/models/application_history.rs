@@ -38,6 +38,8 @@ pub enum HistoryEvent {
         to_state: ApplicationState,
         /// Why the reviewer made it, which every reader is told.
         reason: Option<String>,
+        /// Whether nobody made it: the application went on by itself once it was submitted.
+        automatic: bool,
     },
     /// An owner or a reviewer sent corrections to the answers.
     Correction { role: Role },
@@ -113,6 +115,8 @@ impl Application {
             .transitions()
             .with(ApplicationTransition::user)
             .order_by(ApplicationTransition::created_at)
+            // Those made at once, on its submission, are told apart by their ids, which follow each other.
+            .order_by(ApplicationTransition::id)
             .get()
             .await?;
         let merged = ApplicationChangeset::query()
@@ -131,6 +135,7 @@ impl Application {
                     from_state: transition.from_state,
                     to_state: transition.to_state,
                     reason: transition.reason.clone(),
+                    automatic: transition.is_automatic(),
                 },
                 user: match reader {
                     Reader::Applicant => None,

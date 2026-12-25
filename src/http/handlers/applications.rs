@@ -143,6 +143,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                     .filter(|_| application.can_be_submitted()),
                 // Without a default team, a draft has nobody to be submitted to.
                 "has_default_team": repository.default_team_id.is_some(),
+                // Whether its owners can still correct an application they submitted.
+                "allows_corrections": repository.allows_corrections(),
             }),
             organization => json!({ "name": repository.organization.name }),
             // Without a confirmed address, a draft is filled in but not submitted.

@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 import { CircleCheck } from 'lucide-react';
 
+import type { ApplicationState } from '../../components/ApplicationStateBadge';
 import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { Card } from '../../components/Card';
 import { Link } from '../../components/Link';
@@ -8,7 +9,7 @@ import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
-  application: { id: string };
+  application: { id: string; state: ApplicationState };
   /** The repository the application was submitted to. */
   repository: { name: string };
   organization: { name: string };
@@ -46,9 +47,15 @@ export default function Submission({ application, repository, organization }: Pr
           </Trans>
         </h1>
         <p className="max-w-prose">
-          <Trans comment="{name} is the name of the repository the application was sent to">
-            Your application to {name} has been submitted. The team you submitted it to will review it.
-          </Trans>
+          {application.state === 'approved' ? (
+            <Trans comment="{name} is the name of the repository the application was sent to">
+              Your application to {name} has been submitted and approved.
+            </Trans>
+          ) : (
+            <Trans comment="{name} is the name of the repository the application was sent to">
+              Your application to {name} has been submitted. The team you submitted it to will review it.
+            </Trans>
+          )}
         </p>
         <Link href={page}>
           <Trans comment="Link from the page that confirms an application was sent back to the application">

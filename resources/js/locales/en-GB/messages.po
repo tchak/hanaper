@@ -1012,6 +1012,10 @@ msgstr "Applications: none left of those it picked"
 msgid "Applies however the repository is closed. No new application can be started once it is, either way."
 msgstr "Applies however the repository is closed. No new application can be started once it is, either way."
 
+#: resources/js/components/SubmissionForm.tsx
+msgid "Applies once to each application submitted from now on. Those already submitted stay as they are."
+msgstr "Applies once to each application submitted from now on. Those already submitted stay as they are."
+
 #. Choice that approves an application under review, as for a job or a grant
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Approve"
@@ -1062,6 +1066,11 @@ msgstr "At least 8 characters. You'll be signed in here, and signed out everywhe
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "At the start of {label}"
 msgstr "At the start of {label}"
+
+#. After a change of an application's state that nobody made: it was put under review, or approved, as it was submitted, on {date}
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "automatically on {date}"
+msgstr "automatically on {date}"
 
 #. Button that goes back to the choice between approving, rejecting and dismissing an application
 #: resources/js/components/application/DecisionDialog.tsx
@@ -1136,6 +1145,7 @@ msgstr "can't be negative"
 #. Button that closes the properties of an element of a form without saving them
 #. Link that leaves a form without saving
 #. Link that leaves a form without saving
+#. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #: resources/js/components/application/DecisionDialog.tsx
@@ -1146,6 +1156,7 @@ msgstr "can't be negative"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/components/SubmissionForm.tsx
 #: resources/js/pages/Repositories/Labels.tsx
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Cancel"
@@ -1215,6 +1226,10 @@ msgstr "Changes"
 msgid "Changes to the form"
 msgstr "Changes to the form"
 
+#: resources/js/components/application/ReviewStep.tsx
+msgid "Check your answers: once submitted, this application can't be corrected."
+msgstr "Check your answers: once submitted, this application can't be corrected."
+
 #. Type of form element: a field that takes one of a list of options
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Choice"
@@ -1249,6 +1264,10 @@ msgstr "Choose what to keep on these pages before you send your corrections:"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Choose when the repository closes, and what becomes of its drafts once it is closed."
 msgstr "Choose when the repository closes, and what becomes of its drafts once it is closed."
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose whether the applications go under review, or are approved, as soon as they are submitted."
+msgstr "Choose whether the applications go under review, or are approved, as soon as they are submitted."
 
 #. Button under a choice that may be left unanswered, which takes back the option that was picked
 #: resources/js/components/application/ChoiceField.tsx
@@ -2089,6 +2108,16 @@ msgstr "is not"
 msgid "is one of"
 msgstr "is one of"
 
+#. Under 'Once an application is submitted'; 'it' is the application
+#: resources/js/components/SubmissionForm.tsx
+msgid "It goes under review at once, and can't be corrected"
+msgstr "It goes under review at once, and can't be corrected"
+
+#. Under 'Once an application is submitted'; 'it' is the application
+#: resources/js/components/SubmissionForm.tsx
+msgid "It is approved at once, without a review"
+msgstr "It is approved at once, without a review"
+
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/GeneralProperties.tsx
 msgid "It is inside an element for reviewers only, so it is for them too."
@@ -2102,6 +2131,11 @@ msgstr "It is only shown when what holds it is:"
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "It needs a default team with at least one member to review its applications. <0>Choose its teams</0>"
 msgstr "It needs a default team with at least one member to review its applications. <0>Choose its teams</0>"
+
+#. Under 'Once an application is submitted'; 'it' is the application
+#: resources/js/components/SubmissionForm.tsx
+msgid "It waits for a reviewer, and can be corrected until its review starts"
+msgstr "It waits for a reviewer, and can be corrected until its review starts"
 
 #. Under the switch that keeps an element of a form to reviewers, when it can't be turned off
 #: resources/js/components/schema/GeneralProperties.tsx
@@ -2856,6 +2890,11 @@ msgstr "off"
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "on"
 msgstr "on"
+
+#. Label of the choice of what happens to an application to a repository, as for a grant, once sent
+#: resources/js/components/SubmissionForm.tsx
+msgid "Once an application is submitted"
+msgstr "Once an application is submitted"
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
@@ -3849,7 +3888,11 @@ msgid "Structure"
 msgstr "Structure"
 
 #. Breadcrumb of the page that confirms an application was sent
+#. Breadcrumb of the page where what becomes of the applications sent to a repository is set; a noun
+#. Title of a card on the page where a repository is managed; leads to the form that sets what becomes of the applications once they are sent; a noun
 #: resources/js/pages/Applications/Submission.tsx
+#: resources/js/pages/Repositories/Show.tsx
+#: resources/js/pages/Repositories/Submission.tsx
 msgid "Submission"
 msgstr "Submission"
 
@@ -4087,6 +4130,10 @@ msgstr "The entry couldn't be added."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The first row names the columns"
 msgstr "The first row names the columns"
+
+#: resources/js/components/SubmissionForm.tsx
+msgid "The form has fields for reviewers only that have to be answered before a decision. An application that needs one answered stays under review until its reviewers decide on it."
+msgstr "The form has fields for reviewers only that have to be answered before a decision. An application that needs one answered stays under review until its reviewers decide on it."
 
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
@@ -4748,6 +4795,11 @@ msgstr "Your account has as many passkeys as it can hold. Remove one first."
 #: resources/js/components/application/AssessmentForm.tsx
 msgid "Your answers"
 msgstr "Your answers"
+
+#. {name} is the name of the repository the application was sent to
+#: resources/js/pages/Applications/Submission.tsx
+msgid "Your application to {name} has been submitted and approved."
+msgstr "Your application to {name} has been submitted and approved."
 
 #. {name} is the name of the repository the application was sent to
 #: resources/js/pages/Applications/Submission.tsx

@@ -252,6 +252,7 @@ pub fn routes(route: &mut Router) {
                 .single()
                 .middleware_for([Action::Store], throttle_publications());
             resource!(repositories::closing::{edit, update}).single();
+            resource!(repositories::submission::{edit, update}).single();
             resource!(repositories::closure::{store})
                 .single()
                 .middleware_for([Action::Store], throttle_publications());

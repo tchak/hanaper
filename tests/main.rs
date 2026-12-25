@@ -52,6 +52,7 @@ mod repository_publication;
 mod repository_reviewers;
 mod repository_revisions;
 mod repository_states;
+mod repository_submission;
 mod repository_teams;
 mod repository_views;
 mod request_limits;
