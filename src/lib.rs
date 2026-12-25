@@ -11,6 +11,7 @@ pub mod policies;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
+pub mod spreadsheet;
 pub mod testing;
 mod text;
 

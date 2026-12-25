@@ -68,6 +68,7 @@ mod schema_pages;
 mod schema_possible_answers;
 mod seeders;
 mod sessions;
+mod spreadsheet;
 mod team_invitations;
 mod team_memberships;
 mod teams;
