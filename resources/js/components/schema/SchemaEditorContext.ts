@@ -13,6 +13,8 @@ export interface SchemaEditor {
   limits: SchemaLimits;
   /** Whether the schema holds as many nodes as it can: the server would refuse another. */
   isFull: boolean;
+  /** Whether applications are approved as they are submitted, unless their reviewers have a field to answer first. */
+  approvesOnSubmission: boolean;
   /**
    * Opens the properties of a node to be added: first in `parent`, or right after `after`. It is at `place` there,
    * which a page has none of, nor a parent.

@@ -74,6 +74,14 @@ async fn managers_choose_what_becomes_of_submitted_applications(app: Application
     let changed = repository.fresh().await?.expect("the repository exists");
     assert_eq!(changed.on_submission, OnSubmission::Approve);
 
+    // The editor of the form warns of the fields that would hold an approval back.
+    app.get(format!("/repositories/{}/schema", repository.id))
+        .acting_as(&manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("repository.on_submission", "approve");
+
     Ok(())
 }
 

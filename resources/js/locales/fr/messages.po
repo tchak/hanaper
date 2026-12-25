@@ -984,6 +984,11 @@ msgstr "Dossier de {email}"
 msgid "Applications"
 msgstr "Dossiers"
 
+#. Warning in the properties of a field of a form that only reviewers see and have to fill in; 'One' is an application
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Applications are approved as soon as they are submitted. One that needs this field filled in stays under review instead, until its reviewers decide on it."
+msgstr "Les dossiers sont acceptés dès leur dépôt. Un dossier pour lequel il faut remplir ce champ reste en instruction jusqu’à la décision de ses instructeurs."
+
 #. On a repository's start page; {closesOn} is a day and a time, with its time zone
 #: resources/js/pages/Applications/Create.tsx
 msgid "Applications have to be started before {closesOn}."

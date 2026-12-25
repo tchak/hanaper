@@ -32,7 +32,7 @@ async function openPages(initial: SchemaNode[], issues: SchemaIssue[] = []) {
 
     return (
       <Schema
-        repository={{ id: 'repo', name: 'Grants', state: 'draft' }}
+        repository={{ id: 'repo', name: 'Grants', state: 'draft', on_submission: 'wait' }}
         organization={{ id: 'org', name: 'Council' }}
         nodes={nodes}
         kept_to_reviewers={[]}

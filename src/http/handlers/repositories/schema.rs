@@ -28,7 +28,12 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
         "Repositories/Schema",
         lang::get!("Form of :name", name = repository.name),
         props! {
-            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            repository => json!({
+                "id": repository.id,
+                "name": repository.name,
+                "state": repository.state,
+                "on_submission": repository.on_submission,
+            }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             nodes => draft.schema.nodes(),
             // What the form lacks to be published, which the editor marks the nodes with.

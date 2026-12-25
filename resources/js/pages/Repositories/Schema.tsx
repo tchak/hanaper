@@ -7,6 +7,7 @@ import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs'
 import { IconButton } from '../../components/IconButton';
 import { Link } from '../../components/Link';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
+import type { OnSubmission } from '../../components/SubmissionForm';
 import { NodeDrawer } from '../../components/schema/NodeDrawer';
 import { type ConditionCatalogue, nodesById } from '../../components/schema/conditions';
 import { type SetOptions, SetOptionsContext } from '../../components/schema/conditionWording';
@@ -49,6 +50,7 @@ interface Props {
     id: string;
     name: string;
     state: RepositoryState;
+    on_submission: OnSubmission;
   };
   organization: {
     id: string;
@@ -93,6 +95,7 @@ export default function Schema(props: Props) {
   const { repository, organization, nodes, units, has_history, limits, issues, conditions, ...rest } = useKept(props);
   const { t } = useLingui();
   const { id, name } = repository;
+  const approvesOnSubmission = repository.on_submission === 'approve';
   const [opened, setOpened] = useState<Opened | null>(null);
   const isMoving = useRef(false);
   // Whether a change came too late, to a form that somebody else had changed: it is then loaded again.
@@ -172,6 +175,7 @@ export default function Schema(props: Props) {
       repositoryId: id,
       limits,
       isFull,
+      approvesOnSubmission,
       add: (type, place, parent, after) =>
         setOpened({ mode: 'add', type, parent, after, lock: place?.isForReviewers ? 'parent' : null }),
       edit: (node, place) => setOpened({ mode: 'edit', node, place }),
@@ -209,7 +213,7 @@ export default function Schema(props: Props) {
         return true;
       },
     };
-  }, [id, limits, isFull, folding]);
+  }, [id, limits, isFull, approvesOnSubmission, folding]);
 
   function targetOf({ node, place }: Extract<Opened, { mode: 'edit' }>): DrawerTarget {
     const isKept = rest.kept_to_reviewers.includes(node.id);

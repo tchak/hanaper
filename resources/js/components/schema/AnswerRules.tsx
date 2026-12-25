@@ -15,6 +15,8 @@ interface Props {
   decimals: number;
   /** How many characters a text field can be let take at most. */
   maxTextLength: number;
+  /** Whether applications are approved as they are submitted, which a field the reviewers have to fill in prevents. */
+  approvesOnSubmission: boolean;
   onPastChange: (past: boolean) => void;
   onPositiveChange: (positive: boolean) => void;
   onBoundedChange: (bounded: boolean) => void;
@@ -28,6 +30,7 @@ export function AnswerRules({
   set,
   decimals,
   maxTextLength,
+  approvesOnSubmission,
   onPastChange,
   onPositiveChange,
   onBoundedChange,
@@ -61,6 +64,17 @@ export function AnswerRules({
           </Trans>
         )}
       </Switch>
+      {approvesOnSubmission && data.audience === 'reviewers' && data.required && (
+        <p
+          role="note"
+          className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg"
+        >
+          <Trans comment="Warning in the properties of a field of a form that only reviewers see and have to fill in; 'One' is an application">
+            Applications are approved as soon as they are submitted. One that needs this field filled in stays under
+            review instead, until its reviewers decide on it.
+          </Trans>
+        </p>
+      )}
       {isText(type) && (
         <NumberField
           name="max_length"

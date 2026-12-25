@@ -30,14 +30,16 @@ interface DrawerProps {
   onClose: () => void;
   setOptions: SetOptions;
   neverMet: NeverMet | undefined;
+  approvesOnSubmission?: boolean;
 }
 
 /** The drawer, in the editor of a schema made of the nodes. */
-function Drawer({ nodes, setOptions, neverMet, ...props }: DrawerProps) {
+function Drawer({ nodes, setOptions, neverMet, approvesOnSubmission = false, ...props }: DrawerProps) {
   const editor: SchemaEditor = {
     repositoryId: 'repo',
     limits,
     isFull: false,
+    approvesOnSubmission,
     add: vi.fn(),
     edit: vi.fn(),
     move: vi.fn(),
@@ -452,6 +454,44 @@ describe('the focus', () => {
 
     await expect.element(tab('Condition')).toBeVisible();
     await expect.element(page.getByRole('switch', { name: 'For reviewers only' })).toHaveFocus();
+  });
+});
+
+describe('a field the reviewers have to fill in', () => {
+  const warning = page.getByRole('note');
+  const openWhere = (approvesOnSubmission: boolean) =>
+    renderInApp(
+      <Drawer
+        nodes={[]}
+        target={adding('text')}
+        onClose={vi.fn()}
+        setOptions={{}}
+        neverMet={undefined}
+        approvesOnSubmission={approvesOnSubmission}
+      />,
+    );
+
+  test('comes with a warning where applications are approved as they are submitted', async () => {
+    await openWhere(true);
+    await expect.element(page.getByRole('switch', { name: 'Applicants have to fill it in' })).toBeChecked();
+    await expect.element(warning).not.toBeInTheDocument();
+
+    await toggle('For reviewers only');
+    await expect.element(page.getByRole('switch', { name: 'Reviewers have to fill it in' })).not.toBeChecked();
+    await expect.element(warning).not.toBeInTheDocument();
+
+    await toggle('Reviewers have to fill it in');
+    await expect.element(warning).toBeVisible();
+  });
+
+  test('comes without one elsewhere', async () => {
+    await openWhere(false);
+
+    await toggle('For reviewers only');
+    await toggle('Reviewers have to fill it in');
+
+    await expect.element(page.getByRole('switch', { name: 'Reviewers have to fill it in' })).toBeChecked();
+    await expect.element(warning).not.toBeInTheDocument();
   });
 });
 

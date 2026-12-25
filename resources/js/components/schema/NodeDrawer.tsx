@@ -112,7 +112,7 @@ interface FormProps extends Props {
 
 function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange }: FormProps) {
   const { t } = useLingui();
-  const { repositoryId, limits } = useSchemaEditor();
+  const { repositoryId, limits, approvesOnSubmission } = useSchemaEditor();
   const { nodes, byId, neverMet } = useSchema();
   const form = useForm<NodeFormData>(initialData(target));
   const [tab, setTab] = useState<PropertyTab>('general');
@@ -335,6 +335,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                   set={set}
                   decimals={limits.decimals}
                   maxTextLength={limits.text_length}
+                  approvesOnSubmission={approvesOnSubmission}
                   onPastChange={setPast}
                   onPositiveChange={setPositive}
                   onBoundedChange={setBounded}
