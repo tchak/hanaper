@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::errors::Status;
 use laravel::lang;
 use laravel::model::{
@@ -59,6 +59,9 @@ pub struct Repository {
     pub published_at: Option<Timestamp>,
     /// When the repository was last closed. Kept once it is reopened.
     pub closed_at: Option<Timestamp>,
+    /// When the repository closes on its own, unless it is closed before. It takes no applications
+    /// from then on, even before `close_due` gets to it. A closed one has none.
+    pub closes_at: Option<Timestamp>,
     /// Whether the drafts started before the repository closed can still be submitted once it is.
     #[default]
     pub accepts_drafts_once_closed: bool,
@@ -176,10 +179,29 @@ impl Repository {
             .filter(Repository::state.ne(RepositoryState::Draft))
     }
 
-    /// Whether applications can be started. A draft takes them like a published repository does; a
-    /// closed one takes none.
+    /// Whether applications can be started. A draft takes them like a published repository does,
+    /// whenever it is to close; a closed one takes none, nor does one whose closing time has passed.
     pub fn accepts_applications(&self) -> bool {
-        self.state != RepositoryState::Closed
+        match self.state {
+            RepositoryState::Draft => true,
+            RepositoryState::Published => !self.closing_time_has_passed(),
+            RepositoryState::Closed => false,
+        }
+    }
+
+    pub fn closing_time_has_passed(&self) -> bool {
+        self.closes_at
+            .is_some_and(|closes_at| closes_at <= laravel::now().timestamp())
+    }
+
+    /// Until when the applications that were started can be submitted, when that is known.
+    pub fn submission_deadline(&self) -> Option<Timestamp> {
+        self.closes_at.filter(|_| !self.accepts_drafts_once_closed)
+    }
+
+    /// The repositories whose closing time has passed, and which are still to be closed.
+    fn is_due_to_close() -> Condition {
+        Repository::state.eq(RepositoryState::Published) & Repository::closes_at.le(laravel::now().timestamp())
     }
 
     /// Whether the applications that were started can be submitted. Those a closed repository has
@@ -370,6 +392,7 @@ impl Repository {
             changes: self.changes_in(&draft).await?,
             issues: draft.issues().await?,
             has_reviewers: self.has_reviewers().await?,
+            closing_time_has_passed: self.closing_time_has_passed(),
             state: self.state,
         })
     }
@@ -540,7 +563,7 @@ impl Repository {
                 })
                 .await?;
 
-                self.record_transition(current.state, published, user, user_agent, published_at)
+                self.record_transition(current.state, published, Some(user), user_agent, published_at)
                     .await?;
             }
 
@@ -564,25 +587,85 @@ impl Repository {
                 ));
             }
 
-            let closed_at: Timestamp = laravel::now().into();
-            let published = current.active_revision_id().await?;
+            // What is written is compared with the repository as it is, not as it was read.
+            *self = current;
 
-            update!(self {
-                state: RepositoryState::Closed,
-                closed_at,
-            })
-            .await?;
-
-            self.record_transition(current.state, published, user, user_agent, closed_at)
-                .await
+            self.mark_closed(laravel::now().into(), Some(user), user_agent).await
         })
         .await
     }
 
-    /// Changes what becomes of the repository's drafts once it is closed, which it may be already.
-    pub async fn set_closing(&self, accepts_drafts_once_closed: bool) -> laravel::Result<()> {
+    /// Closes the published repositories whose closing time has passed, in nobody's name.
+    pub async fn close_due() -> laravel::Result<()> {
+        let due = Repository::query()
+            .filter(Repository::is_due_to_close())
+            .pluck(Repository::id)
+            .await?;
+
+        for id in due {
+            db::transaction(async |_| {
+                // It may have been closed, or its closing time changed, since the others were looked for.
+                let repository = Repository::query()
+                    .filter(Repository::id.eq(id) & Repository::is_due_to_close())
+                    .lock_for_update()
+                    .first()
+                    .await?;
+
+                let Some((mut repository, closes_at)) = repository.and_then(|due| due.closes_at.map(|at| (due, at)))
+                else {
+                    return Ok(());
+                };
+
+                // Closed as of its closing time, from which it took no applications, however late this is.
+                repository
+                    .mark_closed(closes_at, None, &UserAgent::new("redpoll (schedule)"))
+                    .await
+            })
+            .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Closes the repository, which is locked and as it is now.
+    async fn mark_closed(
+        &mut self,
+        closed_at: Timestamp,
+        user: Option<&User>,
+        user_agent: &UserAgent,
+    ) -> laravel::Result<()> {
+        let from_state = self.state;
+        let published = self.active_revision_id().await?;
+
+        update!(self {
+            state: RepositoryState::Closed,
+            closed_at,
+            closes_at: None::<Timestamp>,
+        })
+        .await?;
+
+        self.record_transition(from_state, published, user, user_agent, closed_at)
+            .await
+    }
+
+    /// Changes when the repository closes on its own, if it does, and what becomes of its drafts
+    /// once it is closed. The latter can still be changed by then.
+    pub async fn set_closing(
+        &self,
+        closes_at: Option<Timestamp>,
+        accepts_drafts_once_closed: bool,
+    ) -> laravel::Result<()> {
         db::transaction(async |_| {
             let mut current = self.locked().await?;
+
+            if current.accepts_applications() {
+                update!(current { closes_at }).await?;
+            } else if closes_at.is_some() {
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("This repository is closed already. Reopen it to set another closing time."),
+                ));
+            }
 
             update!(current {
                 accepts_drafts_once_closed
@@ -603,7 +686,7 @@ impl Repository {
         &self,
         from_state: RepositoryState,
         published: Uuid,
-        user: &User,
+        user: Option<&User>,
         user_agent: &UserAgent,
         at: Timestamp,
     ) -> laravel::Result<()> {
@@ -618,7 +701,7 @@ impl Repository {
             repository: self,
             from_state,
             to_state: self.state,
-            user,
+            user_id: user.map(|user| user.id),
             repository_revision_id: published,
             user_agent: user_agent.as_str(),
             created_at: at,
@@ -1029,6 +1112,8 @@ pub struct Publication {
     /// What the draft lacks to be published.
     pub issues: Vec<SchemaIssue>,
     pub has_reviewers: bool,
+    /// Whether the repository was to close by now: once published, it would be closed at once.
+    pub closing_time_has_passed: bool,
     /// Tells the publication from any other of the repository: one of a form that was changed or
     /// published since, or one that starts from another state. What confirms a publication sends
     /// back the version it was shown, so nothing else is published in its name.
@@ -1086,6 +1171,10 @@ impl Publication {
             return Some(lang::get!(
                 "The form of the repository has to be completed before it can be published."
             ));
+        }
+
+        if self.closing_time_has_passed {
+            return Some(lang::get!("The closing time of the repository has passed."));
         }
 
         // Only a published repository needs changes to publish: a closed one reopens as it was.

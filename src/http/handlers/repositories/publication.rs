@@ -34,7 +34,7 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
         "Repositories/Publication",
         title,
         props! {
-            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state }),
+            repository => json!({ "id": repository.id, "name": repository.name, "state": repository.state, "closes_at": repository.closes_at }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             // The labels of the options that the conditions among the changes name, for those
             // an option set keeps: the changes tell those a choice lists itself.
@@ -42,6 +42,7 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
             changes => publication.changes,
             issues => publication.issues,
             has_reviewers => publication.has_reviewers,
+            closing_time_has_passed => publication.closing_time_has_passed,
             version => publication.version,
             can,
         },

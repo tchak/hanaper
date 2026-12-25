@@ -12,12 +12,15 @@ import type { SetOptions } from '../../components/schema/conditionWording';
 import type { NodeChange, SchemaIssue } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
+import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
   repository: {
     id: string;
     name: string;
     state: RepositoryState;
+    /** When the repository closes on its own, if it does. */
+    closes_at: string | null;
   };
   organization: {
     id: string;
@@ -31,6 +34,8 @@ interface Props {
   issues: SchemaIssue[];
   /** Whether the repository's default team has a member, which it takes to publish it. */
   has_reviewers: boolean;
+  /** Whether the repository was to close by now, which it can't be published with. */
+  closing_time_has_passed: boolean;
   /** Tells this publication from what it becomes once the repository or its form changes: sent back to confirm it. */
   version: string;
   can: {
@@ -46,12 +51,15 @@ export default function Publication({
   set_options,
   issues,
   has_reviewers,
+  closing_time_has_passed: hasClosingTimePassed,
   version,
   can,
 }: Props) {
   const { id, name, state } = repository;
   const manage = `/repositories/${id}`;
   const form = `/repositories/${id}/schema`;
+  const moments = useDates(toTheMinute);
+  const closesOn = repository.closes_at && moments.format(new Date(repository.closes_at));
 
   return (
     <AppLayout
@@ -93,9 +101,16 @@ export default function Publication({
             </Trans>
           )}
         </p>
+        {closesOn && !hasClosingTimePassed && (
+          <p className={`${muted} max-w-prose`}>
+            <Trans comment="Where the publication of a repository is confirmed; {name} is its name, {closesOn} a day and a time, with its time zone">
+              {name} will close on {closesOn}.
+            </Trans>
+          </p>
+        )}
       </div>
 
-      {(!has_reviewers || issues.length > 0) && (
+      {(!has_reviewers || hasClosingTimePassed || issues.length > 0) && (
         <div className="flex flex-col gap-2 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
           <p>
             {state === 'closed' ? (
@@ -110,6 +125,13 @@ export default function Publication({
                 <Trans>
                   It needs a default team with at least one member to review its applications.{' '}
                   <Link href={`/repositories/${id}/teams`}>Choose its teams</Link>
+                </Trans>
+              </li>
+            )}
+            {hasClosingTimePassed && (
+              <li>
+                <Trans>
+                  Its closing time has passed. <Link href={`${manage}/closing/edit`}>Change when it closes</Link>
                 </Trans>
               </li>
             )}

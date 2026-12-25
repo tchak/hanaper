@@ -137,6 +137,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "accepts_applications": repository.accepts_applications(),
                 // A closed repository may still take the drafts it has.
                 "accepts_submissions": repository.accepts_submissions(),
+                // Until when a draft can be submitted, when the repository is to close.
+                "submission_deadline": repository
+                    .submission_deadline()
+                    .filter(|_| application.can_be_submitted()),
                 // Without a default team, a draft has nobody to be submitted to.
                 "has_default_team": repository.default_team_id.is_some(),
             }),
@@ -351,6 +355,8 @@ pub async fn create(user: Authenticated<User>, Params(slug): Params<String>) -> 
             repository => json!({
                 "name": repository.name,
                 "description": repository.description,
+                "closes_at": repository.closes_at,
+                "accepts_drafts_once_closed": repository.accepts_drafts_once_closed,
             }),
         },
     )

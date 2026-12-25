@@ -1,12 +1,17 @@
 use laravel::schedule::{self, Schedule};
 
 use crate::models::{
-    AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, TeamInvitation, UserSession,
-    retention,
+    AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, Repository, TeamInvitation,
+    UserSession, retention,
 };
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
+    schedule
+        .call(Repository::close_due)
+        .name("close-due-repositories")
+        .every_minute();
+
     schedule
         .call(forget_idle_guests)
         .name("forget-idle-guests")

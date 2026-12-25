@@ -8,7 +8,7 @@ import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
-import { useDates } from '../../useDates';
+import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
   repository: {
@@ -20,6 +20,8 @@ interface Props {
     published_at: string | null;
     /** When the repository was last closed. */
     closed_at: string | null;
+    /** When the repository closes on its own, if it does. */
+    closes_at: string | null;
     /** Whether the drafts started before the repository closed can still be submitted once it is. */
     accepts_drafts_once_closed: boolean;
   };
@@ -43,6 +45,8 @@ export default function Show({ repository, organization, has_reviewers, has_chan
   const dates = useDates({ dateStyle: 'long' });
   const publishedOn = repository.published_at && dates.format(new Date(repository.published_at));
   const closedOn = repository.closed_at && dates.format(new Date(repository.closed_at));
+  const moments = useDates(toTheMinute);
+  const closesOn = repository.closes_at && moments.format(new Date(repository.closes_at));
   const needsReviewers = state === 'draft' && !has_reviewers;
   const needsForm = state === 'draft' && !has_changes;
 
@@ -51,7 +55,7 @@ export default function Show({ repository, organization, has_reviewers, has_chan
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-heading">{name}</h1>
-          <p className={`${muted} flex items-center gap-2`}>
+          <p className={`${muted} flex flex-wrap items-center gap-2`}>
             <RepositoryStateBadge state={state} />
             {state === 'published' && publishedOn && (
               <Trans comment="Next to the state of a published repository; {publishedOn} is the day it was last published or reopened">
@@ -63,13 +67,21 @@ export default function Show({ repository, organization, has_reviewers, has_chan
                 since {closedOn}
               </Trans>
             )}
+            {closesOn && (
+              <span>
+                ·{' '}
+                <Trans comment="Next to the state of a repository that will close on its own; {closesOn} is a day and a time, with its time zone">
+                  closes on {closesOn}
+                </Trans>
+              </span>
+            )}
             {state === 'closed' && repository.accepts_drafts_once_closed && (
-              <>
+              <span>
                 ·{' '}
                 <Trans comment="On a closed repository's page, after the day it was closed: the applications started before that can still be submitted">
                   drafts can still be submitted
                 </Trans>
-              </>
+              </span>
             )}
           </p>
           {repository.description && (
@@ -204,7 +216,7 @@ export default function Show({ repository, organization, has_reviewers, has_chan
             </Trans>
           }
         >
-          <Trans>Choose what becomes of the drafts once the repository is closed.</Trans>
+          <Trans>Choose when the repository closes, and what becomes of its drafts once it is closed.</Trans>
         </CardLink>
       </div>
     </AppLayout>

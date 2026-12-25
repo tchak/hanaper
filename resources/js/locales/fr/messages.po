@@ -396,6 +396,11 @@ msgstr "{name} sera supprimée. Cette action est irréversible."
 msgid "{name} will be published again, along with the changes made to its form since it was last published."
 msgstr "{name} sera de nouveau publiée, avec les modifications apportées à son formulaire depuis sa dernière publication."
 
+#. Where the publication of a repository is confirmed; {name} is its name, {closesOn} a day and a time, with its time zone
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{name} will close on {closesOn}."
+msgstr "{name} fermera le {closesOn}."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Show.tsx
 msgid "{name} will take no new applications, and the drafts already started can't be submitted any more. You can reopen it later."
@@ -979,6 +984,16 @@ msgstr "Dossier de {email}"
 msgid "Applications"
 msgstr "Dossiers"
 
+#. On a repository's start page; {closesOn} is a day and a time, with its time zone
+#: resources/js/pages/Applications/Create.tsx
+msgid "Applications have to be started before {closesOn}."
+msgstr "Les dossiers doivent être commencés avant le {closesOn}."
+
+#. On a repository's start page; {closesOn} is a day and a time, with its time zone
+#: resources/js/pages/Applications/Create.tsx
+msgid "Applications have to be submitted before {closesOn}."
+msgstr "Les dossiers doivent être déposés avant le {closesOn}."
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Applications it reaches"
 msgstr "Dossiers auxquels il a accès"
@@ -1227,13 +1242,13 @@ msgstr "Choisissez les liens depuis lesquels les demandeurs commencent leur doss
 msgid "Choose the teams whose members review the applications."
 msgstr "Choisissez les équipes dont les membres instruisent les dossiers."
 
-#: resources/js/pages/Repositories/Show.tsx
-msgid "Choose what becomes of the drafts once the repository is closed."
-msgstr "Choisissez ce que deviennent les brouillons une fois la démarche fermée."
-
 #: resources/js/components/application/CorrectionStep.tsx
 msgid "Choose what to keep on these pages before you send your corrections:"
 msgstr "Choisissez ce que vous gardez sur ces pages avant d’envoyer vos corrections :"
+
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Choose when the repository closes, and what becomes of its drafts once it is closed."
+msgstr "Choisissez quand la démarche ferme, et ce que deviennent ses brouillons une fois qu’elle est fermée."
 
 #. Button under a choice that may be left unanswered, which takes back the option that was picked
 #: resources/js/components/application/ChoiceField.tsx
@@ -1252,6 +1267,11 @@ msgstr "Fermer"
 msgid "Close repository"
 msgstr "Fermer la démarche"
 
+#. Label of a switch, on the form that sets how a repository closes
+#: resources/js/components/ClosingForm.tsx
+msgid "Close the repository automatically"
+msgstr "Fermer la démarche automatiquement"
+
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Close this repository?"
 msgstr "Fermer cette démarche ?"
@@ -1266,12 +1286,22 @@ msgstr "Fermée"
 msgid "Closed on {on}"
 msgstr "Fermée le {on}"
 
+#. Next to the state of a repository that will close on its own; {closesOn} is a day and a time, with its time zone
+#: resources/js/pages/Repositories/Show.tsx
+msgid "closes on {closesOn}"
+msgstr "ferme le {closesOn}"
+
 #. Breadcrumb of the page where how a repository closes is set; a noun
 #. Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun
 #: resources/js/pages/Repositories/Closing.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Closing"
 msgstr "Fermeture"
+
+#. Label of the field for the day and the time a repository closes on its own
+#: resources/js/components/ClosingForm.tsx
+msgid "Closing time"
+msgstr "Date et heure de fermeture"
 
 #. Label of the choice of the colour of a label applications are marked with
 #: resources/js/pages/Repositories/Labels.tsx
@@ -1954,6 +1984,11 @@ msgstr "Importer des options"
 msgid "Imported list"
 msgstr "Liste importée"
 
+#. Under the field for a day and a time; {timeZone} is the user's, such as Europe/Paris
+#: resources/js/components/ClosingForm.tsx
+msgid "In your time zone, {timeZone}."
+msgstr "Dans votre fuseau horaire, {timeZone}."
+
 #. Operator of a rule that shows an element of a form, between a field where several options are picked and one of them: Languages "includes" French
 #: resources/js/components/schema/conditionWording.tsx
 msgid "includes"
@@ -2082,6 +2117,10 @@ msgstr "Il a été publié avec une unité, et n’en accepte donc qu’une en l
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "It was published with this unit, which converts to no other."
 msgstr "Il a été publié avec cette unité, qui ne se convertit en aucune autre."
+
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Its closing time has passed. <0>Change when it closes</0>"
+msgstr "Sa date de fermeture est passée. <0>Changer la date de fermeture</0>"
 
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Its form has no field to fill in. <0>Build the form</0>"
@@ -2950,6 +2989,10 @@ msgstr "Organisations : {names}"
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Organisations: none left of those it picked"
 msgstr "Organisations : plus aucune de celles qui ont été choisies"
+
+#: resources/js/components/ClosingForm.tsx
+msgid "Otherwise, it stays open until somebody closes it."
+msgstr "Sinon, elle reste ouverte jusqu’à ce que quelqu’un la ferme."
 
 #. Breadcrumb of the page listing the people who own an application
 #. Heading above the list of people who own an application
@@ -3821,6 +3864,11 @@ msgctxt "answers"
 msgid "Submit"
 msgstr "Valider"
 
+#. Label next to the day and the time from which a draft application can't be submitted any more
+#: resources/js/pages/Applications/Show.tsx
+msgid "Submit before"
+msgstr "À déposer avant le"
+
 #. State of an application that has been sent and awaits review
 #: resources/js/components/ApplicationStateBadge.tsx
 msgid "Submitted"
@@ -4271,6 +4319,10 @@ msgstr "Cette démarche est fermée et n’accepte plus de dossiers."
 #: resources/js/pages/Applications/Show.tsx
 msgid "This repository is closed to new applications, but this one can still be submitted."
 msgstr "Cette démarche est fermée aux nouveaux dossiers, mais celui-ci peut encore être déposé."
+
+#: resources/js/components/ClosingForm.tsx
+msgid "This repository is closed. Reopen it to set another closing time."
+msgstr "Cette démarche est fermée. Rouvrez-la pour choisir une autre date de fermeture."
 
 #. Error page
 #: resources/js/pages/Error.tsx

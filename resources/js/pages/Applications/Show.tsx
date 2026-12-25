@@ -15,7 +15,7 @@ import { Link } from '../../components/Link';
 import type { ChoiceOption, SchemaNode } from '../../components/schema/types';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
-import { useDates } from '../../useDates';
+import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
   application: {
@@ -37,6 +37,8 @@ interface Props {
     accepts_applications: boolean;
     /** Whether a draft can be submitted: a closed repository may still take those it has. */
     accepts_submissions: boolean;
+    /** Until when a draft can be submitted, when the repository is to close and won't take any after that. */
+    submission_deadline: string | null;
     /** Whether the repository has a default team, which a draft is submitted to. */
     has_default_team: boolean;
   };
@@ -92,6 +94,8 @@ export default function Show({
   const dates = useDates({ dateStyle: 'long' });
   const startedOn = dates.format(new Date(application.created_at));
   const expiresOn = application.expires_at && dates.format(new Date(application.expires_at));
+  const moments = useDates(toTheMinute);
+  const deadline = repository.submission_deadline && moments.format(new Date(repository.submission_deadline));
   const submittedOn = application.submitted_at && dates.format(new Date(application.submitted_at));
 
   return (
@@ -176,6 +180,16 @@ export default function Show({
               <Trans comment="Label next to the day the user started an application">Started on</Trans>
             </dt>
             <dd>{startedOn}</dd>
+            {deadline && (
+              <>
+                <dt className={muted}>
+                  <Trans comment="Label next to the day and the time from which a draft application can't be submitted any more">
+                    Submit before
+                  </Trans>
+                </dt>
+                <dd>{deadline}</dd>
+              </>
+            )}
             {expiresOn && (
               <>
                 <dt className={muted}>
