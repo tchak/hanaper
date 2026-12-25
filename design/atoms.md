@@ -261,8 +261,9 @@ repository locked in share and then the application, the revision being read onc
    - A field for reviewers only that is required is not required of a merge. It is what the
      application can't be decided without, see "Deciding": a `review` is merged without it.
 4. Make the fills that cross audiences: where the changeset picks an option of a choice for
-   everyone, the fields for reviewers only that the choice fills are filled against main as it
-   is, by the rules of "Fills". The atoms that change anything are added to the changeset.
+   everyone other than the one main has, the fields for reviewers only that the choice fills are
+   filled against main as it is, by the rules of "Fills". The atoms that change anything are added
+   to the changeset. A field that is hidden in the result isn't filled.
 5. Clear what the merge hides, and only that. What is hidden is told on the current revision,
    in the result and on main as it was before the merge:
    - What the changeset wrote to a field that is hidden in the result is not merged. Its atoms
@@ -432,7 +433,9 @@ goes with the municipality the applicant picked, is filled in this way:
   too. Their view can show what the merge will fill in, worked out and not stored.
 - A customised value is kept even when a different option is picked: only `filled` changes. The
   applicant doesn't see the field, and would otherwise overwrite what a reviewer wrote there
-  without knowing.
+  without knowing. What a reviewer typed in a field that nothing had filled in is customised too,
+  and so is a field they cleared after it was. One that a merge cleared, having hidden it, isn't.
+- The option fills the field with what it has when it is merged, and not when it was picked.
 
 ## Revisions
 

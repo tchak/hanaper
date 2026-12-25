@@ -17,15 +17,14 @@ own, comes with its tests, and leaves the app working.
 | 4b    | The corrections of reviewers           | done  |
 | 4c    | The fields for reviewers only          | done  |
 | 5a    | Fills within an audience               | done  |
-| 5b    | Fills across audiences                 | next  |
-| 5c    | Query parameters, and fills in history |       |
+| 5b    | Fills across audiences                 | done  |
+| 5c    | Query parameters, and fills in history | next  |
 | 6     | History                                | done  |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-Phase 5b is next, 6 having been done ahead of it. Phase 5c and 7b can be done at any point. Phase 8 comes
-last.
+Phase 5c is next, 6 having been done ahead of it. Phase 7b can be done at any point. Phase 8 comes last.
 
 ## Done
 
@@ -314,6 +313,24 @@ shows them in. The PDF shows them too.
 - The client doesn't work the fills out itself. An offline layer would need it to, from the data the
   options carry.
 
+### 5b: Fills across audiences
+
+- The merge fills in the fields for reviewers only of each choice for everyone it brings another
+  option to (`Overlay::fills`), in the order of the schema: what fills one in can show or hide the
+  next. What it hides is then cleared from the result. `filled_over` is the rule of both kinds of
+  fills, and tells them apart by what they keep of a customised field.
+- The draft is merged as the corrections are (`merge_atoms`), over an empty main. It had a pass of its
+  own to clear what it hid.
+- `Overlay::merged` is what main would be once a buffer is merged. The last step of a reviewer's
+  correction asks for it, once its answers are saved: `GET …/correction/outcome` tells main before and
+  after, with every node. `ReviewersChanges.tsx` lists what differs in the fields for reviewers only,
+  what the correction hides of them included. An owner has no such address.
+- `submit` merges the draft before it asks `lacks_review`, so an application is approved at once when
+  what its applicant picked fills in all that its reviewers have to. The warning next to such a field in
+  the editor of the schema says so (`isFilledByApplicants`).
+- In the history of a field, a fill reads as written by whoever merged it until 5c: an applicant, for
+  a field they can't see.
+
 ### 6: History
 
 Built ahead of the fills, which it only has to leave out of what an owner is told.
@@ -381,16 +398,6 @@ Built ahead of the fills, which it only has to leave out of what an owner is tol
 - The fields for reviewers only have their columns too.
 
 ## To do
-
-### 5b: Fills across audiences
-
-- The fills that cross audiences, made by the merge (step 4), the draft's included, in one pass with
-  what clears the fields it hides. A customised value is kept even when another option is picked.
-- They are shown in a reviewer's correction as what the merge will fill in. An applicant is never sent
-  them.
-- An application approved as it is submitted is then so with the required fields for reviewers only
-  that a choice fills in: `submit` merges the draft before it asks `lacks_review`. The warning next
-  to such a field in the editor of the schema (`AnswerRules.tsx`) is to say so.
 
 ### 5c: Query parameters, and fills in history
 

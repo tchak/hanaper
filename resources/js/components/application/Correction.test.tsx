@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vite-plus/test';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 
 import { fakeServer, renderInApp } from '../../testing/app';
@@ -54,10 +54,12 @@ function Correction({
   answers = main,
   conflicts = [],
   path = '/applications/app',
+  outcomeUrl,
 }: {
   answers?: SentAnswers;
   conflicts?: Conflict[];
   path?: string;
+  outcomeUrl?: string;
 }) {
   return (
     <ApplicationForm
@@ -69,6 +71,7 @@ function Correction({
       fewOptions={3}
       maxRows={100}
       correction={{ id: 'correction', main, conflicts }}
+      outcomeUrl={outcomeUrl}
     />
   );
 }
@@ -241,4 +244,25 @@ test('offers what filled in an answer apart from the latest one only when they d
   await expect.element(page.getByText('You changed this from:')).toBeVisible();
   await page.getByRole('button', { name: 'Use this answer' }).click();
   await expect.element(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Augusta');
+});
+
+test('tells a reviewer what their correction does to the fields for them only', async () => {
+  const desk = node('desk', 'text', { label: 'Desk', audience: 'reviewers' });
+  const nodes = pages.map((page) => ({ ...page, children: [...page.children, desk] }));
+  const at = (answers: SentAnswers, value: string): SentAnswers => ({
+    ...answers,
+    values: { ...answers.values, desk: { type: 'text', value } },
+  });
+  const outcome = { nodes, before: at(main, 'North'), after: at(named('Ada King'), 'South') };
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json(outcome));
+  onTestFinished(() => spy.mockRestore());
+  fakeServer();
+  review();
+  await renderInApp(<Correction answers={named('Ada King')} outcomeUrl="/correction/outcome" />);
+
+  await expect.element(page.getByRole('heading', { name: 'In the fields for reviewers only' })).toBeVisible();
+  await expect.element(page.getByText('South')).toBeVisible();
+  // What the form shows it changes is told once.
+  expect(page.getByText('Ada King').elements()).toHaveLength(1);
+  expect(spy).toHaveBeenCalledExactlyOnceWith('/correction/outcome', expect.anything());
 });

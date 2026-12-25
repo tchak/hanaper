@@ -53,6 +53,7 @@ export default function ApplicationCorrection({ repository, organization, applic
         answersPath={path}
         form={form}
         correction={correction}
+        outcomeUrl={`${path}/outcome`}
       >
         <Trans>
           Your corrections are saved as you make them, but nobody else sees them until you send them. The applicant will

@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::changeset::{at, is_live, said};
-use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Shown};
+use super::changeset::{at, is_live, said, says_what_main_says};
+use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Overlay, Shown};
 use crate::models::schema::condition::Value;
 use crate::models::schema::{Node, NodeId, NodeKind, OptionId};
-use crate::models::{OptionSet, RowId, Schema, User};
+use crate::models::{Cells, OptionSet, RowId, Schema, User};
 
 /// The fields a choice fills in, in the row it is in, as a buffer has them. None for one that the
 /// buffer changes nothing of, which is as main has it.
@@ -67,32 +67,13 @@ impl ApplicationChangeset {
             return Ok(());
         };
         let cells = OptionSet::cells_of(options, option).await?;
-        let from = FilledFrom::Option {
-            node: choice.id.clone(),
-            option: option.clone(),
-        };
 
         for field in self.fields_filled_by(schema, choice) {
             let shown = self.shown_at(&field.id, row, sequence).await?;
-            let last = shown.as_ref().and_then(ApplicationAtom::filling);
-            let is_filled_by_choice = last.as_ref().is_some_and(|last| last.is_from(choice));
 
-            let with = match cells.get(&field.id).and_then(|cell| Answer::of_cell(field, cell)) {
-                Some(answer) => answer,
-                None if is_filled_by_choice => Answer::sent(field, None).await?,
-                None => continue,
-            };
-            let kept = shown
-                .zip(last)
-                .filter(|(shown, last)| last.from == from && !last.is_answered(&shown.data, field))
-                .map(|(shown, _)| shown.data);
-            let data = kept.unwrap_or_else(|| AtomData::Value(with.clone()));
-            let filling = Filling {
-                with,
-                from: from.clone(),
-            };
-
-            self.put(writer, field, row, data, Some(filling), sequence).await?;
+            if let Some((data, filling)) = filled_over(shown.as_ref(), field, choice, option, &cells).await? {
+                self.put(writer, field, row, data, Some(filling), sequence).await?;
+            }
         }
 
         Ok(())
@@ -164,7 +145,7 @@ impl ApplicationChangeset {
     }
 
     /// The fields the choice fills in that the changeset is written to. Those for the reviewers only
-    /// that a choice for everyone fills in are left to its merge.
+    /// that a choice for everyone fills in are left to its merge: see `Overlay::fills`.
     fn fields_filled_by<'a>(&self, schema: &'a Schema, choice: &Node) -> Vec<&'a Node> {
         choice
             .fills()
@@ -192,6 +173,144 @@ impl ApplicationChangeset {
             None => self.on_main_at(node, row, sequence).await,
         }
     }
+}
+
+impl Overlay<'_> {
+    /// What the merge fills in of the fields for the reviewers only: those of the choices for
+    /// everyone that the buffer picks an option of, over main as it is. The atoms of the buffer
+    /// that are merged are `kept`. The fields are taken in the order of the schema, as what fills
+    /// one in can hide or show those after it, and one that is hidden isn't filled in.
+    pub(super) async fn fills(&self, kept: &[&ApplicationAtom]) -> laravel::Result<Vec<ApplicationAtom>> {
+        let mut picks = Vec::new();
+
+        for atom in kept {
+            if let Some(choice) = self.schema.node(&atom.node_id)
+                && let Some(option) = self.newly_picked(choice, atom)
+                && let Some(options) = choice.attributes.kind.options()
+                && self.fills_for_reviewers(choice)
+            {
+                picks.push((*atom, choice, OptionSet::cells_of(options, &option).await?, option));
+            }
+        }
+
+        let mut fills: Vec<ApplicationAtom> = Vec::new();
+
+        if picks.is_empty() {
+            return Ok(fills);
+        }
+
+        for place in self.schema.placed() {
+            let field = place.node;
+            let filling: Vec<_> = picks
+                .iter()
+                .filter(|(_, choice, ..)| crosses_audiences(choice, field))
+                .filter(|(_, choice, ..)| choice.fills().iter().any(|fill| fill.node == field.id))
+                .collect();
+
+            if filling.is_empty() {
+                continue;
+            }
+
+            let form = self.with(fills.iter().cloned()).on(self.schema);
+
+            for (picked, choice, cells, option) in filling {
+                let row = picked.row_id.as_ref();
+
+                if !form.is_shown(&field.id, row) {
+                    continue;
+                }
+
+                let on_main = self.main.atoms.get(&(field.id.clone(), row.cloned(), None));
+                let Some((data, filling)) = filled_over(on_main, field, choice, option, cells).await? else {
+                    continue;
+                };
+                // It is written along with the choice: in its changeset, and in its row.
+                let fill = ApplicationAtom {
+                    node_id: field.id.clone(),
+                    data,
+                    filled: Some(filling.with),
+                    filled_from: Some(filling.from),
+                    replaces_id: on_main.map(|on_main| on_main.id),
+                    base: self.main.sequence,
+                    ..(*picked).clone()
+                };
+
+                if !self.is_as_on_main(&fill, &place) {
+                    fills.push(fill);
+                }
+            }
+        }
+
+        Ok(fills)
+    }
+
+    /// The option the atom picks of the choice, when it isn't the one main has.
+    fn newly_picked(&self, choice: &Node, atom: &ApplicationAtom) -> Option<OptionId> {
+        let AtomData::Value(answer) = &atom.data else {
+            return None;
+        };
+        let Some(Shown::Choice(option)) = answer.shown_as(choice) else {
+            return None;
+        };
+        let on_main = match self.main.atoms.get(&super::key(atom)).map(|on_main| &on_main.data) {
+            Some(AtomData::Value(on_main)) => said(Some(on_main), choice),
+            _ => None,
+        };
+
+        (said(Some(answer), choice) != on_main).then_some(option.id)
+    }
+
+    fn fills_for_reviewers(&self, choice: &Node) -> bool {
+        choice
+            .fills()
+            .iter()
+            .filter_map(|fill| self.schema.node(&fill.node))
+            .any(|field| crosses_audiences(choice, field))
+    }
+}
+
+/// What a field is answered once the option of the choice is picked, and what fills it in, over what
+/// it is answered until then. None when the option leaves it alone: it has nothing for the field,
+/// and no other of the choice filled it in.
+///
+/// What was customised is kept when the same option filled the field in last, and whichever did when
+/// the field is for others than the choice: whoever picks the option can't see what they would
+/// overwrite.
+async fn filled_over(
+    shown: Option<&ApplicationAtom>,
+    field: &Node,
+    choice: &Node,
+    option: &OptionId,
+    cells: &Cells,
+) -> laravel::Result<Option<(AtomData, Filling)>> {
+    let from = FilledFrom::Option {
+        node: choice.id.clone(),
+        option: option.clone(),
+    };
+    let last = shown.and_then(ApplicationAtom::filling);
+    let with = match cells.get(&field.id).and_then(|cell| Answer::of_cell(field, cell)) {
+        Some(answer) => answer,
+        None if last.as_ref().is_some_and(|last| last.is_from(choice)) => Answer::sent(field, None).await?,
+        None => return Ok(None),
+    };
+    let is_same_source = last.as_ref().is_some_and(|last| last.from == from);
+    let kept = shown
+        .filter(|_| is_same_source || crosses_audiences(choice, field))
+        .filter(|shown| match &last {
+            Some(last) => !last.is_answered(&shown.data, field),
+            None => !says_what_main_says(&shown.data, None, field),
+        })
+        .map(|shown| shown.data.clone());
+
+    Ok(Some((
+        kept.unwrap_or_else(|| AtomData::Value(with.clone())),
+        Filling { with, from },
+    )))
+}
+
+/// Whether the field is for the reviewers only, and the choice that fills it in for everyone.
+fn crosses_audiences(choice: &Node, field: &Node) -> bool {
+    choice.attributes.audience != field.attributes.audience
 }
 
 impl Filling {

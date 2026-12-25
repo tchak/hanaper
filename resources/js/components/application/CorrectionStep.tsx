@@ -9,6 +9,7 @@ import type { SchemaNode } from '../schema/types';
 import { AnswerChanges } from './AnswerChanges';
 import type { Change } from './changes';
 import { type Lack, urlOf } from './pages';
+import { ReviewersChanges } from './ReviewersChanges';
 import { LackingPages } from './ReviewStep';
 
 interface Props {
@@ -22,11 +23,13 @@ interface Props {
   errors: Record<string, string>;
   /** What the server refused of whole repetitions, which no field tells. */
   refused: { repetition: SchemaNode; error: string }[];
+  /** Where a reviewer is told what it does to the fields for them only, once what it changes is saved. */
+  outcomeUrl: string | null;
   onSubmit: () => void;
 }
 
 /** The step after the pages of a correction, from which it is sent: what it changes, and what keeps it from being sent. */
-export function CorrectionStep({ form, changes, inConflict, lacking, errors, refused, onSubmit }: Props) {
+export function CorrectionStep({ form, changes, inConflict, lacking, errors, refused, outcomeUrl, onSubmit }: Props) {
   const { url } = usePage();
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -76,6 +79,7 @@ export function CorrectionStep({ form, changes, inConflict, lacking, errors, ref
           <AnswerChanges changes={changes} />
         </section>
       )}
+      {outcomeUrl && changes.length > 0 && <ReviewersChanges url={outcomeUrl} />}
 
       {/* What the button under the step submits. */}
       <Form id={form} onSubmit={submit} className="hidden" />

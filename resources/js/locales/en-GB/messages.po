@@ -989,6 +989,11 @@ msgstr "Applications"
 msgid "Applications are approved as soon as they are submitted. One that needs this field filled in stays under review instead, until its reviewers decide on it."
 msgstr "Applications are approved as soon as they are submitted. One that needs this field filled in stays under review instead, until its reviewers decide on it."
 
+#. Warning in the properties of a field of a form that only reviewers see and have to fill in, and that is filled in by the option applicants pick in another field; 'One' is an application
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Applications are approved as soon as they are submitted. One whose applicant picks no option that fills this field in stays under review instead, until its reviewers decide on it."
+msgstr "Applications are approved as soon as they are submitted. One whose applicant picks no option that fills this field in stays under review instead, until its reviewers decide on it."
+
 #. On a repository's start page; {closesOn} is a day and a time, with its time zone
 #: resources/js/pages/Applications/Create.tsx
 msgid "Applications have to be started before {closesOn}."
@@ -2007,6 +2012,11 @@ msgstr "Import options"
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Imported list"
 msgstr "Imported list"
+
+#. Heading of the list of what the corrections of a reviewer change in the fields that only reviewers see, before they send them
+#: resources/js/components/application/ReviewersChanges.tsx
+msgid "In the fields for reviewers only"
+msgstr "In the fields for reviewers only"
 
 #. Under the field for a day and a time; {timeZone} is the user's, such as Europe/Paris
 #: resources/js/components/ClosingForm.tsx
@@ -4137,8 +4147,8 @@ msgid "The first row names the columns"
 msgstr "The first row names the columns"
 
 #: resources/js/components/SubmissionForm.tsx
-msgid "The form has fields for reviewers only that have to be answered before a decision. An application that needs one answered stays under review until its reviewers decide on it."
-msgstr "The form has fields for reviewers only that have to be answered before a decision. An application that needs one answered stays under review until its reviewers decide on it."
+msgid "The form has fields for reviewers only that have to be answered before a decision. An application that still needs one answered once it is submitted stays under review until its reviewers decide on it."
+msgstr "The form has fields for reviewers only that have to be answered before a decision. An application that still needs one answered once it is submitted stays under review until its reviewers decide on it."
 
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
@@ -4269,6 +4279,10 @@ msgstr "These paths were released by repositories of {organizationName} and lead
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "These rules can never be met: the element is never shown."
 msgstr "These rules can never be met: the element is never shown."
+
+#: resources/js/components/application/ReviewersChanges.tsx
+msgid "These will change too once you send your corrections. The applicant won't see it."
+msgstr "These will change too once you send your corrections. The applicant won't see it."
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "They are too many to be listed at once, and applicants search them. Search for one to change or remove it, or import a list to change many."
@@ -4629,6 +4643,11 @@ msgstr "What you changed will be lost, and the application will stay as it is."
 #: resources/js/pages/Error.tsx
 msgid "What you sent is too large."
 msgstr "What you sent is too large."
+
+#. In place of what the corrections of a reviewer do to the fields that only reviewers see, when it couldn't be fetched, as when the connection is lost
+#: resources/js/components/application/ReviewersChanges.tsx
+msgid "What your corrections change in the fields for reviewers only couldn't be loaded. Check your connection."
+msgstr "What your corrections change in the fields for reviewers only couldn't be loaded. Check your connection."
 
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Whatever uses the token {name} will be refused from now on. This can't be undone."

@@ -1,6 +1,7 @@
 pub mod answers;
 pub mod fields;
 pub mod merge;
+pub mod outcome;
 pub mod rows;
 
 use laravel::inertia::props;

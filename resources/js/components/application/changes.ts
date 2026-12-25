@@ -154,6 +154,33 @@ export function changesOf(
   });
 }
 
+/**
+ * What a correction does to the fields for the reviewers only, which its form doesn't have: those that are filled in or
+ * hidden once it is merged. Those of an entry it adds are told one by one, the entry being told with the form.
+ */
+export function changesForReviewers(pages: SchemaNode[], main: Answers, merged: Answers): Change[] {
+  return changesOf(pages, main, merged).flatMap((change): Change[] => {
+    if (change.type === 'answer') return change.field.audience === 'reviewers' ? [change] : [];
+
+    const { repetition, row } = change;
+    if (repetition.audience === 'reviewers') return [change];
+    if (change.type !== 'row_added') return [];
+
+    const number = (merged.rows[repetition.id] ?? []).findIndex(({ key }) => key === row) + 1;
+
+    return change.answers
+      .filter(({ field }) => field.audience === 'reviewers')
+      .map(({ field, shown }) => ({
+        type: 'answer',
+        field,
+        row,
+        entry: { repetition, number },
+        before: null,
+        after: shown,
+      }));
+  });
+}
+
 /** The rows that were given another place, when the order of those that stay isn't what it was. */
 function movedRows(before: Row[], after: Row[]): Set<string> {
   const [stayedBefore, stayedAfter] = [

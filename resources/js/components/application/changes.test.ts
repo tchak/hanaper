@@ -2,7 +2,7 @@ import { expect, test } from 'vite-plus/test';
 
 import type { SchemaNode } from '../schema/types';
 import type { Answers, Shown } from './answers';
-import { type Change, changesOf, pagesInConflict, saysTheSame } from './changes';
+import { type Change, changesForReviewers, changesOf, pagesInConflict, saysTheSame } from './changes';
 
 function node(id: string, type: SchemaNode['type'], extra: Partial<SchemaNode> = {}): SchemaNode {
   return { id, type, label: id, description: null, audience: 'everyone', edits: 0, children: [], ...extra };
@@ -131,4 +131,34 @@ test('finds the pages that hold what is in conflict', () => {
       ]),
     ),
   ).toEqual(['about', 'family']);
+});
+
+test('tells apart what a correction does to the fields for the reviewers', () => {
+  const forReviewers = { audience: 'reviewers' } as const;
+  const nodes = [
+    node('about', 'page', {
+      children: [
+        node('name', 'text'),
+        node('desk', 'text', forReviewers),
+        node('children', 'repetition', { children: [node('child', 'text'), node('school', 'text', forReviewers)] }),
+      ],
+    }),
+  ];
+  const before = { ...main, values: { ...main.values, desk: text('North') } };
+  const after: Answers = {
+    values: {
+      ...before.values,
+      name: text('Ada King'),
+      desk: text('South'),
+      'child:rd': text('Ralph'),
+      'school:rd': text('Eton'),
+    },
+    rows: { children: [...main.rows.children, { key: 'rd', position: 'a2' }] },
+  };
+
+  const changes = changesForReviewers(nodes, before, after);
+
+  expect(lines(changes)).toEqual(['desk "North" > "South"', 'school:rd none > "Eton"']);
+  expect(changes[1]).toMatchObject({ entry: { number: 3 } });
+  expect(changesForReviewers(nodes, before, { ...before, values: { ...before.values, name: text('A') } })).toEqual([]);
 });

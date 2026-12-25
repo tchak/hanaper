@@ -20,13 +20,15 @@ interface Props extends Omit<FormOptions, 'audience'> {
   submission?: Submission;
   /** For a correction, what it is made to: the form is then sent as one, rather than submitted. */
   correction?: SentCorrection;
+  /** For the correction of a reviewer, where it is told what it does to the fields for the reviewers only. */
+  outcomeUrl?: string;
 }
 
 /**
  * The form of an application, a page at a time, whose answers are saved as they are given, then a step to review it
  * and submit it from. Once the application is submitted, it is the form of a correction, which tells what it changes.
  */
-export function ApplicationForm({ action, submission, ...options }: Props) {
+export function ApplicationForm({ action, submission, outcomeUrl, ...options }: Props) {
   const { t } = useLingui();
   const { form, saving, pages, refused, now, changes, inConflict, errors, reasons, isRefused, submitTo, isSubmitting } =
     useApplicationForm(options);
@@ -56,6 +58,7 @@ export function ApplicationForm({ action, submission, ...options }: Props) {
             refused={placed(pages)
               .filter(({ node }) => node.type === 'repetition' && node.id in errors)
               .map(({ node }) => ({ repetition: node, error: errors[node.id] }))}
+            outcomeUrl={outcomeUrl && saving.state === 'saved' ? outcomeUrl : null}
             onSubmit={submit}
           />
         ),

@@ -35,6 +35,19 @@ export function fillTargets(nodes: SchemaNode[], choice: Target, audience: Schem
     .map(({ node, ancestors }) => ({ node, path: ancestors.map((ancestor) => ancestor.label) }));
 }
 
+/** Whether a choice that applicants pick an option of fills in the field, which is of the type by now. */
+export function isFilledByApplicants(nodes: Iterable<SchemaNode>, field: string, type: NodeType): boolean {
+  return (
+    filledTypes.includes(type) &&
+    [...nodes].some(
+      ({ audience, options }) =>
+        audience === 'everyone' &&
+        options?.source === 'option_set' &&
+        options.fills?.some((fill) => fill.node === field),
+    )
+  );
+}
+
 /** The fields the column can fill in: those that take what it has, and that no other column is picked for. */
 export function targetsFor(column: FileColumn, targets: FillTarget[], picked: PickedFills): FillTarget[] {
   const others = Object.entries(picked)

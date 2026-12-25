@@ -484,6 +484,26 @@ describe('a field the reviewers have to fill in', () => {
     await expect.element(warning).toBeVisible();
   });
 
+  test('is told apart when what applicants pick can fill it in', async () => {
+    const desk = node('desk', 'text', { audience: 'reviewers', required: true });
+    const fills = [{ node: 'desk', column: 1, header: null }];
+    const town = node('town', 'choice', {
+      options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
+    });
+    await renderInApp(
+      <Drawer
+        nodes={[town, desk]}
+        target={editing(desk)}
+        onClose={vi.fn()}
+        setOptions={{}}
+        neverMet={undefined}
+        approvesOnSubmission
+      />,
+    );
+
+    await expect.element(warning).toMatchTextContent('One whose applicant picks no option');
+  });
+
   test('comes without one elsewhere', async () => {
     await openWhere(false);
 

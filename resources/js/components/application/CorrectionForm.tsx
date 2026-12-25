@@ -32,10 +32,12 @@ interface Props {
   answersPath: string;
   form: CorrectedForm;
   correction: SentCorrection;
+  /** Where a reviewer is told what it does to the fields for them only. */
+  outcomeUrl?: string;
 }
 
 /** The corrections an owner or a reviewer makes to a submitted application, until they send or discard them. */
-export function CorrectionForm({ origin, heading, children, path, answersPath, form, correction }: Props) {
+export function CorrectionForm({ origin, heading, children, path, answersPath, form, correction, outcomeUrl }: Props) {
   const { t } = useLingui();
 
   return (
@@ -73,6 +75,7 @@ export function CorrectionForm({ origin, heading, children, path, answersPath, f
         fewOptions={form.few_options}
         maxRows={form.max_rows}
         correction={correction}
+        outcomeUrl={outcomeUrl}
       />
     </div>
   );

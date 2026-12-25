@@ -69,7 +69,7 @@ export function SubmissionForm({ path, requiresReview, ...current }: Props) {
               >
                 <Trans>
                   The form has fields for reviewers only that have to be answered before a decision. An application that
-                  needs one answered stays under review until its reviewers decide on it.
+                  still needs one answered once it is submitted stays under review until its reviewers decide on it.
                 </Trans>
               </p>
             )}

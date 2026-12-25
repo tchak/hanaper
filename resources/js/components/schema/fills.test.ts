@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test';
 
 import type { Source } from './conditions';
-import { fillFields, fillTargets, heldFills, targetsFor } from './fills';
+import { fillFields, fillTargets, heldFills, isFilledByApplicants, targetsFor } from './fills';
 import type { FileColumn } from './optionImport';
 import { node } from './testFixtures';
 import type { NodeType } from './types';
@@ -50,6 +50,25 @@ describe('fillTargets', () => {
     expect(ids(fillTargets(filling, { id: 'region' }, 'everyone'))).toEqual([]);
     expect(ids(fillTargets(filling, { id: 'town' }, 'everyone'))).toContain('notes');
   });
+});
+
+test('tells the fields that what applicants pick fills in', () => {
+  const filling = (audience: 'everyone' | 'reviewers', field: string) =>
+    node('town', 'choice', {
+      audience,
+      options: {
+        source: 'option_set',
+        option_set_id: 'towns',
+        version: 1,
+        fills: [{ node: field, column: 1, header: null }],
+      },
+    });
+
+  expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'text')).toBe(true);
+  expect(isFilledByApplicants([filling('reviewers', 'desk')], 'desk', 'text')).toBe(false);
+  expect(isFilledByApplicants([filling('everyone', 'notes')], 'desk', 'text')).toBe(false);
+  // It was just given a type that nothing fills in.
+  expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'choice')).toBe(false);
 });
 
 describe('the fields the columns of a file fill in', () => {

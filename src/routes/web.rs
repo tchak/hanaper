@@ -273,8 +273,9 @@ pub fn routes(route: &mut Router) {
             route
                 .prefix("/repositories/{repository}/applications/{application}/correction")
                 .group(|route| {
-                    use repositories::applications::correction::{answers, fields, merge, rows};
+                    use repositories::applications::correction::{answers, fields, merge, outcome, rows};
 
+                    route.get("/outcome", outcome::show);
                     route.post("/merge", merge::store).middleware(throttle_corrections());
                     route.get("/fields/{field}/options", fields::options::index);
                     route

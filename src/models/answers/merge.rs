@@ -7,6 +7,7 @@ use laravel::db;
 use laravel::lang;
 use laravel::model::{row, update};
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
@@ -52,10 +53,10 @@ pub enum Merge {
 /// Main as it is now, with what an editor wrote in their buffer over it, on the revision the
 /// application answers.
 pub struct Overlay<'a> {
-    schema: &'a Schema,
+    pub(super) schema: &'a Schema,
     /// Whom the fields the buffer is written to are for.
     audience: Audience,
-    main: Answers,
+    pub(super) main: Answers,
     buffer: HashMap<Key, ApplicationAtom>,
 }
 
@@ -93,6 +94,14 @@ impl<'a> Overlay<'a> {
     /// What the editor is shown.
     pub fn form(&self) -> Form {
         self.with([]).on(self.schema)
+    }
+
+    /// What main would be once the buffer is merged: what the editor is shown, with what the merge
+    /// fills in for the reviewers only.
+    pub async fn merged(&self) -> laravel::Result<Form> {
+        let fills = self.fills(&self.kept(&self.form())).await?;
+
+        Ok(self.with(fills).on(self.schema))
     }
 
     /// The conflicts of the buffer, in the order of the schema. What the merge drops is in none:
@@ -237,7 +246,7 @@ impl<'a> Overlay<'a> {
     /// says; those of nodes the form no longer has, which their editor can't see; those that the
     /// result hides; and what is in a row that is deleted, with the row itself when main never
     /// had it.
-    fn kept(&self, form: &Form) -> Vec<&ApplicationAtom> {
+    pub(super) fn kept(&self, form: &Form) -> Vec<&ApplicationAtom> {
         let placed: HashMap<_, _> = self.placed().into_iter().map(|place| (&place.node.id, place)).collect();
 
         self.buffer
@@ -322,7 +331,7 @@ impl<'a> Overlay<'a> {
         Ok(cleared)
     }
 
-    fn is_as_on_main(&self, atom: &ApplicationAtom, place: &Placed) -> bool {
+    pub(super) fn is_as_on_main(&self, atom: &ApplicationAtom, place: &Placed) -> bool {
         let on_main = self.main.atoms.get(&super::key(atom));
 
         says_what_main_says(&atom.data, on_main.map(|on_main| &on_main.data), place.node)
@@ -334,7 +343,7 @@ impl<'a> Overlay<'a> {
     }
 
     /// The buffer over main, and the atoms over both.
-    fn with(&self, atoms: impl IntoIterator<Item = ApplicationAtom>) -> Answers {
+    pub(super) fn with(&self, atoms: impl IntoIterator<Item = ApplicationAtom>) -> Answers {
         let mut answers = self.main.clone();
 
         answers
@@ -418,7 +427,7 @@ impl ApplicationChangeset {
             check_rows(&schema, &form)?;
 
             changeset
-                .merge_atoms(&application, author, user_agent, &overlay, kept, &form)
+                .merge_atoms(&application, author, user_agent, laravel::now().into(), &overlay, kept)
                 .await?;
 
             Ok(Merge::Merged)
@@ -426,18 +435,51 @@ impl ApplicationChangeset {
         .await
     }
 
-    /// Puts what is kept of the buffer on main, with what clears what it hides.
+    /// Merges the draft as the first sequence of the application, in the transaction that submits
+    /// it, with the application locked: `application` is as it is once locked, on the revision it
+    /// answers by then. The fields for everyone are held to what the revision asks of them, and
+    /// what the draft wrote that the revision doesn't ask its owners, or that the result hides, is
+    /// not merged. The owner who submits becomes its author. A draft is merged even when it is
+    /// empty: sequence 1 is the application as it was submitted.
+    pub async fn merge_draft(
+        self,
+        application: &Application,
+        author: &User,
+        user_agent: &UserAgent,
+        merged_at: Timestamp,
+    ) -> laravel::Result<()> {
+        let schema = application.schema().await?;
+        let overlay = Overlay::of(application, &self, &schema).await?;
+        let form = overlay.form();
+
+        validation::check(&schema, &form, Schema::latest_now())?;
+
+        let kept = overlay.kept(&form);
+
+        self.merge_atoms(application, author, user_agent, merged_at, &overlay, kept)
+            .await
+    }
+
+    /// Puts what is kept of the buffer on main, with what it fills in for the reviewers only and
+    /// what clears what the result hides.
     async fn merge_atoms(
         mut self,
         application: &Application,
         author: &User,
         user_agent: &UserAgent,
+        merged_at: Timestamp,
         overlay: &Overlay<'_>,
         kept: Vec<&ApplicationAtom>,
-        form: &Form,
     ) -> laravel::Result<()> {
         let sequence = overlay.main.sequence + 1;
-        let mut replaced: Vec<Uuid> = kept.iter().filter_map(|atom| atom.replaces_id).collect();
+        let fills = overlay.fills(&kept).await?;
+        let form = overlay.with(fills.iter().cloned()).on(overlay.schema);
+        let mut replaced: Vec<Uuid> = kept
+            .iter()
+            .copied()
+            .chain(&fills)
+            .filter_map(|atom| atom.replaces_id)
+            .collect();
 
         // What is dropped goes first: what clears a field may take its key.
         self.atoms()
@@ -456,7 +498,30 @@ impl ApplicationChangeset {
         .update()
         .await?;
 
-        let cleared = overlay.cleared(form).await?;
+        let filling: Vec<_> = fills
+            .into_iter()
+            .map(|fill| {
+                row!(ApplicationAtom {
+                    application_id: application.id,
+                    changeset_id: self.id,
+                    written_by_id: author.id,
+                    node_id: fill.node_id,
+                    row_id: fill.row_id,
+                    kind: fill.data.kind(),
+                    data: fill.data,
+                    filled: fill.filled,
+                    filled_from: fill.filled_from,
+                    base: fill.base,
+                    replaces_id: fill.replaces_id,
+                })
+            })
+            .collect();
+
+        if !filling.is_empty() {
+            ApplicationAtom::insert(filling).await?;
+        }
+
+        let cleared = overlay.cleared(&form).await?;
         replaced.extend(cleared.iter().map(|(on_main, _)| on_main.id));
         let clearing: Vec<_> = cleared
             .into_iter()
@@ -487,9 +552,10 @@ impl ApplicationChangeset {
             .await?;
         self.atoms().update().since(sequence).lid(None::<Uuid>).await?;
         update!(self {
+            author,
             sequence,
             repository_revision_id: application.repository_revision_id,
-            merged_at: laravel::now(),
+            merged_at,
             user_agent: user_agent.as_str(),
         })
         .await

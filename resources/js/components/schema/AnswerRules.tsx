@@ -17,6 +17,8 @@ interface Props {
   maxTextLength: number;
   /** Whether applications are approved as they are submitted, which a field the reviewers have to fill in prevents. */
   approvesOnSubmission: boolean;
+  /** Whether a choice that applicants pick an option of fills it in, which an application is approved with. */
+  isFilledByApplicants: boolean;
   onPastChange: (past: boolean) => void;
   onPositiveChange: (positive: boolean) => void;
   onBoundedChange: (bounded: boolean) => void;
@@ -31,6 +33,7 @@ export function AnswerRules({
   decimals,
   maxTextLength,
   approvesOnSubmission,
+  isFilledByApplicants,
   onPastChange,
   onPositiveChange,
   onBoundedChange,
@@ -69,10 +72,17 @@ export function AnswerRules({
           role="note"
           className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg"
         >
-          <Trans comment="Warning in the properties of a field of a form that only reviewers see and have to fill in; 'One' is an application">
-            Applications are approved as soon as they are submitted. One that needs this field filled in stays under
-            review instead, until its reviewers decide on it.
-          </Trans>
+          {isFilledByApplicants ? (
+            <Trans comment="Warning in the properties of a field of a form that only reviewers see and have to fill in, and that is filled in by the option applicants pick in another field; 'One' is an application">
+              Applications are approved as soon as they are submitted. One whose applicant picks no option that fills
+              this field in stays under review instead, until its reviewers decide on it.
+            </Trans>
+          ) : (
+            <Trans comment="Warning in the properties of a field of a form that only reviewers see and have to fill in; 'One' is an application">
+              Applications are approved as soon as they are submitted. One that needs this field filled in stays under
+              review instead, until its reviewers decide on it.
+            </Trans>
+          )}
         </p>
       )}
       {isText(type) && (
