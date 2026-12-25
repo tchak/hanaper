@@ -15,8 +15,8 @@ import { writtenAnswer } from './summary';
 /** An answer a field had at some point, as the form showed it then. */
 interface Version {
   id: string;
-  /** What it was sent with. */
-  kind: 'draft' | 'owner_correction' | 'reviewer_correction' | 'review';
+  /** What it was sent with. Null when nobody answered: what was sent filled the field in, or hid it. */
+  kind: 'draft' | 'owner_correction' | 'reviewer_correction' | 'review' | null;
   /** The email address of who wrote it. The applicant isn't told which reviewer did. */
   user?: string;
   at: string;
@@ -24,6 +24,8 @@ interface Version {
   answer: Shown | null;
   /** What a number was counted in. */
   unit: SchemaNode['unit'];
+  /** What filled the field in with it: the option picked of a choice, given by its label, or the start link. */
+  filled_from?: { by: 'option'; choice: string | null } | { by: 'query' };
 }
 
 interface Props {
@@ -79,11 +81,16 @@ function Versions({ url }: { url: string }) {
           <li key={version.id} className="flex flex-col gap-1 border-l-2 border-line pl-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">
-                <VersionName kind={version.kind} />
+                <VersionName {...version} />
               </span>
               <DoneBy {...version} />
             </div>
             <Written>{writtenAnswer(i18n, version, version.answer)}</Written>
+            {version.filled_from && (
+              <span className={muted}>
+                <Source {...version.filled_from} />
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -103,7 +110,29 @@ function Versions({ url }: { url: string }) {
   );
 }
 
-function VersionName({ kind }: Pick<Version, 'kind'>) {
+function Source(source: NonNullable<Version['filled_from']>) {
+  if (source.by === 'query') {
+    return (
+      <Trans comment="In the history of an answer: the link the application was started from gave it">
+        Filled in from the start link
+      </Trans>
+    );
+  }
+
+  const { choice } = source;
+
+  return choice === null ? (
+    <Trans comment="In the history of an answer: the option picked in another field, which is gone since, gave it">
+      Filled in from another answer
+    </Trans>
+  ) : (
+    <Trans comment="In the history of an answer: the option picked in the field called {choice} gave it">
+      Filled in from “{choice}”
+    </Trans>
+  );
+}
+
+function VersionName({ kind, filled_from }: Pick<Version, 'kind' | 'filled_from'>) {
   switch (kind) {
     case 'draft':
       return (
@@ -123,6 +152,16 @@ function VersionName({ kind }: Pick<Version, 'kind'>) {
       return (
         <Trans comment="In the history of an answer to a field that only the reviewers see: one of them gave it">
           Answered by a reviewer
+        </Trans>
+      );
+    case null:
+      return filled_from ? (
+        <Trans comment="In the history of an answer to a field that only the reviewers see: what the applicant answered elsewhere filled it in">
+          Filled in automatically
+        </Trans>
+      ) : (
+        <Trans comment="In the history of an answer to a field that only the reviewers see: it was cleared as another answer hid the field">
+          Cleared automatically
         </Trans>
       );
   }

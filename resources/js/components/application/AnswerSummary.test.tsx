@@ -136,6 +136,24 @@ test('lists the answers a field had, next to one that was changed', async () => 
       answer: { type: 'float', value: 180.5 },
       unit: 'cm',
     },
+    {
+      id: '4',
+      kind: 'owner_correction',
+      user: 'ada@example.com',
+      at: '2026-12-04T10:00:00Z',
+      answer: { type: 'float', value: 170 },
+      unit: 'cm',
+      filled_from: { by: 'option', choice: 'Size' },
+    },
+    {
+      id: '5',
+      kind: null,
+      at: '2026-12-05T10:00:00Z',
+      answer: { type: 'float', value: 190 },
+      unit: 'cm',
+      filled_from: { by: 'option', choice: null },
+    },
+    { id: '6', kind: null, at: '2026-12-06T10:00:00Z', answer: null, unit: 'cm' },
   ];
   const fetched = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json({ versions }));
   onTestFinished(() => fetched.mockRestore());
@@ -162,6 +180,10 @@ test('lists the answers a field had, next to one that was changed', async () => 
   expect(told[1]).toMatch(/^Corrected.*No answer$/);
   // Each is counted in the unit the field had then.
   expect(told[2]).toMatch(/^Corrected by a reviewer(?!by).*180\.5 cm$/);
+  expect(told[3]).toMatch(/^Correctedby ada@example\.com on .*170 cmFilled in from “Size”$/);
+  // Nobody answered these: another answer did, or hid the field.
+  expect(told[4]).toMatch(/^Filled in automatically(?!by).*190 cmFilled in from another answer$/);
+  expect(told[5]).toMatch(/^Cleared automatically(?!by).*No answer$/);
   expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/applications/1/answers/height/versions']);
 
   await dialog.getByRole('button', { name: 'Close' }).click();

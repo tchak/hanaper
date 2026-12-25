@@ -88,6 +88,8 @@ pub enum Answer {
 pub enum FilledFrom {
     /// The option that was picked of a choice.
     Option { node: NodeId, option: OptionId },
+    /// The link the application was started from: see `LinkAnswers`.
+    Query,
 }
 
 /// What a field was filled in with, whatever its editor made of it since, and from what.

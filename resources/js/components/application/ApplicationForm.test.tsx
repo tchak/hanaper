@@ -825,7 +825,7 @@ test('tells what a choice filled in once it is changed, and goes back to it', as
 
   await story.fill('As blood');
   const goBack = page.getByRole('button', { name: 'Use this answer' });
-  await expect.element(goBack).toHaveAccessibleDescription('Story This was filled in from another answer with: As red');
+  await expect.element(goBack).toHaveAccessibleDescription('Story This was filled in with: As red');
   goBack.element().focus();
   await userEvent.keyboard('{Enter}');
 

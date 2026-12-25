@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::models::schema::{NodeId, Unit};
 use crate::models::{
     Answers, Application, ApplicationAtom, ApplicationChangeset, ApplicationState, ApplicationTransition, AtomData,
-    ChangesetKind, Form, Reader, RepositoryRevision, RowId, Schema, Shown, User,
+    ChangesetKind, FilledFrom, Form, Reader, RepositoryRevision, RowId, Schema, Shown, User,
 };
 
 /// Something that happened to an application, as a reader is told of it.
@@ -61,8 +61,9 @@ pub struct MergedChanges {
 #[derive(Clone, Debug, Serialize)]
 pub struct AnswerVersion {
     pub id: Uuid,
-    /// The flow it was merged in.
-    pub kind: ChangesetKind,
+    /// What it was sent with. None when the merge changed a field that its author doesn't write to,
+    /// by filling it in or by hiding it: they didn't answer it, nor are they told of it.
+    pub kind: Option<ChangesetKind>,
     /// The email address of who wrote it, if the reader is told.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
@@ -72,6 +73,20 @@ pub struct AnswerVersion {
     /// there. None for a field that was cleared.
     pub answer: Option<Shown>,
     pub unit: Option<Unit>,
+    /// What filled the field in with it, when nobody gave it otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filled_from: Option<FilledBy>,
+}
+
+/// What filled a field in, as a reader is told of it.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum FilledBy {
+    /// The option that was picked of a choice, by the label the choice had. None for one that the
+    /// form didn't have any longer.
+    Option { choice: Option<String> },
+    /// The link the application was started from.
+    Query,
 }
 
 impl HistoryEntry {
@@ -91,6 +106,20 @@ impl HistoryEntry {
             user: reader.told_of(changeset.kind, &changeset.author),
             at: changeset.merged_at?,
         })
+    }
+}
+
+impl FilledBy {
+    fn of(from: &FilledFrom, schema: &Schema, reader: Reader) -> FilledBy {
+        match from {
+            FilledFrom::Option { node, .. } => FilledBy::Option {
+                choice: schema
+                    .node(node)
+                    .filter(|choice| reader.reads(choice.attributes.audience))
+                    .map(|choice| choice.attributes.label.clone()),
+            },
+            FilledFrom::Query => FilledBy::Query,
+        }
     }
 }
 
@@ -184,7 +213,8 @@ impl Application {
     }
 
     /// Every answer main had to the field, in the row for one in a repetition, the first first.
-    /// None for what isn't a field of the form, or not one for the reader.
+    /// None for what isn't a field of the form, or not one for the reader. A merge that filled in a
+    /// field its reviewers had customised left their answer as it was, and is left out.
     pub async fn versions_of(
         &self,
         field: &NodeId,
@@ -222,19 +252,39 @@ impl Application {
 
         let versions = atoms
             .iter()
-            .filter_map(|atom| {
+            .enumerate()
+            .filter_map(|(index, atom)| {
                 let AtomData::Value(answer) = &atom.data else {
                     return None;
                 };
-                let node = revisions.get(&atom.changeset.repository_revision_id?)?.node(field)?;
+                let schema = revisions.get(&atom.changeset.repository_revision_id?)?;
+                let node = schema.node(field)?;
+                let is_theirs = atom.changeset.kind.audience() == node.attributes.audience;
+                let previous = index.checked_sub(1).map(|previous| &atoms[previous]);
+                // An answer that is given to a field keeps what filled it in before.
+                let filling = atom
+                    .filling()
+                    .filter(|filling| previous.and_then(ApplicationAtom::filling).as_ref() != Some(filling));
+                let is_as_filled = filling
+                    .as_ref()
+                    .is_some_and(|filling| filling.is_answered(&atom.data, node));
+
+                if filling.is_some() && !is_as_filled && previous.is_some_and(|previous| previous.data == atom.data) {
+                    return None;
+                }
 
                 Some(AnswerVersion {
                     id: atom.id,
-                    kind: atom.changeset.kind,
-                    user: reader.told_of(atom.changeset.kind, &atom.written_by),
+                    kind: is_theirs.then_some(atom.changeset.kind),
+                    user: is_theirs
+                        .then(|| reader.told_of(atom.changeset.kind, &atom.written_by))
+                        .flatten(),
                     at: atom.changeset.merged_at?,
                     answer: answer.shown_as(node),
                     unit: node.attributes.kind.unit(),
+                    filled_from: filling
+                        .filter(|_| is_as_filled)
+                        .map(|filling| FilledBy::of(&filling.from, schema, reader)),
                 })
             })
             .collect();

@@ -318,11 +318,12 @@ impl Filling {
     fn is_from(&self, choice: &Node) -> bool {
         match &self.from {
             FilledFrom::Option { node, .. } => *node == choice.id,
+            FilledFrom::Query => false,
         }
     }
 
     /// Whether the field is answered what it was filled in with, rather than customised.
-    fn is_answered(&self, data: &AtomData, field: &Node) -> bool {
+    pub(crate) fn is_answered(&self, data: &AtomData, field: &Node) -> bool {
         match data {
             AtomData::Value(answer) => said(Some(answer), field) == said(Some(&self.with), field),
             AtomData::Row(_) => false,
@@ -333,7 +334,7 @@ impl Filling {
 impl Answer {
     /// The answer the cell of a spreadsheet gives to the field, counted in its unit: see
     /// `NodeType::read`. None for a cell that has nothing for it, or a text longer than it takes.
-    fn of_cell(field: &Node, cell: &str) -> Option<Answer> {
+    pub(super) fn of_cell(field: &Node, cell: &str) -> Option<Answer> {
         let kind = &field.attributes.kind;
         let is_taken = |text: &str, max_length: &Option<u32>| {
             max_length.is_none_or(|max_length| text.chars().count() <= max_length as usize)

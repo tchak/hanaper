@@ -12,7 +12,7 @@ import { useForm } from './FormContext';
 import { writtenAnswer } from './summary';
 
 /**
- * Under a field that a choice filled in and that was changed since, what it was filled in with, and a button to go back
+ * Under a field that a choice or the start link filled in and that was changed since, what it was filled in with, and a button to go back
  * to it. It is left out where the note of a correction offers the same answer, or has the user settle a conflict.
  */
 export function FilledNote({ field, row }: { field: SchemaNode; row: string | null }) {
@@ -38,8 +38,8 @@ export function FilledNote({ field, row }: { field: SchemaNode; row: string | nu
     <div className="flex items-start justify-between gap-4 border-l-2 border-line pl-3 text-sm">
       <div id={id} className="flex min-w-0 flex-col gap-0.5">
         <span className={muted}>
-          <Trans comment="Under a field that the option picked in another field filled in, and that the user changed since; above the answer it was filled in with">
-            This was filled in from another answer with:
+          <Trans comment="Under a field that the option picked in another field, or the link the application was started from, filled in, and that the user changed since; above the answer it was filled in with">
+            This was filled in with:
           </Trans>
         </span>
         <Written>{writtenAnswer(i18n, field, filled)}</Written>

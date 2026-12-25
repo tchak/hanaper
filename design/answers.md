@@ -18,13 +18,13 @@ own, comes with its tests, and leaves the app working.
 | 4c    | The fields for reviewers only          | done  |
 | 5a    | Fills within an audience               | done  |
 | 5b    | Fills across audiences                 | done  |
-| 5c    | Query parameters, and fills in history | next  |
+| 5c    | Query parameters, and fills in history | done  |
 | 6     | History                                | done  |
 | 7a    | Answers in the reviewers' table        | done  |
-| 7b    | Filtering                              |       |
+| 7b    | Filtering                              | next  |
 | 8     | Items and files                        |       |
 
-Phase 5c is next, 6 having been done ahead of it. Phase 7b can be done at any point. Phase 8 comes last.
+Phase 7b is next. Phase 8 comes last.
 
 ## Done
 
@@ -328,8 +328,21 @@ shows them in. The PDF shows them too.
 - `submit` merges the draft before it asks `lacks_review`, so an application is approved at once when
   what its applicant picked fills in all that its reviewers have to. The warning next to such a field in
   the editor of the schema says so (`isFilledByApplicants`).
-- In the history of a field, a fill reads as written by whoever merged it until 5c: an applicant, for
-  a field they can't see.
+
+### 5c: Query parameters, and fills in history
+
+- `LinkAnswers` (`src/models/answers/link.rs`) reads the `answers[…]` of a start link, and
+  `Application::start_from` fills in the draft with them as it opens it. They go through the sign-in,
+  and from an alternative path to the canonical one. The start page tells when the form takes some.
+- The answers are taken in the order of the schema. A field comes after the choice that fills it in, so
+  what the link has for it is written over what the option does.
+- A version of an answer has `filled_from` when it was filled in by what it came with, and not when
+  someone wrote the same over it. The label of the choice is the one it had then.
+- A version has neither `kind` nor `user` when a merge filled in or cleared a field its author doesn't
+  write to. One that only changed `filled` under what a reviewer customised is left out.
+- The answers to the fields for reviewers only have a history from the submission on, for what filled
+  them in to be told. Those to the fields for everyone still have one once they are changed.
+- The API and external sources are left for later.
 
 ### 6: History
 
@@ -398,13 +411,6 @@ Built ahead of the fills, which it only has to leave out of what an owner is tol
 - The fields for reviewers only have their columns too.
 
 ## To do
-
-### 5c: Query parameters, and fills in history
-
-- The query parameters that fill fields when an application is started.
-- The history of a field tells which of its answers were filled in, and by what. Until it does, a
-  fill reads as written by whoever picked the option, or merged it when it crosses audiences.
-- The API and external sources are left for later.
 
 ### 7b: Filtering
 

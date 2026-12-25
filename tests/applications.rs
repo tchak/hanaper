@@ -38,7 +38,7 @@ async fn the_start_page_presents_the_repository(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("Applications/Create")
-        .equals("path", repository.id.to_string())
+        .equals("is_filled_in", false)
         .equals("repository.name", "Research grant")
         .equals("repository.description", "For early-career researchers.");
 
@@ -81,9 +81,10 @@ async fn guests_sign_in_before_starting(app: Application) -> laravel::Result<()>
 async fn signing_up_leads_back_to_the_start_page(app: Application) -> laravel::Result<()> {
     let _mail = mail::fake();
     let repository = Repository::factory().published().create().await?;
-    let page = route!(app::http::handlers::applications::create, repository.id.to_string())?;
+    // It keeps the answers the link has.
+    let page = format!("{}?answers%5Br574%5D=Paris", start(&repository));
 
-    let guest = app.get(start(&repository)).await;
+    let guest = app.get(&page).await;
 
     app.post("/signup")
         .with_cookies_from(&guest)

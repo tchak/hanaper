@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::InvitedToApplication;
 use crate::models::{
-    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, OnSubmission, Organization,
-    Repository, RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent, UserEmail,
-    invitation, validation,
+    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, LinkAnswers, OnSubmission,
+    Organization, Repository, RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent,
+    UserEmail, invitation, validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -139,6 +139,11 @@ impl Application {
     /// Starts an application to the repository's active revision, owned by the user. A closed
     /// repository refuses it.
     pub async fn start(repository: &Repository, user: &User) -> laravel::Result<Application> {
+        Application::start_from(&LinkAnswers::default(), repository, user).await
+    }
+
+    /// Starts an application as `start` does, from a link whose answers fill in its draft.
+    pub async fn start_from(link: &LinkAnswers, repository: &Repository, user: &User) -> laravel::Result<Application> {
         db::transaction(async |_| {
             // A publication waits here, and is waited for: it moves the pending applications to
             // the revision it publishes, and would miss one started meanwhile on the one before.
@@ -166,7 +171,11 @@ impl Application {
                 user
             })
             .await?;
-            ApplicationChangeset::open_draft(&application).await?;
+            let draft = ApplicationChangeset::open_draft(&application).await?;
+
+            if !link.is_empty() {
+                draft.fill_in_from(link, user, &application.schema().await?).await?;
+            }
 
             Ok(application)
         })

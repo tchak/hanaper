@@ -1,4 +1,6 @@
-use app::models::schema::{Audience, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId};
+use app::models::schema::{
+    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId,
+};
 use app::models::{
     self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, Cells, ChangesetKind, FieldKey, FilledFrom,
     Form, FormOptions, Import, ImportMode, ImportedOption, Merge, OnSubmission, OptionSet, Repository, RowId, RowRef,
@@ -918,6 +920,296 @@ async fn a_reviewer_is_told_what_their_correction_fills_in(app: Application) -> 
     assert_eq!(answered(&fixture.main().await?, desk), both("1", "1"));
 
     app.get(&outcome).acting_as(&fixture.owner).await.assert_not_found();
+
+    Ok(())
+}
+
+impl Fixture {
+    /// The start link of the repository with the answers.
+    async fn link(&self, answers: &[(&NodeId, &str)]) -> laravel::Result<String> {
+        let path = self.application.repository().await?.path().await?.slug;
+        let answers: Vec<String> = answers
+            .iter()
+            .map(|(field, given)| format!("answers[{field}]={}", given.replace(' ', "%20")))
+            .collect();
+
+        Ok(format!("/start/{path}?{}", answers.join("&")))
+    }
+
+    /// Starts another application from the link, to go on with.
+    async fn started_from(mut self, app: &Application, link: &str) -> laravel::Result<Fixture> {
+        app.post(link).acting_as(&self.owner).await.assert_redirect();
+        self.application = models::Application::query()
+            .filter(models::Application::id.ne(self.application.id))
+            .sole()
+            .await?;
+
+        Ok(self)
+    }
+
+    /// What the reader is told of the answers the field had: what each was sent with and by whom,
+    /// the answer, and what filled it in.
+    async fn versions(&self, app: &Application, reader: &User, field: &NodeId) -> laravel::Result<Vec<Value>> {
+        let application = match reader.id == self.owner.id {
+            true => format!("/applications/{}", self.application.id),
+            false => format!(
+                "/repositories/{}/applications/{}",
+                self.application.repository().await?.id,
+                self.application.id
+            ),
+        };
+        let response = app
+            .get(format!("{application}/answers/{field}/versions"))
+            .acting_as(reader)
+            .await;
+        response.assert_ok();
+        let told: Value = response.json();
+
+        Ok(told["versions"]
+            .as_array()
+            .expect("the versions")
+            .iter()
+            .map(|version| {
+                json!([
+                    version["kind"],
+                    version["user"],
+                    version["answer"]["value"],
+                    version["filled_from"]
+                ])
+            })
+            .collect())
+    }
+}
+
+#[laravel::test]
+async fn a_start_link_fills_in_the_draft(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        town,
+        inhabitants,
+        motto,
+        desk,
+        country,
+        discreet,
+        ..
+    } = &fixture.fields;
+    let link = fixture
+        .link(&[
+            (inhabitants, "12 000"),
+            (town, "Paris"),
+            (discreet, "no"),
+            // It is longer than the form takes, which leaves the one of the town.
+            (motto, "Forward, forward"),
+            // Neither is the applicant's to fill in from there: it is for the reviewers, or in a row.
+            (desk, "3"),
+            (country, "Italy"),
+        ])
+        .await?;
+    // Nor does what the form knows nothing of keep it from starting.
+    let link = format!("{link}&answers[zzzz]=1&page=3");
+
+    app.get(&link)
+        .acting_as(&fixture.owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("is_filled_in", true);
+
+    let fixture = fixture.started_from(&app, &link).await?;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        desk,
+        discreet,
+        ..
+    } = &fixture.fields;
+    let draft = fixture.draft().await?;
+
+    assert_eq!(answered(&draft, town), both("Paris", "Paris"));
+    assert_eq!(draft.value(discreet, None), Some(&Shown::Boolean(false)));
+    // What the link answers comes over what the town fills in.
+    assert_eq!(draft.value(inhabitants, None), Some(&Shown::Integer(12_000)));
+    assert!(answered(&draft, since).0.is_some());
+    assert_eq!(answered(&draft, motto), both("Afloat", "Afloat"));
+    assert_eq!(answered(&draft, desk), (None, None));
+    assert_eq!(draft.rows(&fixture.fields.stays).len(), 0);
+
+    // Another town overwrites it, as it does any other source.
+    fixture.pick(&app, "Lyon", 0).await?;
+    let draft = fixture.draft().await?;
+    assert_eq!(draft.value(inhabitants, None), Some(&Shown::Integer(522_250)));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_start_link_the_form_can_make_nothing_of_starts_an_empty_draft(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        town,
+        inhabitants,
+        desk,
+        ..
+    } = &fixture.fields;
+    let link = fixture
+        .link(&[(town, "Atlantis"), (inhabitants, "many"), (desk, "3")])
+        .await?;
+
+    for link in [
+        link.clone(),
+        format!("{link}&answers=2"),
+        link.replace("answers[", "answers[]"),
+    ] {
+        app.get(&link)
+            .acting_as(&fixture.owner)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("is_filled_in", false);
+    }
+
+    let fixture = fixture.started_from(&app, &link).await?;
+    assert_eq!(fixture.draft().await?.filled().count(), 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_start_link_names_an_option_by_its_id_its_value_or_its_label(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let mut repository = fixture.application.repository().await?;
+    let option = |label: &str, value: Option<&str>| ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: value.map(str::to_owned),
+    };
+    // The third is called what the second is worth: the value goes first.
+    let items = vec![
+        option("Sea", None),
+        option("Air", Some("sky")),
+        option("sky", None),
+        option("Land", None),
+    ];
+    let themes = repository
+        .edit_schema(|schema| {
+            let options = ChoiceOptions::Inline { items };
+            schema.add_node(
+                field(
+                    "Themes",
+                    NodeKind::ChoiceList {
+                        required: false,
+                        options,
+                    },
+                ),
+                first(),
+            )
+        })
+        .await?;
+    repository.publish(&User::factory().create().await?, &browser()).await?;
+    fixture.application = fixture.application.fresh().await?.expect("the application exists");
+    let land = fixture.option(&themes, "Land").await?;
+
+    let link = fixture.link(&[]).await?;
+    let list = [land.as_str(), "sky", "Sea", "Fire"].map(|name| format!("answers[{themes}][]={name}"));
+    let fixture = fixture.started_from(&app, &format!("{link}{}", list.join("&"))).await?;
+
+    let draft = fixture.draft().await?;
+    let Some(Shown::ChoiceList(picked)) = draft.value(&themes, None) else {
+        panic!("the themes are answered");
+    };
+    let picked: Vec<&str> = picked.iter().map(|option| option.label.as_str()).collect();
+    assert_eq!(picked, ["Sea", "Air", "Land"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_history_of_a_field_tells_what_filled_it_in(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let link = fixture.link(&[(&fixture.fields.inhabitants, "12000")]).await?;
+    let mut fixture = fixture.started_from(&app, &link).await?;
+    let owner = fixture.owner.clone();
+    fixture.application.submit(&owner, &browser()).await?;
+    let reviewer = fixture.reviewer().await?;
+    let Fields {
+        inhabitants,
+        desk,
+        contact,
+        ..
+    } = &fixture.fields;
+    let from_town = json!({ "by": "option", "choice": "Town" });
+
+    fixture.moved_to(&app, "Lyon").await?;
+    let sequence = fixture.main().await?.sequence();
+    fixture.correction().await?;
+    fixture.write(&app, inhabitants.as_str(), json!(12), sequence).await;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+
+    for reader in [&owner, &reviewer] {
+        assert_eq!(
+            fixture.versions(&app, reader, inhabitants).await?,
+            [
+                json!(["draft", owner.email, 12000, { "by": "query" }]),
+                json!(["owner_correction", owner.email, 522250, from_town]),
+                // It was typed over.
+                json!(["owner_correction", owner.email, 12, null]),
+            ]
+        );
+    }
+
+    // The applicant never answers a field they can't see: what they answer elsewhere fills it in, or
+    // hides it. Their town leaves what a reviewer wrote as it is, which is nothing to tell.
+    fixture.reviewed(&reviewer, desk, json!(3)).await?;
+    fixture.moved_to(&app, "Nice").await?;
+    fixture.reviewed(&reviewer, desk, json!(2)).await?;
+    fixture.moved_to(&app, "Paris").await?;
+    assert_eq!(
+        fixture.versions(&app, &reviewer, desk).await?,
+        [
+            json!([null, null, 2, from_town]),
+            json!(["review", reviewer.email, 3, null]),
+            // They wrote what the town would have.
+            json!(["review", reviewer.email, 2, null]),
+            json!([null, null, 1, from_town]),
+        ]
+    );
+    assert_eq!(
+        fixture.versions(&app, &reviewer, contact).await?[0],
+        json!([null, null, "Bob", from_town])
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_filled_in_on_submission_has_a_history(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let reviewer = fixture.reviewer().await?;
+    let repository = fixture.application.repository().await?;
+
+    for (reader, path, changed) in [
+        (
+            &fixture.owner,
+            format!("/applications/{}", fixture.application.id),
+            json!([]),
+        ),
+        (
+            &reviewer,
+            format!(
+                "/repositories/{}/applications/{}",
+                repository.id, fixture.application.id
+            ),
+            json!([fixture.fields.desk]),
+        ),
+    ] {
+        app.get(path)
+            .acting_as(reader)
+            .await
+            .assert_inertia()
+            .equals("changed", changed);
+    }
 
     Ok(())
 }

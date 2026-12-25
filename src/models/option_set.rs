@@ -540,6 +540,42 @@ impl OptionSet {
         }
     }
 
+    /// Those of the options of a choice that are called by one of the names, in their order. A name
+    /// is that of the option whose id it is, or else whose value, or else whose label.
+    pub async fn named_any(options: &ChoiceOptions, names: &[String]) -> laravel::Result<Vec<ChoiceOption>> {
+        let mut called: Vec<ChoiceOption> = match options {
+            _ if names.is_empty() => Vec::new(),
+            ChoiceOptions::Inline { items } => items.clone(),
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
+                db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} \
+                       AND (id IN ({...names}) OR value IN ({...names}) OR label IN ({...names})) \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                     ORDER BY position"
+                )
+                .select_as()
+                .await?
+            }
+        };
+        let named: HashSet<OptionId> = names
+            .iter()
+            .filter_map(|name| {
+                let by = |is: &dyn Fn(&ChoiceOption) -> bool| called.iter().find(|option| is(option));
+
+                by(&|option| option.id.as_str() == name)
+                    .or_else(|| by(&|option| option.value.as_ref() == Some(name)))
+                    .or_else(|| by(&|option| option.label == *name))
+                    .map(|option| option.id.clone())
+            })
+            .collect();
+        called.retain(|option| named.contains(&option.id));
+
+        Ok(called)
+    }
+
     /// How many options each of the sets has at the version it is named at, and what the first of
     /// them are.
     pub async fn summaries(sets: HashSet<SetVersion>) -> laravel::Result<HashMap<SetVersion, Summary>> {

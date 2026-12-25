@@ -71,7 +71,6 @@ async fn a_repository_is_created_with_its_path(app: Application) -> laravel::Res
         .assert_ok()
         .assert_inertia()
         .component("Applications/Create")
-        .equals("path", "research-grant")
         .equals("repository.name", "Research grant");
 
     // The id of a repository isn't a path to it.
@@ -426,6 +425,12 @@ async fn a_published_repository_takes_alternative_paths(app: Application) -> lar
         .acting_as(&manager)
         .await
         .assert_redirect_to_route(applications::create, &canonical);
+    app.get("/start/research-grant?answers[r574]=Paris&answers[dzvh][]=a%20b&answers[dzvh][]=c&utm_source=news")
+        .acting_as(&manager)
+        .await
+        .assert_redirect_to(format!(
+            "/start/{canonical}?answers%5Bdzvh%5D%5B%5D=a+b&answers%5Bdzvh%5D%5B%5D=c&answers%5Br574%5D=Paris"
+        ));
 
     // Applications started from it go to the repository all the same.
     app.post("/start/research-grant")

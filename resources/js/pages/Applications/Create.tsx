@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { Trans } from '@lingui/react/macro';
 
 import { Button } from '../../components/Button';
@@ -7,10 +8,10 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
-  /** What identifies the repository in its start link. */
-  path: string;
   /** False once the repository is closed. */
   accepts_applications: boolean;
+  /** Whether the start link has answers to fill in the form with. */
+  is_filled_in: boolean;
   repository: {
     name: string;
     description: string | null;
@@ -21,8 +22,10 @@ interface Props {
   };
 }
 
-export default function Create({ path, accepts_applications, repository }: Props) {
+export default function Create({ accepts_applications, is_filled_in, repository }: Props) {
   const { name, description } = repository;
+  // The application starts from the link as it is, with the answers it has.
+  const { url } = usePage();
   const moments = useDates(toTheMinute);
   const closesOn = repository.closes_at && moments.format(new Date(repository.closes_at));
 
@@ -47,15 +50,25 @@ export default function Create({ path, accepts_applications, repository }: Props
       </div>
 
       {accepts_applications ? (
-        <Form action={`/start/${path}`} method="post" className="self-start">
-          {({ processing }) => (
-            <Button type="submit" isPending={processing}>
-              <Trans comment="Button on a repository's start page that creates a new application to it, as for a job or a grant">
-                Start a new application
+        <>
+          {is_filled_in && (
+            <p className="text-sm text-fg-muted">
+              <Trans comment="On a repository's start page, when the link that leads to it has answers to some of the fields">
+                The link you followed fills in part of the form. You can change these answers before you submit your
+                application.
               </Trans>
-            </Button>
+            </p>
           )}
-        </Form>
+          <Form action={url} method="post" className="self-start">
+            {({ processing }) => (
+              <Button type="submit" isPending={processing}>
+                <Trans comment="Button on a repository's start page that creates a new application to it, as for a job or a grant">
+                  Start a new application
+                </Trans>
+              </Button>
+            )}
+          </Form>
+        </>
       ) : (
         <Card>
           <p className="text-sm text-fg-muted">

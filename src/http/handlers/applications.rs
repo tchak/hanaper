@@ -9,7 +9,7 @@ pub mod pdf;
 pub mod rows;
 pub mod submission;
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use laravel::auth::MustVerifyEmail;
 use laravel::inertia::{Page, props};
@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use crate::http::{Notice, render_page};
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
-    Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
-    Repository, RepositoryPath, RowId, Schema, Shown, User, retention,
+    Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, LinkAnswers, OptionSet,
+    Overlay, Reader, Repository, RepositoryPath, RowId, Schema, Shown, User, retention,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -266,18 +266,25 @@ pub(crate) fn answers_for_reviewers(answers: &Form, schema: &Schema) -> Value {
 }
 
 /// The answers the reader sees that were changed since the application was submitted, by the keys of
-/// `answers_for_everyone`.
+/// `answers_for_everyone`. Those to the fields for the reviewers only all count: the applicant gave
+/// none, so what fills one in on submission is something to tell.
 pub(crate) fn changed_answers(answers: &Answers, schema: &Schema, reader: Reader) -> BTreeSet<String> {
-    let theirs: HashSet<&NodeId> = schema
+    let audiences: HashMap<&NodeId, Audience> = schema
         .placed()
         .into_iter()
-        .filter(|place| reader.reads(place.node.attributes.audience))
-        .map(|place| &place.node.id)
+        .map(|place| (&place.node.id, place.node.attributes.audience))
+        .filter(|(_, audience)| reader.reads(*audience))
         .collect();
 
-    answers
-        .changed_since(1)
-        .filter(|(field, _)| theirs.contains(field))
+    let audience_of = |field: &NodeId| audiences.get(field).copied();
+
+    [(Audience::Everyone, 1), (Audience::Reviewers, 0)]
+        .into_iter()
+        .flat_map(|(audience, sequence)| {
+            answers
+                .changed_since(sequence)
+                .filter(move |(field, _)| audience_of(field) == Some(audience))
+        })
         .map(|(field, row)| key_of(field, row))
         .collect()
 }
@@ -349,24 +356,42 @@ async fn listed_options(schema: &Schema, audience: Audience) -> laravel::Result<
         .collect())
 }
 
+/// What a start link says besides the repository it leads to.
+#[laravel::query]
+pub struct StartLink {
+    /// The answers it fills in the form with: see `LinkAnswers`.
+    #[default]
+    answers: BTreeMap<String, Value>,
+}
+
 /// The page a repository's start link leads to, from which a user starts an application. An
 /// alternative path leads to the canonical one, and not for good: it may be released later.
-pub async fn create(user: Authenticated<User>, Params(slug): Params<String>) -> laravel::Result<Response> {
+pub async fn create(
+    user: Authenticated<User>,
+    Params(slug): Params<String>,
+    Query(link): Query<StartLink>,
+) -> laravel::Result<Response> {
+    let link = LinkAnswers::from(link.answers);
     let path = RepositoryPath::find_held(&slug).await?;
     let repository = path.repository.as_ref().expect("a path that is held has a repository");
 
     user.authorize(RepositoryPolicy::apply, repository).await?;
 
     if path.is_alternative() {
-        return Ok(redirect!(create, repository.path().await?.slug).into_response());
+        return Ok(redirect!(create, repository.path().await?.slug)
+            .with_query(link.to_query())
+            .into_response());
     }
+
+    let is_filled_in = !link.is_empty() && !link.on(&repository.active_schema().await?).await?.is_empty();
 
     Ok(render_page(
         "Applications/Create",
         &repository.name,
         props! {
-            path => path.slug,
             accepts_applications => repository.accepts_applications(),
+            // Whether the link has answers that the form takes.
+            is_filled_in,
             repository => json!({
                 "name": repository.name,
                 "description": repository.description,
@@ -381,13 +406,14 @@ pub async fn create(user: Authenticated<User>, Params(slug): Params<String>) -> 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Params(slug): Params<String>,
+    Query(link): Query<StartLink>,
 ) -> laravel::Result<Redirect> {
     let path = RepositoryPath::find_held(&slug).await?;
     let repository = path.repository.as_ref().expect("a path that is held has a repository");
 
     user.authorize(RepositoryPolicy::apply, repository).await?;
 
-    let application = Application::start(repository, &user).await?;
+    let application = Application::start_from(&link.answers.into(), repository, &user).await?;
 
     Notice::ApplicationStarted.flash()?;
 

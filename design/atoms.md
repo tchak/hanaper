@@ -399,6 +399,19 @@ parameters at the start of the form, the API, or an option from an external API.
   `filled` and `filled_from`. Nothing is cleared after a choice. `filled_from` tells where the
   value came from, not what the choice is now.
 
+### From a start link
+
+A start link can have answers to fill in the draft with, by the ids of their fields:
+`/start/research-grant?answers[r574]=Paris`, or `answers[r574][]=…` for each option of a list.
+
+- An option is named by its id, else by its value, else by its label. Anything else is read as the cell
+  of a spreadsheet is.
+- An option fills in the fields it does, but for those the link has an answer to.
+- What can't be read is left out, and never keeps the application from being started: a field or an
+  option the form doesn't have, a value of another type, a text that is too long. So are a field in a
+  repetition, which has no row to go in, and one for reviewers only.
+- The link is a source of its own: an option picked later overwrites what it filled in.
+
 ### Across audiences
 
 A fill goes from a wider audience to a narrower one, never the other way. The schema already

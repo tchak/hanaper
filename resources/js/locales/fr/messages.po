@@ -1284,6 +1284,11 @@ msgstr "Choisissez si les dossiers passent en instruction, ou sont acceptés, d�
 msgid "Clear"
 msgstr "Effacer"
 
+#. In the history of an answer to a field that only the reviewers see: it was cleared as another answer hid the field
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Cleared automatically"
+msgstr "Vidé automatiquement"
+
 #. Button on a published repository's page that closes it; a verb
 #. Button that closes a dialog there is only something to read in
 #: resources/js/components/application/AnswerVersions.tsx
@@ -1859,6 +1864,26 @@ msgstr "Champs réservés aux instructeurs remplis"
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Fill in other fields"
 msgstr "Remplir d’autres champs"
+
+#. In the history of an answer to a field that only the reviewers see: what the applicant answered elsewhere filled it in
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Filled in automatically"
+msgstr "Rempli automatiquement"
+
+#. In the history of an answer: the option picked in the field called {choice} gave it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Filled in from “{choice}”"
+msgstr "Rempli d’après « {choice} »"
+
+#. In the history of an answer: the option picked in another field, which is gone since, gave it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Filled in from another answer"
+msgstr "Rempli d’après une autre réponse"
+
+#. In the history of an answer: the link the application was started from gave it
+#: resources/js/components/application/AnswerVersions.tsx
+msgid "Filled in from the start link"
+msgstr "Rempli d’après le lien de départ"
 
 #. Accessible name of the table that shows the first rows of a file to import
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -4189,6 +4214,11 @@ msgstr "La langue des pages, et des e-mails que nous vous envoyons."
 msgid "The link is valid for one hour. If it hasn't arrived or has expired, ask for a new one."
 msgstr "Le lien est valable une heure. S’il n’est pas arrivé ou s’il a expiré, demandez-en un nouveau."
 
+#. On a repository's start page, when the link that leads to it has answers to some of the fields
+#: resources/js/pages/Applications/Create.tsx
+msgid "The link you followed fills in part of the form. You can change these answers before you submit your application."
+msgstr "Le lien que vous avez suivi remplit une partie du formulaire. Vous pouvez modifier ces réponses avant de déposer votre dossier."
+
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "The list couldn't be read. Check that the file isn't too large, then try again."
 msgstr "La liste n’a pas pu être lue. Vérifiez que le fichier n’est pas trop volumineux, puis réessayez."
@@ -4408,10 +4438,10 @@ msgstr "Cette équipe n’a ni membre ni démarche, et peut donc être supprimé
 msgid "This team has no members yet."
 msgstr "Cette équipe n’a pas encore de membre."
 
-#. Under a field that the option picked in another field filled in, and that the user changed since; above the answer it was filled in with
+#. Under a field that the option picked in another field, or the link the application was started from, filled in, and that the user changed since; above the answer it was filled in with
 #: resources/js/components/application/FilledNote.tsx
-msgid "This was filled in from another answer with:"
-msgstr "Ce champ a été rempli d’après une autre réponse avec :"
+msgid "This was filled in with:"
+msgstr "Ce champ a été rempli avec :"
 
 #. Between the state an application left and the one it went to
 #: resources/js/components/application/ApplicationHistory.tsx
