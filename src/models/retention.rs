@@ -3,6 +3,7 @@
 
 use laravel::db::{self, Condition};
 use laravel::mail;
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, ToSpan};
@@ -38,12 +39,19 @@ fn has_confirmed_owner() -> Condition {
     ApplicationChangeset::application.exists_where(Application::ownerships.exists_where(is_confirmed()))
 }
 
+/// The drafts nobody wrote to since their owners were told that they are about to be deleted. A write
+/// leaves the application alone, as others may be under way: it is told by its date.
+fn is_warned() -> Condition {
+    ApplicationChangeset::application.exists_where(Application::expiry_warned_at.gt(ApplicationChangeset::updated_at))
+}
+
 /// The drafts to delete. One that has a confirmed owner is only once they had the time to do
 /// something about it, however late they were told.
 fn is_expired() -> Condition {
     let left_before = laravel::now().minus(MONTHS_KEPT.months()).timestamp();
-    let is_left = ApplicationChangeset::updated_at.le(left_before)
-        & ApplicationChangeset::expiry_warned_at.le(days_ago(DAYS_OF_NOTICE));
+    let had_notice =
+        ApplicationChangeset::application.exists_where(Application::expiry_warned_at.le(days_ago(DAYS_OF_NOTICE)));
+    let is_left = ApplicationChangeset::updated_at.le(left_before) & is_warned() & had_notice;
     let is_unconfirmed = ApplicationChangeset::updated_at.le(days_ago(DAYS_TO_CONFIRM)) & !has_confirmed_owner();
 
     is_left | is_unconfirmed
@@ -56,9 +64,7 @@ fn is_expiring() -> Condition {
         .plus(DAYS_OF_NOTICE.days())
         .timestamp();
 
-    ApplicationChangeset::updated_at.le(left_before)
-        & ApplicationChangeset::expiry_warned_at.is_null()
-        & has_confirmed_owner()
+    ApplicationChangeset::updated_at.le(left_before) & !is_warned() & has_confirmed_owner()
 }
 
 /// The accounts to delete: those that never confirmed an address, and have no application.
@@ -74,7 +80,7 @@ pub async fn expiry_of(application: &Application, draft: &ApplicationChangeset) 
     let is_confirmed = application.ownerships().filter(is_confirmed()).exists().await?;
 
     Ok(match is_confirmed {
-        true => expiry_of_confirmed(draft),
+        true => expiry_of_confirmed(application, draft),
         false => draft
             .updated_at
             .to_zoned_datetime(TimeZone::UTC)
@@ -83,14 +89,17 @@ pub async fn expiry_of(application: &Application, draft: &ApplicationChangeset) 
     })
 }
 
-fn expiry_of_confirmed(draft: &ApplicationChangeset) -> Timestamp {
+fn expiry_of_confirmed(application: &Application, draft: &ApplicationChangeset) -> Timestamp {
     let left = draft
         .updated_at
         .to_zoned_datetime(TimeZone::UTC)
         .plus(MONTHS_KEPT.months())
         .timestamp();
 
-    match draft.expiry_warned_at {
+    match application
+        .expiry_warned_at
+        .filter(|warned_at| *warned_at > draft.updated_at)
+    {
         Some(warned_at) => left.max(
             warned_at
                 .to_zoned_datetime(TimeZone::UTC)
@@ -151,7 +160,7 @@ pub async fn warn_of_expiring_drafts() -> laravel::Result<()> {
 
     for id in expiring {
         db::transaction(async |_| {
-            let Some(application) = Application::query()
+            let Some(mut application) = Application::query()
                 .filter(Application::id.eq(id))
                 .lock_for_update()
                 .first()
@@ -159,21 +168,18 @@ pub async fn warn_of_expiring_drafts() -> laravel::Result<()> {
             else {
                 return Ok(());
             };
-            let Some(mut draft) = drafts()
+            let Some(draft) = drafts()
                 .filter(ApplicationChangeset::application_id.eq(id) & is_expiring())
                 .first()
                 .await?
             else {
                 return Ok(());
             };
-            let warned_at = laravel::now().timestamp();
 
-            // Past the model, which would have `updated_at` tell of it as of a write.
-            db::table("application_changesets")
-                .filter(db::col("id").eq(draft.id))
-                .update(db::values! { expiry_warned_at: warned_at })
-                .await?;
-            draft.expiry_warned_at = Some(warned_at);
+            update!(application {
+                expiry_warned_at: laravel::now()
+            })
+            .await?;
 
             let repository = application.repository().await?;
             let organization = Organization::find_or_fail(repository.organization_id).await?;
@@ -190,7 +196,7 @@ pub async fn warn_of_expiring_drafts() -> laravel::Result<()> {
                         &application,
                         &repository,
                         &organization,
-                        expiry_of_confirmed(&draft),
+                        expiry_of_confirmed(&application, &draft),
                     )?)
                     .await?;
             }

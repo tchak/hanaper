@@ -93,6 +93,9 @@ pub struct Application {
     /// `RowId`.
     #[default]
     pub next_id: i64,
+    /// When the owners of a draft were told that it is about to be deleted. It only counts until the
+    /// draft is written to again: see `retention`.
+    pub expiry_warned_at: Option<Timestamp>,
     /// The closing time of its repository the owners of a draft were told of: see `closing`.
     pub closing_warned_of: Option<Timestamp>,
     pub created_at: Timestamp,

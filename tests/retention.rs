@@ -1,6 +1,6 @@
 use app::console::forget_what_was_left;
 use app::mail::{Day, DraftExpiring};
-use app::models::retention::warn_of_expiring_drafts;
+use app::models::retention::{expiry_of, warn_of_expiring_drafts};
 use app::models::{
     self, ApplicationChangeset, ApplicationOwnership, FieldKey, Repository, User, UserAgent, UserEmail, UserSession,
 };
@@ -8,6 +8,7 @@ use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::tz::TimeZone;
 
 use crate::support::{answer_name, labelled};
 
@@ -111,6 +112,38 @@ async fn the_owners_of_a_draft_are_warned_a_week_before_it_is_deleted(app: Appli
     app.travel(7.days());
     assert!(!is_kept(&application).await?);
     app.assert_model_exists(&owner).await;
+
+    Ok(())
+}
+
+/// Answers are saved several at once, each with a shared lock on the application: were they to write
+/// to it, they could wait for each other for good.
+#[laravel::test]
+async fn an_answer_saved_after_a_warning_leaves_the_application_as_it_is(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let application = draft_of(&user).await?;
+
+    app.travel(55.days());
+    warn_of_expiring_drafts().await?;
+    let warned = application.fresh().await?.expect("the draft is kept");
+    assert!(warned.expiry_warned_at.is_some());
+
+    app.travel(1.day());
+    answer_name(&application, &user).await?;
+    let answered = application.fresh().await?.expect("the draft is kept");
+    assert_eq!(answered.expiry_warned_at, warned.expiry_warned_at);
+    assert_eq!(answered.updated_at, warned.updated_at);
+
+    // The warning no longer counts: it is kept for as long as any other from then on.
+    let draft = ApplicationChangeset::draft_of(&answered).await?;
+    assert_eq!(
+        expiry_of(&answered, &draft).await?,
+        draft
+            .updated_at
+            .to_zoned_datetime(TimeZone::UTC)
+            .plus(2.months())
+            .timestamp()
+    );
 
     Ok(())
 }

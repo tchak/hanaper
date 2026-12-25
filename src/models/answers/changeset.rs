@@ -87,9 +87,6 @@ pub struct ApplicationChangeset {
     pub merged_at: Option<Timestamp>,
     /// Where the changeset was merged from, as `ApplicationTransition` keeps it.
     pub user_agent: Option<String>,
-    /// When the owners of a draft were told that it is about to be deleted. None once it is written
-    /// to again.
-    pub expiry_warned_at: Option<Timestamp>,
     pub created_at: Timestamp,
     /// When it was last written to, even if only to take something back: see `retention`.
     pub updated_at: Timestamp,
@@ -705,7 +702,7 @@ impl ApplicationChangeset {
         ApplicationChangeset::query()
             .filter(ApplicationChangeset::id.eq(self.id))
             .update()
-            .expiry_warned_at(None::<Timestamp>)
+            .updated_at(laravel::now())
             .await?;
 
         Ok(())
