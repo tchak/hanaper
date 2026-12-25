@@ -3,12 +3,14 @@ import {
   type Answers,
   answerKey,
   answersOf,
+  type FilledFields,
   type Row,
   rowOfKey,
   type SentAnswers,
   type Shown,
   sentValue,
   withAnswer,
+  withFilled,
 } from './answers';
 import { Autosave, type Outcome, type Request, type Snapshot, type Write } from './autosave';
 import { type Conflict, isAboutRow, type SentCorrection } from './changes';
@@ -53,6 +55,7 @@ export class FormState {
       path,
       onChange: (saving) => this.update({ ...this.view, saving }),
       onRefused: (write) => this.refused(write),
+      onFilled: (write, filled) => this.filled(write, filled),
     });
   }
 
@@ -103,7 +106,9 @@ export class FormState {
     const key = answerKey(field.id, row);
 
     this.settle((conflict) => conflict.type === 'answer' && conflict.field === field.id && conflict.row === row);
-    this.setAnswers(withAnswer(this.view.answers, key, this.view.correction?.main.values[key] ?? null));
+    const main = this.view.correction?.main;
+    const answers = withAnswer(this.view.answers, key, main?.values[key] ?? null);
+    this.setAnswers(withFilled(answers, key, main?.filled?.[key] ?? null));
     this.autosave.write({ kind: 'revert_answer', key }, this.sequence);
   }
 
@@ -111,15 +116,19 @@ export class FormState {
   revertRow(repetition: Pick<SchemaNode, 'id'>, key: string): void {
     const { answers, correction } = this.view;
     const inRow = ([answer]: [string, Shown]) => rowOfKey(answer) === key;
+    /** The answers of the correction, with those of the latest version in the row. */
+    const reverted = (corrected: Record<string, Shown> = {}, latest: Record<string, Shown> = {}) =>
+      Object.fromEntries([
+        ...Object.entries(corrected).filter((entry) => !inRow(entry)),
+        ...Object.entries(latest).filter(inRow),
+      ]);
     const row = correction?.main.rows[repetition.id]?.find((row) => row.key === key);
     const others = this.rowsOf(repetition).filter((row) => row.key !== key);
 
     this.settle((conflict) => isAboutRow(conflict, key));
     this.setAnswers({
-      values: Object.fromEntries([
-        ...Object.entries(answers.values).filter((entry) => !inRow(entry)),
-        ...Object.entries(correction?.main.values ?? {}).filter(inRow),
-      ]),
+      values: reverted(answers.values, correction?.main.values),
+      filled: reverted(answers.filled, correction?.main.filled),
       rows: { ...answers.rows, [repetition.id]: row ? inOrder([...others, row]) : others },
     });
     // What waits to be sent of the row is given up too.
@@ -276,6 +285,41 @@ export class FormState {
       { id: repetition },
       this.rowsOf({ id: repetition }).filter((row) => row.key !== lid),
     );
+  }
+
+  /**
+   * Takes what the server filled in other fields with, once it saved a choice. An answer given to one since is kept,
+   * being on its way, and so is one the server refused of a field that nothing filled in.
+   */
+  private filled(write: Write, fields: FilledFields): void {
+    if (write.kind !== 'answer' && write.kind !== 'revert_answer') return;
+
+    const row = rowOfKey(write.key);
+    // What the row holds is given up.
+    if (row !== null && this.autosave.isWaiting((later) => later.kind === 'revert_row' && later.row === row)) return;
+
+    const main = this.view.correction?.main;
+    let { answers } = this.view;
+
+    for (const [field, state] of Object.entries(fields)) {
+      const key = answerKey(field, row);
+      const value = state ? state.value : (main?.values[key] ?? null);
+      const filled = state ? state.filled : (main?.filled?.[key] ?? null);
+      const isAnsweredSince = this.autosave.isWaiting(
+        (later) => (later.kind === 'answer' || later.kind === 'revert_answer') && later.key === key,
+      );
+
+      answers = withFilled(answers, key, filled);
+      if (isAnsweredSince || (filled === null && key in this.view.saving.refused)) continue;
+
+      answers = withAnswer(answers, key, value);
+      this.autosave.forgetRefused(key);
+      if (!state?.in_conflict) {
+        this.settle((conflict) => conflict.type === 'answer' && conflict.field === field && conflict.row === row);
+      }
+    }
+
+    this.setAnswers(answers);
   }
 
   /** Takes off the conflicts that a write settles: it says it was made from what the latest version has. */

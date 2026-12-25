@@ -808,3 +808,29 @@ test('loads the page again when the user comes back to it, once they are signed 
   window.dispatchEvent(new Event('focus'));
   await expect.poll(() => requests.map(({ method }) => method)).toEqual(['get']);
 });
+
+test('tells what a choice filled in once it is changed, and goes back to it', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/colour`, () => {
+    const story = { type: 'text', value: 'As red' };
+
+    return { data: { filled: { story: { value: story, filled: story, in_conflict: false } } } };
+  });
+  await renderInApp(<Form />);
+  const story = page.getByRole('textbox', { name: 'Story (optional)' });
+
+  await page.getByRole('radio', { name: 'Red' }).click({ force: true });
+  await expect.element(story).toHaveValue('As red');
+  await expect.element(page.getByRole('button', { name: 'Use this answer' })).not.toBeInTheDocument();
+
+  await story.fill('As blood');
+  const goBack = page.getByRole('button', { name: 'Use this answer' });
+  await expect.element(goBack).toHaveAccessibleDescription('Story This was filled in from another answer with: As red');
+  goBack.element().focus();
+  await userEvent.keyboard('{Enter}');
+
+  await expect.element(story).toHaveValue('As red');
+  await expect.element(story).toHaveFocus();
+  await expect.element(goBack).not.toBeInTheDocument();
+  await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'As red' });
+});

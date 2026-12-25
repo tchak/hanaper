@@ -1,5 +1,6 @@
 import { http } from '@inertiajs/react';
 
+import type { FilledFields } from './answers';
 import type { Outcome, Request } from './autosave';
 
 interface Response {
@@ -49,7 +50,9 @@ export function outcomeOf({ status, data, headers }: Response): Outcome {
   if (status < 400) {
     const at = Number(headers?.['x-saved-at']);
 
-    return Number.isNaN(at) ? { status: 'saved' } : { status: 'saved', at };
+    const { filled } = bodyOf<{ filled?: FilledFields }>(data);
+
+    return { status: 'saved', ...(!Number.isNaN(at) && { at }), ...(filled && { filled }) };
   }
 
   switch (status) {
@@ -85,17 +88,23 @@ export function outcomeOf({ status, data, headers }: Response): Outcome {
 function messageOf(data: string): string {
   const [first] = Object.values(errorsOf(data)).flat();
 
-  return first ?? refusalOf(data).message ?? '';
+  return first ?? bodyOf<Refusal>(data).message ?? '';
 }
 
 /** What the server refused, by the name of what was sent. */
 function errorsOf(data: string): Record<string, string[]> {
-  return refusalOf(data).errors ?? {};
+  return bodyOf<Refusal>(data).errors ?? {};
 }
 
-function refusalOf(data: string): { message?: string; errors?: Record<string, string[]> } {
+interface Refusal {
+  message?: string;
+  errors?: Record<string, string[]>;
+}
+
+/** What the server answered with, or nothing when that is no JSON. */
+function bodyOf<Body extends object>(data: string): Partial<Body> {
   try {
-    return (JSON.parse(data) as ReturnType<typeof refusalOf> | null) ?? {};
+    return (JSON.parse(data) as Body | null) ?? {};
   } catch {
     return {};
   }

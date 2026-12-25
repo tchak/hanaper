@@ -22,6 +22,8 @@ export interface Row {
 /** The answers of a form, by the key of their field: see `answerKey`. */
 export interface Answers {
   values: Record<string, Shown>;
+  /** What the fields that a choice filled in were with, whatever was made of them since: left out when none was. */
+  filled?: Record<string, Shown>;
   /** The live rows of each repetition, in their order. */
   rows: Record<string, Row[]>;
 }
@@ -33,12 +35,26 @@ export interface SentAnswers {
   /** The sequence of the application the answers were read at, which each write says it was made from. */
   sequence: number;
   values: Record<string, Shown>;
+  /** As in `Answers`. */
+  filled?: Record<string, Shown>;
   rows: Record<string, { id: string; position: string }[]>;
 }
 
-export function answersOf({ values, rows }: SentAnswers): Answers {
+/** A field that a choice fills in, as the server has it once the choice is saved. */
+export interface FilledIn {
+  value: Shown | null;
+  filled: Shown | null;
+  /** Whether the latest version has something else by now than what it was filled in over. */
+  in_conflict: boolean;
+}
+
+/** The fields a choice fills in, in the row it is in: none for one that is as the latest version has it. */
+export type FilledFields = Record<string, FilledIn | null>;
+
+export function answersOf({ values, filled, rows }: SentAnswers): Answers {
   return {
     values,
+    filled,
     rows: Object.fromEntries(
       Object.entries(rows).map(([repetition, list]) => [
         repetition,
@@ -104,6 +120,13 @@ export function withAnswer(answers: Answers, key: string, shown: Shown | null): 
   const { [key]: _, ...values } = answers.values;
 
   return { ...answers, values: shown === null ? values : { ...values, [key]: shown } };
+}
+
+/** The answers with what a field was filled in with changed, or forgotten. */
+export function withFilled(answers: Answers, key: string, shown: Shown | null): Answers {
+  const { [key]: _, ...filled } = answers.filled ?? {};
+
+  return { ...answers, filled: shown === null ? filled : { ...filled, [key]: shown } };
 }
 
 /** Whether a text is as good as no answer, as it is for the server: blank, or only spaces. */

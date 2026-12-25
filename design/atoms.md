@@ -321,12 +321,13 @@ a write takes only the application, so none waits on another in a circle.
 | Opening an owner's correction | the application                                                         |
 | Submitting                    | the repository, then the application                                    |
 | Merging                       | the repository, in share, then the application                          |
-| Writing an answer, reverting  | the application, in share                                               |
-| Adding or changing a row      | the application                                                         |
+| Writing an answer or a row, reverting either | the application                                          |
 | Discarding a buffer, removing an owner, changing the state | the application                            |
 
-- The application is what a merge and the writes meet on: a merge waits for the writes under way,
-  and a write that comes after finds the buffer merged or discarded.
+- The application is what a merge and the writes meet on: a merge waits for the write under way,
+  and a write that comes after finds the buffer merged or discarded. The writes of an application
+  go one at a time, as many go by what the buffer has: a row counts against the others, and a
+  field is filled in over its answer.
 - The team is what removing a member and opening a buffer meet on. A team reviews what was
   submitted to it from a repository it was since unassigned from, so its repositories don't cover
   every application a member of it can open a buffer on.
@@ -382,6 +383,17 @@ parameters at the start of the form, the API, or an option from an external API.
 - A fill is as the option was when it was picked, like the label a choice keeps. Nothing fills
   a field again when the data of its option changes. It takes the new data the next time the
   option is picked.
+- Only picking an option fills anything in. A choice written again with the option its editor is
+  shown already, as to keep it over what main has by now, doesn't: each field has a conflict of its
+  own to settle.
+- An option can have nothing for a field: a blank cell, one that can't be read as the type of the
+  field, or a text longer than it takes. It then clears what another option of the same choice
+  filled the field in with, customised or not, which would otherwise pass for its own, and leaves
+  alone what the choice didn't fill in. `filled` is then an answer with no value.
+- Reverting a choice in a correction or a `review` reverts the fields its buffer filled in from it
+  and that are still as filled. Those customised since stay, each with a revert of its own.
+- What clears a field that a merge hides has no `filled` and `filled_from`: picking the option again
+  fills it in, rather than taking the blank for something customised.
 - When its source goes away (the choice is cleared), the field is left as it is, with its
   `filled` and `filled_from`. Nothing is cleared after a choice. `filled_from` tells where the
   value came from, not what the choice is now.

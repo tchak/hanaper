@@ -1,0 +1,653 @@
+use app::models::schema::{Audience, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId};
+use app::models::{
+    self, Answers, ApplicationAtom, ApplicationChangeset, Cells, ChangesetKind, FieldKey, FilledFrom, Form,
+    FormOptions, Import, ImportMode, ImportedOption, Merge, OptionSet, Repository, RowId, RowRef, Shown,
+    TeamMembership, User, UserAgent,
+};
+use laravel::model::create;
+use laravel::str;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::support;
+
+use support::{after, first, labelled};
+
+/// What each town fills in the number of its inhabitants, the date it is one since and its motto
+/// with, and which desk of the reviewers it goes to. The date of Lyon can't be read, its motto is
+/// longer than the form takes, and Nice has nothing for any but the desk.
+const TOWNS: [(&str, [&str; 4]); 3] = [
+    ("Paris", ["2 133 111", "01/03/1850", "Afloat", "North"]),
+    ("Lyon", ["522 250", "n/a", "Forward, forward, Lyon the best", "South"]),
+    ("Nice", ["", "", "", "South"]),
+];
+
+struct Fields {
+    town: NodeId,
+    inhabitants: NodeId,
+    since: NodeId,
+    /// 10 characters at most.
+    motto: NodeId,
+    /// For the reviewers only.
+    desk: NodeId,
+    stays: NodeId,
+    /// A choice in each of the stays, which fills in the country.
+    place: NodeId,
+    country: NodeId,
+    /// A choice for the reviewers only, which fills in the officer.
+    office: NodeId,
+    officer: NodeId,
+    /// Hides the motto once it is on.
+    discreet: NodeId,
+}
+
+struct Fixture {
+    application: models::Application,
+    owner: User,
+    fields: Fields,
+}
+
+fn field(label: &str, kind: NodeKind) -> NodeAttributes {
+    NodeAttributes {
+        label: label.to_owned(),
+        description: None,
+        audience: Audience::Everyone,
+        condition: None,
+        kind,
+    }
+}
+
+fn for_reviewers(attributes: NodeAttributes) -> NodeAttributes {
+    NodeAttributes {
+        audience: Audience::Reviewers,
+        ..attributes
+    }
+}
+
+fn text(max_length: Option<u32>) -> NodeKind {
+    NodeKind::Text {
+        required: false,
+        max_length,
+    }
+}
+
+fn browser() -> UserAgent {
+    UserAgent::new("Firefox")
+}
+
+/// Adds a choice ahead of the fields its options fill in, each with the cells for them in order.
+async fn add_choice(
+    repository: &Repository,
+    label: &str,
+    audience: Audience,
+    parent: &NodeId,
+    fields: &[&NodeId],
+    options: &[(&str, &[&str])],
+) -> laravel::Result<NodeId> {
+    let options: Vec<ImportedOption> = options
+        .iter()
+        .map(|(label, cells)| ImportedOption {
+            label: (*label).to_owned(),
+            value: None,
+            cells: fields
+                .iter()
+                .zip(*cells)
+                .filter(|(_, cell)| !cell.is_empty())
+                .map(|(field, cell)| ((*field).clone(), (*cell).to_owned()))
+                .collect::<Cells>(),
+        })
+        .collect();
+    let fills = (1..)
+        .zip(fields)
+        .map(|(column, field)| Fill {
+            node: (*field).clone(),
+            column,
+            header: None,
+        })
+        .collect();
+    let set = OptionSet::import(repository, &options, fills).await?;
+    let import = FormOptions {
+        import: Some(Import {
+            set: set.id,
+            mode: ImportMode::Replace,
+        }),
+        ..FormOptions::default()
+    };
+
+    repository
+        .edit_node(None, Some(import), |schema, _, options| {
+            let options = options.expect("the import gives the options");
+            let choice = NodeAttributes {
+                audience,
+                ..field(
+                    label,
+                    NodeKind::Choice {
+                        required: false,
+                        options,
+                    },
+                )
+            };
+            let mut position = first();
+            position.parent = Some(parent.clone());
+            schema.add_node(choice, position)?;
+
+            Ok(Vec::new())
+        })
+        .await?;
+
+    Ok(labelled(
+        &repository.draft_revision().first_or_fail().await?.schema,
+        label,
+    ))
+}
+
+/// An application just started, to a repository whose choices fill in other fields.
+async fn fixture() -> laravel::Result<Fixture> {
+    let owner = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_page().create().await?;
+
+    let (discreet, inhabitants, since, motto, desk, stays, country, officer) = repository
+        .edit_schema(|schema| {
+            let discreet = schema.add_node(field("Discreet", NodeKind::Boolean { required: false }), first())?;
+            let number = NodeKind::Integer {
+                required: false,
+                positive: false,
+                min: None,
+                max: None,
+                unit: None,
+            };
+            let inhabitants = schema.add_node(field("Inhabitants", number), after(&discreet))?;
+            let date = NodeKind::Date {
+                required: false,
+                past: false,
+                min: None,
+                max: None,
+            };
+            let since = schema.add_node(field("Since", date), after(&inhabitants))?;
+            let motto = schema.add_node(
+                NodeAttributes {
+                    condition: Condition::parse(&json!(["=", format!("node:{discreet}"), false])).ok(),
+                    ..field("Motto", text(Some(10)))
+                },
+                after(&since),
+            )?;
+            let desk = schema.add_node(for_reviewers(field("Desk", text(None))), after(&motto))?;
+            let stays = schema.add_node(field("Stays", NodeKind::Repetition), after(&desk))?;
+            let mut inside = first();
+            inside.parent = Some(stays.clone());
+            let country = schema.add_node(field("Country", text(None)), inside)?;
+            let officer = schema.add_node(for_reviewers(field("Officer", text(None))), after(&stays))?;
+
+            Ok((discreet, inhabitants, since, motto, desk, stays, country, officer))
+        })
+        .await?;
+
+    let page = support::page();
+    let towns: Vec<(&str, &[&str])> = TOWNS.iter().map(|(town, cells)| (*town, cells.as_slice())).collect();
+    let filled = [&inhabitants, &since, &motto, &desk];
+    let town = add_choice(&repository, "Town", Audience::Everyone, &page, &filled, &towns).await?;
+    let places: [(&str, &[&str]); 2] = [("Rome", &["Italy"]), ("Oslo", &["Norway"])];
+    let place = add_choice(&repository, "Place", Audience::Everyone, &stays, &[&country], &places).await?;
+    let offices: [(&str, &[&str]); 1] = [("Head office", &["Grace"])];
+    let office = add_choice(&repository, "Office", Audience::Reviewers, &page, &[&officer], &offices).await?;
+    repository.publish(&User::factory().create().await?, &browser()).await?;
+
+    Ok(Fixture {
+        application: models::Application::start(&repository, &owner).await?,
+        owner,
+        fields: Fields {
+            town,
+            inhabitants,
+            since,
+            motto,
+            desk,
+            stays,
+            place,
+            country,
+            office,
+            officer,
+            discreet,
+        },
+    })
+}
+
+impl Fixture {
+    /// The id of the option of the choice.
+    async fn option(&self, choice: &NodeId, label: &str) -> laravel::Result<OptionId> {
+        let schema = self.application.schema().await?;
+        let options: &ChoiceOptions = schema
+            .node(choice)
+            .and_then(|node| node.attributes.kind.options())
+            .expect("a choice");
+        let options = OptionSet::options_of(options).await?;
+
+        Ok(options
+            .into_iter()
+            .find(|option| option.label == label)
+            .expect("the option")
+            .id)
+    }
+
+    /// Sends the answer as the owner, from main as it is at the sequence.
+    async fn write(&self, app: &Application, key: &str, value: Value, sequence: i32) -> TestResponse {
+        app.put(format!("/applications/{}/answers/{key}", self.application.id))
+            .acting_as(&self.owner)
+            .header("accept", "application/json")
+            .json(json!({ "sequence": sequence, "value": value }))
+            .await
+    }
+
+    async fn pick(&self, app: &Application, town: &str, sequence: i32) -> laravel::Result<Value> {
+        let option = self.option(&self.fields.town, town).await?;
+        let response = self
+            .write(app, self.fields.town.as_str(), json!(option), sequence)
+            .await;
+        response.assert_ok();
+
+        Ok(response.json()["filled"].clone())
+    }
+
+    async fn draft(&self) -> laravel::Result<Form> {
+        let draft = ApplicationChangeset::draft_of(&self.application).await?;
+
+        Ok(Answers::with_buffer(&self.application, &draft)
+            .await?
+            .on(&self.application.schema().await?))
+    }
+
+    async fn main(&self) -> laravel::Result<Form> {
+        let application = self.application.fresh().await?.expect("the application exists");
+
+        Ok(Answers::main(&application).await?.on(&application.schema().await?))
+    }
+
+    /// The live atom main has of the field.
+    async fn on_main(&self, field: &NodeId) -> laravel::Result<ApplicationAtom> {
+        ApplicationAtom::query()
+            .filter(ApplicationAtom::application_id.eq(self.application.id))
+            .filter(ApplicationAtom::node_id.eq(field))
+            .filter(ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null())
+            .sole()
+            .await
+    }
+
+    /// The correction of the owner, opened when it isn't.
+    async fn correction(&self) -> laravel::Result<ApplicationChangeset> {
+        ApplicationChangeset::open(&self.application, ChangesetKind::OwnerCorrection, &self.owner).await
+    }
+
+    /// The atoms the owner's correction holds, by their fields.
+    async fn corrected(&self) -> laravel::Result<Vec<NodeId>> {
+        let correction = self.correction().await?;
+        let atoms = ApplicationAtom::query()
+            .filter(ApplicationAtom::changeset_id.eq(correction.id))
+            .get()
+            .await?;
+
+        Ok(atoms.into_iter().map(|atom| atom.node_id).collect())
+    }
+
+    async fn merge(&self) -> laravel::Result<Merge> {
+        ApplicationChangeset::merge(
+            &self.application,
+            ChangesetKind::OwnerCorrection,
+            &self.owner,
+            &browser(),
+        )
+        .await
+    }
+
+    /// Merges a correction of the field by another owner.
+    async fn corrected_by_another(&self, field: &NodeId, value: Value, sequence: i32) -> laravel::Result<()> {
+        let another = User::factory().create().await?;
+        create!(models::ApplicationOwnership {
+            application: &self.application,
+            user: &another
+        })
+        .await?;
+        let kind = ChangesetKind::OwnerCorrection;
+        let correction = ApplicationChangeset::open(&self.application, kind, &another).await?;
+        correction
+            .write_answer(&another, &key(field, None), Some(value), sequence)
+            .await?;
+        let merged = ApplicationChangeset::merge(&self.application, kind, &another, &browser()).await?;
+        assert_eq!(merged, Merge::Merged);
+
+        Ok(())
+    }
+}
+
+fn key(field: &NodeId, row: Option<&RowId>) -> FieldKey {
+    FieldKey {
+        node: field.clone(),
+        row: row.cloned().map(RowRef::Id),
+    }
+}
+
+/// What the field is answered, as it is written, and what it was last filled in with.
+fn answered(form: &Form, field: &NodeId) -> (Option<String>, Option<String>) {
+    let written = |shown: &Shown| shown.written(None).unwrap_or_default();
+    let filled = form.filled().find(|(filled, _, _)| *filled == field);
+
+    (
+        form.value(field, None).map(written),
+        filled.map(|(_, _, shown)| written(shown)),
+    )
+}
+
+fn both(answer: &str, filled: &str) -> (Option<String>, Option<String>) {
+    (Some(answer.to_owned()), Some(filled.to_owned()))
+}
+
+#[laravel::test]
+async fn picking_an_option_fills_in_the_fields_of_its_choice(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        desk,
+        ..
+    } = &fixture.fields;
+
+    // What it fills in for the reviewers isn't filled in yet, and the applicant isn't told of it.
+    assert_eq!(
+        fixture.pick(&app, "Paris", 0).await?,
+        json!({
+            inhabitants.as_str(): {
+                "value": { "type": "integer", "value": 2_133_111 },
+                "filled": { "type": "integer", "value": 2_133_111 },
+                "in_conflict": false,
+            },
+            since.as_str(): {
+                "value": { "type": "date", "value": "1850-03-01" },
+                "filled": { "type": "date", "value": "1850-03-01" },
+                "in_conflict": false,
+            },
+            motto.as_str(): {
+                "value": { "type": "text", "value": "Afloat" },
+                "filled": { "type": "text", "value": "Afloat" },
+                "in_conflict": false,
+            },
+        })
+    );
+    assert_eq!(fixture.draft().await?.value(desk, None), None);
+
+    let atom = ApplicationAtom::query()
+        .filter(ApplicationAtom::node_id.eq(inhabitants))
+        .sole()
+        .await?;
+    assert_eq!(atom.written_by_id, Some(fixture.owner.id));
+    assert_eq!(
+        atom.filled_from,
+        Some(FilledFrom::Option {
+            node: town.clone(),
+            option: fixture.option(town, "Paris").await?
+        })
+    );
+
+    // Typing over it leaves what it was filled in with, which its page is told.
+    fixture
+        .write(&app, inhabitants.as_str(), json!(12), 0)
+        .await
+        .assert_no_content();
+    app.get(format!("/applications/{}", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals(&format!("form.answers.values.{inhabitants}.value"), 12)
+        .equals(&format!("form.answers.filled.{inhabitants}.value"), 2_133_111);
+
+    // So does clearing it.
+    fixture
+        .write(&app, inhabitants.as_str(), json!(null), 0)
+        .await
+        .assert_no_content();
+    assert_eq!(
+        answered(&fixture.draft().await?, inhabitants),
+        (None, Some("2,133,111".to_owned()))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_option_overwrites_what_was_customised_and_the_same_one_keeps_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        ..
+    } = &fixture.fields;
+
+    fixture.write(&app, inhabitants.as_str(), json!(12), 0).await;
+    // What was typed stays when the option has nothing for the field.
+    fixture.pick(&app, "Nice", 0).await?;
+    assert_eq!(
+        answered(&fixture.draft().await?, inhabitants),
+        (Some("12".to_owned()), None)
+    );
+
+    fixture.pick(&app, "Paris", 0).await?;
+    assert_eq!(
+        answered(&fixture.draft().await?, inhabitants),
+        both("2,133,111", "2,133,111")
+    );
+
+    // The same option again, once the choice was cleared.
+    fixture.write(&app, inhabitants.as_str(), json!(34), 0).await;
+    fixture.write(&app, town.as_str(), json!(null), 0).await.assert_ok();
+    assert_eq!(answered(&fixture.draft().await?, inhabitants), both("34", "2,133,111"));
+    fixture.pick(&app, "Paris", 0).await?;
+    assert_eq!(answered(&fixture.draft().await?, inhabitants), both("34", "2,133,111"));
+
+    // Another has the last word. What it can't fill in, which was for Paris, is cleared.
+    fixture.pick(&app, "Lyon", 0).await?;
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, inhabitants), both("522,250", "522,250"));
+    assert_eq!(answered(&draft, since), (None, None));
+    assert_eq!(answered(&draft, motto), (None, None));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_in_a_row_fills_in_its_row(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields {
+        stays, place, country, ..
+    } = &fixture.fields;
+    let draft = ApplicationChangeset::draft_of(&fixture.application).await?;
+    let lid = str::uuid();
+    let row = draft.add_row(&fixture.owner, stays, lid, "a0".to_owned(), 0).await?;
+    let other = draft
+        .add_row(&fixture.owner, stays, str::uuid(), "a1".to_owned(), 0)
+        .await?;
+    let rome = fixture.option(place, "Rome").await?;
+
+    let response = fixture.write(&app, &format!("{place}:{lid}"), json!(rome), 0).await;
+    response
+        .assert_ok()
+        .assert_json_path(&format!("filled.{country}.value.value"), "Italy");
+
+    let form = fixture.draft().await?;
+    assert_eq!(form.value(country, Some(&row)), Some(&Shown::Text("Italy".to_owned())));
+    assert_eq!(form.value(country, Some(&other)), None);
+
+    Ok(())
+}
+
+/// Submits the application with Paris picked, and a motto of its own.
+async fn submitted(app: &Application) -> laravel::Result<Fixture> {
+    let mut fixture = fixture().await?;
+    fixture.pick(app, "Paris", 0).await?;
+    fixture
+        .write(app, fixture.fields.motto.as_str(), json!("Onwards"), 0)
+        .await
+        .assert_no_content();
+    let owner = fixture.owner.clone();
+    fixture.application.submit(&owner, &browser()).await?;
+
+    Ok(fixture)
+}
+
+#[laravel::test]
+async fn what_filled_in_a_field_goes_with_it_through_a_correction(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let inhabitants = &fixture.fields.inhabitants;
+    let filled = fixture.on_main(inhabitants).await?;
+
+    // Typed over in a correction, the field is still known to be filled in by the option.
+    fixture.correction().await?;
+    fixture
+        .write(&app, inhabitants.as_str(), json!(12), 1)
+        .await
+        .assert_no_content();
+    app.get(format!("/applications/{}/correction", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .await
+        .assert_inertia()
+        .equals(&format!("form.answers.filled.{inhabitants}.value"), 2_133_111)
+        .equals(&format!("correction.main.filled.{inhabitants}.value"), 2_133_111);
+
+    // What main says is no change, whatever filled it in.
+    fixture
+        .write(&app, inhabitants.as_str(), json!(2_133_111), 1)
+        .await
+        .assert_no_content();
+    assert_eq!(fixture.corrected().await?, []);
+
+    fixture.write(&app, inhabitants.as_str(), json!(12), 1).await;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+
+    let merged = fixture.on_main(inhabitants).await?;
+    assert_eq!(merged.since, Some(2));
+    assert_eq!((merged.filled, merged.filled_from), (filled.filled, filled.filled_from));
+    assert_eq!(answered(&fixture.main().await?, inhabitants), both("12", "2,133,111"));
+
+    // The option is told to be the same from main too.
+    fixture.correction().await?;
+    fixture.write(&app, fixture.fields.town.as_str(), json!(null), 2).await;
+    fixture.pick(&app, "Paris", 2).await?;
+    assert_eq!(fixture.corrected().await?, []);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn going_back_on_a_choice_goes_back_on_what_it_filled_in(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        ..
+    } = &fixture.fields;
+    fixture.correction().await?;
+
+    // Picking what main has again leaves nothing to merge but what was customised.
+    fixture.pick(&app, "Lyon", 1).await?;
+    assert_eq!(fixture.corrected().await?.len(), 4);
+    fixture.pick(&app, "Paris", 1).await?;
+    assert_eq!(fixture.corrected().await?, std::slice::from_ref(motto));
+
+    fixture.pick(&app, "Lyon", 1).await?;
+    fixture.write(&app, since.as_str(), json!("1900-01-01"), 1).await;
+    let response = app
+        .delete(format!("/applications/{}/answers/{town}", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .await;
+    response.assert_ok();
+
+    // What was typed since is kept, and the others are as main has them.
+    let filled = response.json()["filled"].clone();
+    assert_eq!(filled[inhabitants.as_str()], json!(null));
+    assert_eq!(filled[motto.as_str()], json!(null));
+    assert_eq!(filled[since.as_str()]["value"]["value"], json!("1900-01-01"));
+    assert_eq!(fixture.corrected().await?, std::slice::from_ref(since));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn keeping_a_choice_leaves_the_conflicts_of_what_it_filled_in(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let Fields { town, inhabitants, .. } = &fixture.fields;
+    fixture.correction().await?;
+    fixture.pick(&app, "Lyon", 1).await?;
+    fixture.corrected_by_another(inhabitants, json!(12), 1).await?;
+
+    // Written again from the latest version, as to keep it.
+    let filled = fixture.pick(&app, "Lyon", 2).await?;
+    assert_eq!(filled[inhabitants.as_str()]["in_conflict"], json!(true));
+    assert_eq!(fixture.merge().await?, Merge::InConflict);
+
+    // Another option is picked over what main has by now.
+    let nice = fixture.pick(&app, "Nice", 2).await?;
+    assert_eq!(nice[inhabitants.as_str()]["in_conflict"], json!(false));
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(answered(&fixture.main().await?, inhabitants), (None, None));
+    assert_eq!(
+        fixture.on_main(town).await?.since,
+        fixture.on_main(inhabitants).await?.since
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_that_was_hidden_is_filled_in_again(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let Fields {
+        town, motto, discreet, ..
+    } = &fixture.fields;
+
+    fixture.correction().await?;
+    fixture.write(&app, discreet.as_str(), json!(true), 1).await;
+    fixture.write(&app, town.as_str(), json!(null), 1).await;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    let cleared = fixture.on_main(motto).await?;
+    assert_eq!((cleared.since, cleared.filled_from), (Some(2), None));
+
+    fixture.correction().await?;
+    fixture.write(&app, discreet.as_str(), json!(false), 2).await;
+    fixture.pick(&app, "Paris", 2).await?;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(answered(&fixture.main().await?, motto), both("Afloat", "Afloat"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_for_the_reviewers_fills_in_their_fields(app: Application) -> laravel::Result<()> {
+    let fixture = submitted(&app).await?;
+    let Fields { office, officer, .. } = &fixture.fields;
+    let team = fixture.application.team().first_or_fail().await?;
+    let reviewer = User::factory().create().await?;
+    create!(TeamMembership {
+        team: &team,
+        user: &reviewer
+    })
+    .await?;
+    let kind = ChangesetKind::Review;
+    let review = ApplicationChangeset::open(&fixture.application, kind, &reviewer).await?;
+    let head_office = fixture.option(office, "Head office").await?;
+
+    let filled = review
+        .write_answer(&reviewer, &key(office, None), Some(json!(head_office)), 1)
+        .await?;
+    assert_eq!(filled.keys().collect::<Vec<_>>(), [officer]);
+    ApplicationChangeset::merge(&fixture.application, kind, &reviewer, &browser()).await?;
+
+    assert_eq!(answered(&fixture.main().await?, officer), both("Grace", "Grace"));
+
+    Ok(())
+}

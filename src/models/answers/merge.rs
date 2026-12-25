@@ -10,7 +10,7 @@ use laravel::str::Uuid;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
-use super::changeset::says_what_main_says;
+use super::changeset::{is_filled_as_main, says_what_main_says};
 use super::{
     Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, ChangesetKind, Form, Key, RowMarker, Shown,
     validation,
@@ -71,7 +71,7 @@ impl<'a> Overlay<'a> {
             main: Answers::main(application).await?,
             buffer: HashMap::new(),
         };
-        let written = changeset.atoms().get().await?;
+        let written = changeset.written().await?;
         // What was written to a node that the form no longer has, or keeps to others by now, isn't
         // merged: nothing goes by it either.
         let nodes: HashSet<NodeId> = overlay.placed().iter().map(|place| place.node.id.clone()).collect();
@@ -323,9 +323,14 @@ impl<'a> Overlay<'a> {
     }
 
     fn is_as_on_main(&self, atom: &ApplicationAtom, place: &Placed) -> bool {
-        let on_main = self.main.atoms.get(&super::key(atom)).map(|on_main| &on_main.data);
+        let on_main = self.main.atoms.get(&super::key(atom));
 
-        says_what_main_says(&atom.data, on_main, place.node)
+        says_what_main_says(&atom.data, on_main.map(|on_main| &on_main.data), place.node)
+            && is_filled_as_main(
+                atom.filling().as_ref(),
+                on_main.and_then(ApplicationAtom::filling).as_ref(),
+                place.node,
+            )
     }
 
     /// The buffer over main, and the atoms over both.
@@ -439,6 +444,17 @@ impl ApplicationChangeset {
             .filter(ApplicationAtom::id.is_not_in(kept.iter().map(|atom| atom.id)))
             .delete()
             .await?;
+
+        // An atom that wasn't filled in here is merged with what filled in the one it replaces. What
+        // clears a field isn't: picking the option again is to fill it in.
+        db::query!(
+            "UPDATE application_atoms AS written SET filled = replaced.filled, filled_from = replaced.filled_from \
+             FROM application_atoms AS replaced \
+             WHERE written.changeset_id = {self.id} AND written.filled_from IS NULL \
+               AND replaced.id = written.replaces_id AND replaced.filled_from IS NOT NULL"
+        )
+        .update()
+        .await?;
 
         let cleared = overlay.cleared(form).await?;
         replaced.extend(cleared.iter().map(|(on_main, _)| on_main.id));

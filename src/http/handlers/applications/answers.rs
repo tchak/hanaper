@@ -2,10 +2,10 @@ pub mod versions;
 
 use laravel::prelude::*;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::http::handlers::applications;
-use crate::models::{Application, ChangesetKind, FieldKey, User};
+use crate::models::{Application, ChangesetKind, FieldKey, FilledFields, User};
 use crate::policies::ApplicationPolicy;
 
 /// The answer to a field, as the client sends it each time the field changes.
@@ -37,7 +37,7 @@ pub async fn update(
     application: Application,
     Params(params): Params<AnswerParams>,
     Valid(input): Valid<AnswerInput>,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
     write(&application, ChangesetKind::OwnerCorrection, &user, &params, input).await
@@ -48,7 +48,7 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     application: Application,
     Params(params): Params<AnswerParams>,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::view, &application).await?;
 
     revert(&application, ChangesetKind::OwnerCorrection, &user, &params).await
@@ -61,15 +61,15 @@ pub(crate) async fn write(
     editor: &User,
     params: &AnswerParams,
     input: AnswerInput,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     let field = params.key()?;
 
-    applications::write_to_open(application, kind, editor, Some(input.sequence), async |open| {
+    let filled = applications::write_to_open(application, kind, editor, Some(input.sequence), async |open| {
         open.write_answer(editor, &field, input.value, input.sequence).await
     })
     .await?;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(saved(filled))
 }
 
 /// Takes back what the editor's buffer changed of the answer to a field.
@@ -78,13 +78,22 @@ pub(crate) async fn revert(
     kind: ChangesetKind,
     editor: &User,
     params: &AnswerParams,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     let field = params.key()?;
 
-    applications::write_to_open(application, kind, editor, None, async |open| {
+    let filled = applications::write_to_open(application, kind, editor, None, async |open| {
         open.revert_answer(&field).await
     })
     .await?;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(saved(filled))
+}
+
+/// Tells the client what the fields that a choice fills in are answered by now, by their ids: they
+/// are in the row of the choice. There is nothing to tell of any other field.
+fn saved(filled: FilledFields) -> Response {
+    match filled.is_empty() {
+        true => StatusCode::NO_CONTENT.into_response(),
+        false => Json(json!({ "filled": filled })).into_response(),
+    }
 }

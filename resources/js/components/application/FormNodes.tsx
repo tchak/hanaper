@@ -11,6 +11,7 @@ import type { SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
 import { answerKey, repetitionOfKey, type Row } from './answers';
 import { AnswerNote, RemovedRows, RowConflicts } from './CorrectionNotes';
+import { FilledNote } from './FilledNote';
 import { actOnRow, landing } from './focus';
 import { useForm } from './FormContext';
 
@@ -52,6 +53,7 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
       return (
         <div data-field className="flex flex-col gap-2">
           <AnswerField field={node} row={row} />
+          <FilledNote field={node} row={row} />
           <AnswerNote field={node} row={row} />
         </div>
       );

@@ -16,13 +16,15 @@ own, comes with its tests, and leaves the app working.
 | 4a    | Merging and conflicts                  | done  |
 | 4b    | The corrections of reviewers           | done  |
 | 4c    | The fields for reviewers only          | done  |
-| 5     | Fills                                  | next  |
+| 5a    | Fills within an audience               | done  |
+| 5b    | Fills across audiences                 | next  |
+| 5c    | Query parameters, and fills in history |       |
 | 6     | History                                | done  |
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              |       |
 | 8     | Items and files                        |       |
 
-Phase 5 is next, 6 having been done ahead of it. Phase 7b can be done at any point. Phase 8 comes
+Phase 5b is next, 6 having been done ahead of it. Phase 5c and 7b can be done at any point. Phase 8 comes
 last.
 
 ## Done
@@ -59,7 +61,7 @@ last.
 - A write that leaves an atom saying what main says deletes it, which is how a field is reverted.
   What it compares is what the two answers say on the field as it is now, whatever type, unit or
   labels they were written with: a switch left blank says it is off, and a list says its options
-  in no order. `filled` is left out of it until phase 5, and the main atoms the field can't show
+  in no order. `filled` was left out of it until phase 5a, and the main atoms the field can't show
   whole until 4a. `design/atoms.md` was written to compare atoms as they are stored, and now holds
   this rule.
 - A repetition holds 100 rows at most (`NodeKind::MAX_ROWS`), the deleted ones aside: adding one
@@ -235,7 +237,7 @@ writes, the conflicts, the last step and the merge.
     member has a buffer open as a reviewer, and deletes these buffers, their atoms going with them,
     then the membership. An opening either is done before, and its buffer is found, or comes after,
     and finds the user out of the team.
-  - A write under way holds the application in share, so the discard waits for it. One that comes
+  - A write under way holds the application, so the discard waits for it. One that comes
     after is refused, its author being no reviewer any longer.
   - Every way of taking a role away goes through this. `remove_member` is the only one so far:
     leaving the organisation leaves the teams as they are.
@@ -285,6 +287,32 @@ shows them in. The PDF shows them too.
 - `changed_since_submitted` goes by the corrections merged and the revision, and not by the sequence
   of main, which a `review` raises.
 - The history tells the reviewers of the `review`s merged, and the applicants nothing of them.
+
+### 5a: Fills within an audience
+
+- Picking an option of a choice fills in the fields of the same audience that it does, in the row of
+  the choice, in the transaction of the write (`src/models/answers/fill.rs`). `Filling` is what a
+  field was filled in with and from what (`FilledFrom`), whatever was made of it since.
+- A buffer holds only the fills it made, as the design has it. `ApplicationChangeset::written` gives
+  its atoms, those it didn't fill in with the `filled` and `filled_from` of the main atom each
+  replaces: the views and the conflicts are made from it. The merge writes them into the atoms before
+  adding what clears the fields it hides, which has none.
+- What says what main says takes them in (`is_filled_as_main`).
+- The writes lock the application for update, and no longer in share.
+- The write of a choice that fills in fields answers with these fields as the buffer has them by
+  then, the ones it didn't change included, so that a retry tells them too: `{ "filled": { "<field>":
+  { value, filled, in_conflict } } }`, by the field alone, the row being that of the choice. A field
+  the buffer changes nothing of is null, for the page to show as the latest version has it. So does
+  its revert. Any other write is still a 204. The applicant isn't told of the fields for reviewers
+  only that the choice fills in.
+- `Form::filled` gives what the fields were filled in with, which the page is sent by key next to the
+  answers. `FormState` takes the fields of a write once it is saved. It keeps an answer given to one
+  since, which is on its way.
+- Under a field that was customised, `FilledNote.tsx` tells what it was filled in with. Its button
+  goes back to it by an ordinary write. It is left out where the note of a correction offers the same
+  answer, and while the field is in conflict.
+- The client doesn't work the fills out itself. An offline layer would need it to, from the data the
+  options carry.
 
 ### 6: History
 
@@ -354,37 +382,21 @@ Built ahead of the fills, which it only has to leave out of what an owner is tol
 
 ## To do
 
-### 5: Fills
+### 5b: Fills across audiences
 
-- `filled` and `filled_from`, set by the write of a choice for the fields its option fills in the
-  same audience. Another source overwrites a field, and the same one keeps a customised value,
-  changing only `filled`.
-- A buffer holds only the fills it made. Carrying main's `filled` and `filled_from` with each write
-  would overwrite a fill the buffer made itself, such as the draft's, which has no main under it:
-  what a buffer filled and what it copied from main can't be told apart once stored.
-  - A fill in the buffer writes the value, `filled` and `filled_from` of the field's atom.
-  - What an editor types leaves `filled` and `filled_from` as they are, as the upsert already does.
-    An atom the buffer made by typing has none of its own.
-  - An atom with none of its own stands for those of the main atom it replaces (`replaces_id`), the
-    one its editor was shown. They are read from there by the editor's view, to tell a field
-    customised, by what says what main says, and by a fill that tells the same source from another.
-  - The merge writes them into the atoms that have none of their own, from the live main atom each
-    replaces, which is the one at its base once the conflicts are resolved. It is done as the lids
-    are wiped, while the atom is still the buffer's, so no merged atom is written again.
-  - A buffer's own fill comes before main's: it is the latest choice of its editor. If main's choice
-    changed meanwhile, the choice is in conflict, and is resolved there.
-- What says what main says takes in `filled` and `filled_from`, by the same function as the value,
-  each atom's being its own or those it stands for: `filled` compared as the field shows it, with
-  the same exception, and `filled_from` as it is stored.
-- The write answers with what it filled, for the form to show it at once. The client could work the
-  fills out itself, from the data the options carry, which an offline layer would need. That is
-  left until there is one.
-- An action that brings back the filled value of a customised field.
+- The fills that cross audiences, made by the merge (step 4), the draft's included, in one pass with
+  what clears the fields it hides. A customised value is kept even when another option is picked.
+- They are shown in a reviewer's correction as what the merge will fill in. An applicant is never sent
+  them.
+- An application approved as it is submitted is then so with the required fields for reviewers only
+  that a choice fills in: `submit` merges the draft before it asks `lacks_review`. The warning next
+  to such a field in the editor of the schema (`AnswerRules.tsx`) is to say so.
+
+### 5c: Query parameters, and fills in history
+
 - The query parameters that fill fields when an application is started.
-- The fills that cross audiences, made by the merge (step 4), the draft's included, and shown in a
-  reviewer's correction as what the merge will fill in.
 - The history of a field tells which of its answers were filled in, and by what. Until it does, a
-  fill that crosses audiences reads as written by whoever merged it.
+  fill reads as written by whoever picked the option, or merged it when it crosses audiences.
 - The API and external sources are left for later.
 
 ### 7b: Filtering
@@ -415,6 +427,6 @@ way, and what comes next is to keep it so:
 - The answers are kept apart from the page (`formState.ts`), where they would be loaded from what was
   saved rather than from what the server last sent.
 - Visibility and completion are worked out on the client by the same rules as the server. Fills
-  would have to be (phase 5).
+  would have to be, which the server does for now (5a).
 - A write is not to depend on an answer of the server to a write before it, beyond the ids of rows,
   for which the lid stands in.

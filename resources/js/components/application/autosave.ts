@@ -1,4 +1,4 @@
-import { rowKey, rowOfKey } from './answers';
+import { type FilledFields, rowKey, rowOfKey } from './answers';
 
 /**
  * The answers of a form, saved as they are given, a field at a time. Writes go to the server one after the other, in
@@ -29,8 +29,11 @@ export interface Request {
 
 /** What became of a write. */
 export type Outcome =
-  /** With when it was, on the clock of the server, which tells the answers read before it. */
-  | { status: 'saved'; at?: number }
+  /**
+   * With when it was, on the clock of the server, which tells the answers read before it, and for a choice that fills
+   * in other fields, what they are by then.
+   */
+  | { status: 'saved'; at?: number; filled?: FilledFields }
   /** The server won't take it, as when it isn't what the field takes: sending it again won't change that. */
   | { status: 'refused'; error: string }
   /** The form no longer has what it was to, since a publication: the page has to be loaded again to show the form as it is. */
@@ -76,6 +79,8 @@ export interface AutosaveOptions {
   onChange?: (snapshot: Snapshot) => void;
   /** Told of a write the server refused, or had nowhere to put, before anything else is sent. */
   onRefused?: (write: Write) => void;
+  /** Told of what the server filled in other fields with, once it saved the write, before anything else is sent. */
+  onFilled?: (write: Write, filled: FilledFields) => void;
   /** How long typing has to stop for before what was typed is sent. */
   pause?: number;
   /** How long to wait before sending again what didn't reach the server, after one failure, two… */
@@ -96,8 +101,8 @@ export class Autosave {
   private isDiscarded = false;
   private savedAt = 0;
   private told: Snapshot | null = null;
-  private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused'>> &
-    Pick<AutosaveOptions, 'onChange' | 'onRefused'>;
+  private readonly options: Required<Omit<AutosaveOptions, 'onChange' | 'onRefused' | 'onFilled'>> &
+    Pick<AutosaveOptions, 'onChange' | 'onRefused' | 'onFilled'>;
 
   constructor(options: AutosaveOptions) {
     this.options = { pause: 500, retries: RETRIES, ...options };
@@ -183,6 +188,16 @@ export class Autosave {
     this.changed();
   }
 
+  /** Forgets why the server refused the last answer to the field, once another took its place. */
+  forgetRefused(key: string): void {
+    this.keepRefused(Object.keys(this.refused).filter((refused) => refused !== key));
+  }
+
+  /** Whether some such write is yet to be sent. */
+  isWaiting(isIt: (write: Write) => boolean): boolean {
+    return this.queue.some(({ queued }) => isIt(queued.write));
+  }
+
   /** When the last write was saved, on the clock of the server: 0 before any was. */
   lastSavedAt(): number {
     return this.savedAt;
@@ -225,6 +240,7 @@ export class Autosave {
         this.failures = 0;
         this.savedAt = outcome.at ?? this.savedAt;
         this.forget(entry);
+        if (outcome.filled) this.options.onFilled?.(entry.queued.write, outcome.filled);
         break;
       case 'gone':
         this.failures = 0;

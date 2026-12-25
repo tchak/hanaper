@@ -12,7 +12,7 @@ pub async fn update(
     application: Application,
     Params(params): Params<AnswerParams>,
     Valid(input): Valid<AnswerInput>,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 
@@ -25,7 +25,7 @@ pub async fn destroy(
     repository: Repository,
     application: Application,
     Params(params): Params<AnswerParams>,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
     ensure_of(&repository, &application).await?;
 

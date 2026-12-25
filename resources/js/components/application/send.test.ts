@@ -12,6 +12,12 @@ test('a write the server took is saved', () => {
   expect(outcomeOf({ ...answered(204), headers: { 'x-saved-at': '1700' } })).toEqual({ status: 'saved', at: 1700 });
 });
 
+test('a choice that is saved comes with what it filled in', () => {
+  const filled = { country: { value: null, filled: null, in_conflict: false }, since: null };
+
+  expect(outcomeOf(answered(200, { filled }))).toEqual({ status: 'saved', filled });
+});
+
 test('a write to what is no longer in the form is told apart from one the form can no longer make', () => {
   expect(outcomeOf(answered(410, { message: 'The form has no such field.' }))).toEqual({ status: 'gone' });
 });

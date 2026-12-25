@@ -6,7 +6,7 @@ use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
 use super::ApplicationChangeset;
-use crate::models::schema::{ChoiceOption, NodeId, Unit};
+use crate::models::schema::{ChoiceOption, NodeId, OptionId, Unit};
 use crate::models::{Application, ItemId, RowId, User};
 
 /// What an atom says, which its key tells apart: see `ApplicationAtom`.
@@ -41,7 +41,7 @@ pub struct RowMarker {
 /// has when it is read, see `Answer::shown_as`, and never written again to be. A field that is
 /// cleared has an answer with no value, which overrides main in a buffer and keeps the record of
 /// the clearing on it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Answer {
     Text {
@@ -81,6 +81,23 @@ pub enum Answer {
     },
 }
 
+/// What filled a field in, other than its editor. It tells where the answer came from, and not
+/// what the choice is now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, db::Json)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub enum FilledFrom {
+    /// The option that was picked of a choice.
+    Option { node: NodeId, option: OptionId },
+}
+
+/// What a field was filled in with, whatever its editor made of it since, and from what.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Filling {
+    /// An answer with no value when the option has nothing for the field.
+    pub with: Answer,
+    pub from: FilledFrom,
+}
+
 /// One thing written to an application: the answer to a field, or the marker of a row. Its key
 /// is its node, its row for one in a repetition, and its item. It is written in its changeset,
 /// which it never leaves: merging the changeset puts it on main from the changeset's sequence,
@@ -98,9 +115,10 @@ pub struct ApplicationAtom {
     pub item_id: Option<ItemId>,
     pub kind: AtomKind,
     pub data: AtomData,
-    /// The last value something other than the editor filled the field with, and what it was.
-    pub filled: Option<serde_json::Value>,
-    pub filled_from: Option<serde_json::Value>,
+    /// The last answer something other than the editor filled the field in with, and what it was.
+    /// An atom of a buffer that didn't fill it in has none of its own: see `ApplicationChangeset::written`.
+    pub filled: Option<Answer>,
+    pub filled_from: Option<FilledFrom>,
     /// What the client named a row it created by, until the buffer is merged.
     pub lid: Option<Uuid>,
     /// The atom of main it was written over, as its editor was shown it.
@@ -119,6 +137,15 @@ pub struct ApplicationAtom {
     pub changeset: BelongsTo<ApplicationChangeset>,
     #[belongs_to]
     pub written_by: BelongsTo<Option<User>>,
+}
+
+impl ApplicationAtom {
+    pub fn filling(&self) -> Option<Filling> {
+        Some(Filling {
+            with: self.filled.clone()?,
+            from: self.filled_from.clone()?,
+        })
+    }
 }
 
 impl AtomData {

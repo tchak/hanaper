@@ -326,6 +326,6 @@ function answersOfDeleted(repetition: SchemaNode, conflict: Extract<Conflict, { 
   return answersInRow(repetition, row, { values, rows: {} }, new Set());
 }
 
-function isInMain(rows: Record<string, { key: string }[]>, row: string): boolean {
+export function isInMain(rows: Record<string, { key: string }[]>, row: string): boolean {
   return Object.values(rows).some((list) => list.some(({ key }) => key === row));
 }

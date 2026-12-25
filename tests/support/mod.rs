@@ -86,7 +86,9 @@ pub async fn write_answer(
     ApplicationChangeset::draft_of(application)
         .await?
         .write_answer(owner, &key, Some(value), 0)
-        .await
+        .await?;
+
+    Ok(())
 }
 
 /// Answers the `Name` that a repository factory's `with_form()` asks for, so that the application

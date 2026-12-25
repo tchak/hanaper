@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    Answer, Answers, ApplicationAtom, AtomData, AtomKind, FieldKey, Form, RowMarker, RowRef, sequence_of, validation,
+    Answer, Answers, ApplicationAtom, AtomData, AtomKind, FieldKey, FilledFields, Filling, Form, RowMarker, RowRef,
+    sequence_of, validation,
 };
 use crate::models::schema::{Audience, Node, NodeId, NodeKind, NodeType, Placed, condition};
 use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User, UserAgent};
@@ -326,16 +327,17 @@ impl ApplicationChangeset {
 
     /// Writes what the editor sent for a field to the buffer, read as `Answer::sent` reads it.
     /// `sequence` is that of main as the editor was shown it: what they write is held to what
-    /// they saw when it is merged.
+    /// they saw when it is merged. Picking an option of a choice fills in the fields it does, which
+    /// are told as they are by then.
     pub async fn write_answer(
         &self,
         writer: &User,
         field: &FieldKey,
         sent: Option<Value>,
         sequence: i32,
-    ) -> laravel::Result<()> {
+    ) -> laravel::Result<FilledFields> {
         db::transaction(async |_| {
-            let application = self.locked_application(Lock::Shared).await?;
+            let application = self.locked_application().await?;
             let schema = self.writable_schema(&application, sequence).await?;
             // A node that is no field is refused by `Answer::sent`.
             let Some(place) = placed(&schema, &field.node, self.kind.audience()) else {
@@ -348,9 +350,24 @@ impl ApplicationChangeset {
                 _ => return Err(laravel::abort_with(410, lang::get!("The form has no such field."))),
             };
             let answer = Answer::sent(place.node, sent).await?;
+            let picked = self.newly_picked(place.node, &answer, row.as_ref(), sequence).await?;
 
-            self.put(writer, place.node, row.as_ref(), AtomData::Value(answer), sequence)
-                .await
+            self.put(
+                writer,
+                place.node,
+                row.as_ref(),
+                AtomData::Value(answer),
+                None,
+                sequence,
+            )
+            .await?;
+            if let Some(option) = picked {
+                self.fill_in(writer, &schema, place.node, &option, row.as_ref(), sequence)
+                    .await?;
+            }
+            self.touch().await?;
+
+            self.filled_by(&schema, place.node, row.as_ref()).await
         })
         .await
     }
@@ -368,8 +385,7 @@ impl ApplicationChangeset {
         check_position(&position)?;
 
         db::transaction(async |_| {
-            // Taken first, as it is to hand out the id: rows are added one at a time.
-            let mut application = self.locked_application(Lock::Exclusive).await?;
+            let mut application = self.locked_application().await?;
             let schema = self.writable_schema(&application, sequence).await?;
 
             if let Some(added) = self.atoms().filter(ApplicationAtom::lid.eq(lid)).first().await? {
@@ -436,9 +452,7 @@ impl ApplicationChangeset {
         }
 
         db::transaction(async |_| {
-            // The change is worked out from the marker as it is, and a row restored counts against
-            // those of its repetition: rows are changed one at a time.
-            let application = self.locked_application(Lock::Exclusive).await?;
+            let application = self.locked_application().await?;
             let schema = self.writable_schema(&application, sequence).await?;
             let marker = self.marker_of(row).await?;
             let id = marker.row_id.clone().expect("a marker names its row");
@@ -467,18 +481,21 @@ impl ApplicationChangeset {
             changed.position = position.unwrap_or(changed.position);
             changed.deleted = deleted.unwrap_or(changed.deleted);
 
-            self.put(writer, place.node, Some(&id), AtomData::Row(changed), sequence)
+            self.put(writer, place.node, Some(&id), AtomData::Row(changed), None, sequence)
                 .await?;
+            self.touch().await?;
 
             Ok(id)
         })
         .await
     }
 
-    /// Takes back what the buffer changed of the answer to the field, which is main's again.
-    pub async fn revert_answer(&self, field: &FieldKey) -> laravel::Result<()> {
+    /// Takes back what the buffer changed of the answer to the field, which is main's again. Of a
+    /// choice, what the buffer filled in from it goes with it, but for what its editor customised:
+    /// the fields it fills in are told as they are by then.
+    pub async fn revert_answer(&self, field: &FieldKey) -> laravel::Result<FilledFields> {
         db::transaction(async |_| {
-            self.locked_application(Lock::Shared).await?;
+            let application = self.locked_application().await?;
             self.ensure_open().await?;
 
             let row = match &field.row {
@@ -488,7 +505,19 @@ impl ApplicationChangeset {
 
             self.atoms().filter(at(&field.node, row.as_ref())).delete().await?;
 
-            self.touch().await
+            let schema = application.schema().await?;
+            // One that left the form is reverted all the same.
+            let filled = match schema.node(&field.node) {
+                Some(node) => {
+                    self.revert_filled_by(&schema, node, row.as_ref()).await?;
+
+                    self.filled_by(&schema, node, row.as_ref()).await?
+                }
+                None => FilledFields::default(),
+            };
+            self.touch().await?;
+
+            Ok(filled)
         })
         .await
     }
@@ -497,7 +526,7 @@ impl ApplicationChangeset {
     /// written in it. A row the buffer added goes altogether.
     pub async fn revert_row(&self, row: &RowRef) -> laravel::Result<()> {
         db::transaction(async |_| {
-            self.locked_application(Lock::Shared).await?;
+            self.locked_application().await?;
             self.ensure_open().await?;
 
             let row = self.marker_of(row).await?.row_id.expect("a marker names its row");
@@ -544,15 +573,48 @@ impl ApplicationChangeset {
         ApplicationAtom::query().filter(ApplicationAtom::changeset_id.eq(self.id))
     }
 
-    /// The application, locked until the transaction ends: a merge waits for the writes under
-    /// way, and they wait for it.
-    async fn locked_application(&self, lock: Lock) -> laravel::Result<Application> {
-        let query = Application::query().filter(Application::id.eq(self.application_id));
+    /// What is written in the buffer. An atom it didn't fill in comes with what filled in the one of
+    /// main it was written over, as its editor was shown it, which the merge writes into it.
+    pub(super) async fn written(&self) -> laravel::Result<Vec<ApplicationAtom>> {
+        let mut written = self.atoms().get().await?;
+        let replaced: Vec<Uuid> = written
+            .iter()
+            .filter(|atom| atom.filled_from.is_none())
+            .filter_map(|atom| atom.replaces_id)
+            .collect();
 
-        match lock {
-            Lock::Shared => query.shared_lock().first_or_fail().await,
-            Lock::Exclusive => query.lock_for_update().first_or_fail().await,
+        if replaced.is_empty() {
+            return Ok(written);
         }
+
+        let filled: HashMap<Uuid, ApplicationAtom> = ApplicationAtom::query()
+            .filter(ApplicationAtom::id.is_in(replaced) & ApplicationAtom::filled_from.is_not_null())
+            .get()
+            .await?
+            .into_iter()
+            .map(|atom| (atom.id, atom))
+            .collect();
+
+        for atom in written.iter_mut().filter(|atom| atom.filled_from.is_none()) {
+            if let Some(replaced) = atom.replaces_id.and_then(|id| filled.get(&id)) {
+                atom.filled = replaced.filled.clone();
+                atom.filled_from = replaced.filled_from.clone();
+            }
+        }
+
+        Ok(written)
+    }
+
+    /// The application, locked until the transaction ends: a merge waits for the write under way,
+    /// and it waits for the merge. The writes go one at a time, as each goes by what the buffer
+    /// has: a row takes its id and counts against the others, and a field is filled in over its
+    /// answer.
+    async fn locked_application(&self) -> laravel::Result<Application> {
+        Application::query()
+            .filter(Application::id.eq(self.application_id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
     }
 
     /// Refuses a write to a changeset that was merged or discarded since it was read.
@@ -624,14 +686,14 @@ impl ApplicationChangeset {
     }
 
     /// What was ever written of the key.
-    fn on_main(&self, node: &NodeId, row: Option<&RowId>) -> db::Builder<ApplicationAtom> {
+    pub(super) fn on_main(&self, node: &NodeId, row: Option<&RowId>) -> db::Builder<ApplicationAtom> {
         ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(self.application_id))
             .filter(at(node, row))
     }
 
     /// The atom main had of the key at the sequence, if any.
-    async fn on_main_at(
+    pub(super) async fn on_main_at(
         &self,
         node: &NodeId,
         row: Option<&RowId>,
@@ -647,24 +709,45 @@ impl ApplicationChangeset {
     /// Writes the atom of the key to the buffer, over the one main has. An atom that says what
     /// main says is deleted from the buffer instead, which is how a change is reverted: so is a
     /// field cleared that main has no answer to, and a switch turned off that main never turned on.
-    async fn put(
+    /// `filling` is what fills the field in, for a write that does: any other leaves what the buffer
+    /// filled it in with last.
+    pub(super) async fn put(
         &self,
         writer: &User,
         node: &Node,
         row: Option<&RowId>,
         data: AtomData,
+        filling: Option<Filling>,
         sequence: i32,
     ) -> laravel::Result<()> {
         let main = self.on_main(&node.id, row).filter(is_live()).first().await?;
-
-        if says_what_main_says(&data, main.as_ref().map(|main| &main.data), node) {
-            self.atoms().filter(at(&node.id, row)).delete().await?;
-
-            return self.touch().await;
-        }
-
         // The atom of main its editor was shown, rather than the one main has by now.
         let replaces = self.on_main_at(&node.id, row, sequence).await?;
+        let filling = match filling {
+            Some(filling) => Some(filling),
+            None => {
+                let written = self.atoms().filter(at(&node.id, row)).first().await?;
+
+                written.and_then(|atom| atom.filling())
+            }
+        };
+        let stands_for = filling
+            .clone()
+            .or_else(|| replaces.as_ref().and_then(ApplicationAtom::filling));
+
+        if says_what_main_says(&data, main.as_ref().map(|main| &main.data), node)
+            && is_filled_as_main(
+                stands_for.as_ref(),
+                main.as_ref().and_then(ApplicationAtom::filling).as_ref(),
+                node,
+            )
+        {
+            self.atoms().filter(at(&node.id, row)).delete().await?;
+
+            return Ok(());
+        }
+
+        let (filled, filled_from) = filling.map(|filling| (filling.with, filling.from)).unzip();
 
         ApplicationAtom::upsert(
             row!([ApplicationAtom {
@@ -675,6 +758,8 @@ impl ApplicationChangeset {
                 row_id: row.cloned(),
                 kind: data.kind(),
                 data,
+                filled,
+                filled_from,
                 base: sequence,
                 replaces_id: replaces.map(|atom| atom.id),
             }]),
@@ -686,15 +771,16 @@ impl ApplicationChangeset {
             ),
             (
                 ApplicationAtom::written_by_id,
-                ApplicationAtom::kind,
                 ApplicationAtom::data,
+                ApplicationAtom::filled,
+                ApplicationAtom::filled_from,
                 ApplicationAtom::base,
                 ApplicationAtom::replaces_id,
             ),
         )
         .await?;
 
-        self.touch().await
+        Ok(())
     }
 
     /// Records that it was just written to, which an answer that is taken back leaves no other trace of.
@@ -707,12 +793,6 @@ impl ApplicationChangeset {
 
         Ok(())
     }
-}
-
-#[derive(Clone, Copy)]
-enum Lock {
-    Shared,
-    Exclusive,
 }
 
 /// The node of the schema an editor writes to, where it is, if it is for the audience.
@@ -758,10 +838,25 @@ pub(super) fn says_what_main_says(data: &AtomData, main: Option<&AtomData>, node
     }
 }
 
+/// Whether what filled in what is written to the node is what filled in what main has there, the
+/// answers being held together as `says_what_main_says` does.
+pub(super) fn is_filled_as_main(filling: Option<&Filling>, main: Option<&Filling>, node: &Node) -> bool {
+    match (filling, main) {
+        (Some(filling), Some(on_main)) => {
+            filling == on_main
+                || (filling.from == on_main.from
+                    && on_main.with.is_shown_whole_by(node)
+                    && said(Some(&filling.with), node) == said(Some(&on_main.with), node))
+        }
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 /// What an answer says to the node as it is now, whatever type, unit or labels it was written
 /// with: two answers that say the same are the same answer. A switch left blank says it is off,
 /// and a list says its options in no order.
-fn said(answer: Option<&Answer>, node: &Node) -> Option<condition::Value> {
+pub(super) fn said(answer: Option<&Answer>, node: &Node) -> Option<condition::Value> {
     let said = answer
         .and_then(|answer| answer.shown_as(node))
         .map(|shown| condition::Value::from(&shown));
@@ -778,7 +873,7 @@ fn said(answer: Option<&Answer>, node: &Node) -> Option<condition::Value> {
 }
 
 /// The atoms of the key, outside any item.
-fn at(node: &NodeId, row: Option<&RowId>) -> Condition {
+pub(super) fn at(node: &NodeId, row: Option<&RowId>) -> Condition {
     let row = match row {
         Some(row) => ApplicationAtom::row_id.eq(row),
         None => ApplicationAtom::row_id.is_null(),
@@ -787,7 +882,7 @@ fn at(node: &NodeId, row: Option<&RowId>) -> Condition {
     ApplicationAtom::node_id.eq(node) & row & ApplicationAtom::item_id.is_null()
 }
 
-fn is_live() -> Condition {
+pub(super) fn is_live() -> Condition {
     ApplicationAtom::since.is_not_null() & ApplicationAtom::until.is_null()
 }
 

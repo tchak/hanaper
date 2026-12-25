@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 
-import type { SentAnswers } from './answers';
+import type { FilledFields, SentAnswers, Shown } from './answers';
 import type { Outcome, Request } from './autosave';
 import type { Conflict, SentCorrection } from './changes';
 import { formOf } from './formState';
@@ -340,4 +340,91 @@ test('leaves the answers of a later sequence until those on their way are saved'
   await form.settled();
   expect(form.receive(later, correction)).toBe(true);
   expect(form.current().answers.values.name).toEqual({ type: 'text', value: 'Ada Lovelace' });
+});
+
+const text = (value: string): Shown => ({ type: 'text', value });
+const option = (id: string): Shown => ({ type: 'choice', value: { id, label: id, value: null } });
+const filledWith = (value: string): FilledFields => ({
+  country: { value: text(value), filled: text(value), in_conflict: false },
+});
+
+test('takes what the server filled in from a choice, in the row of the choice', async () => {
+  const rows = { stays: [{ id: 'rb', position: 'a0' }] };
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, { ...sent(0, 'Ada'), rows }, async () => ({
+    status: 'saved',
+    filled: filledWith('Italy'),
+  }));
+
+  form.answer({ id: 'place' }, 'rb', option('rome'));
+  await form.settled();
+
+  expect(form.current().answers.values['country:rb']).toEqual(text('Italy'));
+  expect(form.current().answers.filled).toEqual({ 'country:rb': text('Italy') });
+});
+
+test('keeps what was given to a field since the choice that fills it in was made', async () => {
+  const requests: Request[] = [];
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async (request) => {
+    requests.push(request);
+
+    return request.url.endsWith('/place') ? { status: 'saved', filled: filledWith('Italy') } : { status: 'saved' };
+  });
+
+  form.answer({ id: 'place' }, null, option('rome'));
+  form.answer({ id: 'country' }, null, text('Italia'));
+  await form.settled();
+
+  expect(form.current().answers.values.country).toEqual(text('Italia'));
+  expect(form.current().answers.filled).toEqual({ country: text('Italy') });
+  expect(requests).toHaveLength(2);
+});
+
+test('takes what was filled in over an answer the server refused', async () => {
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async ({ url }) =>
+    url.endsWith('/place')
+      ? { status: 'saved', filled: { ...filledWith('Italy'), name: null } }
+      : { status: 'refused', error: 'Too long.' },
+  );
+
+  form.answer({ id: 'country' }, null, text('A country'));
+  form.answer({ id: 'name' }, null, text('A name'));
+  form.answer({ id: 'place' }, null, option('rome'));
+  await form.settled();
+
+  expect(form.current().answers.values.country).toEqual(text('Italy'));
+  // Nothing filled this one in.
+  expect(form.current().answers.values.name).toEqual(text('A name'));
+  expect(form.current().saving.refused).toEqual({ name: 'Too long.' });
+});
+
+test('goes back to the latest version of what a choice filled in, and settles its conflicts', async () => {
+  const main: SentAnswers = {
+    read_at: 2,
+    sequence: 2,
+    values: { place: option('oslo'), country: text('Norge'), city: text('Oslo') },
+    filled: { country: text('Norway') },
+    rows: {},
+  };
+  const conflicts: Conflict[] = [
+    { type: 'answer', field: 'country', row: null },
+    { type: 'answer', field: 'city', row: null },
+  ];
+  const corrected = { ...main, values: { place: option('rome'), country: text('Italy'), city: text('Rome') } };
+  const form = formOf(
+    'ada',
+    `/applications/${crypto.randomUUID()}`,
+    { ...corrected, filled: { country: text('Italy') } },
+    async () => ({
+      status: 'saved',
+      filled: { country: null, city: { value: text('Rome'), filled: null, in_conflict: true } },
+    }),
+    { id: crypto.randomUUID(), main, conflicts },
+  );
+
+  form.revertAnswer({ id: 'place' }, null);
+  await form.settled();
+
+  expect(form.current().answers.values).toEqual({ ...main.values, city: text('Rome') });
+  expect(form.current().answers.filled).toEqual(main.filled);
+  expect(form.current().correction?.conflicts).toEqual([conflicts[1]]);
 });

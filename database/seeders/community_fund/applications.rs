@@ -387,7 +387,9 @@ impl<'a> Draft<'a> {
         };
 
         // Nothing is merged yet, so the draft is written from main at sequence 0.
-        self.changeset.write_answer(self.owner, &key, Some(value), 0).await
+        self.changeset.write_answer(self.owner, &key, Some(value), 0).await?;
+
+        Ok(())
     }
 
     async fn choose(&self, label: &str, option: &str) -> laravel::Result<()> {

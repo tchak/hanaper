@@ -12,13 +12,15 @@ use crate::models::{Application, ItemId, RowId};
 
 mod atom;
 mod changeset;
+mod fill;
 mod merge;
 mod projection;
 mod sent;
 pub mod validation;
 
-pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, RowMarker};
+pub use atom::{Answer, ApplicationAtom, AtomData, AtomKind, FilledFrom, Filling, RowMarker};
 pub use changeset::{ApplicationChangeset, ChangesetKind};
+pub use fill::{FilledFields, FilledIn};
 pub use merge::{Conflict, Merge, Overlay};
 pub use projection::Shown;
 pub use sent::{FieldKey, RowRef};
@@ -42,6 +44,8 @@ pub struct Form {
     read_at: Timestamp,
     sequence: i32,
     values: HashMap<(NodeId, Option<RowId>), Shown>,
+    /// What the fields were last filled in with, for those that were with something.
+    filled: HashMap<(NodeId, Option<RowId>), Shown>,
     rows: HashMap<NodeId, Vec<RowId>>,
     /// Where each live row is among the others, which a row added or moved is placed against.
     positions: HashMap<RowId, String>,
@@ -122,7 +126,7 @@ impl Answers {
     /// the editor whose buffer it is is shown.
     pub async fn with_buffer(application: &Application, buffer: &ApplicationChangeset) -> laravel::Result<Answers> {
         let mut answers = Answers::main(application).await?;
-        let written = buffer.atoms().get().await?;
+        let written = buffer.written().await?;
 
         answers.atoms.extend(written.into_iter().map(|atom| (key(&atom), atom)));
 
@@ -189,6 +193,7 @@ impl Answers {
             .collect();
 
         let mut values = HashMap::new();
+        let mut filled = HashMap::new();
 
         for atom in self.atoms.values() {
             let (AtomData::Value(answer), None) = (&atom.data, &atom.item_id) else {
@@ -203,8 +208,17 @@ impl Answers {
                 _ => false,
             };
 
-            if let Some(shown) = answer.shown_as(place.node).filter(|_| reachable) {
-                values.insert((atom.node_id.clone(), atom.row_id.clone()), shown);
+            if !reachable {
+                continue;
+            }
+
+            let key = (atom.node_id.clone(), atom.row_id.clone());
+
+            if let Some(shown) = atom.filled.as_ref().and_then(|filled| filled.shown_as(place.node)) {
+                filled.insert(key.clone(), shown);
+            }
+            if let Some(shown) = answer.shown_as(place.node) {
+                values.insert(key, shown);
             }
         }
 
@@ -230,6 +244,7 @@ impl Answers {
             read_at: self.read_at,
             sequence: self.sequence,
             values,
+            filled,
             rows,
             positions,
             hidden: Hidden::default(),
@@ -268,6 +283,15 @@ impl Form {
     /// Every value, by its field and its row, whether the field is shown or not.
     pub fn values(&self) -> impl Iterator<Item = (&NodeId, Option<&RowId>, &Shown)> {
         self.values
+            .iter()
+            .map(|((field, row), shown)| (field, row.as_ref(), shown))
+    }
+
+    /// What each field was last filled in with, by its field and its row, whatever it is answered
+    /// since: the field is customised when that is something else. None for one that was never
+    /// filled in, or whose option had nothing for it.
+    pub fn filled(&self) -> impl Iterator<Item = (&NodeId, Option<&RowId>, &Shown)> {
+        self.filled
             .iter()
             .map(|((field, row), shown)| (field, row.as_ref(), shown))
     }

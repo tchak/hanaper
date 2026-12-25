@@ -21,7 +21,7 @@ use crate::http::{Notice, render_page};
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, OptionSet, Overlay, Reader,
-    Repository, RepositoryPath, RowId, Schema, User, retention,
+    Repository, RepositoryPath, RowId, Schema, Shown, User, retention,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -290,10 +290,16 @@ fn key_of(field: &NodeId, row: Option<&RowId>) -> String {
 }
 
 fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
-    let values: BTreeMap<String, _> = answers
+    let by_key = |(field, row, shown)| (key_of(field, row), shown);
+    let values: BTreeMap<String, &Shown> = answers
         .values()
         .filter(|(field, _, _)| nodes.contains(field))
-        .map(|(field, row, shown)| (key_of(field, row), shown))
+        .map(by_key)
+        .collect();
+    let filled: BTreeMap<String, &Shown> = answers
+        .filled()
+        .filter(|(field, _, _)| nodes.contains(field))
+        .map(by_key)
         .collect();
     let rows: BTreeMap<&NodeId, Vec<Value>> = nodes
         .iter()
@@ -309,14 +315,21 @@ fn answers_to(answers: &Form, nodes: &HashSet<&NodeId>) -> Value {
         })
         .collect();
 
-    json!({
+    let mut sent = json!({
         // Tells a page that is loaded again from one the browser's history brings back, which the
         // sequence doesn't: that of a draft is always 0. See `mark_saved_at`.
         "read_at": answers.read_at().as_millisecond(),
         "sequence": answers.sequence(),
         "values": values,
         "rows": rows,
-    })
+    });
+
+    // What a choice filled fields in with, for those customised since to go back to it.
+    if !filled.is_empty() {
+        sent["filled"] = json!(filled);
+    }
+
+    sent
 }
 
 /// All the options of the choices for the audience that leave few enough of them to an option set

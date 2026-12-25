@@ -226,3 +226,19 @@ test('saves the corrections of a reviewer at the address of their own', async ()
 
   await expect.poll(() => sent(requests)).toEqual([`put ${path}/answers/name`]);
 });
+
+test('offers what filled in an answer apart from the latest one only when they differ', async () => {
+  fakeServer();
+  const filled = (value: string): SentAnswers => ({ ...named('Ada King'), filled: { name: { type: 'text', value } } });
+  const screen = await renderInApp(<Correction answers={filled('Ada')} />);
+
+  await expect.element(page.getByText('You changed this from:')).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Use this answer' })).not.toBeInTheDocument();
+
+  await screen.unmount();
+  forgetForms();
+  await renderInApp(<Correction answers={filled('Augusta')} />);
+  await expect.element(page.getByText('You changed this from:')).toBeVisible();
+  await page.getByRole('button', { name: 'Use this answer' }).click();
+  await expect.element(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Augusta');
+});

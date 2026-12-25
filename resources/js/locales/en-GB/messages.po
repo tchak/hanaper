@@ -4394,6 +4394,11 @@ msgstr "This team has no members and no repositories, so it can be deleted."
 msgid "This team has no members yet."
 msgstr "This team has no members yet."
 
+#. Under a field that the option picked in another field filled in, and that the user changed since; above the answer it was filled in with
+#: resources/js/components/application/FilledNote.tsx
+msgid "This was filled in from another answer with:"
+msgstr "This was filled in from another answer with:"
+
 #. Between the state an application left and the one it went to
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "to"
@@ -4499,6 +4504,11 @@ msgstr "Use the latest"
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "Use the latest order"
 msgstr "Use the latest order"
+
+#. Button under a field the user changed, which gives it back the answer it was filled in with
+#: resources/js/components/application/FilledNote.tsx
+msgid "Use this answer"
+msgstr "Use this answer"
 
 #. Button that confirms it is the user with one of their passkeys
 #: resources/js/components/ConfirmIdentity.tsx
