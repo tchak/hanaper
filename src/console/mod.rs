@@ -2,7 +2,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::models::{
     AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, Repository, TeamInvitation,
-    UserSession, retention,
+    UserSession, closing, retention,
 };
 
 #[schedule::tasks]
@@ -38,6 +38,10 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(retention::warn_of_expiring_drafts)
         .name("warn-of-expiring-drafts")
+        .daily_at("08:00");
+    schedule
+        .call(closing::warn_draft_owners)
+        .name("warn-of-closing-repositories")
         .daily_at("08:00");
 }
 

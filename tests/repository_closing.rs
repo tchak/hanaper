@@ -1,8 +1,11 @@
 use app::http::Notice;
+use app::mail::{Moment, RepositoryClosing};
+use app::models::closing::warn_draft_owners;
 use app::models::{
-    Application as Submission, ApplicationState, Organization, Repository, RepositoryState, RepositoryTransition, User,
-    UserAgent,
+    Application as Submission, ApplicationChangeset, ApplicationOwnership, ApplicationState, Locale, Organization,
+    Repository, RepositoryState, RepositoryTransition, User, UserAgent,
 };
+use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -368,6 +371,122 @@ async fn a_draft_is_not_published_past_its_closing_time(app: Application) -> lar
 
     assert_eq!(published.state, RepositoryState::Published);
     assert!(published.closes_at.is_some());
+
+    Ok(())
+}
+
+/// A published repository that closes in as many days.
+async fn closing_in_days(days: i64) -> laravel::Result<Repository> {
+    let repository = create!(Repository::factory().published() {
+        name: "Research grant",
+        closes_at: in_hours(days * 24),
+    })
+    .await?;
+
+    fresh(&repository).await
+}
+
+#[laravel::test]
+async fn the_owners_of_a_draft_are_told_once_a_week_before_it_closes(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let owner = create!(User::factory() { email: "abigail@example.com" }).await?;
+    let other = create!(User::factory() { email: "camille@example.com", locale: Locale::Fr }).await?;
+    let unconfirmed = User::factory().unverified().create().await?;
+    let repository = closing_in_days(10).await?;
+    let draft = Submission::start(&repository, &owner).await?;
+    for user in [&other, &unconfirmed] {
+        create!(ApplicationOwnership {
+            application: &draft,
+            user
+        })
+        .await?;
+    }
+    // Nobody is there to be told of this one, at an address they confirmed.
+    Submission::start(&repository, &unconfirmed).await?;
+    let written_at = ApplicationChangeset::draft_of(&draft).await?.updated_at;
+
+    app.travel(2.days());
+    warn_draft_owners().await?;
+    mail.assert_nothing_sent();
+
+    app.travel(1.day());
+    warn_draft_owners().await?;
+    app.travel(1.day());
+    warn_draft_owners().await?;
+
+    let closes_at = Moment(repository.closes_at.expect("it closes")).to_string();
+    mail.assert_queued_times::<RepositoryClosing>(2);
+    mail.assert_queued_where::<RepositoryClosing>(|queued| {
+        queued.has_to(&owner.email)
+            && queued.subject() == "Research grant closes soon: your application has yet to be submitted"
+            && queued.html().unwrap_or_default().contains(&closes_at)
+    });
+    mail.assert_queued_where::<RepositoryClosing>(|queued| {
+        queued.has_to(&other.email) && queued.html().unwrap_or_default().contains(r#"lang="fr""#)
+    });
+
+    // It is no write to the draft, which would be kept for longer.
+    assert_eq!(ApplicationChangeset::draft_of(&draft).await?.updated_at, written_at);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_owners_of_a_draft_are_told_again_of_another_closing_time(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let owner = User::factory().create().await?;
+    let repository = closing_in_days(5).await?;
+    Submission::start(&repository, &owner).await?;
+
+    warn_draft_owners().await?;
+    mail.assert_queued_times::<RepositoryClosing>(1);
+
+    // Put off for long, it is told when it gets near again.
+    repository.set_closing(Some(in_hours(20 * 24)), false).await?;
+    warn_draft_owners().await?;
+    mail.assert_queued_times::<RepositoryClosing>(1);
+    app.travel(14.days());
+    warn_draft_owners().await?;
+    warn_draft_owners().await?;
+    mail.assert_queued_times::<RepositoryClosing>(2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_those_a_closing_shuts_out_are_told_of_it(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let manager = User::factory().create().await?;
+
+    // Submitted already.
+    let repository = closing_in_days(5).await?;
+    Submission::start(&repository, &owner)
+        .await?
+        .submit(&owner, &browser())
+        .await?;
+
+    // Can still be submitted afterwards.
+    let lenient = closing_in_days(5).await?;
+    Submission::start(&lenient, &owner).await?;
+    lenient.set_closing(lenient.closes_at, true).await?;
+
+    // Closes when it is told to, or did already.
+    let open = closing_in_days(5).await?;
+    Submission::start(&open, &owner).await?;
+    open.set_closing(None, false).await?;
+    let mut closed = closing_in_days(5).await?;
+    Submission::start(&closed, &owner).await?;
+    closed.close(&manager, &browser()).await?;
+
+    // The task that closes it hasn't run.
+    let due = closing_in_days(1).await?;
+    Submission::start(&due, &owner).await?;
+    let mail = mail::fake();
+    app.travel(1.day());
+    assert_eq!(fresh(&due).await?.state, RepositoryState::Published);
+
+    warn_draft_owners().await?;
+    mail.assert_nothing_sent();
 
     Ok(())
 }

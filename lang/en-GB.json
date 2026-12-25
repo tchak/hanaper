@@ -373,6 +373,7 @@
     "The primary email address of your :app account is now :email. It is the address you sign in with, and the one we write to from now on.": "",
     "The repetition has no such row.": "",
     "The repository already has a label with this name.": "",
+    "The repository closes on :closes_at. Submit your application before then: it can't be submitted any more after that.": "",
     "The repository has a new canonical path.": "",
     "The repository has been closed.": "",
     "The repository has been deleted.": "",
@@ -487,6 +488,7 @@
     "You have no passkeys.": "",
     "You no longer own the application.": "",
     "You started an application to :repository of :organization on :app, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.": "",
+    "You started an application to :repository of :organization on :app. It hasn't been submitted, so the reviewers haven't received it.": "",
     "You've been invited to an application to {repository}": "",
     "You've been invited to join the {team} team": "",
     "You've been invited to join {organization}": "",
@@ -495,6 +497,7 @@
     "Your answers have been submitted. The other reviewers can now see them.": "",
     "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again.": "",
     "Your application has been started.": "",
+    "Your application to :repository has yet to be submitted": "",
     "Your application to :repository is about to be deleted": "",
     "Your application to :repository is under review": "",
     "Your application to :repository is under review again": "",
@@ -518,5 +521,6 @@
     "Your password has been reset. We've confirmed it by email and signed you out everywhere else.": "",
     "Your password was changed": "",
     "Your primary email address has been changed. We've told the previous one by email.": "",
-    "Your primary email address was changed": ""
+    "Your primary email address was changed": "",
+    "{repository} closes soon: your application has yet to be submitted": ""
 }

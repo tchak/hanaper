@@ -30,7 +30,7 @@ fn drafts() -> db::Builder<ApplicationChangeset> {
     ApplicationChangeset::all_open(&[ChangesetKind::Draft])
 }
 
-fn is_confirmed() -> Condition {
+pub(super) fn is_confirmed() -> Condition {
     ApplicationOwnership::user.exists_where(User::email_verified_at.is_not_null())
 }
 

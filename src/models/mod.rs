@@ -4,6 +4,7 @@ mod application;
 mod application_document;
 mod application_history;
 mod application_table;
+pub mod closing;
 mod ids;
 pub mod invitation;
 mod locale;

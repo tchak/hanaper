@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Your application to :repository has yet to be submitted", repository=repository) }}</h1>
+    <p>{{ __("You started an application to :repository of :organization on :app. It hasn't been submitted, so the reviewers haven't received it.", repository=repository, organization=organization, app=app_name) }}</p>
+    <p>{{ __("The repository closes on :closes_at. Submit your application before then: it can't be submitted any more after that.", closes_at=closes_at) }}</p>
+
+    {{ mail.button(__("See your application"), url) }}
+
+    <p>{{ __("If you no longer need it, you have nothing to do.") }}</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

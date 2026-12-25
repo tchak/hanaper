@@ -504,6 +504,7 @@
     "The primary email address of your :app account is now :email. It is the address you sign in with, and the one we write to from now on.": "L’adresse e-mail principale de votre compte :app est maintenant :email. C’est celle avec laquelle vous vous connectez, et à laquelle nous vous écrirons désormais.",
     "The repetition has no such row.": "Le bloc répétable n’a pas cette entrée.",
     "The repository already has a label with this name.": "La démarche a déjà une étiquette de ce nom.",
+    "The repository closes on :closes_at. Submit your application before then: it can't be submitted any more after that.": "La démarche ferme le :closes_at. Déposez votre dossier avant cette date : il ne pourra plus l’être ensuite.",
     "The repository has a new canonical path.": "La démarche a une nouvelle adresse principale.",
     "The repository has been closed.": "La démarche a été fermée.",
     "The repository has been deleted.": "La démarche a été supprimée.",
@@ -632,6 +633,7 @@
     "You have no passkeys.": "Vous n’avez aucune clé d’accès.",
     "You no longer own the application.": "Vous n’êtes plus titulaire du dossier.",
     "You started an application to :repository of :organization on :app, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.": "Vous avez commencé un dossier pour :repository de :organization sur :app, et personne ne l’a modifié depuis un moment. Il n’a pas été déposé, et les instructeurs ne l’ont donc pas reçu.",
+    "You started an application to :repository of :organization on :app. It hasn't been submitted, so the reviewers haven't received it.": "Vous avez commencé un dossier pour :repository de :organization sur :app. Il n’a pas été déposé : les instructeurs ne l’ont donc pas reçu.",
     "You've been invited to an application to {repository}": "Invitation à être titulaire d’un dossier pour {repository}",
     "You've been invited to join the {team} team": "Invitation à rejoindre l’équipe {team}",
     "You've been invited to join {organization}": "Invitation à rejoindre {organization}",
@@ -640,6 +642,7 @@
     "Your answers have been submitted. The other reviewers can now see them.": "Vos réponses ont été validées. Les autres instructeurs peuvent maintenant les voir.",
     "Your answers weren't submitted: some of what you changed was changed meanwhile. Choose what to keep, then submit them again.": "Vos réponses n’ont pas été validées : une partie de ce que vous avez modifié a changé entre-temps. Choisissez ce que vous gardez, puis validez-les de nouveau.",
     "Your application has been started.": "Votre dossier est commencé.",
+    "Your application to :repository has yet to be submitted": "Votre dossier pour :repository n’a pas encore été déposé",
     "Your application to :repository is about to be deleted": "Votre dossier pour :repository va bientôt être supprimé",
     "Your application to :repository is under review": "Votre dossier pour :repository est en instruction",
     "Your application to :repository is under review again": "Votre dossier pour :repository est de nouveau en instruction",
@@ -663,5 +666,6 @@
     "Your password has been reset. We've confirmed it by email and signed you out everywhere else.": "Votre mot de passe a été réinitialisé. Nous l’avons confirmé par e-mail et avons fermé toutes vos autres sessions.",
     "Your password was changed": "Votre mot de passe a été changé",
     "Your primary email address has been changed. We've told the previous one by email.": "Votre adresse e-mail principale a été changée. Nous en avons informé la précédente par e-mail.",
-    "Your primary email address was changed": "Votre adresse e-mail principale a été changée"
+    "Your primary email address was changed": "Votre adresse e-mail principale a été changée",
+    "{repository} closes soon: your application has yet to be submitted": "{repository} ferme bientôt : votre dossier n’a pas encore été déposé"
 }

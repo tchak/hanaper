@@ -316,6 +316,33 @@ impl DraftExpiring {
     }
 }
 
+/// Tells an owner of a draft that its repository closes soon, after which it can't be submitted.
+#[derive(Mailable)]
+#[mail(subject = "{repository} closes soon: your application has yet to be submitted")]
+pub struct RepositoryClosing {
+    /// What the application is made to.
+    pub repository: String,
+    pub organization: String,
+    pub closes_at: Moment,
+    pub url: String,
+}
+
+impl RepositoryClosing {
+    pub fn new(
+        application: &Application,
+        repository: &Repository,
+        organization: &Organization,
+        closes_at: Timestamp,
+    ) -> laravel::Result<Self> {
+        Ok(Self {
+            repository: repository.name.clone(),
+            organization: organization.name.clone(),
+            closes_at: Moment(closes_at),
+            url: route!(applications::show, application)?,
+        })
+    }
+}
+
 /// A moment as an email writes it. The reader may be in any time zone, so it is said to be UTC.
 #[derive(Clone, Copy, Debug)]
 pub struct Moment(pub Timestamp);

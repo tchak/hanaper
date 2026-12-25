@@ -93,6 +93,8 @@ pub struct Application {
     /// `RowId`.
     #[default]
     pub next_id: i64,
+    /// The closing time of its repository the owners of a draft were told of: see `closing`.
+    pub closing_warned_of: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
