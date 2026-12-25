@@ -78,3 +78,19 @@ test('shows the rows of an application under it once unfolded', async () => {
   // A row's line is named by its repetition and its id.
   await expect.element(table.getByRole('rowheader', { name: 'Children r1' })).toBeVisible();
 });
+
+test('exports the view as a spreadsheet', async () => {
+  await open();
+
+  await page.getByRole('button', { name: 'Export' }).click();
+
+  const path = '/repositories/repo/views/view/export';
+
+  for (const [name, format] of [
+    ['Excel (.xlsx)', 'xlsx'],
+    ['OpenDocument (.ods)', 'ods'],
+    ['CSV (.csv)', 'csv'],
+  ]) {
+    await expect.element(page.getByRole('menuitem', { name })).toHaveAttribute('href', `${path}?format=${format}`);
+  }
+});

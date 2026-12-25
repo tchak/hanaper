@@ -117,21 +117,26 @@ export function Menu({ label, attention = false, trigger, children, empty, searc
 
 interface MenuItemProps extends Omit<AriaMenuItemProps, 'className' | 'style' | 'render' | 'children'> {
   children: ReactNode;
+  /** Whether the `href` is that of a file, which the browser saves, rather than of a page. */
+  isFile?: boolean;
 }
 
 /**
  * Leads to a page when given an `href`, and otherwise does what `onAction` says. In a menu of items to pick, it
  * is ticked once picked.
  */
-export function MenuItem({ children, ...props }: MenuItemProps) {
+export function MenuItem({ children, isFile = false, ...props }: MenuItemProps) {
   return (
     <AriaMenuItem
       {...props}
       className="group flex cursor-default items-center gap-2 rounded-item px-3 py-1.5 text-sm text-fg outline-none data-disabled:text-fg-subtle data-focused:bg-subtle"
       // Inertia types its handlers for any element, where React Aria's are specific to the anchor...
-      render={(domProps) =>
-        'href' in domProps ? <InertiaLink {...(domProps as InertiaLinkProps)} /> : <div {...domProps} />
-      }
+      render={(domProps) => {
+        if (!('href' in domProps)) return <div {...domProps} />;
+
+        // It has no `download`: when the server sends a page instead, to say what went wrong, it is to be shown.
+        return isFile ? <a {...domProps} /> : <InertiaLink {...(domProps as InertiaLinkProps)} />;
+      }}
     >
       {({ selectionMode }) => (
         <>

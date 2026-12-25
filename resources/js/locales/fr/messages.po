@@ -1840,6 +1840,11 @@ msgstr "Expire le {date}"
 msgid "Expires on {date}."
 msgstr "Expire le {date}."
 
+#. Button above the applications table that opens the list of the kinds of spreadsheet to download the applications as; a verb
+#: resources/js/components/views/ViewToolbar.tsx
+msgid "Export"
+msgstr "Exporter"
+
 #. Label of the field for the field of a form whose answer a rule looks at
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Field"

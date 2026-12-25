@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Columns3, Pencil, Trash2 } from 'lucide-react';
+import { Columns3, Download, Pencil, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Selection } from 'react-aria-components';
 
@@ -22,6 +22,13 @@ export interface ColumnChoice {
   /** Whether every view shows it. */
   isAlwaysShown?: boolean;
 }
+
+/** The spreadsheets a view is exported as, by names every language shares. */
+const formats = [
+  { id: 'xlsx', name: 'Excel (.xlsx)' },
+  { id: 'ods', name: 'OpenDocument (.ods)' },
+  { id: 'csv', name: 'CSV (.csv)' },
+];
 
 interface Props {
   repositoryId: string;
@@ -104,6 +111,22 @@ export function ViewToolbar({ repositoryId, view, fixedColumns, formColumns, can
             {formColumns.map(item)}
           </MenuSection>
         )}
+      </Menu>
+      <Menu
+        trigger={
+          <Button variant="secondary" className="gap-2">
+            <Download aria-hidden className="size-4" />
+            <Trans comment="Button above the applications table that opens the list of the kinds of spreadsheet to download the applications as; a verb">
+              Export
+            </Trans>
+          </Button>
+        }
+      >
+        {formats.map((format) => (
+          <MenuItem key={format.id} href={`${path}/export?format=${format.id}`} isFile>
+            {format.name}
+          </MenuItem>
+        ))}
       </Menu>
 
       <div className="ml-auto flex items-center gap-1">
