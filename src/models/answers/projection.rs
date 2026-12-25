@@ -246,29 +246,19 @@ fn yes_or_no(boolean: bool, language: &Language) -> String {
 /// A number counted in its unit when it has one, as `quantity` in components/schema/units.ts writes
 /// it: `12,000 km`, `3 hours`, `50%`.
 pub(super) fn quantity(number: f64, unit: Option<Unit>, language: &Language) -> String {
-    let symbol = match unit {
-        None => return language.number(number),
-        Some(Unit::Millimetre) => "mm",
-        Some(Unit::Centimetre) => "cm",
-        Some(Unit::Metre) => "m",
-        Some(Unit::Kilometre) => "km",
-        Some(Unit::Gram) => "g",
-        Some(Unit::Kilogram) => "kg",
-        Some(Unit::Tonne) => "t",
-        Some(Unit::SquareMetre) => "m²",
-        Some(Unit::Hectare) => "ha",
-        Some(Unit::SquareKilometre) => "km²",
-        Some(Unit::Litre) => "L",
-        Some(Unit::CubicMetre) => "m³",
-        Some(Unit::Minute) => return language.counted(number, ":count minute", ":count minutes"),
-        Some(Unit::Hour) => return language.counted(number, ":count hour", ":count hours"),
-        Some(Unit::Day) => return language.counted(number, ":count day", ":count days"),
-        Some(Unit::Week) => return language.counted(number, ":count week", ":count weeks"),
-        Some(Unit::Month) => return language.counted(number, ":count month", ":count months"),
-        Some(Unit::Year) => return language.counted(number, ":count year", ":count years"),
-        Some(Unit::Percent) => return language.counted(number, ":count%", ":count%"),
+    let Some(unit) = unit else {
+        return language.number(number);
     };
 
-    // A symbol is set apart from its number by a space that doesn't break.
-    format!("{}\u{a0}{symbol}", language.number(number))
+    match unit {
+        Unit::Minute => language.counted(number, ":count minute", ":count minutes"),
+        Unit::Hour => language.counted(number, ":count hour", ":count hours"),
+        Unit::Day => language.counted(number, ":count day", ":count days"),
+        Unit::Week => language.counted(number, ":count week", ":count weeks"),
+        Unit::Month => language.counted(number, ":count month", ":count months"),
+        Unit::Year => language.counted(number, ":count year", ":count years"),
+        Unit::Percent => language.counted(number, ":count%", ":count%"),
+        // A symbol is set apart from its number by a space that doesn't break.
+        _ => format!("{}\u{a0}{}", language.number(number), unit.symbol().unwrap_or_default()),
+    }
 }

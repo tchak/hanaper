@@ -14,6 +14,7 @@ use crate::models::{
     Schema,
 };
 use crate::pdf::{self, Template};
+use crate::text::file_safe;
 
 /// Who a PDF of an application is for, which tells what it shows of the review.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -315,12 +316,12 @@ fn decided(state: ApplicationState, at: &str) -> String {
 fn wording() -> Value {
     json!({
         "states": {
-            "draft": lang::get!("Draft"),
-            "submitted": lang::get!("Submitted"),
-            "under_review": lang::get!("Under review"),
-            "approved": lang::get!("Approved"),
-            "rejected": lang::get!("Rejected"),
-            "dismissed": lang::get!("Dismissed"),
+            "draft": ApplicationState::Draft.name(),
+            "submitted": ApplicationState::Submitted.name(),
+            "under_review": ApplicationState::UnderReview.name(),
+            "approved": ApplicationState::Approved.name(),
+            "rejected": ApplicationState::Rejected.name(),
+            "dismissed": ApplicationState::Dismissed.name(),
         },
         "id": lang::get!("ID"),
         "state": lang::get!("State"),
@@ -348,18 +349,4 @@ fn font_of(theme: Theme) -> &'static str {
         Theme::Default => "Instrument Sans",
         Theme::France => "Public Sans",
     }
-}
-
-/// The name without what a file system or a header could choke on.
-fn file_safe(name: &str) -> String {
-    let safe: String = name
-        .chars()
-        .map(|character| match character {
-            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
-            character if character.is_control() => ' ',
-            character => character,
-        })
-        .collect();
-
-    safe.trim().chars().take(80).collect()
 }

@@ -44,3 +44,17 @@ pub fn holds_an_address(text: &str) -> bool {
 
     text.contains("://") || text.contains("www.")
 }
+
+/// The name without what a file system or a header could choke on.
+pub fn file_safe(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|character| match character {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            character if character.is_control() => ' ',
+            character => character,
+        })
+        .collect();
+
+    safe.trim().chars().take(80).collect()
+}

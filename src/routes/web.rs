@@ -321,6 +321,11 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::views::{store, update, destroy})
                 .parameters([("views", "repository_view")])
                 .scope_bindings();
+            resource!(repositories::views::export::{show})
+                .parameters([("views", "repository_view")])
+                .single()
+                .scope_bindings()
+                .middleware(throttle_exports());
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
             resource!(repositories::default_team::{update}).single();
             resource!(repositories::paths::promotion::{store})
@@ -397,6 +402,11 @@ fn throttle_reviews() -> Throttle {
 /// reviewers share the limit.
 fn throttle_pdfs() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(300)).bucket("pdfs")
+}
+
+/// Each export reads every application a reviewer has of a repository, and writes them to the disk.
+fn throttle_exports() -> Throttle {
+    Throttle::per_minute(10).and(Limit::per_day(300)).bucket("exports")
 }
 
 /// Organizations, teams, repositories, their paths and their labels share the limit. A path is taken from every

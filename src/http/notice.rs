@@ -80,6 +80,8 @@ pub enum Notice {
     ViewAdded,
     ViewRenamed,
     ViewDeleted,
+    /// A view wasn't exported: its applications make more lines than the format holds.
+    ExportTooLarge,
     MemberInvited,
     MemberRemoved,
     OwnerRemoved,
@@ -238,6 +240,9 @@ impl Notice {
             Self::ViewAdded => lang::get!("The view has been added."),
             Self::ViewRenamed => lang::get!("The view has been renamed."),
             Self::ViewDeleted => lang::get!("The view has been deleted."),
+            Self::ExportTooLarge => lang::get!(
+                "This view wasn't exported: it has more lines than such a spreadsheet holds. Export it as a CSV instead."
+            ),
             Self::MemberInvited => lang::get!("An invitation has been sent. They will join once they accept it."),
             Self::MemberRemoved => lang::get!("The member has been removed."),
             Self::OwnerRemoved => lang::get!("The owner has been removed."),
@@ -287,6 +292,7 @@ impl Notice {
                 | Self::CorrectionOpenAsOwner
                 | Self::CorrectionOpenAsReviewer
                 | Self::ApplicationChangedMeanwhile
+                | Self::ExportTooLarge
                 | Self::VerificationLinkInvalid
                 | Self::ResetLinkInvalid
         )

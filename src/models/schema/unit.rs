@@ -110,6 +110,28 @@ impl Unit {
         }
     }
 
+    /// What it is written as after a number, where every language writes it the same: a time is
+    /// spelled out, and a percentage has a space ahead of its sign or not.
+    pub fn symbol(self) -> Option<&'static str> {
+        use Unit::*;
+
+        match self {
+            Millimetre => Some("mm"),
+            Centimetre => Some("cm"),
+            Metre => Some("m"),
+            Kilometre => Some("km"),
+            Gram => Some("g"),
+            Kilogram => Some("kg"),
+            Tonne => Some("t"),
+            SquareMetre => Some("m²"),
+            Hectare => Some("ha"),
+            SquareKilometre => Some("km²"),
+            Litre => Some("L"),
+            CubicMetre => Some("m³"),
+            Minute | Hour | Day | Week | Month | Year | Percent => None,
+        }
+    }
+
     /// Whether what is counted in it can be counted in the other.
     pub fn converts_to(self, other: Unit) -> bool {
         self.dimension() == other.dimension()

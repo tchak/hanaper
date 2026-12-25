@@ -48,6 +48,18 @@ impl ApplicationState {
             Approved | Rejected | Dismissed => other == UnderReview,
         }
     }
+
+    /// What it is called, as the page of an application shows it.
+    pub fn name(self) -> String {
+        match self {
+            ApplicationState::Draft => lang::get!("Draft"),
+            ApplicationState::Submitted => lang::get!("Submitted"),
+            ApplicationState::UnderReview => lang::get!("Under review"),
+            ApplicationState::Approved => lang::get!("Approved"),
+            ApplicationState::Rejected => lang::get!("Rejected"),
+            ApplicationState::Dismissed => lang::get!("Dismissed"),
+        }
+    }
 }
 
 /// How the review of an application ends.

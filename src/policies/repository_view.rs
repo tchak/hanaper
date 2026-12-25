@@ -20,6 +20,11 @@ impl RepositoryViewPolicy {
         })
     }
 
+    /// Along with the applications it shows, which they review.
+    pub async fn export(user: &User, view: &RepositoryView) -> laravel::Result<Access> {
+        Self::update(user, view).await
+    }
+
     pub async fn delete(user: &User, view: &RepositoryView) -> laravel::Result<Access> {
         Self::update(user, view).await
     }

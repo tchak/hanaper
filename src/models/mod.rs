@@ -2,6 +2,7 @@ mod access_grant;
 mod answers;
 mod application;
 mod application_document;
+mod application_export;
 mod application_history;
 mod application_table;
 pub mod closing;
@@ -35,6 +36,7 @@ pub use application::{
     Application, ApplicationInvitation, ApplicationOwnership, ApplicationState, ApplicationTransition, Decision,
 };
 pub use application_document::{ApplicationDocument, Reader};
+pub use application_export::ApplicationExport;
 pub use application_history::{AnswerVersion, HistoryEntry, HistoryEvent, MergedChanges};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};

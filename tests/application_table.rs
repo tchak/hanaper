@@ -14,7 +14,7 @@ use crate::support;
 use support::{labelled, write_answer};
 
 /// A repository whose default team has the reviewer in it.
-async fn reviewed_repository() -> laravel::Result<(Repository, User)> {
+pub async fn reviewed_repository() -> laravel::Result<(Repository, User)> {
     let reviewer = User::factory().create().await?;
     let team = Team::factory().with_member(&reviewer).create().await?;
     let repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
@@ -25,17 +25,17 @@ async fn reviewed_repository() -> laravel::Result<(Repository, User)> {
     Ok((repository, reviewer))
 }
 
-async fn publish(repository: &mut Repository) -> laravel::Result<()> {
+pub async fn publish(repository: &mut Repository) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
 
     repository.publish(&manager, &browser()).await
 }
 
-fn browser() -> UserAgent {
+pub fn browser() -> UserAgent {
     UserAgent::new("Firefox")
 }
 
-fn field(label: &str, kind: NodeKind) -> NodeAttributes {
+pub fn field(label: &str, kind: NodeKind) -> NodeAttributes {
     NodeAttributes {
         label: label.to_owned(),
         description: None,
@@ -45,22 +45,22 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
     }
 }
 
-fn text() -> NodeKind {
+pub fn text() -> NodeKind {
     NodeKind::Text {
         required: false,
         max_length: None,
     }
 }
 
-fn shown_if(rule: Value) -> Option<Condition> {
+pub fn shown_if(rule: Value) -> Option<Condition> {
     Some(Condition::parse(&rule).expect("the rule is written right"))
 }
 
-fn source(node: &NodeId) -> String {
+pub fn source(node: &NodeId) -> String {
     format!("node:{node}")
 }
 
-fn inside(parent: &NodeId, after: Option<&NodeId>) -> Position {
+pub fn inside(parent: &NodeId, after: Option<&NodeId>) -> Position {
     Position {
         parent: Some(parent.clone()),
         after: after.cloned(),
@@ -68,7 +68,7 @@ fn inside(parent: &NodeId, after: Option<&NodeId>) -> Position {
 }
 
 /// Adds a row to the repetition in the draft, with the fields answered in it.
-async fn add_row(
+pub async fn add_row(
     application: &Submission,
     owner: &User,
     repetition: &NodeId,
