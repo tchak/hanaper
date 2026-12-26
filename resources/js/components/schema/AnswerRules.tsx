@@ -71,8 +71,8 @@ export function AnswerRules({
               </Trans>
             ) : filledBy === null ? (
               <Trans comment="Under the switch that makes a field of a form read-only, when it is on and no choice field fills the field in yet">
-                No choice fills it in yet. Import the options of one with a column for this field before you publish the
-                form.
+                No choice fills it in yet. Before you publish the form, have the options of a choice that comes before
+                this field fill it in.
               </Trans>
             ) : (
               <Trans comment="Under the switch that makes a field of a form read-only, when it is on; {filledBy} is the label of the choice field whose option fills it in">

@@ -313,8 +313,8 @@ msgstr "{label} is never shown, as its condition can never be met: correct it, o
 
 #. Why a form can't be published; {label} is one of its fields, which applicants can't fill in themselves
 #: resources/js/pages/Repositories/Publication.tsx
-msgid "{label} is read-only, and no choice fills it in: import a list of options that does, or let applicants fill it in. <0>Edit the form</0>"
-msgstr "{label} is read-only, and no choice fills it in: import a list of options that does, or let applicants fill it in. <0>Edit the form</0>"
+msgid "{label} is read-only, and no choice fills it in: have the options of one fill it in, or let applicants do so. <0>Edit the form</0>"
+msgstr "{label} is read-only, and no choice fills it in: have the options of one fill it in, or let applicants do so. <0>Edit the form</0>"
 
 #. {label} is the element of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -1921,6 +1921,11 @@ msgstr "Fields filled in from the option"
 msgid "Fields for reviewers only answered"
 msgstr "Fields for reviewers only answered"
 
+#. Button that opens a menu of the fields of a form that picking an option of a choice field can fill in, to pick one more
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Fill in a field"
+msgstr "Fill in a field"
+
 #. Heading above the columns of an imported file, each with the field of the form it fills in
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Fill in other fields"
@@ -2799,7 +2804,9 @@ msgid "Next"
 msgstr "Next"
 
 #. A switch of an application that was off, in the summary of its answers
+#. Choice of what an option of a choice field fills in a yes or no field with
 #: resources/js/components/application/summary.ts
+#: resources/js/components/schema/CellField.tsx
 msgid "No"
 msgstr "No"
 
@@ -2838,8 +2845,8 @@ msgstr "No changes to the form."
 
 #. Under the switch that makes a field of a form read-only, when it is on and no choice field fills the field in yet
 #: resources/js/components/schema/AnswerRules.tsx
-msgid "No choice fills it in yet. Import the options of one with a column for this field before you publish the form."
-msgstr "No choice fills it in yet. Import the options of one with a column for this field before you publish the form."
+msgid "No choice fills it in yet. Before you publish the form, have the options of a choice that comes before this field fill it in."
+msgstr "No choice fills it in yet. Before you publish the form, have the options of a choice that comes before this field fill it in."
 
 #. Under the heading of a repeated group of fields, such as children, while it has no entry
 #: resources/js/components/application/FormNodes.tsx
@@ -2855,6 +2862,11 @@ msgstr "No entries."
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "No field"
 msgstr "No field"
+
+#. In the menu of the fields a choice field can fill in, when none has what is searched
+#: resources/js/components/schema/FilledFields.tsx
+msgid "No field found."
+msgstr "No field found."
 
 #. In the list of the labels to mark an application with, when none has what was searched for
 #: resources/js/components/ApplicationLabelsMenu.tsx
@@ -2967,6 +2979,11 @@ msgstr "Not answered"
 #: resources/js/components/application/SaveStatus.tsx
 msgid "Not saved yet. Trying again…"
 msgstr "Not saved yet. Trying again…"
+
+#. Choice of what an option of a choice field fills in a yes or no field with: nothing, which leaves the field as it is
+#: resources/js/components/schema/CellField.tsx
+msgid "Nothing"
+msgstr "Nothing"
 
 #. In an application form, in place of the answer to a field that applicants can't fill in themselves, for as long as it has none
 #: resources/js/components/application/ReadOnlyField.tsx
@@ -3315,6 +3332,11 @@ msgstr "pending"
 #: resources/js/components/schema/units.ts
 msgid "Percent"
 msgstr "Percent"
+
+#. Above the button that has a choice field fill in other fields of the form, while it fills in none
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Picking an option can fill in the fields that come after this one."
+msgstr "Picking an option can fill in the fields that come after this one."
 
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Picking an option fills in these fields with what its row has. Only the fields that take what a column has are offered, and cells that can't be read are ignored."
@@ -3887,6 +3909,11 @@ msgstr "Saving…"
 #: resources/js/components/SearchSelect.tsx
 msgid "Search"
 msgstr "Search"
+
+#. Accessible name of the field that searches the fields of a form that a choice field can fill in
+#: resources/js/components/schema/FilledFields.tsx
+msgid "Search a field"
+msgstr "Search a field"
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Search for an option to change or remove it, or import a list to change many."
@@ -5024,7 +5051,9 @@ msgid "Yellow"
 msgstr "Yellow"
 
 #. A switch of an application that was on, in the summary of its answers
+#. Choice of what an option of a choice field fills in a yes or no field with
 #: resources/js/components/application/summary.ts
+#: resources/js/components/schema/CellField.tsx
 msgid "Yes"
 msgstr "Yes"
 

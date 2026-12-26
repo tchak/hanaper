@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test';
 
 import type { Source } from './conditions';
-import { fillFields, fillTargets, heldFills, isFilledByApplicants, targetsFor } from './fills';
+import { byPath, fillFields, fillTargets, heldFills, isFilledByApplicants, targetsFor } from './fills';
 import type { FileColumn } from './optionImport';
 import { node } from './testFixtures';
 import type { NodeType } from './types';
@@ -50,6 +50,22 @@ describe('fillTargets', () => {
     expect(ids(fillTargets(filling, { id: 'region' }, 'everyone'))).toEqual([]);
     expect(ids(fillTargets(filling, { id: 'town' }, 'everyone'))).toContain('notes');
   });
+});
+
+test('byPath puts together the fields that the same node holds', () => {
+  const target = (id: string, ...path: string[]) => ({ node: node(id, 'text'), path });
+  const targets = [
+    target('name', 'You'),
+    target('email', 'You'),
+    target('city', 'You', 'Address'),
+    target('age', 'You'),
+  ];
+
+  expect(byPath(targets).map(({ path, nodes }) => [path, nodes.map(({ id }) => id)])).toEqual([
+    ['You', ['name', 'email']],
+    ['You › Address', ['city']],
+    ['You', ['age']],
+  ]);
 });
 
 test('tells the fields that what applicants pick fills in', () => {

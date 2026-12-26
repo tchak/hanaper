@@ -40,6 +40,21 @@ export function fillTargets(nodes: SchemaNode[], choice: Target, audience: Schem
     .map(({ node, ancestors }) => ({ node, path: ancestors.map((ancestor) => ancestor.label) }));
 }
 
+/** The fields by what holds them, as in `Your project › Budget`, in the order of the schema. */
+export function byPath(targets: FillTarget[]): { path: string; nodes: SchemaNode[] }[] {
+  const groups: { path: string; nodes: SchemaNode[] }[] = [];
+
+  for (const { node, path: ancestors } of targets) {
+    const path = ancestors.join(' › ');
+    const last = groups.at(-1);
+
+    if (last?.path === path) last.nodes.push(node);
+    else groups.push({ path, nodes: [node] });
+  }
+
+  return groups;
+}
+
 /** The choice that fills in the field, if one does. */
 export function choiceFilling(nodes: Iterable<SchemaNode>, field: string): SchemaNode | undefined {
   return [...nodes].find(({ options }) => options?.fills?.some((fill) => fill.node === field));

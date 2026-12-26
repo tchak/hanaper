@@ -298,7 +298,7 @@ function IncompleteCondition({ label, form }: { label: string; form: string }) {
 function NeverFilled({ label, form }: { label: string; form: string }) {
   return (
     <Trans comment="Why a form can't be published; {label} is one of its fields, which applicants can't fill in themselves">
-      {label} is read-only, and no choice fills it in: import a list of options that does, or let applicants fill it in.{' '}
+      {label} is read-only, and no choice fills it in: have the options of one fill it in, or let applicants do so.{' '}
       <Link href={form}>Edit the form</Link>
     </Trans>
   );

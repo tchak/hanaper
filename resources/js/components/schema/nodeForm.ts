@@ -82,6 +82,8 @@ export interface NodeFormData {
   set_edits: SetEdits;
   /** The fields that picking an option of the choice no longer fills in. */
   removed_fills: string[];
+  /** Those that it fills in besides, for a choice that lists its options. */
+  added_fills: string[];
   condition: ConditionForm;
 }
 
@@ -159,6 +161,7 @@ export function initialData(target: DrawerTarget): NodeFormData {
     import_mode: 'replace',
     set_edits: noSetEdits,
     removed_fills: [],
+    added_fills: [],
     condition: formOf(node?.condition),
   };
 }
@@ -210,6 +213,7 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
     import_mode,
     set_edits,
     removed_fills,
+    added_fills: _added,
     condition,
     ...properties
   } = data;
@@ -217,8 +221,7 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
   const isChoice = hasOptions(properties.kind);
   // The rows that were left blank give way to an import, which is told apart from the others only.
   const rows = staged ? options.filter(isFilledIn) : options;
-  const fills = properties.kind === 'choice' ? fillsOf(target).map(({ node }) => node) : [];
-  const keptFills = fills.filter((field) => !removed_fills.includes(field));
+  const fills = filledFields(data, target);
 
   return {
     ...properties,
@@ -233,9 +236,9 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
             ...(id ? { id } : {}),
             label,
             value,
-            ...(keptFills.length > 0 ? { cells } : {}),
+            ...(fills.length > 0 ? { cells } : {}),
           })),
-          ...(keptFills.length > 0 ? { fills: keptFills } : {}),
+          ...(fills.length > 0 ? { fills } : {}),
         }
       : {}),
     ...(isChoice && staged ? { import: staged.id, import_mode } : {}),
@@ -254,6 +257,18 @@ export function fillsOf(target: DrawerTarget): Fill[] {
   if (target.mode === 'add') return [];
 
   return target.node.options ? (target.node.options.fills ?? []) : target.publishedFills;
+}
+
+/** The fields that picking an option fills in once the choice is saved, by their ids. */
+export function filledFields(
+  { kind, removed_fills, added_fills }: Pick<NodeFormData, 'kind' | 'removed_fills' | 'added_fills'>,
+  target: DrawerTarget,
+): string[] {
+  if (kind !== 'choice') return [];
+
+  const kept = fillsOf(target).filter(({ node }) => !removed_fills.includes(node));
+
+  return [...kept.map(({ node }) => node), ...added_fills];
 }
 
 /** Whether an option set keeps the options of the node, which then lists none itself. */

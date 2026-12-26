@@ -210,9 +210,20 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
     clearStale(fields.filter(isSetEditsField));
   }
 
-  function setRemovedFills(removed: string[]) {
-    set('removed_fills', removed);
-    clearStale(fields.filter((field) => field === 'fills'));
+  function setFills(removed: string[], added: string[]) {
+    edit((current) => ({ ...current, removed_fills: removed, added_fills: added }));
+    // What the options have for a field that is no longer filled in isn't sent.
+    clearStale(
+      fields.filter((field) => {
+        const [name, , , node] = field.split('.');
+
+        return name === 'fills' || (node !== undefined && removed.includes(node)) || isDropped(node);
+      }),
+    );
+
+    function isDropped(node: string | undefined) {
+      return node !== undefined && data.added_fills.includes(node) && !added.includes(node);
+    }
   }
 
   function setCondition(condition: ConditionForm, edited?: number) {
@@ -361,7 +372,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 onImport={setImport}
                 onImportModeChange={(mode) => set('import_mode', mode)}
                 onSetEditsChange={setSetEdits}
-                onRemovedFillsChange={setRemovedFills}
+                onFillsChange={setFills}
                 fillTargets={type === 'choice' ? fillTargets(nodes, place, data.audience) : null}
                 max={limits.inline_options}
                 errors={errors}

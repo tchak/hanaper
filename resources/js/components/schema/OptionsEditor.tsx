@@ -4,7 +4,11 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { TextField } from '../TextField';
+import { CellField } from './CellField';
+import { withCell } from './cells';
 import { blankOption, nextKey, type OptionRow } from './nodeForm';
+import { useSchema } from './SchemaEditorContext';
+import type { SchemaNode } from './types';
 import { useMoveFocus } from './useMoveFocus';
 import { useRemovalFocus } from './useRemovalFocus';
 
@@ -12,6 +16,8 @@ interface Props {
   value: OptionRow[];
   /** Takes the options as they were edited and, when only one of them was, its place. */
   onChange: (value: OptionRow[], edited?: number) => void;
+  /** The fields that picking an option fills in, by their ids. */
+  filled: string[];
   /** How many options a choice lists itself. */
   max: number;
   /** What the server refused of the options as a whole. */
@@ -19,7 +25,9 @@ interface Props {
 }
 
 /** The options applicants pick from in a choice. */
-export function OptionsEditor({ value, onChange, max, error }: Props) {
+export function OptionsEditor({ value, onChange, filled, max, error }: Props) {
+  const { byId } = useSchema();
+  const fields = filled.flatMap((id) => byId.get(id) ?? []);
   const list = useRemovalFocus(value.map((option) => option.key));
 
   function setOption(index: number, changes: Partial<OptionRow>) {
@@ -52,6 +60,7 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
           <OptionFields
             key={option.key}
             option={option}
+            fields={fields}
             index={index}
             previous={value[index - 1]?.key ?? null}
             next={value[index + 1]?.key ?? null}
@@ -77,6 +86,8 @@ export function OptionsEditor({ value, onChange, max, error }: Props) {
 
 interface OptionProps {
   option: OptionRow;
+  /** The fields it fills in. */
+  fields: SchemaNode[];
   /** Its place in the list, from 0. */
   index: number;
   /** The keys of the options around it. */
@@ -87,7 +98,7 @@ interface OptionProps {
   onRemove: () => void;
 }
 
-function OptionFields({ option, index, previous, next, onChange, onMove, onRemove }: OptionProps) {
+function OptionFields({ option, fields, index, previous, next, onChange, onMove, onRemove }: OptionProps) {
   const { t } = useLingui();
   const { back, forth, moved } = useMoveFocus(previous, next);
   const position = index + 1;
@@ -120,6 +131,16 @@ function OptionFields({ option, index, previous, next, onChange, onMove, onRemov
           value={option.value}
           onChange={(value) => onChange({ value })}
         />
+        {fields.map((field) => (
+          <div key={field.id} className={field.type === 'text_long' ? 'col-span-2' : 'min-w-0'}>
+            <CellField
+              name={`options.${index}.cells.${field.id}`}
+              field={field}
+              value={option.cells[field.id] ?? ''}
+              onChange={(cell) => onChange({ cells: withCell(option.cells, field.id, cell) })}
+            />
+          </div>
+        ))}
       </div>
       <div className="flex justify-end gap-1">
         <IconButton

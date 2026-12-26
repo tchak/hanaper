@@ -5,7 +5,14 @@ import { Radio, RadioGroup } from '../RadioGroup';
 import { muted } from '../styles';
 import { FilledFields, StagedFields } from './FilledFields';
 import type { FillTarget } from './fills';
-import { type DrawerTarget, fillsOf, keepsOptionsInSet, type NodeFormData, type OptionRow } from './nodeForm';
+import {
+  type DrawerTarget,
+  filledFields,
+  fillsOf,
+  keepsOptionsInSet,
+  type NodeFormData,
+  type OptionRow,
+} from './nodeForm';
 import { OptionImportDialog } from './OptionImportDialog';
 import { countAfter, countBefore, type ImportMode, isFilledIn, listedOf, type StagedImport } from './optionImport';
 import { OptionRefusals } from './OptionRefusals';
@@ -14,14 +21,18 @@ import { type OptionRefusal, refusalsAt, type SetEdits } from './setEdits';
 import { SetOptionsEditor } from './SetOptionsEditor';
 
 interface Props {
-  data: Pick<NodeFormData, 'kind' | 'options' | 'import' | 'import_mode' | 'set_edits' | 'removed_fills'>;
+  data: Pick<
+    NodeFormData,
+    'kind' | 'options' | 'import' | 'import_mode' | 'set_edits' | 'removed_fills' | 'added_fills'
+  >;
   target: DrawerTarget;
   onOptionsChange: (options: OptionRow[], edited?: number) => void;
   /** Takes the list that was imported for the choice, or none once it is given up. */
   onImport: (staged: StagedImport | null) => void;
   onImportModeChange: (mode: ImportMode) => void;
   onSetEditsChange: (edits: SetEdits) => void;
-  onRemovedFillsChange: (removed: string[]) => void;
+  /** Takes the fields that are no longer to be filled in, and those that are besides. */
+  onFillsChange: (removed: string[], added: string[]) => void;
   /** The fields that picking an option can fill in, for a choice that takes one option. */
   fillTargets: FillTarget[] | null;
   /** How many options a choice lists itself. */
@@ -41,7 +52,7 @@ export function ChoiceOptions({
   onImport,
   onImportModeChange,
   onSetEditsChange,
-  onRemovedFillsChange,
+  onFillsChange,
   fillTargets,
   max,
   errors,
@@ -70,11 +81,14 @@ export function ChoiceOptions({
     );
   }
 
-  const filled = fills.length > 0 && (
+  const filled = (
     <FilledFields
       fills={fills}
       removed={data.removed_fills}
-      onRemovedChange={onRemovedFillsChange}
+      added={data.added_fills}
+      onChange={onFillsChange}
+      // What the options of a set fill in comes with an import only: they are not all there to be given it.
+      targets={set ? null : fillTargets}
       isSingle={data.kind === 'choice'}
       error={errors.fills}
     />
@@ -108,15 +122,13 @@ export function ChoiceOptions({
       ) : (
         <div className="flex flex-col gap-4">
           {filled}
-          <OptionRefusals
-            refusals={data.options.flatMap(({ label, value }, place) =>
-              refusalsAt(`options.${place}.cells`, errors).map((message) => ({
-                label: label.trim() || value,
-                message,
-              })),
-            )}
+          <OptionsEditor
+            value={data.options}
+            onChange={onOptionsChange}
+            filled={filledFields(data, target)}
+            max={max}
+            error={errors.options}
           />
-          <OptionsEditor value={data.options} onChange={onOptionsChange} max={max} error={errors.options} />
         </div>
       )}
       <OptionImportDialog

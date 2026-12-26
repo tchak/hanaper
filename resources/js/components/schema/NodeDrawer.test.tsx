@@ -1065,7 +1065,79 @@ describe('importing the options of a choice', () => {
           },
         },
       ]);
-    await expect.element(page.getByText('Paris: This has to be shorter.')).toBeVisible();
+    await expect.element(page.getByText('This has to be shorter.')).toBeVisible();
+    await expect.element(field('notes (optional)').first()).toHaveFocus();
+    await expect.element(field('notes (optional)').first()).toHaveValue('By the river');
+  });
+
+  test('fill in the fields that are picked, each with what is typed for it', async () => {
+    const requests = fakeServer();
+    await open(adding('choice', 'name'), [
+      node('name', 'text'),
+      node('inhabitants', 'integer'),
+      node('coastal', 'boolean'),
+      node('notes', 'text'),
+    ]);
+    const add = async (name: string) => {
+      await button('Fill in a field').click();
+      await page.getByRole('menuitem', { name }).click();
+    };
+
+    await field('Label').fill('Town');
+    await tab('Options').click();
+    await field('Label').fill('Brest');
+
+    // The fields ahead of the choice aren't offered.
+    await button('Fill in a field').click();
+    await expect.element(page.getByRole('menuitem', { name: 'notes' })).toBeVisible();
+    await expect.element(page.getByRole('menuitem', { name: 'name' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await add('inhabitants');
+    await add('coastal');
+    await add('notes');
+    await expect.element(button('Fill in a field')).not.toBeInTheDocument();
+
+    await field('inhabitants (optional)').fill('139619');
+    await pick(/^Nothing/, 'Yes');
+    await field('notes (optional)').fill('By the sea');
+    await button('Stop filling in notes').click();
+    await expect.element(field('notes (optional)')).not.toBeInTheDocument();
+    await expect.element(button('Fill in a field')).toHaveFocus();
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        {
+          data: {
+            fills: ['inhabitants', 'coastal'],
+            options: [{ label: 'Brest', cells: { inhabitants: '139619', coastal: 'true' } }],
+          },
+        },
+      ]);
+  });
+
+  test('show what a field no longer takes as it was written, to be corrected', async () => {
+    const requests = fakeServer({ 'options.0.cells.inhabitants': 'This has to be a whole number.' });
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [{ id: 'paris', label: 'Paris', value: null, cells: { inhabitants: 'Two million' } }],
+        fills: [{ node: 'inhabitants', column: null }],
+      },
+    });
+    await open(editing(town), [town, node('inhabitants', 'integer')]);
+
+    await button('Save').click();
+    await expect.element(page.getByText('This has to be a whole number.')).toBeVisible();
+    await expect.element(field('inhabitants (optional)')).toHaveValue('Two million');
+
+    await field('inhabitants (optional)').fill('2133111');
+    await button('Save').click();
+    await expect
+      .poll(() => requests.at(-1))
+      .toMatchObject({ data: { options: [{ cells: { inhabitants: '2133111' } }] } });
   });
 
   test('tells that a field can no longer be filled in, until it is given up', async () => {

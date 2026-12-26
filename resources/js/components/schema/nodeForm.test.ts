@@ -207,6 +207,23 @@ describe('payloadOf', () => {
     expect(payloadOf({ ...form, kind: 'text' }, adding('choice'))).not.toHaveProperty('import');
   });
 
+  test('sends what the options fill in, by the fields that are left and those that are added', () => {
+    const cells = { notes: 'By the river', since: '1850-03-01' };
+    const target = editing('choice', {
+      options: {
+        source: 'inline',
+        items: [{ id: 'paris', label: 'Paris', value: null, cells }],
+        fills: ['notes', 'since'].map((node) => ({ node, column: null })),
+      },
+    });
+    const form = { ...initialData(target), removed_fills: ['since'], added_fills: ['region'] };
+
+    expect(payloadOf(form, target)).toMatchObject({ fills: ['notes', 'region'], options: [{ id: 'paris', cells }] });
+    expect(payloadOf(form, target)).not.toHaveProperty('added_fills');
+    // A choice of several options fills in nothing.
+    expect(payloadOf({ ...form, kind: 'choice_list' }, target)).not.toHaveProperty('fills');
+  });
+
   test('sends the id of the options that have one, and none of what is only for the form', () => {
     const target = editing('choice', {
       options: { source: 'inline', items: [{ id: 'fr', label: 'France', value: null }] },

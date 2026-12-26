@@ -1,17 +1,26 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { Trash2, Undo2 } from 'lucide-react';
 
+import { Button } from '../Button';
 import { IconButton } from '../IconButton';
+import { Menu, MenuItem, MenuSection } from '../Menu';
 import { muted } from '../styles';
+import { byPath, type FillTarget } from './fills';
 import type { StagedFill } from './optionImport';
 import { useSchema } from './SchemaEditorContext';
-import type { Fill } from './types';
+import type { Fill, SchemaNode } from './types';
+import { useRemovalFocus } from './useRemovalFocus';
 
 interface Props {
+  /** Those the choice fills in already. */
   fills: Fill[];
   /** The fields that are no longer to be filled in, by their ids. */
   removed: string[];
-  onRemovedChange: (removed: string[]) => void;
+  /** Those that are to be filled in besides, by their ids. */
+  added: string[];
+  onChange: (removed: string[], added: string[]) => void;
+  /** The fields that can be, for a choice that can be given more of them. */
+  targets: FillTarget[] | null;
   /** Whether the choice is one of a single option: any other fills in nothing. */
   isSingle: boolean;
   /** What the server refused of the fields to fill in. */
@@ -19,9 +28,43 @@ interface Props {
 }
 
 /** The fields that picking an option of a choice fills in, each of which can be left for applicants to fill in. */
-export function FilledFields({ fills, removed, onRemovedChange, isSingle, error }: Props) {
+export function FilledFields({ fills, removed, added, onChange, targets, isSingle, error }: Props) {
   const { t } = useLingui();
   const { byId } = useSchema();
+  const all = [...fills, ...added.map((node): Fill => ({ node, column: null }))];
+  const others = (targets ?? []).filter(({ node }) => !all.some((fill) => fill.node === node.id));
+  // A field that was just added leaves the list once it is removed, and the button that adds it back gets the focus.
+  const section = useRemovalFocus(
+    all.map((fill) => fill.node),
+    '[aria-haspopup]',
+  );
+
+  function remove(node: string) {
+    if (added.includes(node)) {
+      onChange(
+        removed,
+        added.filter((other) => other !== node),
+      );
+    } else {
+      onChange([...removed, node], added);
+    }
+  }
+
+  /** It is searched by what holds it too. */
+  function item(node: SchemaNode, path: string) {
+    return (
+      <MenuItem
+        key={node.id}
+        id={node.id}
+        textValue={`${path} ${node.label}`.trim()}
+        onAction={() => onChange(removed, [...added, node.id])}
+      >
+        {node.label}
+      </MenuItem>
+    );
+  }
+
+  if (isSingle ? all.length === 0 && others.length === 0 : fills.length === 0) return null;
 
   if (!isSingle) {
     return (
@@ -32,12 +75,18 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle, error 
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <div ref={section} className="flex flex-col gap-2">
       <Heading />
-      <ul className="flex flex-col gap-2">
-        {fills.map((fill) => {
+      {all.length === 0 && (
+        <p className={muted}>
+          <Trans comment="Above the button that has a choice field fill in other fields of the form, while it fills in none">
+            Picking an option can fill in the fields that come after this one.
+          </Trans>
+        </p>
+      )}
+      <ul className="flex flex-col gap-2 empty:hidden">
+        {all.map((fill) => {
           const isRemoved = removed.includes(fill.node);
-          const others = removed.filter((node) => node !== fill.node);
           const label = byId.get(fill.node)?.label ?? fill.node;
 
           return (
@@ -47,7 +96,12 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle, error 
               </span>
               {isRemoved ? (
                 <IconButton
-                  onPress={() => onRemovedChange(others)}
+                  onPress={() =>
+                    onChange(
+                      removed.filter((node) => node !== fill.node),
+                      added,
+                    )
+                  }
                   label={t({
                     comment:
                       'Accessible name of the button that has a choice field fill in another field after all; {label} is what the other field is called',
@@ -62,7 +116,7 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle, error 
                 </IconButton>
               ) : (
                 <IconButton
-                  onPress={() => onRemovedChange([...others, fill.node])}
+                  onPress={() => remove(fill.node)}
                   label={t({
                     comment:
                       'Accessible name of the button that stops a choice field from filling in another field; {label} is what the other field is called',
@@ -85,7 +139,40 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle, error 
           {error}
         </p>
       )}
-    </section>
+      {others.length > 0 && (
+        <Menu
+          trigger={
+            <Button variant="secondary" className="self-start">
+              <Trans comment="Button that opens a menu of the fields of a form that picking an option of a choice field can fill in, to pick one more">
+                Fill in a field
+              </Trans>
+            </Button>
+          }
+          search={{
+            label: t({
+              comment:
+                'Accessible name of the field that searches the fields of a form that a choice field can fill in',
+              message: 'Search a field',
+            }),
+            notFound: (
+              <Trans comment="In the menu of the fields a choice field can fill in, when none has what is searched">
+                No field found.
+              </Trans>
+            ),
+          }}
+        >
+          {byPath(others).map(({ path, nodes }) =>
+            path === '' ? (
+              nodes.map((node) => item(node, path))
+            ) : (
+              <MenuSection key={nodes[0].id} title={path}>
+                {nodes.map((node) => item(node, path))}
+              </MenuSection>
+            ),
+          )}
+        </Menu>
+      )}
+    </div>
   );
 }
 
