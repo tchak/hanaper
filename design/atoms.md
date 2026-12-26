@@ -412,6 +412,28 @@ parameters at the start of the form, the API, or an option from an external API.
   `filled` and `filled_from`. Nothing is cleared after a choice. `filled_from` tells where the
   value came from, not what the choice is now.
 
+### What an option fills in
+
+A choice names the fields that its options fill in (`fills`), and each option has a cell for each of
+them. Only a choice of a single option does, and only for fields of a text, a number, a date or a
+boolean that come after it, in the same repetition if it is in one.
+
+- The cells are kept with the options, wherever these are: in the schema while the choice lists them
+  itself, which it does up to 100 of them, and in an option set beyond. A choice that was given a set
+  keeps it, however few options are left. What they fill in has no part in it.
+- They are typed in the form of a choice that lists its options, or come from the columns of an import.
+  Those of a set come from an import, or from the choice that listed its options before. A fill that was imported names its column, and one that was
+  typed has none.
+- A cell is kept as a text, and read by the type its field has by the time the option is picked
+  (`NodeKind::read`): the field may have become of another type since the cell was written.
+- The form of a choice is refused the cells its fields can't take. An import leaves them out, and tells
+  how many there are. What it brings to a choice that lists its options is written the way the form
+  sends it, `1850-03-01` for `01/03/1850`. A set keeps cells as the file has them.
+- Publishing a field with another type says nothing of the cells it can no longer take. The options have
+  nothing for it from then on, and the form of the choice is refused them the next time it is saved.
+- An answer keeps the id, the label and the value of its option, and never the cells: the applicant sees
+  it, and a field that is filled in may be for the reviewers only.
+
 ### Read-only fields
 
 A field for everyone can be read-only (`NodeAttributes::read_only`). Nobody writes to it: it is answered

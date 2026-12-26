@@ -310,6 +310,9 @@ shows them in. The PDF shows them too.
 - Under a field that was customised, `FilledNote.tsx` tells what it was filled in with. Its button
   goes back to it by an ordinary write. It is left out where the note of a correction offers the same
   answer, and while the field is in conflict.
+- What the options have for the fields is kept with them, in the schema or in an option set: see "What
+  an option fills in" in `atoms.md`. `FillingOption` is an option with its cells, and `OptionsEditor.tsx`
+  has a field for each of them, `CellField.tsx`, of the type of the one it fills in.
 - The client doesn't work the fills out itself. An offline layer would need it to, from the data the
   options carry.
 

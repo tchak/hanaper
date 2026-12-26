@@ -6,10 +6,10 @@ use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::models::schema::{
-    Audience, Cells, ChoiceOption, ChoiceOptions, Condition, Fill, FillColumn, NodeAttributes, NodeId, NodeKind,
+    Audience, Cells, ChoiceOption, ChoiceOptions, Condition, Fill, FillingOption, NodeAttributes, NodeId, NodeKind,
     NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
-use crate::models::{FormOptions, Import, ImportMode, ImportedOption, OptionSet, Repository, Schema};
+use crate::models::{Repository, Schema};
 
 /// The towns and villages of the borough, with the ward each is in and its code at the council.
 pub const TOWNS: [(&str, &str, &str); 24] = [
@@ -49,51 +49,7 @@ const SCORES: [(&str, &str); 5] = [
 
 /// Four pages: the organisation, the project, its budget and the declaration.
 pub async fn first_revision(repository: &Repository) -> laravel::Result<()> {
-    repository.edit_schema(first_pages).await?;
-
-    // The town fills in the ward, which is there before it to be filled in.
-    let draft = repository.draft_revision().first_or_fail().await?;
-    let ward = labelled(&draft.schema, "Ward");
-    let towns: Vec<ImportedOption> = TOWNS
-        .iter()
-        .map(|(town, ward_name, code)| ImportedOption {
-            label: (*town).to_owned(),
-            value: Some((*code).to_owned()),
-            cells: Cells::from_iter([(ward.clone(), (*ward_name).to_owned())]),
-        })
-        .collect();
-    let fills = vec![Fill {
-        node: ward,
-        column: Some(FillColumn {
-            index: 1,
-            header: Some("Ward".to_owned()),
-        }),
-    }];
-    let set = OptionSet::import(repository, &towns, fills).await?;
-    let import = FormOptions {
-        import: Some(Import {
-            set: set.id,
-            mode: ImportMode::Replace,
-        }),
-        ..FormOptions::default()
-    };
-
-    repository
-        .edit_node(None, Some(import), |schema, _, options| {
-            let mut town = field("Town or village", choice(&[])).required();
-            town.kind.set_options(options.expect("the import gives the options"));
-
-            let position = Position {
-                parent: Some(labelled(schema, "Registered address")),
-                after: Some(labelled(schema, "Address line 2")),
-            };
-            schema.add_node(town, position)?;
-
-            Ok(Vec::new())
-        })
-        .await?;
-
-    Ok(())
+    repository.edit_schema(first_pages).await
 }
 
 /// A page on how the project is delivered, a status the first revision missed, and the
@@ -286,11 +242,19 @@ fn organisation_page(schema: &mut Schema) -> Result<(), SchemaError> {
     let address = append(schema, details, section("Registered address"))?;
     let address = Some(&address);
     append(schema, address, field("Address line 1", TEXT).required())?;
-    append(schema, address, field("Address line 2", TEXT))?;
-    append(
+    let line = append(schema, address, field("Address line 2", TEXT))?;
+    let ward = append(
         schema,
         address,
         field("Ward", TEXT).described("Filled in from the town or village, which you can correct."),
+    )?;
+    // The town goes ahead of the ward, which is there before it to be filled in.
+    schema.add_node(
+        field("Town or village", towns(&ward)).required(),
+        Position {
+            parent: address.cloned(),
+            after: Some(line),
+        },
     )?;
     append(
         schema,
@@ -831,6 +795,29 @@ fn scores() -> NodeKind {
     NodeKind::Choice {
         required: false,
         options: listed(SCORES.iter().map(|(label, value)| (*label, Some(*value)))),
+    }
+}
+
+/// A choice of the towns, each of which fills in the ward it is in.
+fn towns(ward: &NodeId) -> NodeKind {
+    let items = TOWNS.iter().map(|(town, ward_name, code)| FillingOption {
+        option: ChoiceOption {
+            id: OptionId::default(),
+            label: (*town).to_owned(),
+            value: Some((*code).to_owned()),
+        },
+        cells: Cells::from_iter([(ward.clone(), (*ward_name).to_owned())]),
+    });
+
+    NodeKind::Choice {
+        required: false,
+        options: ChoiceOptions::Inline {
+            items: items.collect(),
+            fills: vec![Fill {
+                node: ward.clone(),
+                column: None,
+            }],
+        },
     }
 }
 
