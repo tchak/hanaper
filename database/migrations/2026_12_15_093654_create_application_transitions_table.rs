@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{Transaction, col};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -20,36 +20,18 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["application_id", "created_at"]);
             table.index(["user_id"]);
             table.index(["repository_revision_id"]);
+
+            table.check(
+                "application_transitions_change_the_state",
+                col("from_state").ne(col("to_state")),
+            );
+            // Rejecting, dismissing and taking a decision back are explained to whoever reads the log.
+            table.check(
+                "application_transitions_explain_decisions",
+                col("reason").is_not_null()
+                    | (col("to_state").is_not_in(["rejected", "dismissed"])
+                        & col("from_state").is_not_in(["approved", "rejected", "dismissed"])),
+            );
         })
-        .await?;
-
-    tx.query(
-        "ALTER TABLE application_transitions ADD CONSTRAINT application_transitions_change_the_state \
-         CHECK (from_state <> to_state)",
-    )
-    .statement()
-    .await?;
-
-    // Rejecting, dismissing and taking a decision back are explained to whoever reads the log.
-    tx.query(
-        "ALTER TABLE application_transitions ADD CONSTRAINT application_transitions_explain_decisions \
-         CHECK (reason IS NOT NULL OR (to_state NOT IN ('rejected', 'dismissed') \
-         AND from_state NOT IN ('approved', 'rejected', 'dismissed')))",
-    )
-    .statement()
-    .await?;
-
-    // The submissions made until now, from what the applications kept of them. Where they were
-    // made from wasn't kept.
-    tx.query(
-        "INSERT INTO application_transitions \
-         (id, application_id, from_state, to_state, user_id, repository_revision_id, user_agent, created_at) \
-         SELECT gen_random_uuid(), id, 'draft', 'submitted', submitted_by_id, submitted_repository_revision_id, \
-         'redpoll (backfill)', submitted_at \
-         FROM applications WHERE submitted_at IS NOT NULL",
-    )
-    .statement()
-    .await?;
-
-    Ok(())
+        .await
 }

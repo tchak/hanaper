@@ -1,14 +1,7 @@
-use laravel::db::Transaction;
+use laravel::db::{Transaction, col, expr};
 
 /// The answers of applications, stored as atoms written in changesets: see design/atoms.md.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .alter("applications", |table| {
-            // How many ids of rows and items were handed out, to every changeset of the application.
-            table.big_integer("next_id").default(0);
-        })
-        .await?;
-
     tx.schema()
         .create("application_changesets", |table| {
             table.uuid("id").primary();
@@ -18,7 +11,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("kind");
             table.integer("sequence").nullable();
             // No cascade, like the revision the application answers.
-            table.foreign_uuid("repository_revision_id").nullable().references("repository_revisions");
+            table.foreign_uuid("repository_revision_id").nullable().constrained();
+            // The team the application was with once the changeset was merged. A team can be
+            // deleted once it has no application left, while those that left it remember it.
+            table.foreign_uuid("team_id").nullable().constrained().null_on_delete();
             table.timestamp("merged_at").nullable();
             table.text("user_agent").nullable();
             table.timestamps();
@@ -26,28 +22,24 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["application_id", "sequence"]);
             table.index(["author_id"]);
             table.index(["repository_revision_id"]);
+            table.index(["team_id"]);
+
+            // A changeset is merged all at once: its sequence comes with the revision it answered,
+            // and when and from where it was merged.
+            table.check(
+                "application_changesets_merged_at_once",
+                expr(col("sequence").is_null()).eq(col("merged_at").is_null())
+                    & expr(col("sequence").is_null()).eq(col("repository_revision_id").is_null())
+                    & expr(col("sequence").is_null()).eq(col("user_agent").is_null())
+                    & col("sequence").ge(1),
+            );
+            // Only the draft goes without an author, and only until it is submitted.
+            table.check(
+                "application_changesets_authored",
+                col("author_id").is_not_null() | (col("kind").eq("draft") & col("sequence").is_null()),
+            );
         })
         .await?;
-
-    // A changeset is merged all at once: its sequence comes with the revision it answered, and
-    // when and from where it was merged.
-    tx.query(
-        "ALTER TABLE application_changesets ADD CONSTRAINT application_changesets_merged_at_once \
-         CHECK ((sequence IS NULL) = (merged_at IS NULL) \
-         AND (sequence IS NULL) = (repository_revision_id IS NULL) \
-         AND (sequence IS NULL) = (user_agent IS NULL) \
-         AND sequence >= 1)",
-    )
-    .statement()
-    .await?;
-
-    // Only the draft goes without an author, and only until it is submitted.
-    tx.query(
-        "ALTER TABLE application_changesets ADD CONSTRAINT application_changesets_authored \
-         CHECK (author_id IS NOT NULL OR (kind = 'draft' AND sequence IS NULL))",
-    )
-    .statement()
-    .await?;
 
     // An author has one open changeset of each kind, and an application one draft.
     tx.query(
@@ -95,26 +87,22 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["application_id", "node_id", "row_id", "item_id"]);
             table.index(["written_by_id"]);
             table.index(["replaces_id"]);
+
+            // An item has an id of its own, and a row marker names its row.
+            table.check(
+                "application_atoms_keyed_by_kind",
+                expr(col("kind").eq("item")).eq(col("item_id").is_not_null())
+                    & (col("kind").ne("row") | col("row_id").is_not_null()),
+            );
+            // An atom leaves main after it came onto it, and loses its lid when it does.
+            table.check(
+                "application_atoms_on_main_in_order",
+                (col("until").is_null() | (col("since").is_not_null() & col("until").gt(col("since"))))
+                    & (col("lid").is_null() | col("since").is_null())
+                    & col("base").ge(0),
+            );
         })
         .await?;
-
-    // An item has an id of its own, and a row marker names its row. An atom leaves main after it
-    // came onto it, and loses its lid when it does.
-    tx.query(
-        "ALTER TABLE application_atoms ADD CONSTRAINT application_atoms_keyed_by_kind \
-         CHECK ((kind = 'item') = (item_id IS NOT NULL) AND (kind <> 'row' OR row_id IS NOT NULL))",
-    )
-    .statement()
-    .await?;
-
-    tx.query(
-        "ALTER TABLE application_atoms ADD CONSTRAINT application_atoms_on_main_in_order \
-         CHECK ((until IS NULL OR (since IS NOT NULL AND until > since)) \
-         AND (lid IS NULL OR since IS NULL) \
-         AND base >= 0)",
-    )
-    .statement()
-    .await?;
 
     // A buffer holds one atom per key, and main one live atom per key. A null row or item is a
     // key like any other.
