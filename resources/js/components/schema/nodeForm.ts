@@ -1,7 +1,7 @@
 import { getLocalTimeZone, now, toCalendarDateTime, today } from '@internationalized/date';
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
-import { canBeFilledIn } from './fills';
+import { readsCells } from './fills';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
 import { type ImportMode, isFilledIn, type OptionSetSummary, type StagedImport } from './optionImport';
 import { changedOptionsOf, hasSetEdits, isSetEditsField, noSetEdits, type SetEdits } from './setEdits';
@@ -181,9 +181,9 @@ export function forAudience(current: NodeFormData, audience: SchemaNode['audienc
   return { ...current, audience, required };
 }
 
-/** Whether the field can be read-only: one for everyone, of a type that the option of a choice fills in. */
+/** Whether the field can be read-only: one for everyone, of a type that reads what the option of a choice has for it. */
 export function canBeReadOnly({ kind, audience }: Pick<NodeFormData, 'kind' | 'audience'>): boolean {
-  return audience === 'everyone' && canBeFilledIn(kind);
+  return audience === 'everyone' && readsCells(kind);
 }
 
 /** Whether the field is read-only. One that no longer can be keeps the setting in case it can again. */

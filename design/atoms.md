@@ -438,8 +438,13 @@ repetition if it is in one: a text, a number, a date, a boolean, or another choi
   sends it, `1850-03-01` for `01/03/1850`. A set keeps cells as the file has them.
 - The cell for a choice names one of its options: the one whose value it is, or else whose label, as it
   is written (`OptionSet::named_by`). It is looked up when the option is picked, wherever the options of
-  that choice are kept. One that names none is as good as blank. The form of a choice and an import
-  don't check it yet.
+  that choice are kept. One that names none is as good as blank.
+- The form of a choice refuses a cell that names no option of the choice it fills in. An import counts
+  such cells with those a field can't read, and keeps them out of the options that a choice goes on to
+  list. A column of any kind can be picked for a choice, whose options the file knows nothing of.
+- A cell stops naming an option when that option is given another value or label, or is removed. Saving
+  the choice that lost the match says so once, without being refused, and names the choice whose options
+  are to be changed (`Repository::unnamed_for`).
 - Publishing a field with another type says nothing of the cells it can no longer take. The options have
   nothing for it from then on, and the form of the choice is refused them the next time it is saved.
 - An answer keeps the id, the label and the value of its option, and never the cells: the applicant sees

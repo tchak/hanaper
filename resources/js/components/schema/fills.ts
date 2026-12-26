@@ -2,12 +2,20 @@ import { placeOf, type Source, type Target } from './conditions';
 import type { FileColumn } from './optionImport';
 import type { NodeType, SchemaNode } from './types';
 
-/** The types of the fields that can be filled in from the column of a file. */
-const filledTypes: NodeType[] = ['text', 'text_long', 'integer', 'float', 'date', 'datetime', 'boolean'];
+/** The types of the fields that read what an option has for them as a value of their own. */
+const readTypes: NodeType[] = ['text', 'text_long', 'integer', 'float', 'date', 'datetime', 'boolean'];
 
-/** Whether a field of the type can be filled in from the column of a file. */
+/** Whether a field of the type reads what an option has for it, which a read-only field has to. */
+export function readsCells(type: NodeType): boolean {
+  return readTypes.includes(type);
+}
+
+/**
+ * Whether the options of a choice can fill in a field of the type: one that reads what they have for it, or a choice
+ * of a single option, which that names an option of, by its value or else by its label.
+ */
 export function canBeFilledIn(type: NodeType): boolean {
-  return filledTypes.includes(type);
+  return readsCells(type) || type === 'choice';
 }
 
 /** A field that can be filled in, with the labels of the nodes that hold it, from the top of the schema. */

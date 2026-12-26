@@ -23,6 +23,9 @@ pub enum CellError {
     NotAMoment,
     #[error("{}", lang::get!("This has to be yes or no."))]
     NotABoolean,
+    /// For a choice, whose options go by other values and labels.
+    #[error("{}", lang::get!("This has to be the value or the label of one of the options of the field."))]
+    NotAnOption,
     /// It has nothing to see, or something that isn't shown as it is.
     #[error("{}", lang::get!("This has to be a text, without control characters."))]
     NotAText,

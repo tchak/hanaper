@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use serde_json::{Value, json};
 
-use crate::models::schema::{Cells, ChoiceOption, NodeId, NodeKind, OptionId};
+use crate::models::schema::{Cells, ChoiceOption, ChoiceOptions, NodeId, NodeKind, OptionId};
 use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
 use crate::policies::RepositoryPolicy;
 
@@ -51,12 +51,15 @@ pub struct ListedInput {
 /// Reads the options of a file or of a text and keeps them for a choice of the repository's form
 /// to take when it is saved: see `Import`. Tells what the choice would then make of the options
 /// it has, for whoever imports them to pick how it takes them, and how many of the cells that are
-/// to fill in a field can't: those are passed over when an option is picked.
+/// to fill in a field can't: those are passed over when an option is picked. For a choice, they are
+/// the ones that name none of its options.
 pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> laravel::Result<Json<Value>> {
-    let (options, fills, unread) = match (&input.file, &input.text) {
+    let mut choices = Vec::new();
+    let (options, fills, mut unread) = match (&input.file, &input.text) {
         (Some(file), _) => {
             let filled = filled(&repository, input.fills.unwrap_or_default()).await?;
             let kinds: Vec<NodeKind> = filled.iter().map(|(.., kind)| kind.clone()).collect();
+            choices = (0..).zip(&kinds).filter_map(options_of).collect();
             let columns = Columns {
                 label: input.label_column.unwrap_or(0),
                 value: input.value_column,
@@ -87,6 +90,15 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
         }
         (None, None) => return Err(refused("text", ReadError::NoOptions)),
     };
+
+    // The options of a choice are not there to be looked up while the file is read.
+    for (place, theirs) in choices {
+        let field = &fills[place].node;
+        let cells = || options.iter().filter_map(|option| option.cells.get(field));
+        let named = OptionSet::naming(&theirs, cells()).await?;
+
+        unread[place] = cells().filter(|cell| !named.contains(cell.trim())).count();
+    }
 
     let had = match (input.listed, &input.node) {
         (Some(listed), _) => listed.into_iter().map(ListedInput::into_option).collect(),
@@ -125,7 +137,7 @@ async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Resu
 
     for FillInput { column, node } in fills {
         let kind = draft.schema.node(&node).map(|node| node.attributes.kind.clone());
-        let Some(kind) = kind.filter(|kind| kind.node_type().reads_cells()) else {
+        let Some(kind) = kind.filter(|kind| kind.node_type().can_be_filled_in()) else {
             invalid!("fills" => lang::get!("One of the fields to fill in is no longer there, or can't be filled in from a file."));
         };
 
@@ -141,6 +153,14 @@ async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Resu
     }
 
     Ok(filled)
+}
+
+/// The options of the field to fill in, when it is a choice, with its place among those to fill in.
+fn options_of((place, kind): (usize, &NodeKind)) -> Option<(usize, ChoiceOptions)> {
+    match kind {
+        NodeKind::Choice { options, .. } => Some((place, options.clone())),
+        _ => None,
+    }
 }
 
 /// How many of the cells that are there to fill in the field have nothing it takes.

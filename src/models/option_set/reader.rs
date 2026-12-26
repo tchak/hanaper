@@ -234,21 +234,21 @@ impl Table {
     }
 
     /// What can be filled in from each column, going by the rows that were read. A text can be
-    /// from any, and any other field from a column that has nothing else than what the field
-    /// takes, blank cells aside.
+    /// from any, and so can a choice, whose options the table knows nothing of. Any other field
+    /// can be from a column that has nothing else than what the field takes, blank cells aside.
     pub fn column_types(&self) -> ColumnTypes {
         let types = |rows: &[(u64, Vec<String>)]| {
             (0..self.width())
                 .map(|column| {
                     let cells = || rows.iter().filter_map(|(_, cells)| cells.get(column));
                     let is_taken_by = |node_type: &NodeType| {
-                        matches!(node_type, NodeType::Text | NodeType::TextLong)
+                        matches!(node_type, NodeType::Text | NodeType::TextLong | NodeType::Choice)
                             || cells().all(|cell| text::is_invisible(cell) || node_type.read(cell).is_some())
                     };
 
                     NodeType::ALL
                         .into_iter()
-                        .filter(|node_type| node_type.reads_cells() && is_taken_by(node_type))
+                        .filter(|node_type| node_type.can_be_filled_in() && is_taken_by(node_type))
                         .collect()
                 })
                 .collect()

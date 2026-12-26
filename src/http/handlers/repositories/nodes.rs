@@ -176,6 +176,11 @@ pub async fn update(
     let options = input.options();
     let mut attributes = input.into_attributes()?;
     let mut lost_fills = false;
+    // What the choice that fills this one in names of its options may no longer be among them.
+    let unnamed = match node_type {
+        NodeType::Choice => repository.unnamed_for(&params.node).await?,
+        _ => None,
+    };
 
     let incomplete = repository
         .edit_node(
@@ -212,7 +217,16 @@ pub async fn update(
         true => Notice::NodeUpdated,
         false => Notice::NodeUpdatedConditionsIncomplete,
     };
-    notice.flash_with_lost_fills(lost_fills)?;
+    let unnamed_by = match node_type {
+        NodeType::Choice => repository.unnamed_for(&params.node).await?,
+        _ => None,
+    };
+    let unnamed_by = unnamed_by.filter(|(_, cells)| {
+        let named_before = |cell: &String| unnamed.as_ref().is_none_or(|(_, before)| !before.contains(cell));
+
+        cells.iter().any(named_before)
+    });
+    notice.flash_with_fills(lost_fills, unnamed_by.as_ref().map(|(choice, _)| choice.as_str()))?;
 
     Ok(redirect!(schema::show, &repository))
 }

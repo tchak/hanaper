@@ -1379,3 +1379,134 @@ async fn an_import_fills_in_from_the_options_a_choice_goes_on_listing(app: Appli
 
     Ok(())
 }
+
+/// A choice of wards, the first of which has a value, for the options of another to name.
+async fn wards(app: &Application, fixture: &Fixture) -> laravel::Result<NodeId> {
+    let options = json!([{ "label": "North", "value": "N" }, { "label": "South" }]);
+
+    add_node(
+        app,
+        fixture,
+        None,
+        json!({ "kind": "choice", "label": "Ward", "options": options }),
+    )
+    .await
+}
+
+/// Options that fill in the ward, the last of them with the cell.
+fn towns_of(ward: &NodeId, last: &str) -> serde_json::Value {
+    json!([
+        { "label": "Paris", "cells": { (ward.as_str()): "N" } },
+        { "label": "Lyon", "cells": { (ward.as_str()): " South " } },
+        { "label": "Nice", "cells": { (ward.as_str()): last } },
+    ])
+}
+
+#[laravel::test]
+async fn what_an_option_has_for_a_choice_has_to_name_one_of_its_options(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let ward = wards(&app, &fixture).await?;
+    let north = listed_by(&fixture.repository, &ward).await?[0]["id"].clone();
+    let post = async |last: &str| {
+        app.post(on_the_page(&fixture.repository))
+            .acting_as(&fixture.manager)
+            .header("accept", "application/json")
+            .json(town(towns_of(&ward, last), &[&ward]))
+            .await
+    };
+
+    // A value or a label, as it is written, and not an id.
+    for unnamed in ["East", "south", north.as_str().expect("an id")] {
+        let refused = post(unnamed).await;
+
+        refused.assert_invalid(&[format!("options.2.cells.{ward}").as_str()]);
+        assert_eq!(
+            refused.json()["errors"],
+            json!({
+                format!("options.2.cells.{ward}"): ["This has to be the value or the label of one of the options of the field."]
+            })
+        );
+    }
+
+    let town = add_node(&app, &fixture, None, town(towns_of(&ward, ""), &[&ward])).await?;
+    let schema = draft(&fixture.repository).await?;
+
+    assert_eq!(fills_of(&schema, &town), std::slice::from_ref(&ward));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_tells_when_the_options_that_fill_it_in_no_longer_name_its_own(
+    app: Application,
+) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let ward = wards(&app, &fixture).await?;
+    add_node(&app, &fixture, None, town(towns_of(&ward, ""), &[&ward])).await?;
+    let listed = listed_by(&fixture.repository, &ward).await?;
+    let put = async |options: &serde_json::Value| {
+        let edits = draft(&fixture.repository).await?.node(&ward).expect("the ward").edits;
+        let response = app
+            .put(format!("{}/{ward}?edits={edits}", nodes(&fixture.repository)))
+            .acting_as(&fixture.manager)
+            .json(json!({ "kind": "choice", "label": "Ward", "options": options }))
+            .follow_redirects()
+            .await;
+
+        Ok::<_, laravel::Error>(response)
+    };
+
+    // The first is still named by its value.
+    let mut renamed = listed.clone();
+    renamed[0]["label"] = json!("Northside");
+    put(&renamed)
+        .await?
+        .assert_inertia()
+        .flash("notice", Notice::NodeUpdated);
+
+    renamed[1]["label"] = json!("Southside");
+    put(&renamed).await?.assert_inertia().flash(
+        "notice",
+        json!({
+            "message": "The element has been updated. Options of `Town` no longer fill in this field: they name options that it no longer has. Change them to have them do so again.",
+            "is_refusal": false,
+        }),
+    );
+
+    // It is told once, by the change that did it.
+    renamed[0]["label"] = json!("North");
+    put(&renamed)
+        .await?
+        .assert_inertia()
+        .flash("notice", Notice::NodeUpdated);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_fills_in_a_choice_with_the_options_its_cells_name(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let ward = wards(&app, &fixture).await?;
+
+    let towns = "Town;Code;Ward\nParis;75;N\nLyon;69;South\nNice;06;East\nBrest;29;\n";
+    let imported = import(&app, &fixture, towns, &[(2, &ward)]).await;
+    imported.assert_ok().assert_json_path("fills.0.unread", 1);
+
+    let town = json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) });
+    let town = add_node(&app, &fixture, None, town).await?;
+    let schema = draft(&fixture.repository).await?;
+
+    // What names no option is left out of the options the choice lists, as the import told.
+    assert_eq!(fills_of(&schema, &town), std::slice::from_ref(&ward));
+    assert_eq!(
+        cells(&filled_by(schema.node(&town).expect("the choice"), &ward).await?),
+        [
+            ("Paris", Some("N")),
+            ("Lyon", Some("South")),
+            ("Nice", None),
+            ("Brest", None)
+        ]
+    );
+
+    Ok(())
+}

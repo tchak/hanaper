@@ -130,13 +130,28 @@ impl Notice {
     /// Flashes the notice of a change to a form, which goes on to tell whether a choice lost a field
     /// it filled in, on top of whatever else it tells.
     pub fn flash_with_lost_fills(self, lost_fills: bool) -> laravel::Result<()> {
-        let mut shown = Shown::from(self);
+        self.flash_with_fills(lost_fills, None)
+    }
 
-        if lost_fills {
-            shown.message.push(' ');
-            shown.message.push_str(&lang::get!(
+    /// As `flash_with_lost_fills`, for a change to a choice that another fills in. `unnamed_by` is
+    /// the label of that other choice, when options of it name options this one no longer has.
+    pub fn flash_with_fills(self, lost_fills: bool, unnamed_by: Option<&str>) -> laravel::Result<()> {
+        let mut shown = Shown::from(self);
+        let lost = lost_fills.then(|| {
+            lang::get!(
                 "A choice no longer fills in a field that it filled in. Change its options to have it do so again."
-            ));
+            )
+        });
+        let unnamed = unnamed_by.map(|choice| {
+            lang::get!(
+                "Options of `:choice` no longer fill in this field: they name options that it no longer has. Change them to have them do so again.",
+                choice = choice
+            )
+        });
+
+        for more in lost.into_iter().chain(unnamed) {
+            shown.message.push(' ');
+            shown.message.push_str(&more);
         }
 
         inertia::flash("notice", shown)

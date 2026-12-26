@@ -116,15 +116,16 @@ impl Schema {
         Ok(())
     }
 
-    /// Checks that the fields can take what the options a form lists fill them in with. A field that
-    /// can't be filled in at all is left for `settle_fills` to refuse.
-    pub(in crate::models) fn check_cells(&self, options: &[FillingOption], fills: &[Fill]) -> Result<(), SchemaError> {
+    /// What the options a form lists fill the fields in with that these can't take. A field that
+    /// can't be filled in at all is left for `settle_fills` to refuse, and a choice for whoever
+    /// knows its options: see `FormOptions::settle`.
+    pub(in crate::models) fn refused_cells(&self, options: &[FillingOption], fills: &[Fill]) -> Vec<RefusedCell> {
         let fields: Vec<&Node> = fills
             .iter()
             .filter_map(|fill| self.node(&fill.node))
             .filter(|field| field.attributes.kind.node_type().reads_cells())
             .collect();
-        let refused: Vec<RefusedCell> = options
+        options
             .iter()
             .enumerate()
             .flat_map(|(place, option)| fields.iter().map(move |field| (place, option, field)))
@@ -137,12 +138,7 @@ impl Schema {
                     error,
                 })
             })
-            .collect();
-
-        match refused.is_empty() {
-            true => Ok(()),
-            false => Err(SchemaError::CellsRefused(refused)),
-        }
+            .collect()
     }
 
     /// Writes what the options of an import fill the fields in with as the form of a choice does,
@@ -230,6 +226,11 @@ impl Cells {
     /// Keeps what there is for the fields only.
     pub(in crate::models) fn retain_for(&mut self, fills: &[Fill]) {
         self.0.retain(|node, _| fills.iter().any(|fill| fill.node == *node));
+    }
+
+    /// Keeps the cells that are to be, each given with its field.
+    pub(in crate::models) fn retain(&mut self, mut keep: impl FnMut(&NodeId, &str) -> bool) {
+        self.0.retain(|field, cell| keep(field, cell));
     }
 
     /// Leaves out what there is for the fields.

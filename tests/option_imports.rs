@@ -677,8 +677,8 @@ async fn managers_see_what_a_file_is_made_of_before_they_import_it(app: Applicat
                 ["5", "Town 5"],
             ],
             "types": {
-                "first": [["text", "text_long"], ["text", "text_long"]],
-                "others": [["text", "text_long", "integer", "float"], ["text", "text_long"]],
+                "first": [["text", "text_long", "choice"], ["text", "text_long", "choice"]],
+                "others": [["text", "text_long", "integer", "float", "choice"], ["text", "text_long", "choice"]],
             },
         }));
 

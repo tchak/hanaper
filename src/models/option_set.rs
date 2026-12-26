@@ -1,7 +1,7 @@
 mod reader;
 mod sheet;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use laravel::db::{self, Condition};
 use laravel::errors::Status;
@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::models::schema::SchemaError;
 use crate::models::schema::condition::SetOption;
 use crate::models::schema::{
-    Cells, ChoiceOption, ChoiceOptions, Fill, FillingOption, NodeId, OptionChange, OptionChanges, OptionId,
-    PropertyChange, SchemaDiff, SetVersion, Values, filled_in_both,
+    CellError, Cells, ChoiceOption, ChoiceOptions, Fill, FillingOption, NodeId, NodeKind, OptionChange, OptionChanges,
+    OptionId, PropertyChange, RefusedCell, SchemaDiff, SetVersion, Values, filled_in_both,
 };
 use crate::models::{Repository, Schema};
 
@@ -609,6 +609,75 @@ impl OptionSet {
         Ok(called.into_iter().nth(by_value.unwrap_or(0)))
     }
 
+    /// Those of the names that an option of the choice goes by, the way a cell names one: see
+    /// `named_by`.
+    pub async fn naming<'a>(
+        options: &ChoiceOptions,
+        names: impl IntoIterator<Item = &'a str>,
+    ) -> laravel::Result<HashSet<String>> {
+        let names: HashSet<&str> = names.into_iter().map(str::trim).collect();
+
+        match options {
+            _ if names.is_empty() => Ok(HashSet::new()),
+            ChoiceOptions::Inline { items, .. } => {
+                let goes_by = |name: &&str| {
+                    let mut listed = items.iter().map(|item| &item.option);
+
+                    listed.any(|option| option.value.as_deref() == Some(*name) || option.label == *name)
+                };
+
+                Ok(names.into_iter().filter(goes_by).map(str::to_owned).collect())
+            }
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
+                let asked: Vec<&str> = names.iter().copied().collect();
+                let mut named = HashSet::new();
+
+                for asked in asked.chunks(Self::BATCH) {
+                    let asked = asked.to_vec();
+                    let found: Vec<(String, Option<String>)> = db::query!(
+                        "SELECT label, value FROM option_set_options \
+                         WHERE option_set_id = {option_set_id} AND (value IN ({...asked}) OR label IN ({...asked})) \
+                           AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
+                    )
+                    .select_as()
+                    .await?;
+                    let found = found.into_iter().flat_map(|(label, value)| [Some(label), value]);
+
+                    named.extend(found.flatten().filter(|name| names.contains(name.as_str())));
+                }
+
+                Ok(named)
+            }
+        }
+    }
+
+    /// What the options of a choice have for a field, each cell once.
+    pub async fn cells_for(options: &ChoiceOptions, field: &NodeId) -> laravel::Result<Vec<String>> {
+        match options {
+            ChoiceOptions::Inline { items, .. } => {
+                let cells: BTreeSet<&str> = items.iter().filter_map(|item| item.cells.get(field)).collect();
+
+                Ok(cells.into_iter().map(str::to_owned).collect())
+            }
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
+                let field = field.as_str();
+                let cells: Vec<(String,)> = db::query!(
+                    "SELECT DISTINCT cells ->> {field} FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND cells ->> {field} IS NOT NULL \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
+                )
+                .select_as()
+                .await?;
+
+                Ok(cells.into_iter().map(|(cell,)| cell).collect())
+            }
+        }
+    }
+
     /// How many options each of the sets has at the version it is named at, and what the first of
     /// them are.
     pub async fn summaries(sets: HashSet<SetVersion>) -> laravel::Result<HashMap<SetVersion, Summary>> {
@@ -1098,7 +1167,7 @@ impl FormOptions {
                 (saved, None) => saved,
                 (saved, Some(items)) => {
                     let fills = fills_listed(self.filled, saved.as_ref());
-                    schema.check_cells(&items, &fills)?;
+                    check_cells(schema, &items, &fills).await?;
 
                     Some(ChoiceOptions::listing(schema.listed(choice, published, items)?, fills))
                 }
@@ -1128,12 +1197,64 @@ impl FormOptions {
             saved => {
                 let items = self.listed.unwrap_or_default();
                 let fills = fills_listed(self.filled, saved.as_ref());
-                schema.check_cells(&items, &fills)?;
+                check_cells(schema, &items, &fills).await?;
 
                 Ok(ChoiceOptions::listing(items, fills))
             }
         }
     }
+}
+
+/// The choices among the fields that are filled in, each with the options it has.
+fn choices_filled<'a>(schema: &'a Schema, fills: &'a [Fill]) -> impl Iterator<Item = (&'a NodeId, &'a ChoiceOptions)> {
+    fills
+        .iter()
+        .filter_map(|fill| match &schema.node(&fill.node)?.attributes.kind {
+            NodeKind::Choice { options, .. } => Some((&fill.node, options)),
+            _ => None,
+        })
+}
+
+/// Checks that the fields can take what the options a form lists fill them in with: what a cell
+/// has to be read as, and for a choice, an option that the cell names.
+async fn check_cells(schema: &Schema, items: &[FillingOption], fills: &[Fill]) -> laravel::Result<()> {
+    let mut refused = schema.refused_cells(items, fills);
+
+    for (field, options) in choices_filled(schema, fills) {
+        let cells = || {
+            (0..)
+                .zip(items)
+                .filter_map(|(place, item)| Some((place, item.cells.get(field)?)))
+        };
+        let named = OptionSet::naming(options, cells().map(|(_, cell)| cell)).await?;
+        let unnamed = cells().filter(|(_, cell)| !named.contains(cell.trim()));
+
+        refused.extend(unnamed.map(|(place, _)| RefusedCell {
+            option: place,
+            field: field.clone(),
+            error: CellError::NotAnOption,
+        }));
+    }
+
+    match refused.is_empty() {
+        true => Ok(()),
+        false => Err(SchemaError::CellsRefused(refused).into()),
+    }
+}
+
+/// Leaves out the cells for a choice that name none of its options, as an import tells.
+async fn leave_out_unnamed(schema: &Schema, items: &mut [FillingOption], fills: &[Fill]) -> laravel::Result<()> {
+    for (field, options) in choices_filled(schema, fills) {
+        let cells = items.iter().filter_map(|item| item.cells.get(field));
+        let named = OptionSet::naming(options, cells).await?;
+
+        for item in items.iter_mut() {
+            item.cells
+                .retain(|filled, cell| filled != field || named.contains(cell.trim()));
+        }
+    }
+
+    Ok(())
 }
 
 /// The fields that the options a form lists fill in, given those the choice had. A field it filled
@@ -1216,6 +1337,7 @@ impl Import {
         if is_listed && options.len() <= Schema::MAX_INLINE_OPTIONS {
             import.delete().await?;
             schema.tidy_cells(&mut options);
+            leave_out_unnamed(schema, &mut options, &fills).await?;
 
             return Ok(ChoiceOptions::listing(options, fills));
         }

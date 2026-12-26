@@ -894,6 +894,28 @@ impl Repository {
         .await
     }
 
+    /// What the choice of the draft that fills in this one has for it that names none of its
+    /// options, with the label of that choice. Picking an option that has such a cell leaves this
+    /// choice alone. None for a node that isn't a choice of a single option, or that none fills in.
+    pub async fn unnamed_for(&self, choice: &NodeId) -> laravel::Result<Option<(String, HashSet<String>)>> {
+        let draft = self.draft_revision().first_or_fail().await?;
+        let schema = &draft.schema;
+        let Some(NodeKind::Choice { options, .. }) = schema.node(choice).map(|node| &node.attributes.kind) else {
+            return Ok(None);
+        };
+        let mut nodes = schema.placed().into_iter().map(|place| place.node);
+        let filling = nodes.find(|node| node.fills().iter().any(|fill| fill.node == *choice));
+        let Some((filling, theirs)) = filling.and_then(|node| Some((node, node.attributes.kind.options()?))) else {
+            return Ok(None);
+        };
+
+        let mut cells: HashSet<String> = OptionSet::cells_for(theirs, choice).await?.into_iter().collect();
+        let named = OptionSet::naming(options, cells.iter().map(String::as_str)).await?;
+        cells.retain(|cell| !named.contains(cell.trim()));
+
+        Ok(Some((filling.attributes.label.clone(), cells)))
+    }
+
     /// The options a choice of the draft goes by, wherever they are kept: those it has or, once
     /// it has none, those it was published with.
     pub async fn options_of(&self, choice: &NodeId) -> laravel::Result<Vec<ChoiceOption>> {

@@ -20,8 +20,8 @@ describe('fillTargets', () => {
     node('notes', 'text_long'),
   ];
 
-  test('offers the fields after the choice, but for other choices and what is repeated', () => {
-    expect(ids(fillTargets(nodes, { id: 'town' }, 'everyone'))).toEqual(['inhabitants', 'score', 'notes']);
+  test('offers the fields after the choice, other choices among them, but for what is repeated', () => {
+    expect(ids(fillTargets(nodes, { id: 'town' }, 'everyone'))).toEqual(['inhabitants', 'score', 'region', 'notes']);
     expect(fillTargets(nodes, { id: 'town' }, 'everyone')[0].path).toEqual(['place']);
   });
 
@@ -34,10 +34,11 @@ describe('fillTargets', () => {
   });
 
   test('offers a choice to add the fields after its place', () => {
-    expect(ids(fillTargets(nodes, { parent: null, after: 'place' }, 'everyone'))).toEqual(['score', 'notes']);
+    expect(ids(fillTargets(nodes, { parent: null, after: 'place' }, 'everyone'))).toEqual(['score', 'region', 'notes']);
     expect(ids(fillTargets(nodes, { parent: 'place', after: null }, 'everyone'))).toEqual([
       'inhabitants',
       'score',
+      'region',
       'notes',
     ]);
   });
@@ -89,7 +90,8 @@ test('tells the fields that what applicants pick fills in', () => {
   });
   expect(isFilledByApplicants([listing], 'desk', 'text')).toBe(true);
   // It was just given a type that nothing fills in.
-  expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'choice')).toBe(false);
+  expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'choice_list')).toBe(false);
+  expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'choice')).toBe(true);
 });
 
 describe('the fields the columns of a file fill in', () => {

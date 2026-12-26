@@ -1587,7 +1587,7 @@ async fn a_start_link_does_not_fill_in_a_read_only_field(app: Application) -> la
 const REGIONS: [(&str, &[&str]); 3] = [
     ("Paris region", &["Paris", "sea", "North"]),
     ("Rhône", &["Lyon", "Dry", "South"]),
-    ("Elsewhere", &["Atlantis", "", "South"]),
+    ("Elsewhere", &["", "Fog", "South"]),
 ];
 
 /// The fixture, with a choice ahead of the others that fills in choices.
@@ -1611,11 +1611,12 @@ async fn chained() -> laravel::Result<Chained> {
     let branches = listed(&[&keeper], &branches);
     let branch = add_choice(&repository, "Branch", Audience::Reviewers, &page, branches).await?;
     // One is worth what another is called.
-    let climates = [("Mild", Some("sea")), ("sea", None), ("Dry", None)].map(|(label, value)| ChoiceOption {
-        id: OptionId::default(),
-        label: label.to_owned(),
-        value: value.map(str::to_owned),
-    });
+    let climates =
+        [("Mild", Some("sea")), ("sea", None), ("Dry", None), ("Fog", None)].map(|(label, value)| ChoiceOption {
+            id: OptionId::default(),
+            label: label.to_owned(),
+            value: value.map(str::to_owned),
+        });
     let climates = FormOptions {
         listed: Some(climates.map(FillingOption::from).to_vec()),
         ..FormOptions::default()
@@ -1623,6 +1624,22 @@ async fn chained() -> laravel::Result<Chained> {
     let climate = add_choice(&repository, "Climate", Audience::Everyone, &page, climates).await?;
     let regions = listed(&[&fixture.fields.town, &climate, &branch], &REGIONS);
     let region = add_choice(&repository, "Region", Audience::Everyone, &page, regions).await?;
+    // The last region names an option that the climate has, which then goes by another label.
+    repository
+        .edit_schema(|schema| {
+            let mut attributes = schema.node(&climate).expect("the climate").attributes.clone();
+            let items = match &mut attributes.kind {
+                NodeKind::Choice {
+                    options: ChoiceOptions::Inline { items, .. },
+                    ..
+                } => items,
+                _ => unreachable!("the climate lists its options"),
+            };
+            items[3].option.label = "Mist".to_owned();
+
+            schema.update_node(&climate, attributes, None)
+        })
+        .await?;
     repository.publish(&User::factory().create().await?, &browser()).await?;
     fixture.application = fixture.application.fresh().await?.expect("the application exists");
 
