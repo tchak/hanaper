@@ -4,7 +4,8 @@ use laravel::db::{self, Condition};
 use laravel::errors::Status;
 use laravel::lang;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, model, update,
+    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, join_row, model,
+    update,
 };
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -14,13 +15,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::models::schema::{
-    AggregateSchema, Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, Position, SchemaDiff,
-    SchemaError, SchemaIssue,
+    self, AggregateSchema, Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, Position,
+    RouteIssue, SchemaDiff, SchemaError, SchemaIssue,
 };
 use crate::models::{
     AccessGrant, Application, ApplicationOwnership, ApplicationState, FormOptions, OptionSet, Organization,
-    OrganizationMembership, RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, Schema, Team,
-    TeamMembership, User, UserAgent,
+    OrganizationMembership, RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, RoutingRule, Schema,
+    Team, TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -80,8 +81,9 @@ pub struct Repository {
     pub accepts_drafts_once_closed: bool,
     #[default]
     pub on_submission: OnSubmission,
-    /// The team submitted applications go to: the first one assigned, until another is made the
-    /// default. A repository has none until a team is assigned to it.
+    /// The team submitted applications go to unless a rule sends them to another: the first one
+    /// assigned, until another is made the default. A repository has none until a team is assigned
+    /// to it.
     pub default_team_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -89,7 +91,7 @@ pub struct Repository {
     #[belongs_to]
     pub organization: BelongsTo<Organization>,
     #[belongs_to_many]
-    pub teams: BelongsToMany<Team>,
+    pub teams: BelongsToMany<Team, TeamAssignment>,
     #[belongs_to]
     pub default_team: BelongsTo<Option<Team>>,
     #[has_many]
@@ -119,6 +121,16 @@ pub struct Repository {
     /// imports waiting for a choice to take them.
     #[has_many]
     pub option_sets: HasMany<OptionSet>,
+}
+
+/// What the assignment of a team to a repository says of it.
+#[join_row(table = "repository_team")]
+pub struct TeamAssignment {
+    /// Where the condition comes among those of the other teams, from 0. There is one when there is
+    /// the other.
+    pub routing_position: Option<i32>,
+    /// What sends applications to the team: see `RoutingRule`.
+    pub routing_condition: Option<schema::Condition>,
 }
 
 impl Repository {
@@ -187,10 +199,13 @@ impl Repository {
     }
 
     /// The repositories that rely on the team, which must keep a member: those it is the default
-    /// team of, once they are no longer drafts.
+    /// team of, or that have a rule that sends applications to it, once they are no longer drafts.
     pub fn relying_on(team: &Team) -> db::Builder<Repository> {
+        let has_rule =
+            Repository::teams.exists_where(Team::id.eq(team.id) & TeamAssignment::routing_condition.is_not_null());
+
         Repository::query()
-            .filter(Repository::default_team_id.eq(team.id))
+            .filter(Repository::default_team_id.eq(team.id) | has_rule)
             .filter(Repository::state.ne(RepositoryState::Draft))
     }
 
@@ -419,15 +434,48 @@ impl Repository {
     /// What publishing the repository would change of its form, and what stands in the way.
     pub async fn publication(&self) -> laravel::Result<Publication> {
         let draft = self.draft_revision().first_or_fail().await?;
+        let (routing_issues, teams_without_members) = self.routing_against(&draft.schema).await?;
 
         Ok(Publication {
             version: Publication::version_of(self.state, &draft)?,
             changes: self.changes_in(&draft).await?,
             issues: draft.issues().await?,
+            routing_issues,
             has_reviewers: self.has_reviewers().await?,
+            teams_without_members,
             closing_time_has_passed: self.closing_time_has_passed(),
             state: self.state,
         })
+    }
+
+    /// What is wrong with the rules once they have followed the form to the schema, and which of the
+    /// teams they send applications to have nobody to review them.
+    async fn routing_against(&self, schema: &Schema) -> laravel::Result<(Vec<RoutingIssue>, Vec<NamedTeam>)> {
+        let rules = self.rules_settled(&self.active_schema().await?, schema).await?;
+        let issues = RoutingRule::issues(&rules, schema).await?;
+        let staffed = Team::query()
+            .filter(Team::id.is_in(rules.iter().map(|rule| rule.team.id)))
+            .has(Team::memberships)
+            .pluck(Team::id)
+            .await?;
+
+        let routing_issues = rules
+            .iter()
+            .zip(issues)
+            .filter_map(|(rule, issue)| {
+                Some(RoutingIssue {
+                    team: NamedTeam::of(&rule.team),
+                    issue: issue?,
+                })
+            })
+            .collect();
+        let without_members = rules
+            .iter()
+            .filter(|rule| !staffed.contains(&rule.team.id))
+            .map(|rule| NamedTeam::of(&rule.team))
+            .collect();
+
+        Ok((routing_issues, without_members))
     }
 
     /// Whether publishing the repository would change its form, without what stands in the way,
@@ -581,7 +629,9 @@ impl Repository {
                 // nothing to publish, and its pending applications answer that revision already.
                 RepositoryState::Closed if publication.changes.is_empty() => current.active_revision_id().await?,
                 _ => {
+                    let before = current.active_schema().await?;
                     let published = self.publish_draft_revision(published_at).await?;
+                    self.settle_rules(&before, &current.active_schema().await?).await?;
                     self.move_pending_applications_to(published).await?;
 
                     published
@@ -861,6 +911,10 @@ impl Repository {
         let sets = |schema: &Schema| schema.option_sets().into_iter().map(|set| set.option_set_id);
         let named: HashSet<Uuid> = sets(&schema).collect();
         let left: Vec<Uuid> = sets(&draft.schema).filter(|set| !named.contains(set)).collect();
+
+        if self.answers_draft().await? {
+            self.settle_rules(&draft.schema, &schema).await?;
+        }
 
         update!(draft { schema }).await?;
 
@@ -1156,7 +1210,11 @@ pub struct Publication {
     pub changes: SchemaDiff,
     /// What the draft lacks to be published.
     pub issues: Vec<SchemaIssue>,
+    /// The rules that the draft doesn't fit, which send applications to its teams.
+    pub routing_issues: Vec<RoutingIssue>,
     pub has_reviewers: bool,
+    /// The teams that a rule sends applications to with nobody to review them.
+    pub teams_without_members: Vec<NamedTeam>,
     /// Whether the repository was to close by now: once published, it would be closed at once.
     pub closing_time_has_passed: bool,
     /// Tells the publication from any other of the repository: one of a form that was changed or
@@ -1164,6 +1222,29 @@ pub struct Publication {
     /// back the version it was shown, so nothing else is published in its name.
     pub version: String,
     state: RepositoryState,
+}
+
+/// What is wrong with the rule that sends applications to a team.
+#[derive(Clone, Debug, Serialize)]
+pub struct RoutingIssue {
+    pub team: NamedTeam,
+    #[serde(flatten)]
+    pub issue: RouteIssue,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NamedTeam {
+    pub id: Uuid,
+    pub name: String,
+}
+
+impl NamedTeam {
+    fn of(team: &Team) -> Self {
+        NamedTeam {
+            id: team.id,
+            name: team.name.clone(),
+        }
+    }
 }
 
 /// What a publication changed of the form applicants fill in.
@@ -1215,6 +1296,18 @@ impl Publication {
         if !self.issues.is_empty() {
             return Some(lang::get!(
                 "The form of the repository has to be completed before it can be published."
+            ));
+        }
+
+        if !self.teams_without_members.is_empty() {
+            return Some(lang::get!(
+                "The teams that a condition sends applications to need at least one member before the repository can be published."
+            ));
+        }
+
+        if !self.routing_issues.is_empty() {
+            return Some(lang::get!(
+                "The conditions that send applications to the teams don't fit the form: correct them before it is published."
             ));
         }
 

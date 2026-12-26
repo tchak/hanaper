@@ -8,8 +8,8 @@ use laravel::time::{Timestamp, ToSpan};
 
 use crate::mail::InvitedToTeam;
 use crate::models::{
-    Application, ApplicationChangeset, ChangesetKind, Invitation, Invites, Organization, Repository, User, UserEmail,
-    invitation,
+    Application, ApplicationChangeset, ChangesetKind, Invitation, Invites, Organization, Repository, TeamAssignment,
+    User, UserEmail, invitation,
 };
 
 #[model]
@@ -28,7 +28,7 @@ pub struct Team {
     #[has_many]
     pub invitations: HasMany<TeamInvitation>,
     #[belongs_to_many]
-    pub repositories: BelongsToMany<Repository>,
+    pub repositories: BelongsToMany<Repository, TeamAssignment>,
     /// The applications submitted to the team, to any of its repositories.
     #[has_many]
     pub applications: HasMany<Application>,
@@ -77,7 +77,7 @@ impl Team {
             if last && self.is_relied_on().await? {
                 return Err(laravel::abort_with(
                     409,
-                    lang::get!("This team is the default team of a repository that is no longer a draft, so it must keep at least one member."),
+                    lang::get!("A repository that is no longer a draft sends applications to this team, so it must keep at least one member."),
                 ));
             }
 
@@ -111,8 +111,8 @@ impl Team {
         Ok(())
     }
 
-    /// Whether the team has to keep a member, because it is the default team of a repository
-    /// that is no longer a draft.
+    /// Whether the team has to keep a member, because a repository that is no longer a draft sends
+    /// applications to it: see `Repository::relying_on`.
     pub async fn is_relied_on(&self) -> laravel::Result<bool> {
         Repository::relying_on(self).exists().await
     }

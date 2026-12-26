@@ -41,7 +41,11 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
             set_options => OptionSet::labels(&publication.changes.set_options_named()).await?,
             changes => publication.changes,
             issues => publication.issues,
+            // The conditions that send applications to a team and that the form wouldn't fit.
+            routing_issues => publication.routing_issues,
             has_reviewers => publication.has_reviewers,
+            // The teams that such a condition sends applications to, for nobody to review them.
+            teams_without_members => publication.teams_without_members,
             closing_time_has_passed => publication.closing_time_has_passed,
             version => publication.version,
             can,

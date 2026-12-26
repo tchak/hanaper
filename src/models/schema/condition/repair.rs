@@ -131,6 +131,32 @@ impl Schema {
         incomplete
     }
 
+    /// Has the condition, which routes applications, follow the form from the schema it was
+    /// `before` to this one: it counts its numbers in the units their sources now have, and loses
+    /// the options these no longer list. Whatever else the schema refuses of it stays as it is,
+    /// for whoever corrects it to find what it was.
+    pub fn settle_route(&self, route: &mut Condition, before: &Schema) {
+        let scope = self.routing_scope();
+
+        route.each_rule(&mut |rule| rule.forget_unknown_options(&scope));
+        route.recount(&scope, &before.units());
+    }
+
+    /// The options of option sets the condition names, which routes applications: see
+    /// `set_options_named`.
+    pub fn set_options_routed_by(&self, route: &Condition) -> HashSet<SetOption> {
+        let mut named = HashSet::new();
+        route.name_set_options(&self.sets_by_choice(), &mut named);
+
+        named
+    }
+
+    /// Takes from the condition, which routes applications, those of the options that it names,
+    /// which their option sets don't have.
+    pub fn forget_set_options_of(&self, route: &mut Condition, gone: &HashSet<SetOption>) {
+        route.forget_set_options(&self.sets_by_choice(), gone);
+    }
+
     /// The option set of each choice that leaves its options to one, at the version it goes by.
     pub fn sets_by_choice(&self) -> HashMap<NodeId, SetVersion> {
         Placed::all(&self.nodes)
@@ -158,6 +184,17 @@ impl Condition {
                 repaired.contains(&true)
             }
             Condition::Rule(rule) => rule.repair(scope),
+        }
+    }
+
+    fn each_rule(&mut self, change: &mut impl FnMut(&mut Rule)) {
+        match self {
+            Condition::All(operands) | Condition::Any(operands) => {
+                for operand in operands {
+                    operand.each_rule(change);
+                }
+            }
+            Condition::Rule(rule) => change(rule),
         }
     }
 
@@ -223,7 +260,7 @@ impl Condition {
     }
 
     /// Checks that the condition is written as one that is read back: what is stored has to be.
-    fn read_back(&self) -> Result<(), ParseError> {
+    pub(in crate::models) fn read_back(&self) -> Result<(), ParseError> {
         let written = serde_json::to_value(self).unwrap_or(Json::Null);
 
         Condition::parse(&written).map(|_| ())
@@ -261,10 +298,7 @@ impl Rule {
                     self.values.clear();
                 }
                 RuleIssue::ValueMismatch => self.values.clear(),
-                RuleIssue::UnknownOption { option } => {
-                    self.values
-                        .retain(|value| !matches!(value, Constant::Text(id) if *id == option));
-                }
+                RuleIssue::UnknownOption { option } => self.forget_option(&option),
                 RuleIssue::NoSource | RuleIssue::NoOperator | RuleIssue::NoValue => break,
             }
 
@@ -272,6 +306,17 @@ impl Rule {
         }
 
         repaired
+    }
+
+    fn forget_unknown_options(&mut self, scope: &Scope<'_>) {
+        while let Some(RuleIssue::UnknownOption { option }) = self.refused(scope) {
+            self.forget_option(&option);
+        }
+    }
+
+    fn forget_option(&mut self, option: &str) {
+        self.values
+            .retain(|value| !matches!(value, Constant::Text(id) if id == option));
     }
 
     /// Counts the number its source is compared to in the unit the source has, given the one it

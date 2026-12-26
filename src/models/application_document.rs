@@ -340,6 +340,7 @@ fn wording() -> Value {
         "automatically": lang::get!("Automatically"),
         "corrected": lang::get!("Answers corrected"),
         "corrected_by_reviewer": lang::get!("Answers corrected by a reviewer"),
+        "sent_to_team": lang::get!("The application went to the :team team."),
         "reviewed": lang::get!("Fields for reviewers only answered"),
     })
 }

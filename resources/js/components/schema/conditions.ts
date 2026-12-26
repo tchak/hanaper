@@ -1,13 +1,4 @@
-import type {
-  Condition,
-  ConditionRule,
-  ConditionValue,
-  Contradiction,
-  NeverMet,
-  NodeType,
-  Operator,
-  SchemaNode,
-} from './types';
+import type { Condition, ConditionRule, ConditionValue, Contradiction, NodeType, Operator, SchemaNode } from './types';
 
 /** What the conditions of a schema can be, as the server tells it: it is the one that holds them to it. */
 export interface ConditionCatalogue {
@@ -116,9 +107,20 @@ export function placementOf(
     .filter(({ node }) => catalogue.fields.some((field) => field.type === node.type))
     .filter((source) => source.repetition === null || source.repetition === repetition)
     .filter(({ node }) => audience === 'reviewers' || node.audience === 'everyone')
-    .map(({ node, ancestors }) => ({ node, path: ancestors.map((ancestor) => ancestor.label) }));
+    .map(asSource);
 
   return { sources, conditioned: ancestors.filter((ancestor) => ancestor.condition) };
+}
+
+/** Those of the fields that a condition can look at when it is no node's, as the server tells them by their ids. */
+export function sourcesAmong(nodes: SchemaNode[], ids: string[]): Source[] {
+  return entries(nodes)
+    .filter(({ node }) => ids.includes(node.id))
+    .map(asSource);
+}
+
+function asSource({ node, ancestors }: Entry): Source {
+  return { node, path: ancestors.map((ancestor) => ancestor.label) };
 }
 
 /** A rule as it is edited. */
@@ -221,9 +223,9 @@ export function isIncomplete(row: RuleRow, catalogue: ConditionCatalogue): boole
   return row.source === null || row.operator === null || row.values.length < arityOf(catalogue, row.operator).min;
 }
 
-/** Whether the row looks at a field it can't from where the node is, or not for those who see the node. */
-export function isOutOfScope(row: RuleRow, placement: Placement): boolean {
-  return row.source !== null && !placement.sources.some(({ node }) => node.id === row.source);
+/** Whether the row looks at a field that is none of those it can look at. */
+export function isOutOfScope(row: RuleRow, sources: Source[]): boolean {
+  return row.source !== null && !sources.some(({ node }) => node.id === row.source);
 }
 
 /** What keeps rules from ever being met together, as the editor of a condition tells it. */
@@ -261,10 +263,12 @@ function clashOf({ column, rules, others, limited }: Contradiction): Clash {
   };
 }
 
-/** What keeps the condition of a node, or some of its rules, from ever being met: each clash once. */
-export function clashesOf(issue: NeverMet): Clash[] {
+/** What keeps a condition, or some of its rules, from ever being met: each clash once. */
+export function clashesOf(
+  issue: { contradictions: Contradiction[] } | { rules: { contradictions: Contradiction[] }[] },
+): Clash[] {
   const contradictions =
-    issue.issue === 'never_shown' ? issue.contradictions : issue.rules.flatMap((rule) => rule.contradictions);
+    'contradictions' in issue ? issue.contradictions : issue.rules.flatMap((rule) => rule.contradictions);
   const clashes = new Map(contradictions.map(clashOf).map((clash) => [JSON.stringify(clash), clash]));
 
   return [...clashes.values()];

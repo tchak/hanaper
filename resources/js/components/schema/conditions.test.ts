@@ -13,6 +13,7 @@ import {
   type Placement,
   placementOf,
   type RuleRow,
+  sourcesAmong,
   withOperator,
   withSource,
 } from './conditions';
@@ -160,9 +161,9 @@ describe('a rule as it is edited', () => {
     const nodes = [node('score', 'integer', { audience: 'reviewers' }), node('reason', 'text')];
     const rule = row({ source: 'score' });
 
-    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'reviewers', catalogue))).toBe(false);
-    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'everyone', catalogue))).toBe(true);
-    expect(isOutOfScope(row({}), placementOf(nodes, { id: 'reason' }, 'everyone', catalogue))).toBe(false);
+    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'reviewers', catalogue).sources)).toBe(false);
+    expect(isOutOfScope(rule, placementOf(nodes, { id: 'reason' }, 'everyone', catalogue).sources)).toBe(true);
+    expect(isOutOfScope(row({}), placementOf(nodes, { id: 'reason' }, 'everyone', catalogue).sources)).toBe(false);
   });
 
   test('is incomplete until it has its field, its operator and its value', () => {
@@ -174,10 +175,20 @@ describe('a rule as it is edited', () => {
   });
 });
 
+describe('sourcesAmong', () => {
+  test('finds the fields in the order of the schema, with the labels of what holds them', () => {
+    const nodes = [node('household', 'section', { children: [node('size', 'integer')] }), node('country', 'choice')];
+
+    expect(sourcesAmong(nodes, ['country', 'size'])).toEqual([
+      { node: nodes[0].children[0], path: ['household'] },
+      { node: nodes[1], path: [] },
+    ]);
+  });
+});
+
 describe('clashesOf', () => {
   const onAge: Contradiction = { column: 'node:age', rules: [[2], [0]], others: [], limited: false };
-  const never = (contradictions: Contradiction[]) =>
-    clashesOf({ issue: 'never_shown', id: 'notes', label: 'Notes', contradictions });
+  const never = (contradictions: Contradiction[]) => clashesOf({ contradictions });
 
   test('tells the rows of the rules that leave a field nothing to be, in their order', () => {
     expect(never([onAge])).toEqual([{ field: 'age', rows: [0, 2], nodes: [], limited: false }]);
@@ -217,7 +228,7 @@ describe('clashesOf', () => {
       { place: [2], contradictions: [{ ...onAge, column: 'node:size', rules: [[2]] }] },
     ];
 
-    expect(clashesOf({ issue: 'rules_never_hold', id: 'notes', label: 'Notes', rules })).toEqual([
+    expect(clashesOf({ rules })).toEqual([
       { field: 'age', rows: [0], nodes: [], limited: true },
       { field: 'size', rows: [2], nodes: [], limited: false },
     ]);

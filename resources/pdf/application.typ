@@ -205,6 +205,10 @@
       if entry.at("automatic", default: false) [#wording.automatically, ]
       entry.at
     })
+    if entry.at("team", default: none) != none {
+      linebreak()
+      text(size: 9pt, fill-in(wording.sent_to_team, team: entry.team))
+    }
     if entry.at("reason", default: none) != none {
       linebreak()
       written(entry.reason)

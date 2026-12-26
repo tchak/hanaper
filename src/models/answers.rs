@@ -6,8 +6,8 @@ use laravel::db::{self, col};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::schema::condition::Value;
-use crate::models::schema::{Answered, Hidden, Layout, NodeId, NodeKind, NodeType};
+use crate::models::schema::condition::{Column, Scope, Value, Values};
+use crate::models::schema::{Answered, Condition, Hidden, Layout, NodeId, NodeKind, NodeType};
 use crate::models::{Application, ItemId, RowId};
 
 mod atom;
@@ -312,6 +312,12 @@ impl Form {
         !self.hidden.contains(node, row)
     }
 
+    /// Whether the answers meet the condition, which looks at the scope and is no node's. None meet
+    /// one that can't be resolved.
+    pub fn meets(&self, condition: &Condition, scope: &Scope<'_>) -> bool {
+        condition.check(scope).is_ok_and(|condition| condition.holds(self))
+    }
+
     /// What the answers hide.
     pub fn hidden(&self) -> &Hidden {
         &self.hidden
@@ -325,6 +331,18 @@ impl Answered for Form {
 
     fn value(&self, field: &NodeId, row: Option<&RowId>) -> Option<Value> {
         Form::value(self, field, row).map(Value::from)
+    }
+}
+
+/// The answers as a condition that is no node's sees them: to the fields that are filled in once,
+/// for those that are shown.
+impl Values for Form {
+    fn value(&self, column: &Column) -> Option<Value> {
+        let Column::Node(field) = column;
+
+        self.is_shown(field, None)
+            .then(|| Form::value(self, field, None).map(Value::from))
+            .flatten()
     }
 }
 

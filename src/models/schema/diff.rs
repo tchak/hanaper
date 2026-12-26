@@ -399,6 +399,14 @@ fn property_changes(
     changes
 }
 
+/// The condition with the fields it looks at, given the nodes of the schema it is from.
+pub(super) fn described_among(condition: Condition, placed: &[Placed]) -> DescribedCondition {
+    described(
+        condition,
+        &placed.iter().map(|placed| (&placed.node.id, placed)).collect(),
+    )
+}
+
 /// The condition with the fields it looks at, among the nodes of the schema it is from.
 fn described(condition: Condition, nodes: &HashMap<&NodeId, &Placed>) -> DescribedCondition {
     let sources = sources(&condition, nodes);

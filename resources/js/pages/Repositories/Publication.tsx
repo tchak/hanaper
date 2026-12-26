@@ -6,6 +6,7 @@ import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
 import { EmptyList } from '../../components/List';
 import type { RepositoryState } from '../../components/RepositoryStateBadge';
+import type { NamedTeam, RouteIssue } from '../../components/routing/types';
 import { Section } from '../../components/Section';
 import { ChangeList } from '../../components/schema/ChangeList';
 import type { SetOptions } from '../../components/schema/conditionWording';
@@ -34,6 +35,10 @@ interface Props {
   issues: SchemaIssue[];
   /** Whether the repository's default team has a member, which it takes to publish it. */
   has_reviewers: boolean;
+  /** What is wrong with the conditions that send applications to the teams, held to the form that is published. */
+  routing_issues: ({ team: NamedTeam } & RouteIssue)[];
+  /** The teams that such a condition sends applications to, with no member to review them. */
+  teams_without_members: NamedTeam[];
   /** Whether the repository was to close by now, which it can't be published with. */
   closing_time_has_passed: boolean;
   /** Tells this publication from what it becomes once the repository or its form changes: sent back to confirm it. */
@@ -51,6 +56,8 @@ export default function Publication({
   set_options,
   issues,
   has_reviewers,
+  routing_issues,
+  teams_without_members,
   closing_time_has_passed: hasClosingTimePassed,
   version,
   can,
@@ -59,6 +66,12 @@ export default function Publication({
   const manage = `/repositories/${id}`;
   const form = `/repositories/${id}/schema`;
   const moments = useDates(toTheMinute);
+  const isRefused =
+    !has_reviewers ||
+    hasClosingTimePassed ||
+    issues.length > 0 ||
+    routing_issues.length > 0 ||
+    teams_without_members.length > 0;
   const closesOn = repository.closes_at && moments.format(new Date(repository.closes_at));
 
   return (
@@ -110,7 +123,7 @@ export default function Publication({
         )}
       </div>
 
-      {(!has_reviewers || hasClosingTimePassed || issues.length > 0) && (
+      {isRefused && (
         <div className="flex flex-col gap-2 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
           <p>
             {state === 'closed' ? (
@@ -128,6 +141,20 @@ export default function Publication({
                 </Trans>
               </li>
             )}
+            {teams_without_members.map((team) => (
+              <li key={`members:${team.id}`}>
+                <TeamWithoutMembers name={team.name} href={`/teams/${team.id}`} />
+              </li>
+            ))}
+            {routing_issues.map(({ team, issue }) => (
+              <li key={`routing:${team.id}`}>
+                {issue === 'broken' ? (
+                  <BrokenRouting name={team.name} href={`${manage}/teams/${team.id}/routing-rule/edit`} />
+                ) : (
+                  <RoutingNeverMet name={team.name} href={`${manage}/teams/${team.id}/routing-rule/edit`} />
+                )}
+              </li>
+            ))}
             {hasClosingTimePassed && (
               <li>
                 <Trans>
@@ -228,6 +255,32 @@ export default function Publication({
         )}
       </Form>
     </AppLayout>
+  );
+}
+
+function TeamWithoutMembers({ name, href }: { name: string; href: string }) {
+  return (
+    <Trans comment="Why a repository can't be published; {name} is a team that some applications are sent to by their answers">
+      Applications are sent to the {name} team, which has no member to review them. <Link href={href}>Add one</Link>
+    </Trans>
+  );
+}
+
+function BrokenRouting({ name, href }: { name: string; href: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {name} is a team that applications are sent to when they meet a condition, which looks at a field or an option that the form being published no longer has">
+      The condition that sends applications to the {name} team doesn't fit this form: change it, or remove it.{' '}
+      <Link href={href}>Edit the condition</Link>
+    </Trans>
+  );
+}
+
+function RoutingNeverMet({ name, href }: { name: string; href: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {name} is a team that applications are sent to when they meet a condition, some rules of which no answers to the form meet">
+      With this form, the condition that sends applications to the {name} team can't be met, or not by all of its rules:
+      change it, or remove it. <Link href={href}>Edit the condition</Link>
+    </Trans>
   );
 }
 

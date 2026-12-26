@@ -776,6 +776,28 @@ async fn the_options_a_choice_lists_itself_are_looked_up_the_same_way(app: Appli
 }
 
 #[laravel::test]
+async fn the_options_of_the_form_being_answered_are_looked_up_on_demand(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let country = add_choice(&app, &fixture, json!({ "options": [{ "label": "Norway" }] })).await?;
+    publish(&mut fixture).await?;
+    fixture
+        .repository
+        .edit_schema(|schema| schema.remove_node(&country, Default::default()))
+        .await?;
+
+    app.get(options(&fixture.repository, &country, "active=true"))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_json_path("options.0.label", "Norway");
+    app.get(options(&fixture.repository, &country, ""))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_managers_look_up_options_and_only_those_of_a_choice(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let outsider = User::factory().create().await?;

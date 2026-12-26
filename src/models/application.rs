@@ -307,11 +307,11 @@ impl Application {
         self.state == ApplicationState::Draft
     }
 
-    /// Submits a draft in the name of the user, who is one of its owners, to its repository's
-    /// default team. It then goes as far as the repository takes it on its own: see `OnSubmission`.
+    /// Submits a draft in the name of the user, who is one of its owners, to the team its answers
+    /// send it to: see `Repository::route`. It then goes as far as the repository takes it on its own: see `OnSubmission`.
     pub async fn submit(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         db::transaction(async |_| {
-            // Changing the default team waits here, so the application reaches the one read. The
+            // Changing the default team or a rule waits here, so the application reaches the one read. The
             // repository is locked before the application, as a publication does: it moves the
             // pending applications to the revision it publishes.
             let repository = Repository::query()
@@ -325,7 +325,7 @@ impl Application {
 
             // Submissions of the same application wait for each other here, so that it keeps the
             // date, the author and the team of the first one.
-            let current = self.locked().await?;
+            let mut current = self.locked().await?;
 
             if !current.can_be_submitted() {
                 return Err(laravel::abort_with(
@@ -341,12 +341,12 @@ impl Application {
                 ));
             }
 
-            let Some(team) = repository.default_team_id else {
+            if repository.default_team_id.is_none() {
                 return Err(laravel::abort_with(
                     409,
                     lang::get!("This repository has no team to review applications yet."),
                 ));
-            };
+            }
 
             // The revision is the one the application answers now: a publication may have moved
             // it since it was read.
@@ -355,7 +355,7 @@ impl Application {
             ApplicationChangeset::open_draft_of(&current)
                 .await?
                 .ok_or_else(|| laravel::abort_with(409, lang::get!("This application has already been submitted.")))?
-                .merge_draft(&current, user, user_agent, submitted_at)
+                .merge_draft(&mut current, &repository, user, user_agent, submitted_at)
                 .await?;
 
             update!(self {
@@ -364,7 +364,7 @@ impl Application {
                 submitted_by: user,
                 submitted_repository_revision_id: current.repository_revision_id,
                 repository_revision_id: current.repository_revision_id,
-                team_id: team,
+                team_id: current.team_id,
             })
             .await?;
 
@@ -374,6 +374,26 @@ impl Application {
             self.go_on(repository.on_submission, submitted_at).await
         })
         .await
+    }
+
+    /// Hands the application, which is locked, over to another team of its repository. What the
+    /// members of the one it leaves have open as its reviewers is discarded, but for those who are
+    /// in both.
+    pub(super) async fn hand_over(&mut self, team: Uuid) -> laravel::Result<()> {
+        update!(self { team_id: team }).await?;
+
+        let members = TeamMembership::query()
+            .filter(TeamMembership::team_id.eq(team))
+            .pluck(TeamMembership::user_id)
+            .await?;
+
+        ApplicationChangeset::all_open(&ChangesetKind::OF_REVIEWERS)
+            .filter(ApplicationChangeset::application_id.eq(self.id))
+            .filter(ApplicationChangeset::author_id.is_not_in(members))
+            .delete()
+            .await?;
+
+        Ok(())
     }
 
     /// Takes the application, which was just submitted, as far as its repository does without its

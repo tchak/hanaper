@@ -22,6 +22,8 @@ export type MergeEntry = Entry &
         type: 'correction';
         /** As whom it was corrected. */
         role: 'owner' | 'reviewer';
+        /** The team that the corrected answers sent the application to, when it changed, which only reviewers are told. */
+        team?: string;
       }
     /** The fields for the reviewers only were answered, which only the reviewers are told. */
     | { type: 'review' }
@@ -100,10 +102,21 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
           </Link>
         )}
       </div>
+      {entry.type === 'correction' && entry.team && <SentToTeam teamName={entry.team} />}
       {entry.type === 'state_change' && entry.reason && (
         <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-line">{entry.reason}</p>
       )}
     </li>
+  );
+}
+
+function SentToTeam({ teamName }: { teamName: string }) {
+  return (
+    <p className="text-sm">
+      <Trans comment="Under a correction in the history of an application, for its reviewers: its new answers sent it to another team; {teamName} is that team">
+        The application went to the {teamName} team.
+      </Trans>
+    </p>
   );
 }
 

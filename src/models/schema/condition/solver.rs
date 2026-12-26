@@ -21,6 +21,13 @@ pub struct NeverHolds {
     pub contradictions: Vec<Contradiction>,
 }
 
+/// What `NeverHolds` tells of the condition of a node, for one that may be no node's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Unmet {
+    pub place: Vec<usize>,
+    pub contradictions: Vec<Contradiction>,
+}
+
 /// A field that rules leave nothing to be, which keeps them from holding together:
 /// `[">=", "node:jqbms", 18]` and `["<", "node:jqbms", 10]`. The rules are those of the
 /// condition of a node, and those of the conditions of all that has to be shown for it to be.
@@ -53,9 +60,10 @@ pub struct OtherRule {
     pub needed_by: Option<Vec<usize>>,
 }
 
-/// What the search goes by of a node.
+/// What the search goes by of a node, or of a condition that is no node's.
 struct Known<'a> {
-    node: &'a Node,
+    /// None for a condition that is no node's, such as one that routes applications to a team.
+    node: Option<&'a Node>,
     parent: Option<&'a NodeId>,
     /// None for a node without one, and for one whose condition counts as one that holds.
     condition: Option<&'a Resolved>,
@@ -75,7 +83,7 @@ struct Part<'a> {
 
 /// A rule that has to hold, and where it is, as a `Part` is.
 struct Asked<'a> {
-    node: &'a NodeId,
+    node: Option<&'a NodeId>,
     place: Vec<usize>,
     needed_by: Option<Vec<usize>>,
     test: &'a Test,
@@ -121,6 +129,13 @@ struct Search<'a> {
     looks: &'a Cell<usize>,
 }
 
+/// The nodes of a schema along with what their conditions ask, to look for what holds with them.
+pub(in crate::models::schema) struct Solver<'a> {
+    nodes: HashMap<&'a NodeId, Known<'a>>,
+    never_holding: Vec<NeverHolds>,
+    now: civil::DateTime,
+}
+
 impl Schema {
     /// The conditions that never hold, in the order of the schema, at the moment `now`.
     ///
@@ -135,66 +150,136 @@ impl Schema {
     /// complete, and an `or` is read by them without what never holds of it.
     pub fn never_holding(&self, now: civil::DateTime) -> Vec<NeverHolds> {
         let placed = Placed::all(&self.nodes);
+        let conditions = Solver::conditions(&placed);
+
+        Solver::new(&placed, &conditions, now).never_holding
+    }
+}
+
+impl<'a> Solver<'a> {
+    /// The condition of each node, for those that can be resolved.
+    pub(in crate::models::schema) fn conditions(placed: &[Placed<'_>]) -> Vec<Option<Resolved>> {
         let resolved = |(index, Placed { node, .. }): (usize, &Placed<'_>)| {
             let condition = node.attributes.condition.as_ref()?;
 
-            condition.check(&Scope::at(&placed, index)).ok()
+            condition.check(&Scope::at(placed, index)).ok()
         };
-        let conditions: Vec<Option<Resolved>> = placed.iter().enumerate().map(resolved).collect();
-        let mut nodes = HashMap::new();
-        let mut found = Vec::new();
 
-        for (&Placed { node, parent, .. }, condition) in placed.iter().zip(&conditions) {
-            let looks = Cell::new(0);
-            let contradictions = |target: &Known<'_>| {
-                let search = Search {
-                    nodes: &nodes,
-                    target,
-                    now,
-                    looks: &looks,
-                };
+        placed.iter().enumerate().map(resolved).collect()
+    }
 
-                search.contradictions()
-            };
-            let mut never_holds = |place: Vec<usize>, contradictions: Vec<Contradiction>| {
-                found.push(NeverHolds {
-                    node: node.id.clone(),
-                    place,
-                    contradictions,
-                })
-            };
+    /// Goes through the nodes, given the condition of each, in the order of their schema.
+    pub(in crate::models::schema) fn new(
+        placed: &[Placed<'a>],
+        conditions: &'a [Option<Resolved>],
+        now: civil::DateTime,
+    ) -> Self {
+        let mut solver = Solver {
+            nodes: HashMap::new(),
+            never_holding: Vec::new(),
+            now,
+        };
+
+        for (&Placed { node, parent, .. }, condition) in placed.iter().zip(conditions) {
             let mut known = Known {
-                node,
+                node: Some(node),
                 parent,
                 condition: condition.as_ref(),
                 closed: Vec::new(),
             };
+            let unmet = solver.settle(&mut known);
 
-            let against_it = contradictions(&known);
-
-            if !against_it.is_empty() {
-                known.condition = None;
-                never_holds(Vec::new(), against_it);
-            }
-
-            let alternatives = known.condition.map(Resolved::alternatives).unwrap_or_default();
-
-            for (place, others) in alternatives {
-                let against_it = contradictions(&Known {
-                    closed: others,
-                    ..known
-                });
-
-                if !against_it.is_empty() {
-                    known.closed.push(place.clone());
-                    never_holds(place, against_it);
-                }
-            }
-
-            nodes.insert(&node.id, known);
+            solver
+                .never_holding
+                .extend(unmet.into_iter().map(|Unmet { place, contradictions }| NeverHolds {
+                    node: node.id.clone(),
+                    place,
+                    contradictions,
+                }));
+            solver.nodes.insert(&node.id, known);
         }
 
-        found
+        solver
+    }
+
+    /// What never holds of a condition that is no node's, but looks at the fields of the schema:
+    /// the whole of it, or some of the conditions an `or` of it holds.
+    pub(in crate::models::schema) fn unmet(&self, condition: &Resolved) -> Vec<Unmet> {
+        self.settle(&mut Known {
+            node: None,
+            parent: None,
+            condition: Some(condition),
+            closed: Vec::new(),
+        })
+    }
+
+    /// Whether some answers may get a condition that is no node's to hold, and how much it took to
+    /// tell: see `Search::MAX_LOOKS`.
+    pub(in crate::models::schema) fn can_hold(&self, condition: &Resolved) -> (bool, usize) {
+        let target = Known {
+            node: None,
+            parent: None,
+            condition: Some(condition),
+            closed: Vec::new(),
+        };
+
+        let looks = Cell::new(0);
+        let can_hold = self.contradictions(&target, &looks).is_empty();
+
+        (can_hold, looks.get())
+    }
+
+    /// Tells what never holds of what is known, which is then read without it.
+    fn settle(&self, known: &mut Known<'_>) -> Vec<Unmet> {
+        let looks = Cell::new(0);
+        let against_it = self.contradictions(known, &looks);
+
+        if !against_it.is_empty() {
+            known.condition = None;
+
+            return vec![Unmet {
+                place: Vec::new(),
+                contradictions: against_it,
+            }];
+        }
+
+        let mut unmet = Vec::new();
+        let alternatives = known.condition.map(Resolved::alternatives).unwrap_or_default();
+
+        for (place, others) in alternatives {
+            let alone = Known {
+                closed: others,
+                ..*known
+            };
+            let against_it = self.contradictions(&alone, &looks);
+
+            if !against_it.is_empty() {
+                known.closed.push(place.clone());
+                unmet.push(Unmet {
+                    place,
+                    contradictions: against_it,
+                });
+            }
+        }
+
+        unmet
+    }
+
+    fn contradictions(&self, target: &Known<'_>, looks: &Cell<usize>) -> Vec<Contradiction> {
+        let search = Search {
+            nodes: &self.nodes,
+            target,
+            now: self.now,
+            looks,
+        };
+
+        search.contradictions()
+    }
+}
+
+impl<'a> Known<'a> {
+    fn id(&self) -> Option<&'a NodeId> {
+        self.node.map(|node| &node.id)
     }
 }
 
@@ -413,13 +498,13 @@ impl<'a> Search<'a> {
             Resolved::Test(test) => {
                 let Column::Node(source) = &test.column;
                 let needs_answer = test.predicate != Predicate::Blank;
-                let needed_by = match part.of.node.id == self.target.node.id {
+                let needed_by = match part.of.id() == self.target.id() {
                     true => Some(part.place.clone()),
                     false => part.needed_by.clone(),
                 };
 
                 held.ask(Asked {
-                    node: &part.of.node.id,
+                    node: part.of.id(),
                     place: part.place,
                     needed_by: part.needed_by,
                     test,
@@ -442,7 +527,7 @@ impl<'a> Search<'a> {
     /// Brings what it takes for the node to be shown, unless it was already: for its condition to
     /// hold, and for what holds it to be shown.
     fn bring(&self, known: &'a Known<'a>, needed_by: Option<Vec<usize>>, held: &mut Held<'a>) {
-        if !held.show(&known.node.id) {
+        if known.id().is_some_and(|id| !held.show(id)) {
             return;
         }
 
@@ -470,7 +555,7 @@ impl<'a> Search<'a> {
             .into_iter()
             .filter_map(|column| {
                 let Column::Node(id) = column;
-                let kind = &self.nodes.get(id)?.node.attributes.kind;
+                let kind = &self.nodes.get(id)?.node?.attributes.kind;
                 let on_it = || held.by_column[column].iter().map(|place| &held.asked[*place]);
                 let left = |possible: Possible| {
                     on_it().fold(possible, |possible, asked| possible.narrow(&asked.test.predicate))
@@ -483,12 +568,12 @@ impl<'a> Search<'a> {
                     return None;
                 }
 
-                let (own, others): (Vec<_>, Vec<_>) = on_it().partition(|asked| *asked.node == self.target.node.id);
+                let (own, others): (Vec<_>, Vec<_>) = on_it().partition(|asked| asked.node == self.target.id());
 
                 Some(Contradiction {
                     column: column.clone(),
                     rules: own.into_iter().map(|asked| asked.place.clone()).collect(),
-                    others: others.into_iter().map(Asked::elsewhere).collect(),
+                    others: others.into_iter().filter_map(Asked::elsewhere).collect(),
                     limited: !left(Possible::unlimited(kind)?).is_empty(),
                 })
             })
@@ -517,11 +602,11 @@ impl<'a> Part<'a> {
 
 impl Asked<'_> {
     /// The rule as one of another node than the one that is looked at.
-    fn elsewhere(&self) -> OtherRule {
-        OtherRule {
-            node: self.node.clone(),
+    fn elsewhere(&self) -> Option<OtherRule> {
+        Some(OtherRule {
+            node: self.node?.clone(),
             place: self.place.clone(),
             needed_by: self.needed_by.clone(),
-        }
+        })
     }
 }

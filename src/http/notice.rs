@@ -56,6 +56,9 @@ pub enum Notice {
     TeamAssigned,
     TeamUnassigned,
     DefaultTeamChanged,
+    RoutingRuleSaved,
+    RoutingRuleMoved,
+    RoutingRuleRemoved,
     PathAdded,
     PathPromoted,
     PathReleased,
@@ -208,6 +211,11 @@ impl Notice {
             Self::TeamAssigned => lang::get!("The team has been assigned to the repository."),
             Self::TeamUnassigned => lang::get!("The team is no longer assigned to the repository."),
             Self::DefaultTeamChanged => lang::get!("Submitted applications will go to the new default team."),
+            Self::RoutingRuleSaved => {
+                lang::get!("The applications that meet the condition will go to the team once they are submitted.")
+            }
+            Self::RoutingRuleMoved => lang::get!("The order of the conditions has been changed."),
+            Self::RoutingRuleRemoved => lang::get!("The condition has been removed."),
             Self::PathAdded => lang::get!("The path has been added to the repository."),
             Self::PathPromoted => lang::get!("The repository has a new canonical path."),
             Self::PathReleased => lang::get!("The path has been released."),

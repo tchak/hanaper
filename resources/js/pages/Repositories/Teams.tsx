@@ -10,6 +10,9 @@ import { Form } from '../../components/Form';
 import { Link } from '../../components/Link';
 import { EmptyList, List, ListItem } from '../../components/List';
 import { MembersCount } from '../../components/MembersCount';
+import { RoutingRules } from '../../components/routing/RoutingRules';
+import type { RoutingRule } from '../../components/routing/types';
+import type { SetOptions } from '../../components/schema/conditionWording';
 import { Section } from '../../components/Section';
 import { Select, type SelectOption } from '../../components/Select';
 import { muted } from '../../components/styles';
@@ -28,6 +31,8 @@ interface Team {
   can_remove: boolean;
   /** False for the default team, and for a team without members once the repository is no longer a draft. */
   can_make_default: boolean;
+  /** Whether it can be given a condition that sends applications to it: false for a team that has one. */
+  can_be_routed_to: boolean;
 }
 
 interface Props {
@@ -41,14 +46,29 @@ interface Props {
   };
   /** The teams assigned to the repository, the default one first. */
   teams: Team[];
+  /** What sends applications to the teams that have a condition, in the order they are gone through. */
+  routing_rules: RoutingRule[];
+  /** Whether there was too much to compare for all the overlaps between the conditions to be told. */
+  has_unchecked_overlaps: boolean;
+  /** What the options that the conditions name are called, for those an option set keeps. */
+  set_options: SetOptions;
   /** The organization's teams that aren't assigned yet. */
   available_teams: SelectOption[];
 }
 
-export default function Teams({ repository, organization, teams, available_teams }: Props) {
+export default function Teams({
+  repository,
+  organization,
+  teams,
+  routing_rules,
+  has_unchecked_overlaps,
+  set_options,
+  available_teams,
+}: Props) {
   const { t } = useLingui();
   const { id, name } = repository;
   const organizationName = organization.name;
+  const isRouted = routing_rules.length > 0;
 
   return (
     <AppLayout
@@ -79,6 +99,7 @@ export default function Teams({ repository, organization, teams, available_teams
         <List>
           {teams.map((team) => {
             const teamName = team.name;
+            const hasCondition = routing_rules.some((rule) => rule.team.id === team.id);
 
             return (
               <ListItem key={team.id}>
@@ -100,7 +121,22 @@ export default function Teams({ repository, organization, teams, available_teams
                   )}
                 </span>
 
-                <span className="flex shrink-0 gap-2">
+                <span className="flex flex-wrap gap-2">
+                  {team.can_be_routed_to && (
+                    <Link
+                      href={`/repositories/${id}/teams/${team.id}/routing-rule/edit`}
+                      variant="secondary"
+                      aria-label={t({
+                        comment:
+                          "Accessible name of the Set a condition link in a repository's list of teams; {teamName} is the team's name",
+                        message: `Set the condition of ${teamName}`,
+                      })}
+                    >
+                      <Trans comment="Link next to a team in a repository's list of teams, to the page that says which applications go to it, by their answers">
+                        Set a condition
+                      </Trans>
+                    </Link>
+                  )}
                   {team.can_make_default && (
                     <ConfirmDialog
                       trigger={
@@ -127,10 +163,17 @@ export default function Teams({ repository, organization, teams, available_teams
                       method="put"
                       fields={<input type="hidden" name="team_id" value={team.id} />}
                     >
-                      <Trans comment="{teamName} is the team's name, {name} the repository's name">
-                        The applications submitted to {name} from now on will go to the {teamName} team. Those already
-                        submitted stay with their team.
-                      </Trans>
+                      {isRouted ? (
+                        <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                          The applications to {name} that meet no team's condition will go to the {teamName} team once
+                          they are submitted, or corrected by their applicants.
+                        </Trans>
+                      ) : (
+                        <Trans comment="{teamName} is the team's name, {name} the repository's name">
+                          The applications submitted to {name} from now on will go to the {teamName} team. Those already
+                          submitted stay with their team.
+                        </Trans>
+                      )}
                     </ConfirmDialog>
                   )}
                   {team.can_remove && (
@@ -161,6 +204,14 @@ export default function Teams({ repository, organization, teams, available_teams
                         The {teamName} team will no longer be assigned to {name}. Its members lose access unless they
                         belong to another assigned team.
                       </Trans>
+                      {hasCondition && (
+                        <>
+                          {' '}
+                          <Trans comment="Follows what removing a team from a repository does, when some applications are sent to it by their answers">
+                            Its condition is removed too.
+                          </Trans>
+                        </>
+                      )}
                     </ConfirmDialog>
                   )}
                 </span>
@@ -172,9 +223,17 @@ export default function Teams({ repository, organization, teams, available_teams
 
       {teams.length > 0 && (
         <p className={muted}>
-          <Trans>
-            Submitted applications go to the default team, which can't be removed: make another team the default first.
-          </Trans>
+          {isRouted ? (
+            <Trans>
+              Submitted applications that meet no team's condition go to the default team, which can't be removed: make
+              another team the default first.
+            </Trans>
+          ) : (
+            <Trans>
+              Submitted applications go to the default team, which can't be removed: make another team the default
+              first.
+            </Trans>
+          )}
         </p>
       )}
 
@@ -191,6 +250,29 @@ export default function Teams({ repository, organization, teams, available_teams
             members can't be made the default.
           </Trans>
         </p>
+      )}
+
+      {isRouted && (
+        <Section
+          title={
+            <Trans comment="Heading above the list of the conditions that send the applications to a repository to its teams">
+              Conditions
+            </Trans>
+          }
+        >
+          <p className={`${muted} max-w-prose`}>
+            <Trans>
+              An application goes to the team of the first condition that its answers meet. It is sent again, by its new
+              answers, when its applicant corrects it.
+            </Trans>
+          </p>
+          <RoutingRules
+            repositoryId={id}
+            rules={routing_rules}
+            hasUncheckedOverlaps={has_unchecked_overlaps}
+            setOptions={set_options}
+          />
+        </Section>
       )}
 
       <Section

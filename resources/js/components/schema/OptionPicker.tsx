@@ -4,14 +4,14 @@ import { useAnswer } from '../../useAnswer';
 import { SearchSelect } from '../SearchSelect';
 import { useSetOptions } from './conditionWording';
 import { OptionsUnavailable } from './OptionsUnavailable';
-import { useSchemaEditor } from './SchemaEditorContext';
 import type { ChoiceOption } from './types';
 
 interface Props {
   label: string;
   selectionMode: 'single' | 'multiple';
-  /** The choice whose options are picked from, and the option set that keeps them. */
-  nodeId: string;
+  /** Where the options of the choice are looked up, which may have a query already. */
+  url: string;
+  /** The option set that keeps them. */
   setId: string;
   /** The ids of the options that are picked. */
   value: string[];
@@ -26,21 +26,20 @@ interface Found {
  * Some of the options of a choice that leaves them to an option set: there may be thousands, so the server is asked
  * for those that have what is typed, and for what the ones that are picked are called.
  */
-export function OptionPicker({ label, selectionMode, nodeId, setId, value, onChange }: Props) {
-  const { repositoryId } = useSchemaEditor();
+export function OptionPicker({ label, selectionMode, url, setId, value, onChange }: Props) {
   const saved = useSetOptions(setId);
   const [search, setSearch] = useState('');
   // What the options picked since the form was opened are called, which the page wasn't told.
   const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
-  const url = `/repositories/${repositoryId}/nodes/${nodeId}/options`;
-  const searched = `${url}?${new URLSearchParams({ search })}`;
+  const withQuery = (query: URLSearchParams) => `${url}${url.includes('?') ? '&' : '?'}${query}`;
+  const searched = withQuery(new URLSearchParams({ search }));
 
   const { answer, hasFailed } = useAnswer<Found>(searched);
   // What an earlier search found says nothing of one that failed.
   const found = (!hasFailed && answer?.data.options) || [];
   const unnamed = value.filter((id) => !(id in saved) && !(id in pickedNames));
   const asked = new URLSearchParams(unnamed.map((id) => ['ids[]', id]));
-  const named = useAnswer<Found>(unnamed.length > 0 ? `${url}?${asked}` : null).answer?.data.options ?? [];
+  const named = useAnswer<Found>(unnamed.length > 0 ? withQuery(asked) : null).answer?.data.options ?? [];
 
   const names = { ...saved, ...Object.fromEntries(named.map(({ id, label }) => [id, label])), ...pickedNames };
 

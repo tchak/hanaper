@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::eval::{Comparison, Predicate, Resolved, Test};
 use super::{Column, Condition, Constant, Operator, Rule, ValueType};
-use crate::models::schema::{Node, NodeId, NodeKind, OptionId, Placed, Schema, SchemaError};
+use crate::models::schema::{Audience, Node, NodeId, NodeKind, OptionId, Placed, Schema, SchemaError};
 
 /// The fields a condition on a node may refer to, in the order of the schema: those ahead of
 /// the node that are filled in once, and, for a node in a repetition, those ahead of it in the
@@ -78,6 +78,28 @@ impl<'a> Scope<'a> {
                 !audience.is_narrower_than(target.node.attributes.audience)
             })
             .map(|source| source.node)
+            .collect();
+
+        Scope { sources }
+    }
+
+    /// What a condition that routes applications may refer to: the fields for everyone that are
+    /// filled in once and whose answers are compared to something. A text, of which a condition
+    /// only tells whether it is there, routes nothing.
+    pub(in crate::models::schema) fn for_routing(placed: &[Placed<'a>]) -> Self {
+        let is_compared = |node: &Node| {
+            node.attributes
+                .kind
+                .node_type()
+                .value_type()
+                .is_some_and(ValueType::is_compared)
+        };
+
+        let sources = placed
+            .iter()
+            .filter(|source| source.repetition.is_none())
+            .map(|source| source.node)
+            .filter(|node| node.attributes.audience == Audience::Everyone && is_compared(node))
             .collect();
 
         Scope { sources }

@@ -256,12 +256,12 @@ msgid "{expiresOn}, or longer if you go on changing it"
 msgstr "{expiresOn}, ou plus longtemps si vous continuez à le modifier"
 
 #. Follows the rules of a form that can never be met together; {field} is the label of the field they look at, of which they ask things no answer is at once, such as being above 65 and below 18
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "{field} can't be all of that at once."
 msgstr "{field} ne peut pas être tout cela à la fois."
 
 #. Follows the rules of a form that can never be met; {field} is the label of the field they look at, whose settings, such as a maximum, rule out what they ask of it
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "{field} doesn't take such an answer."
 msgstr "{field} n’accepte pas une telle réponse."
 
@@ -432,12 +432,12 @@ msgid "{rows, plural, one {{label}: {reason}, in # entry} other {{label}: {reaso
 msgstr "{rows, plural, one {{label} : {reason}, dans # entrée} other {{label} : {reason}, dans # entrées}}"
 
 #. Under a rule that shows an element of a form, when no answers meet it along with the rules that show other elements, which have to be shown too; {positions} lists the places of the rules, as in “1 and 3”, and {others} the labels of the other elements, as in “Salary and Address”
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "{rules, plural, one {Rule {positions} can never be met along with the rules of {others}.} other {Rules {positions} can never be met along with the rules of {others}.}}"
 msgstr "{rules, plural, one {La règle {positions} ne peut jamais être respectée en même temps que celles de {others}.} other {Les règles {positions} ne peuvent jamais être respectées en même temps que celles de {others}.}}"
 
 #. Under a rule that shows an element of a form, when no answers meet it, or meet it along with others; {positions} lists the places of these rules among the rules, as in “1 and 3”
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 msgstr "{rules, plural, one {La règle {positions} ne peut jamais être respectée.} other {Les règles {positions} ne peuvent jamais être respectées ensemble.}}"
 
@@ -603,6 +603,11 @@ msgstr "Une démarche qui n’est plus un brouillon a besoin d’une équipe par
 #: resources/js/pages/Teams/Show.tsx
 msgid "A repository that is no longer a draft relies on this team to review its applications, so its last member can't leave or be removed."
 msgstr "Une démarche qui n’est plus un brouillon compte sur cette équipe pour instruire ses dossiers : son dernier membre ne peut donc pas la quitter ni en être retiré."
+
+#. Above the rules that send applications to a team; {teamName} is the team's name
+#: resources/js/components/routing/RoutingRuleForm.tsx
+msgid "A submitted application goes to the {teamName} team when its answers meet these rules, unless it meets the condition of a team that comes first."
+msgstr "Un dossier déposé va à l’équipe {teamName} quand ses réponses respectent ces règles, sauf s’il remplit la condition d’une équipe qui passe avant."
 
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "A team that has applications assigned to it can't be removed."
@@ -774,7 +779,7 @@ msgid "Add repository"
 msgstr "Ajouter une démarche"
 
 #. Button that adds a rule to those that show an element of a form
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Add rule"
 msgstr "Ajouter une règle"
 
@@ -899,6 +904,10 @@ msgstr "Un jeton d’accès permet à un script ou à une autre application d’
 msgid "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
 msgstr "Un compte dont l’adresse n’est pas confirmée dans la semaine est supprimé, de même que ses dossiers dès que personne ne les a modifiés depuis une semaine."
 
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "An application goes to the team of the first condition that its answers meet. It is sent again, by its new answers, when its applicant corrects it."
+msgstr "Un dossier va à l’équipe de la première condition que ses réponses remplissent. Quand le demandeur le corrige, ses nouvelles réponses déterminent à nouveau son équipe."
+
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "An entry you changed was removed meanwhile:"
 msgstr "Une entrée que vous avez modifiée a été supprimée entre-temps :"
@@ -993,6 +1002,21 @@ msgstr "Les dossiers sont acceptés dès leur dépôt. Un dossier pour lequel il
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "Applications are approved as soon as they are submitted. One whose applicant picks no option that fills this field in stays under review instead, until its reviewers decide on it."
 msgstr "Les dossiers sont acceptés dès leur dépôt. Celui dont le demandeur ne choisit aucune option qui remplit ce champ reste en instruction, jusqu’à la décision de ses instructeurs."
+
+#. Why a repository can't be published; {name} is a team that some applications are sent to by their answers
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "Applications are sent to the {name} team, which has no member to review them. <0>Add one</0>"
+msgstr "Des dossiers sont envoyés à l’équipe {name}, qui n’a aucun membre pour les instruire. <0>En ajouter un</0>"
+
+#. Under the field that a rule which sends applications to a team looks at, when the field can't be used for that, or no longer can
+#: resources/js/components/routing/RoutingRuleForm.tsx
+msgid "Applications can't be sent to a team by the answer to this field."
+msgstr "La réponse à ce champ ne permet pas d’envoyer des dossiers à une équipe."
+
+#. Breadcrumb of the page that says which applications go to a team; {teamName} is the team's name
+#: resources/js/pages/Repositories/RoutingRule.tsx
+msgid "Applications for {teamName}"
+msgstr "Dossiers pour {teamName}"
 
 #. On a repository's start page; {closesOn} is a day and a time, with its time zone
 #: resources/js/pages/Applications/Create.tsx
@@ -1158,12 +1182,14 @@ msgstr "la réponse ne peut pas être négative"
 #. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
+#. Link that leaves the page where the condition that sends applications to a team is edited, without saving it
 #: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/ClosingForm.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/ConfirmIdentity.tsx
 #: resources/js/components/DetailsForm.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
+#: resources/js/components/routing/RoutingRuleForm.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/components/SubmissionForm.tsx
@@ -1353,7 +1379,7 @@ msgid "Columns"
 msgstr "Colonnes"
 
 #. Label of the field for what a rule checks of the answer to a field of a form, such as “is at least” or “is empty”
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Comparison"
 msgstr "Comparaison"
 
@@ -1366,6 +1392,11 @@ msgstr "Condition"
 #: resources/js/components/schema/ConditionMarks.tsx
 msgid "Condition to complete"
 msgstr "Condition à compléter"
+
+#. Heading above the list of the conditions that send the applications to a repository to its teams
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Conditions"
+msgstr "Conditions"
 
 #. Button that confirms it is the user with the password they typed
 #: resources/js/components/ConfirmIdentity.tsx
@@ -1497,8 +1528,8 @@ msgstr "Mot de passe actuel"
 
 #. Label of the field for the date a rule compares the answer to a date field of a form to
 #. Type of form element: a field that takes a date
-#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/nodeTypes.ts
+#: resources/js/components/schema/RuleList.tsx
 msgid "Date"
 msgstr "Date"
 
@@ -1750,9 +1781,11 @@ msgstr "Au plus tôt : {before} → {after}"
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
 #. Breadcrumb of the page where an organisation, a team or a repository is renamed and described
+#. Link next to the condition that sends applications to a team, to the page that edits it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Link on the page of an organisation, a team or a repository that opens the form to rename and describe it
 #. Title of a card on the page where a repository is managed; leads to the form that renames, describes or deletes the repository
+#: resources/js/components/routing/RoutingRules.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Edit.tsx
 #: resources/js/pages/Repositories/Edit.tsx
@@ -1770,6 +1803,11 @@ msgstr "Modifier {labelName}"
 #: resources/js/pages/Repositories/Labels.tsx
 msgid "Edit label"
 msgstr "Modifier l’étiquette"
+
+#. Accessible name of the link that edits the condition that sends applications to a team; {teamName} is the team
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Edit the condition of {teamName}"
+msgstr "Modifier la condition de {teamName}"
 
 #. Link from the page where a publication is confirmed to the page where the form of the repository is built
 #: resources/js/pages/Repositories/Publication.tsx
@@ -1846,7 +1884,7 @@ msgid "Export"
 msgstr "Exporter"
 
 #. Label of the field for the field of a form whose answer a rule looks at
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Field"
 msgstr "Champ"
 
@@ -2012,7 +2050,7 @@ msgid "Hours"
 msgstr "Heures"
 
 #. Accessible name of the field that says whether all the rules that show an element of a form have to hold, or any of them
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "How the rules are joined"
 msgstr "Lien entre les règles"
 
@@ -2200,6 +2238,11 @@ msgstr "Il a été publié avec cette unité, qui ne se convertit en aucune autr
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Its closing time has passed. <0>Change when it closes</0>"
 msgstr "Sa date de fermeture est passée. <0>Changer la date de fermeture</0>"
+
+#. Follows what removing a team from a repository does, when some applications are sent to it by their answers
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Its condition is removed too."
+msgstr "Sa condition est supprimée aussi."
 
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Its form has no field to fill in. <0>Build the form</0>"
@@ -2571,10 +2614,22 @@ msgstr "Déplacer {label} ailleurs"
 msgid "Move {label} up"
 msgstr "Monter {label}"
 
+#. Accessible name of the button that puts the condition of a team behind the one after it; {teamName} is the team
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Move {teamName} down"
+msgstr "Descendre {teamName}"
+
+#. Accessible name of the button that puts the condition of a team ahead of the one before it; {teamName} is the team
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Move {teamName} up"
+msgstr "Monter {teamName}"
+
 #. Button that moves an entry of a repeated group of fields down
 #. Tooltip of the button on an element of a form that moves it after the next one
 #. Tooltip of the button that moves an option of a choice field after the next one
+#. Tooltip of the button that puts the condition of a team behind the one after it
 #: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/routing/RoutingRules.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move down"
@@ -2624,7 +2679,9 @@ msgstr "Reculer la page {label}"
 #. Button that moves an entry of a repeated group of fields up
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
+#. Tooltip of the button that puts the condition of a team ahead of the one before it
 #: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/routing/RoutingRules.tsx
 #: resources/js/components/schema/NodeList.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 msgid "Move up"
@@ -2713,6 +2770,16 @@ msgstr "Pas encore de compte ? <0>Créer un compte</0>"
 msgid "No answer"
 msgstr "Aucune réponse"
 
+#. Under the condition that sends applications to a team, any of whose rules is enough, when no answers meet some of them
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "No application can meet some of these rules."
+msgstr "Aucun dossier ne peut respecter certaines de ces règles."
+
+#. Under the condition that sends applications to a team, when no answers meet it, such as an age both above 65 and below 18
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "No application can meet this condition."
+msgstr "Aucun dossier ne peut remplir cette condition."
+
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "No application has been submitted to your teams yet."
 msgstr "Aucun dossier n’a encore été déposé auprès de vos équipes."
@@ -2791,6 +2858,11 @@ msgstr "N’accepte plus plusieurs lignes"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "No longer takes several options"
 msgstr "N’accepte plus plusieurs options"
+
+#. {teamName} is the team's name
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "No more applications will be sent to the {teamName} team by their answers. It keeps those it has, unless their applicants correct them."
+msgstr "Plus aucun dossier ne sera envoyé à l’équipe {teamName} d’après ses réponses. Elle garde ceux qu’elle a, sauf si leurs demandeurs les corrigent."
 
 #. Next to the disabled button that adds an entry to a repeated group of fields, once it is full
 #: resources/js/components/application/FormNodes.tsx
@@ -2921,18 +2993,18 @@ msgstr "Accepte désormais plusieurs options"
 
 #. Label of the field for the number a rule compares the answer to a field of a form to
 #. Type of form element: a field that takes a number, with or without decimals
-#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/nodeTypes.ts
+#: resources/js/components/schema/RuleList.tsx
 msgid "Number"
 msgstr "Nombre"
 
 #. What a rule wants a switch of a form to be
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "off"
 msgstr "désactivé"
 
 #. What a rule wants a switch of a form to be
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "on"
 msgstr "activé"
 
@@ -2986,7 +3058,7 @@ msgstr "Personne d’autre ne voit vos modifications tant que vous ne les avez p
 
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
 #. Label of the field for the option of a choice field of a form a rule compares its answer to
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Option"
 msgstr "Option"
 
@@ -3016,10 +3088,10 @@ msgstr "Option qui remplit autre chose : {label}"
 #. Label of the field for the options of a choice field of a form a rule compares its answer to
 #. Label of the field where the options of a choice field are typed or pasted, one to a line
 #. Tab of the options applicants pick from in a choice field of a form
-#: resources/js/components/schema/ConditionEditor.tsx
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 #: resources/js/components/schema/SetOptionsEditor.tsx
 msgid "Options"
 msgstr "Options"
@@ -3354,6 +3426,7 @@ msgstr "Vous l’avez retrouvé ? <0>Se connecter</0>"
 #. Button next to a team in a repository's list of teams; stops the team from being assigned to the repository
 #. Button next to an email address that isn't the primary one; removes it from the user's account
 #. Button next to an owner in the list of an application's owners; takes the application away from them
+#. Button next to the condition that sends applications to a team; the team stays assigned to the repository
 #. Button that removes an entry of a repeated group of fields
 #. Tooltip of the button on an element of a form that removes it
 #. Tooltip of the button that removes an option of a choice field
@@ -3363,9 +3436,10 @@ msgstr "Vous l’avez retrouvé ? <0>Se connecter</0>"
 #: resources/js/components/profile/EmailAddresses.tsx
 #: resources/js/components/profile/Passkeys.tsx
 #: resources/js/components/RemoveMemberButton.tsx
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/routing/RoutingRules.tsx
 #: resources/js/components/schema/OptionsEditor.tsx
 #: resources/js/components/schema/RemoveNodeDialog.tsx
+#: resources/js/components/schema/RuleList.tsx
 #: resources/js/components/schema/SetOptionsEditor.tsx
 #: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Repositories/Teams.tsx
@@ -3392,6 +3466,11 @@ msgstr "Retirer {label}"
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove {teamName}"
 msgstr "Retirer {teamName}"
+
+#. Button that confirms the condition that sends applications to a team should be removed
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Remove condition"
+msgstr "Supprimer la condition"
 
 #. Button that confirms an element should be removed from a form
 #: resources/js/components/schema/RemoveNodeDialog.tsx
@@ -3434,7 +3513,7 @@ msgid "Remove page"
 msgstr "Retirer la page"
 
 #. Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Remove rule {position}"
 msgstr "Retirer la règle {position}"
 
@@ -3443,10 +3522,19 @@ msgstr "Retirer la règle {position}"
 msgid "Remove team"
 msgstr "Retirer l’équipe"
 
+#. Accessible name of the button that removes the condition that sends applications to a team; {teamName} is the team
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Remove the condition of {teamName}"
+msgstr "Supprimer la condition de {teamName}"
+
 #. Accessible name of the button that removes a passkey from the user's account; {name} is what the user called the passkey
 #: resources/js/components/profile/Passkeys.tsx
 msgid "Remove the passkey {name}"
 msgstr "Retirer la clé d’accès {name}"
+
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Remove this condition?"
+msgstr "Supprimer cette condition ?"
 
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "Remove this element?"
@@ -3672,7 +3760,7 @@ msgstr "Règle jamais respectée"
 #. Heading above the rules that show an element of a form
 #. Heading in the properties of a field of a form, above the settings for what an answer has to respect, such as being given at all or staying within a range
 #: resources/js/components/schema/AnswerRules.tsx
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "Rules"
 msgstr "Règles"
 
@@ -3684,6 +3772,11 @@ msgstr "Règles"
 #: resources/js/pages/Repositories/Labels.tsx
 msgid "Save"
 msgstr "Enregistrer"
+
+#. Button that saves the condition that sends applications to a team
+#: resources/js/components/routing/RoutingRuleForm.tsx
+msgid "Save condition"
+msgstr "Enregistrer la condition"
 
 #. Above an application's form, while the answers just given are sent
 #. Shown next to the buttons of the properties of an element of a form while they are being saved
@@ -3743,6 +3836,16 @@ msgstr "Envoyer les corrections"
 #: resources/js/pages/PasswordResetLinks/Create.tsx
 msgid "Send reset link"
 msgstr "Envoyer le lien de réinitialisation"
+
+#. Link next to a team in a repository's list of teams, to the page that says which applications go to it, by their answers
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Set a condition"
+msgstr "Définir une condition"
+
+#. Accessible name of the Set a condition link in a repository's list of teams; {teamName} is the team's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Set the condition of {teamName}"
+msgstr "Définir la condition de {teamName}"
 
 #. Button after the beginning of a long answer, which shows all of it
 #: resources/js/components/application/CorrectionNotes.tsx
@@ -3816,6 +3919,11 @@ msgstr "depuis le {publishedOn}"
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Some answers don't meet what the form asks for"
 msgstr "Certaines réponses ne correspondent pas à ce que demande le formulaire"
+
+#. Under the condition that sends applications to a team, when the same applications may meet those of other teams, which come first; {others} lists the names of these teams, as in “Juniors and Seniors”
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "Some applications may also meet the condition of {others}, and go there first."
+msgstr "Des dossiers peuvent aussi remplir la condition d’équipes qui passent avant, et leur sont alors envoyés : {others}."
 
 #. Above the rules that show an element of a form, any of which is enough, when no answers meet some of them, such as an age below zero: a form can't be published with such rules
 #: resources/js/components/schema/ConditionEditor.tsx
@@ -3911,7 +4019,7 @@ msgstr "Commencé le {startedOn}"
 #. Column of the applications table holding how far each application is in its review, such as submitted or approved
 #. Label next to the state of an application, such as Draft or Submitted
 #. Label of the field for whether a rule wants a switch of a form on or off
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "State"
@@ -3976,6 +4084,10 @@ msgstr "Dossiers déposés"
 msgid "Submitted applications go to the default team, which can't be removed: make another team the default first."
 msgstr "Les dossiers déposés vont à l’équipe par défaut, qui ne peut pas être retirée : définissez d’abord une autre équipe par défaut."
 
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "Submitted applications that meet no team's condition go to the default team, which can't be removed: make another team the default first."
+msgstr "Les dossiers déposés qui ne remplissent la condition d’aucune équipe vont à l’équipe par défaut, qui ne peut pas être retirée : définissez d’abord une autre équipe par défaut."
+
 #. Column of the applications table holding the date and time each application was submitted
 #. Label next to the date and time an application was submitted
 #: resources/js/pages/Repositories/Application.tsx
@@ -4022,6 +4134,7 @@ msgstr "Équipe"
 #. Breadcrumb leading to the list of an organisation's teams
 #. Breadcrumb leading to the list of the teams the user belongs to
 #. Breadcrumb of the page listing the teams assigned to a repository
+#. Breadcrumb of the page listing the teams assigned to a repository
 #. Heading above the list of an organisation's teams
 #. Heading of the part of the new token form about teams
 #. Item of the header menu leading to the teams the user belongs to
@@ -4033,6 +4146,7 @@ msgstr "Équipe"
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
 #: resources/js/pages/Organizations/Teams.tsx
+#: resources/js/pages/Repositories/RoutingRule.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 #: resources/js/pages/Teams/Show.tsx
@@ -4124,6 +4238,11 @@ msgstr "Le dossier est clos sans être accepté ni refusé, par exemple s’il a
 msgid "The application is refused."
 msgstr "Le dossier est refusé."
 
+#. Under a correction in the history of an application, for its reviewers: its new answers sent it to another team; {teamName} is that team
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "The application went to the {teamName} team."
+msgstr "Le dossier est passé à l’équipe {teamName}."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The applications started to {name} from now on, and those that still await a decision, will ask for the form as it is changed here. Those already decided on keep the form they were decided on."
@@ -4133,6 +4252,11 @@ msgstr "Les dossiers commencés pour {name} à partir de maintenant, et ceux qui
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "The applications submitted to {name} from now on will go to the {teamName} team. Those already submitted stay with their team."
 msgstr "Les dossiers déposés pour {name} à partir de maintenant iront à l’équipe {teamName}. Ceux qui le sont déjà restent à leur équipe."
+
+#. {teamName} is the team's name, {name} the repository's name
+#: resources/js/pages/Repositories/Teams.tsx
+msgid "The applications to {name} that meet no team's condition will go to the {teamName} team once they are submitted, or corrected by their applicants."
+msgstr "Les dossiers de {name} qui ne remplissent la condition d’aucune équipe iront à l’équipe {teamName} une fois déposés, ou corrigés par leurs demandeurs."
 
 #: resources/js/components/profile/Sessions.tsx
 msgid "The browsers you are signed in from. A session ends by itself once it is no longer used."
@@ -4147,6 +4271,11 @@ msgstr "Les modifications faites ici sont conservées en brouillon : les demand
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
 msgstr "La condition de {label} est incomplète : complétez-la, ou retirez-la. <0>Modifier le formulaire</0>"
+
+#. Why a form can't be published; {name} is a team that applications are sent to when they meet a condition, which looks at a field or an option that the form being published no longer has
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "The condition that sends applications to the {name} team doesn't fit this form: change it, or remove it. <0>Edit the condition</0>"
+msgstr "La condition qui envoie des dossiers à l’équipe {name} ne correspond pas à ce formulaire : modifiez-la, ou supprimez-la. <0>Modifier la condition</0>"
 
 #. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
 #: resources/js/components/schema/AnswerRules.tsx
@@ -4179,6 +4308,10 @@ msgstr "La première ligne donne le nom des colonnes"
 #: resources/js/components/SubmissionForm.tsx
 msgid "The form has fields for reviewers only that have to be answered before a decision. An application that still needs one answered once it is submitted stays under review until its reviewers decide on it."
 msgstr "Le formulaire comporte des champs réservés aux instructeurs qui doivent être remplis avant toute décision. Un dossier auquel il en manque encore un après son dépôt reste en instruction jusqu’à la décision de ses instructeurs."
+
+#: resources/js/components/routing/RoutingRuleForm.tsx
+msgid "The form has no field to send applications to a team by: it takes a number, a date, a choice or a switch that applicants fill in, outside of the blocks they fill in several times."
+msgstr "Le formulaire n’a aucun champ qui permette d’envoyer des dossiers à une équipe : il faut un nombre, une date, un choix ou un interrupteur que les demandeurs remplissent, en dehors des blocs répétables."
 
 #: resources/js/pages/Repositories/Revisions.tsx
 msgid "The form has not been published yet."
@@ -4300,6 +4433,11 @@ msgstr "{organizationName} n’a pas d’autre équipe à qui confier la démarc
 msgid "There is nowhere else to move it."
 msgstr "Il n’y a pas d’autre endroit où le déplacer."
 
+#. Under the list of the conditions that send applications to teams; two conditions overlap when the same application can meet both
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "There is too much to compare in these conditions: some of them may overlap without a warning."
+msgstr "Il y a trop à comparer dans ces conditions : certaines peuvent se recouper sans avertissement."
+
 #. Heading of the list of the fields for the reviewers only that are left blank, without which they can't approve, reject or dismiss an application
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "These fields for reviewers only have to be answered before a decision"
@@ -4352,6 +4490,11 @@ msgstr "Ce navigateur ne permet pas de créer de clés d’accès."
 #: resources/js/pages/Error.tsx
 msgid "This can't be done here."
 msgstr "Cette action n’est pas possible ici."
+
+#. Under the condition that sends applications to a team, when it lacks something or looks at a field the form no longer has
+#: resources/js/components/routing/RoutingRules.tsx
+msgid "This condition no longer fits the form, so no application meets it."
+msgstr "Cette condition ne correspond plus au formulaire : aucun dossier ne la remplit."
 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This device or password manager already holds a passkey for your account."
@@ -4454,7 +4597,7 @@ msgid "to"
 msgstr "vers"
 
 #. On a rule that shows an element of a form, while it lacks its field, its comparison or its value: a form can't be published with such a rule
-#: resources/js/components/schema/ConditionEditor.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "To complete"
 msgstr "À compléter"
 
@@ -4689,7 +4832,9 @@ msgid "Whatever uses the token {name} will be refused from now on. This can't be
 msgstr "Tout ce qui utilise le jeton {name} sera désormais refusé. Cette action est irréversible."
 
 #. To the left of the first of the rules that show an element of a form: the element is shown “when” the rule holds
-#: resources/js/components/schema/ConditionEditor.tsx
+#. Under the name of a team, ahead of the first of the rules that send applications to it, as in “When Age is at least 18”; the other rules follow on lines of their own, after “and” or “or”
+#: resources/js/components/routing/RoutingRules.tsx
+#: resources/js/components/schema/RuleList.tsx
 msgid "When"
 msgstr "Quand"
 
@@ -4725,6 +4870,11 @@ msgstr "Pourquoi le dossier est refusé. Le demandeur le lira."
 #: resources/js/components/application/ReviewActions.tsx
 msgid "Why the decision is taken back. The applicant will read it."
 msgstr "Pourquoi la décision est annulée. Le demandeur le lira."
+
+#. Why a form can't be published; {name} is a team that applications are sent to when they meet a condition, some rules of which no answers to the form meet
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "With this form, the condition that sends applications to the {name} team can't be met, or not by all of its rules: change it, or remove it. <0>Edit the condition</0>"
+msgstr "Avec ce formulaire, la condition qui envoie des dossiers à l’équipe {name} ne peut pas être remplie, ou certaines de ses règles ne peuvent pas être respectées : modifiez-la, ou supprimez-la. <0>Modifier la condition</0>"
 
 #. Under the switch that gives an element of a form a condition
 #: resources/js/components/schema/ConditionEditor.tsx

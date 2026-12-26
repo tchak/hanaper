@@ -379,7 +379,7 @@ impl ApplicationChangeset {
         db::transaction(async |_| {
             // Taken ahead of the application, as a publication takes them, which then waits for
             // the merges under way.
-            Repository::query()
+            let repository = Repository::query()
                 .has_where(
                     Repository::revisions,
                     RepositoryRevision::id.eq(application.repository_revision_id),
@@ -387,7 +387,7 @@ impl ApplicationChangeset {
                 .shared_lock()
                 .first_or_fail()
                 .await?;
-            let application = Application::query()
+            let mut application = Application::query()
                 .filter(Application::id.eq(application.id))
                 .lock_for_update()
                 .first_or_fail()
@@ -426,6 +426,15 @@ impl ApplicationChangeset {
             }
             check_rows(&schema, &form)?;
 
+            // Only what its owners send takes an application to another team: a reviewer doesn't lose
+            // it by correcting it.
+            if kind == ChangesetKind::OwnerCorrection
+                && let Some(team) = repository.route(&application, &schema, &form).await?
+                && application.team_id != Some(team)
+            {
+                application.hand_over(team).await?;
+            }
+
             changeset
                 .merge_atoms(&application, author, user_agent, laravel::now().into(), &overlay, kept)
                 .await?;
@@ -440,10 +449,12 @@ impl ApplicationChangeset {
     /// answers by then. The fields for everyone are held to what the revision asks of them, and
     /// what the draft wrote that the revision doesn't ask its owners, or that the result hides, is
     /// not merged. The owner who submits becomes its author. A draft is merged even when it is
-    /// empty: sequence 1 is the application as it was submitted.
+    /// empty: sequence 1 is the application as it was submitted. `application` is given the team
+    /// its answers send it to, for whoever submits it to save.
     pub async fn merge_draft(
         self,
-        application: &Application,
+        application: &mut Application,
+        repository: &Repository,
         author: &User,
         user_agent: &UserAgent,
         merged_at: Timestamp,
@@ -455,6 +466,8 @@ impl ApplicationChangeset {
         validation::check(&schema, &form, Schema::latest_now())?;
 
         let kept = overlay.kept(&form);
+
+        application.team_id = repository.route(application, &schema, &form).await?;
 
         self.merge_atoms(application, author, user_agent, merged_at, &overlay, kept)
             .await
@@ -555,6 +568,7 @@ impl ApplicationChangeset {
             author,
             sequence,
             repository_revision_id: application.repository_revision_id,
+            team_id: application.team_id,
             merged_at,
             user_agent: user_agent.as_str(),
         })

@@ -327,6 +327,17 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings()
                 .middleware(throttle_exports());
             resource!(repositories::teams::{index, store, destroy}).scope_bindings();
+            // A condition with all its values.
+            resource!(repositories::teams::routing_rule::{edit, update, destroy})
+                .single()
+                .scope_bindings()
+                .middleware(LimitBody::bytes(256 * 1024));
+            route
+                .put(
+                    "/repositories/{repository}/teams/{team}/routing-rule/position",
+                    repositories::teams::routing_rule::position::update,
+                )
+                .scope_bindings();
             resource!(repositories::default_team::{update}).single();
             resource!(repositories::paths::promotion::{store})
                 .parameters([("paths", "repository_path")])

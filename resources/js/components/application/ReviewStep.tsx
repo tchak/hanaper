@@ -88,7 +88,7 @@ export function ReviewStep({ path, form, nodes, shown, lacking, errors, submissi
       ) : !submission.hasConfirmedEmail ? (
         <ConfirmAddress path={path} />
       ) : (
-        // What the button under the step submits. The draft goes to the repository's default team.
+        // What the button under the step submits. The draft goes to one of the repository's teams.
         <Form id={form} onSubmit={submit} />
       )}
     </div>

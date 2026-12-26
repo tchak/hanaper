@@ -17,6 +17,7 @@ mod repository_label;
 mod repository_path;
 mod repository_view;
 pub mod retention;
+mod routing_rule;
 pub mod schema;
 mod team;
 mod user;
@@ -52,12 +53,13 @@ pub use organization::{
 };
 pub use passkey::Passkey;
 pub use repository::{
-    OnSubmission, Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory, RepositoryRevision,
-    RepositoryState, RepositoryTransition,
+    NamedTeam, OnSubmission, Publication, PublicationChanged, PublishedChanges, Repository, RepositoryFactory,
+    RepositoryRevision, RepositoryState, RepositoryTransition, RoutingIssue, TeamAssignment,
 };
 pub use repository_label::{ApplicationLabel, LabelColor, RepositoryLabel, RepositoryLabelFactory};
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug, Untaken};
 pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
+pub use routing_rule::{RoutingRule, RoutingRuleRefused};
 pub use schema::Schema;
 pub use team::{Team, TeamFactory, TeamInvitation, TeamInvitationFactory, TeamMembership, TeamMembershipFactory};
 pub use user::{User, UserFactory};

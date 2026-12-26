@@ -15,6 +15,10 @@ pub struct Asked {
     /// them all. From 1, which it is when left out.
     #[validate(min_value(1), max_value(10000))]
     page: Option<usize>,
+    /// Whether the choice is one of the form that applications are answering, rather than of the
+    /// one that is being prepared.
+    #[default]
+    active: bool,
     /// The options to tell of, in place of a search.
     #[validate(max_items(100))]
     ids: Option<Vec<OptionId>>,
@@ -31,8 +35,11 @@ pub async fn index(
 ) -> laravel::Result<Json<Value>> {
     user.authorize(RepositoryPolicy::update, &repository).await?;
 
-    let draft = repository.draft_revision().first_or_fail().await?;
-    let node = draft.schema.node(&params.node).or_abort(404)?;
+    let schema = match asked.active {
+        true => repository.active_schema().await?,
+        false => repository.draft_revision().first_or_fail().await?.schema,
+    };
+    let node = schema.node(&params.node).or_abort(404)?;
     let published = match node.attributes.kind.options() {
         Some(_) => None,
         None => {
@@ -42,10 +49,7 @@ pub async fn index(
                 .await?
         }
     };
-    let options = draft
-        .schema
-        .options_of(&params.node, published.as_ref())
-        .or_abort(404)?;
+    let options = schema.options_of(&params.node, published.as_ref()).or_abort(404)?;
 
     if let Some(ids) = asked.ids {
         return Ok(Json(json!({ "options": OptionSet::among(options, &ids).await? })));

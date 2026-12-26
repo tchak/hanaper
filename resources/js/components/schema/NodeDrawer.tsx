@@ -140,7 +140,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
   if (!offered.includes(tab)) setTab('general');
   const hasRuleToCorrect =
     data.condition.enabled &&
-    data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement));
+    data.condition.rows.some((row) => isIncomplete(row, conditions) || isOutOfScope(row, placement.sources));
 
   // What the server told of the condition holds of the one it has, not of one that is being changed.
   const isConditionSaved = target.mode === 'edit' && isSameCondition(data.condition, formOf(target.node.condition));

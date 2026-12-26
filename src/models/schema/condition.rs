@@ -2,6 +2,7 @@ use std::fmt;
 use std::ops::RangeInclusive;
 use std::str::FromStr;
 
+use laravel::db;
 use serde::Serialize;
 
 use super::{NodeId, NodeType, Schema};
@@ -17,14 +18,15 @@ pub use check::{ConditionIssue, RuleIssue, Scope};
 pub use eval::{Comparison, Predicate, Resolved, Test, Value, Values};
 pub use possible::Possible;
 pub use repair::SetOption;
-pub use solver::{Contradiction, NeverHolds, OtherRule};
+pub(super) use solver::Solver;
+pub use solver::{Contradiction, NeverHolds, OtherRule, Unmet};
 pub use wire::{Malformed, ParseError};
 
 /// When a node is shown: as long as its condition holds. It is written as lists, the operator
 /// first: `["or", [">=", "node:jqbms", 18], ["blank?", "node:z2574"]]`. A condition knows nothing
 /// of a schema, and one in the making may lack parts of its rules: `check` tells what it lacks
 /// and what a schema refuses of it, and resolves the one that passes into what is evaluated.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, db::Json)]
 pub enum Condition {
     /// Holds when all of them do: `and`.
     All(Vec<Condition>),
@@ -220,6 +222,16 @@ impl ValueType {
             ValueType::Choices => &[Includes, Excludes, Blank, Present],
             ValueType::Date | ValueType::DateTime => &[Eq, Lt, LtEq, Gt, GtEq, Blank, Present],
         }
+    }
+}
+
+impl ValueType {
+    /// Whether a rule can hold an answer of the type against something, rather than only tell
+    /// whether there is one.
+    pub fn is_compared(self) -> bool {
+        self.operators()
+            .iter()
+            .any(|operator| !matches!(operator, Operator::Blank | Operator::Present))
     }
 }
 

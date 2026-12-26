@@ -16,21 +16,23 @@ mod cell;
 pub mod condition;
 mod diff;
 mod fill;
+mod routing;
 mod unit;
 mod visibility;
 
 use super::ids::nth_id;
-use condition::{ConditionIssue, Contradiction, NeverHolds, ParseError, Scope};
+use condition::{ConditionIssue, Contradiction, NeverHolds, Scope};
 
 pub use super::ids::{NodeId, OptionId};
 pub use aggregate::{AggregateFillable, AggregateSchema};
 pub use cell::MAX_CELL;
-pub use condition::Condition;
+pub use condition::{Condition, ParseError};
 pub use diff::{
     Bound, Change, ConditionSource, DescribedCondition, NodeChange, OptionChange, OptionChanges, PropertyChange,
     SchemaDiff, Values,
 };
 pub use fill::Fill;
+pub use routing::{RouteIssue, Routing};
 pub use unit::{Dimension, Unit};
 pub use visibility::{Answered, Hidden, Layout};
 

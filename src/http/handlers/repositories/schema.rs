@@ -77,7 +77,7 @@ pub async fn show(user: Authenticated<User>, repository: Repository) -> laravel:
 
 /// What the editor of a condition goes by: the operators a rule takes on a field of each type,
 /// how many values each of them takes, and how many rules a condition holds.
-fn conditions() -> serde_json::Value {
+pub(crate) fn conditions() -> serde_json::Value {
     let fields: Vec<_> = NodeType::ALL
         .into_iter()
         .filter_map(|node_type| Some((node_type, node_type.value_type()?)))

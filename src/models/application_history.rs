@@ -42,7 +42,13 @@ pub enum HistoryEvent {
         automatic: bool,
     },
     /// An owner or a reviewer sent corrections to the answers.
-    Correction { role: Role },
+    Correction {
+        role: Role,
+        /// The team that the corrected answers sent the application to, when it was with another,
+        /// for a reviewer.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        team: Option<String>,
+    },
     /// A reviewer answered the fields for the reviewers only. An applicant isn't told.
     Review,
 }
@@ -94,8 +100,14 @@ impl HistoryEntry {
     /// draft, whose submission is a change of state.
     fn of_merge(changeset: &ApplicationChangeset, reader: Reader) -> Option<HistoryEntry> {
         let event = match changeset.kind {
-            ChangesetKind::OwnerCorrection => HistoryEvent::Correction { role: Role::Owner },
-            ChangesetKind::ReviewerCorrection => HistoryEvent::Correction { role: Role::Reviewer },
+            ChangesetKind::OwnerCorrection => HistoryEvent::Correction {
+                role: Role::Owner,
+                team: None,
+            },
+            ChangesetKind::ReviewerCorrection => HistoryEvent::Correction {
+                role: Role::Reviewer,
+                team: None,
+            },
             ChangesetKind::Review if reader == Reader::Reviewer => HistoryEvent::Review,
             ChangesetKind::Review | ChangesetKind::Draft => return None,
         };
@@ -138,7 +150,7 @@ impl Application {
     /// The changes of its state and what was merged since it was submitted, the first first. An applicant
     /// isn't told which reviewer changed its state or corrected it, the reviewers staying behind
     /// their team, but is told which of its owners corrected it. Nor are they told that the fields
-    /// for the reviewers only were answered.
+    /// for the reviewers only were answered, or that the application went to another team.
     pub async fn history(&self, reader: Reader) -> laravel::Result<Vec<HistoryEntry>> {
         let transitions = self
             .transitions()
@@ -151,7 +163,7 @@ impl Application {
         let merged = ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.id))
             .filter(ApplicationChangeset::sequence.is_not_null())
-            .with(ApplicationChangeset::author)
+            .with((ApplicationChangeset::author, ApplicationChangeset::team))
             .order_by(ApplicationChangeset::sequence)
             .get()
             .await?;
@@ -172,11 +184,19 @@ impl Application {
                 },
                 at: transition.created_at,
             })
-            .chain(
-                merged
-                    .iter()
-                    .filter_map(|changeset| HistoryEntry::of_merge(changeset, reader)),
-            )
+            .chain(merged.iter().enumerate().filter_map(|(index, changeset)| {
+                let mut entry = HistoryEntry::of_merge(changeset, reader)?;
+                let previous = index.checked_sub(1).and_then(|previous| merged[previous].team_id);
+
+                if let HistoryEvent::Correction { team, .. } = &mut entry.event
+                    && reader == Reader::Reviewer
+                    && previous.is_some_and(|previous| changeset.team_id != Some(previous))
+                {
+                    *team = changeset.team.as_ref().map(|team| team.name.clone());
+                }
+
+                Some(entry)
+            }))
             .collect();
         history.sort_by_key(|entry| entry.at);
 
