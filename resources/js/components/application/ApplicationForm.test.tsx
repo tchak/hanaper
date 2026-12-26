@@ -837,6 +837,34 @@ test('tells what a choice filled in once it is changed, and goes back to it', as
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'As red' });
 });
 
+test('picks the option of another choice that a choice fills in, which can be changed', async () => {
+  const requests = fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/town`, () => {
+    const ward = { type: 'choice', value: { id: 'harbour', label: 'Harbour', value: null } };
+
+    return { data: { filled: { ward: { value: ward, filled: ward, in_conflict: false } } } };
+  });
+  const town = node('town', 'choice', {
+    label: 'Town',
+    options: { source: 'inline', items: options('Brest', 'Lyon'), fills: [{ node: 'ward', column: null }] },
+  });
+  const ward = node('ward', 'choice', {
+    label: 'Ward',
+    options: { source: 'inline', items: options('Castle', 'Harbour') },
+  });
+  await renderInApp(<Form nodes={[node('page', 'page', { children: [town, ward] })]} />);
+  const harbour = page.getByRole('radio', { name: 'Harbour' });
+
+  await page.getByRole('radio', { name: 'Brest' }).click({ force: true });
+  await expect.element(harbour).toBeChecked();
+  // The server wrote it: the page has nothing to send for it.
+  expect(requests.map(({ url }) => url).filter((url) => url.endsWith('/ward'))).toEqual([]);
+
+  await page.getByRole('radio', { name: 'Castle' }).click({ force: true });
+  await expect.element(harbour).not.toBeChecked();
+  await expect.element(page.getByRole('button', { name: 'Use this answer' })).toBeVisible();
+});
+
 test('shows a read-only field as the choice fills it in, with nothing to change it by', async () => {
   fakeServer();
   fakeEndpoint(`/applications/${app}/answers/town`, () => {

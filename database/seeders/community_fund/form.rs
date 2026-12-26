@@ -12,7 +12,7 @@ use crate::models::schema::{
 use crate::models::{Repository, Schema};
 
 /// The towns and villages of the borough, with the ward each is in and its code at the council.
-pub const TOWNS: [(&str, &str, &str); 24] = [
+const TOWNS: [(&str, &str, &str); 24] = [
     ("Ashby", "Ashby and Fernlea", "NB-ASH"),
     ("Brookfield", "Brookfield", "NB-BRO"),
     ("Castleton", "Castle", "NB-CAS"),
@@ -39,6 +39,35 @@ pub const TOWNS: [(&str, &str, &str); 24] = [
     ("Yarrow Bridge", "Yarrow", "NB-YAR"),
 ];
 
+/// The wards of the borough, with the area committee that each one answers to.
+const WARDS: [(&str, &str); 21] = [
+    ("Ashby and Fernlea", COASTAL),
+    ("Brookfield", NORTHERN),
+    ("Castle", CENTRAL),
+    ("Central", CENTRAL),
+    ("Dunmore and Wyke", NORTHERN),
+    ("Eastgate", CENTRAL),
+    ("Elmstead", COASTAL),
+    ("Harbour", COASTAL),
+    ("Hollin and Moorside", NORTHERN),
+    ("Kettlewell", NORTHERN),
+    ("Lowmoor", NORTHERN),
+    ("Oakridge", CENTRAL),
+    ("Pinewood", CENTRAL),
+    ("Queensbury", CENTRAL),
+    ("Redmire", COASTAL),
+    ("St Anne's", CENTRAL),
+    ("Thornbury", COASTAL),
+    ("Upperby", NORTHERN),
+    ("Westcliffe", COASTAL),
+    ("Whitmoor", NORTHERN),
+    ("Yarrow", COASTAL),
+];
+
+const NORTHERN: &str = "Northern area committee";
+const CENTRAL: &str = "Central area committee";
+const COASTAL: &str = "Coastal area committee";
+
 const SCORES: [(&str, &str); 5] = [
     ("1 – Poor", "1"),
     ("2 – Weak", "2"),
@@ -53,7 +82,7 @@ pub async fn first_revision(repository: &Repository) -> laravel::Result<()> {
 }
 
 /// A page on how the project is delivered, a status the first revision missed, and the
-/// reviewers' assessment.
+/// reviewers' assessment, which the ward tells the area committee of.
 pub async fn second_revision(repository: &Repository) -> laravel::Result<()> {
     repository
         .edit_schema_against_published(|schema, published| {
@@ -82,6 +111,25 @@ pub async fn second_revision(repository: &Repository) -> laravel::Result<()> {
 
             delivery_page(schema)?;
             assessment(schema)?;
+
+            // The town fills in the ward, which fills in the committee in turn.
+            let ward = labelled(schema, "Ward");
+            let committee = labelled(schema, "Area committee");
+            let mut attributes = attributes_of(schema, &ward);
+            if let NodeKind::Choice {
+                options: ChoiceOptions::Inline { items, fills },
+                ..
+            } = &mut attributes.kind
+            {
+                for (item, (_, area)) in items.iter_mut().zip(WARDS) {
+                    item.cells = Cells::from_iter([(committee.clone(), area.to_owned())]);
+                }
+                fills.push(Fill {
+                    node: committee,
+                    column: None,
+                });
+            }
+            schema.update_node(&ward, attributes, published)?;
 
             Ok(())
         })
@@ -246,7 +294,7 @@ fn organisation_page(schema: &mut Schema) -> Result<(), SchemaError> {
     let ward = append(
         schema,
         address,
-        field("Ward", TEXT).described("Filled in from the town or village, which you can correct."),
+        field("Ward", wards()).described("Filled in from the town or village, which you can correct."),
     )?;
     // The town goes ahead of the ward, which is there before it to be filled in.
     schema.add_node(
@@ -740,6 +788,14 @@ fn assessment(schema: &mut Schema) -> Result<(), SchemaError> {
     )?;
     let assessment = Some(&assessment);
 
+    append(
+        schema,
+        assessment,
+        field("Area committee", TEXT)
+            .described("Filled in from the ward. The committee is told of the awards made in its area.")
+            .for_reviewers(),
+    )?;
+
     for criterion in ["Artistic quality", "Community benefit", "Value for money"] {
         append(schema, assessment, field(criterion, scores()).for_reviewers())?;
     }
@@ -798,15 +854,31 @@ fn scores() -> NodeKind {
     }
 }
 
-/// A choice of the towns, each of which fills in the ward it is in.
+/// A choice of the wards, in the order of `WARDS`.
+fn wards() -> NodeKind {
+    NodeKind::Choice {
+        required: false,
+        options: listed(WARDS.iter().map(|(ward, _)| (*ward, None))),
+    }
+}
+
+/// A choice of the towns, each of which fills in the ward it is in: another choice, which its
+/// option names by its label.
 fn towns(ward: &NodeId) -> NodeKind {
-    let items = TOWNS.iter().map(|(town, ward_name, code)| FillingOption {
-        option: ChoiceOption {
-            id: OptionId::default(),
-            label: (*town).to_owned(),
-            value: Some((*code).to_owned()),
-        },
-        cells: Cells::from_iter([(ward.clone(), (*ward_name).to_owned())]),
+    let items = TOWNS.iter().map(|(town, ward_name, code)| {
+        assert!(
+            WARDS.iter().any(|(ward, _)| ward == ward_name),
+            "`{ward_name}` is a ward"
+        );
+
+        FillingOption {
+            option: ChoiceOption {
+                id: OptionId::default(),
+                label: (*town).to_owned(),
+                value: Some((*code).to_owned()),
+            },
+            cells: Cells::from_iter([(ward.clone(), (*ward_name).to_owned())]),
+        }
     });
 
     NodeKind::Choice {

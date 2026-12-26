@@ -6,7 +6,7 @@ use laravel::model;
 use laravel::str;
 use serde_json::{Value, json};
 
-use super::form::{TOWNS, labelled};
+use super::form::labelled;
 use super::projects::{
     CARNIVAL, CARNIVAL_AGAIN, CHOIR, CRAFTS, DANCE, FILMS, HARVEST_FAIR, MAKERSPACE, MURAL, POETRY, Project,
     SHAKESPEARE, SINGING,
@@ -191,14 +191,9 @@ async fn organisation(draft: &Draft<'_>, project: &Project) -> laravel::Result<(
         draft.answer_if("Website or social media", project.website).await?;
     }
 
-    let (_, ward, _) = TOWNS
-        .iter()
-        .find(|(town, ..)| *town == project.town)
-        .expect("the project is in one of the towns");
-
     draft.answer("Address line 1", json!(project.address)).await?;
+    // The town fills in the ward.
     draft.choose("Town or village", project.town).await?;
-    draft.answer("Ward", json!(ward)).await?;
     draft.answer("Postcode", json!(project.postcode)).await
 }
 
