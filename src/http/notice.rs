@@ -54,6 +54,9 @@ pub enum Notice {
     /// A change to the state of an application was refused: another reviewer changed it meanwhile.
     ApplicationChangedMeanwhile,
     ApplicationMoved,
+    /// A move wasn't undone: it was made too long ago, or the application was reviewed or moved since.
+    MoveNoLongerUndone,
+    MoveUndone,
     AutomaticRoutingRestored,
     TeamAssigned,
     TeamUnassigned,
@@ -211,6 +214,12 @@ impl Notice {
                 "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
             ),
             Self::ApplicationMoved => lang::get!("The application has been moved to the other team."),
+            Self::MoveNoLongerUndone => lang::get!(
+                "This move can no longer be undone. Ask the team that has the application now to move it back."
+            ),
+            Self::MoveUndone => {
+                lang::get!("The move has been undone. The application is with the team it was with before.")
+            }
             Self::AutomaticRoutingRestored => {
                 lang::get!("The answers of the application tell its team again.")
             }
@@ -306,6 +315,7 @@ impl Notice {
                 | Self::CorrectionOpenAsOwner
                 | Self::CorrectionOpenAsReviewer
                 | Self::ApplicationChangedMeanwhile
+                | Self::MoveNoLongerUndone
                 | Self::ExportTooLarge
                 | Self::VerificationLinkInvalid
                 | Self::ResetLinkInvalid

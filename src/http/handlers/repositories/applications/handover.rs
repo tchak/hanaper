@@ -46,3 +46,26 @@ pub async fn store(
 
     Ok(redirect!(applications::index, &repository))
 }
+
+/// Undoes the move the user made a moment ago, which has them review the application again.
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    repository: Repository,
+    mut application: Application,
+    user_agent: UserAgent,
+) -> laravel::Result<Redirect> {
+    user.authorize(ApplicationPolicy::undo_move, &application).await?;
+    ensure_of(&repository, &application).await?;
+
+    if !application.can_be_taken_back_by(&user, &repository).await? {
+        Notice::MoveNoLongerUndone.flash()?;
+
+        return Ok(redirect!(applications::index, &repository));
+    }
+
+    application.undo_move(&user, &user_agent).await?;
+
+    Notice::MoveUndone.flash()?;
+
+    Ok(redirect!(applications::show, (&repository, &application)))
+}

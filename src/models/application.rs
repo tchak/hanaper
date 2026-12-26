@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use laravel::db::{self, Condition, col};
 use laravel::lang;
 use laravel::mail;
-use laravel::model::{BelongsTo, BelongsToMany, HasMany, create, model, update};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -149,6 +149,11 @@ pub struct Application {
     /// Each time it went to a team, since it was submitted.
     #[has_many]
     pub handovers: HasMany<ApplicationHandover>,
+    #[has_one(latest_of_many = ApplicationHandover::created_at)]
+    pub last_handover: HasOne<Option<ApplicationHandover>>,
+    /// What was merged to it, and what its editors have open.
+    #[has_many]
+    pub changesets: HasMany<ApplicationChangeset>,
     /// What its reviewers marked it with, among its repository's labels. Its owners don't see them.
     #[belongs_to_many]
     pub labels: BelongsToMany<RepositoryLabel, ApplicationLabel>,
@@ -487,6 +492,54 @@ impl Application {
                 laravel::now().into(),
             )
             .await
+        })
+        .await
+    }
+
+    /// Whether the user, who moved it, can still take that back: see
+    /// `Repository::applications_to_take_back`.
+    pub async fn can_be_taken_back_by(&self, user: &User, repository: &Repository) -> laravel::Result<bool> {
+        repository
+            .applications_to_take_back(user)
+            .await?
+            .filter(Application::id.eq(self.id))
+            .exists()
+            .await
+    }
+
+    /// Undoes the last move of the application, in the name of the user, who made it: it is with the
+    /// team it left again, and what told its team then does.
+    pub async fn undo_move(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let repository = self.repository_in_share().await?;
+            let current = self.locked().await?;
+
+            if !current.can_be_taken_back_by(user, &repository).await? {
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!(
+                        "This move can no longer be undone. Ask the team that has the application now to move it back."
+                    ),
+                ));
+            }
+
+            // It went to a team as it was submitted, before it was ever moved.
+            let last = current
+                .handovers()
+                .order_by(ApplicationHandover::created_at.desc())
+                .limit(2)
+                .get()
+                .await?;
+            let [undone, before] = &last[..] else {
+                return Err(laravel::abort(409));
+            };
+            let team = undone.from_team_id.or_abort(409)?;
+
+            *self = current;
+            update!(self { routed: before.routed }).await?;
+
+            self.hand_over(team, HandoverCause::Undo, None, user, user_agent, laravel::now().into())
+                .await
         })
         .await
     }

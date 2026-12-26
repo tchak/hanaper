@@ -1,7 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::lang;
 
-use crate::models::{Application, User};
+use crate::models::{Application, ApplicationHandover, HandoverCause, User};
 
 pub struct ApplicationPolicy;
 
@@ -25,6 +25,23 @@ impl ApplicationPolicy {
     /// The members of the team an application was submitted to review it, once it is submitted.
     pub async fn review(user: &User, application: &Application) -> laravel::Result<Access> {
         Ok(if application.is_reviewed_by(user).await? {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+
+    /// Whoever moved an application knows of it, even once it is with a team they aren't in. Whether
+    /// they can still undo it is for the handler to tell.
+    pub async fn undo_move(user: &User, application: &Application) -> laravel::Result<Access> {
+        let has_moved_it = application
+            .handovers()
+            .filter(ApplicationHandover::cause.eq(HandoverCause::Move))
+            .filter(ApplicationHandover::user_id.eq(user.id))
+            .exists()
+            .await?;
+
+        Ok(if has_moved_it {
             Access::allow()
         } else {
             Access::deny_as_not_found()

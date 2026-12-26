@@ -32,7 +32,7 @@ export type MergeEntry = Entry &
 /** The application was moved, or its answers tell its team again, which only the reviewers are told. */
 type HandoverEntry = Entry & {
   type: 'handover';
-  cause: 'move' | 'automatic_routing';
+  cause: 'move' | 'automatic_routing' | 'undo';
   /** The team it left, and the one it went to, which may be the same. None for a team that was deleted since. */
   from_team: string | null;
   to_team: string | null;
@@ -141,6 +141,12 @@ function HandoverName({ cause }: Pick<HandoverEntry, 'cause'>) {
       return (
         <Trans comment="In the history of an application, for its reviewers: one of them moved it to another team">
           Moved to another team
+        </Trans>
+      );
+    case 'undo':
+      return (
+        <Trans comment="In the history of an application, for its reviewers: the one who moved it to another team took that back">
+          Move undone
         </Trans>
       );
     case 'automatic_routing':

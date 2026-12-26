@@ -57,7 +57,8 @@ export function MoveToTeam({ path, teams }: MoveProps) {
     >
       <Trans>
         The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and
-        loses what they haven't sent or submitted. It stays there whatever its answers become.
+        loses what they haven't sent or submitted. It stays there whatever its answers become. From the list of
+        applications, you can undo this for 30 minutes, unless that team reviews it first.
       </Trans>
     </ConfirmDialog>
   );

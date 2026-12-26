@@ -43,7 +43,7 @@ application_handovers         the log of the teams it was with, added to and nev
   id                          uuid
   application_id
   from_team_id, to_team_id    null for a team deleted since; it comes from none as it is submitted
-  cause                       submission | correction | move | automatic_routing
+  cause                       submission | correction | move | automatic_routing | undo
   routed                      what the application was left with
   changeset_id                the changeset whose merge sent it there, for the first two causes
   user_id, user_agent, created_at
@@ -333,7 +333,7 @@ a write takes only the application, so none waits on another in a circle.
 | Submitting                    | the repository, then the application                                    |
 | Merging                       | the repository, in share, then the application                          |
 | Writing an answer or a row, reverting either | the application                                          |
-| Moving it to another team, or back to automatic routing | the repository, in share, then the application |
+| Moving it to another team, undoing it, or going back to automatic routing | the repository, in share, then the application |
 | Discarding a buffer, removing an owner, changing the state | the application                            |
 
 - The application is what a merge and the writes meet on: a merge waits for the write under way,

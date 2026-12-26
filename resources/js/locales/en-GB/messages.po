@@ -2717,6 +2717,11 @@ msgstr "Move the application to another team?"
 msgid "Move to another team"
 msgstr "Move to another team"
 
+#. In the history of an application, for its reviewers: the one who moved it to another team took that back
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Move undone"
+msgstr "Move undone"
+
 #. Button that moves an entry of a repeated group of fields up
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
@@ -3451,6 +3456,11 @@ msgstr "Read-only"
 #: resources/js/components/application/ReviewActions.tsx
 msgid "Reason"
 msgstr "Reason"
+
+#. Heading of the list of the applications the user moved to another team a moment ago, which they can undo
+#: resources/js/components/application/RecentlyMoved.tsx
+msgid "Recently moved"
+msgstr "Recently moved"
 
 #. Colour of a label
 #: resources/js/components/LabelBadge.tsx
@@ -4320,6 +4330,11 @@ msgstr "The applicant doesn't see this."
 msgid "The application as it was submitted on {submittedAt}, before anything changed."
 msgstr "The application as it was submitted on {submittedAt}, before anything changed."
 
+#. {email} is the applicant, and {team} the name of the team the user moved the application to
+#: resources/js/components/application/RecentlyMoved.tsx
+msgid "The application from {email} went to the {team} team."
+msgstr "The application from {email} went to the {team} team."
+
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "The application is accepted."
 msgstr "The application is accepted."
@@ -4343,8 +4358,8 @@ msgid "The application went to the {teamName} team."
 msgstr "The application went to the {teamName} team."
 
 #: resources/js/components/application/HandoverActions.tsx
-msgid "The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and loses what they haven't sent or submitted. It stays there whatever its answers become."
-msgstr "The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and loses what they haven't sent or submitted. It stays there whatever its answers become."
+msgid "The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and loses what they haven't sent or submitted. It stays there whatever its answers become. From the list of applications, you can undo this for 30 minutes, unless that team reviews it first."
+msgstr "The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and loses what they haven't sent or submitted. It stays there whatever its answers become. From the list of applications, you can undo this for 30 minutes, unless that team reviews it first."
 
 #. {automaticTeam} is the name of the team the answers of the application send it to
 #: resources/js/components/application/HandoverActions.tsx
@@ -4762,9 +4777,11 @@ msgid "Under review"
 msgstr "Under review"
 
 #. Button that puts back the entry of a repeated group of fields that was just removed
+#. Button that takes an application back from the team the user moved it to
 #. Button under a field the user corrected, which gives it back the answer it had
 #: resources/js/components/application/CorrectionNotes.tsx
 #: resources/js/components/application/FormNodes.tsx
+#: resources/js/components/application/RecentlyMoved.tsx
 msgid "Undo"
 msgstr "Undo"
 
@@ -5031,6 +5048,11 @@ msgstr "You are not a member of any organisation yet."
 #: resources/js/pages/Teams/Index.tsx
 msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
+
+#. Under an application the user moved to another team; {time} is a time of the day
+#: resources/js/components/application/RecentlyMoved.tsx
+msgid "You can undo this until {time}, unless that team reviews it first."
+msgstr "You can undo this until {time}, unless that team reviews it first."
 
 #. Under a field the user corrected, above the answer it had
 #: resources/js/components/application/CorrectionNotes.tsx

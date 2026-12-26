@@ -197,7 +197,9 @@
     text(weight: "medium", if entry.type == "correction" {
       if entry.role == "reviewer" { wording.corrected_by_reviewer } else { wording.corrected }
     } else if entry.type == "review" { wording.reviewed } else if entry.type == "handover" {
-      if entry.cause == "move" { wording.moved } else { wording.automatic_routing }
+      if entry.cause == "move" { wording.moved } else if entry.cause == "undo" { wording.move_undone } else {
+        wording.automatic_routing
+      }
     } else {
       states.at(entry.from_state) + " → " + states.at(entry.to_state)
     })

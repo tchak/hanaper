@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ReactNode, useState } from 'react';
 import type { Key } from 'react-aria-components';
 
+import { type MovedApplication, RecentlyMoved } from '../../components/application/RecentlyMoved';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
 import { Badge } from '../../components/Badge';
 import type { Label } from '../../components/LabelBadge';
@@ -46,6 +47,8 @@ interface Props {
   };
   /** The applications submitted to the user's teams, the latest first, a page at a time. Drafts are left out. */
   applications: Paginated<Application>;
+  /** Those the user moved to another team a moment ago, for as long as they can undo it, the last first. */
+  moved: MovedApplication[];
   /**
    * What the form asks to be filled in, or asked earlier, which the table has a column for. An application that was
    * decided on keeps the form it was decided on, so what the form no longer asks for keeps its column.
@@ -78,6 +81,7 @@ export default function Applications({
   repository,
   organization,
   applications,
+  moved,
   columns,
   views,
   view,
@@ -210,6 +214,8 @@ export default function Applications({
           )}
         </div>
       </div>
+
+      {moved.length > 0 && <RecentlyMoved repositoryId={id} applications={moved} />}
 
       <Section
         title={

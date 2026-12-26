@@ -344,6 +344,7 @@ fn wording() -> Value {
         "reviewed": lang::get!("Fields for reviewers only answered"),
         "moved": lang::get!("Moved to another team"),
         "automatic_routing": lang::get!("Back to automatic routing"),
+        "move_undone": lang::get!("Move undone"),
         "deleted_team": lang::get!("Deleted team"),
     })
 }

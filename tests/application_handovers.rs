@@ -1,10 +1,11 @@
 use app::http::handlers::repositories;
 use app::models::{
     self, ApplicationChangeset, ApplicationDocument, ApplicationHandover, ApplicationState, ChangesetKind, Decision,
-    HandoverCause, HistoryEvent, Reader, Routed, Team, TeamMembership, User,
+    FieldKey, HandoverCause, HistoryEvent, Reader, Routed, Team, TeamMembership, User,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 use crate::repository_routing::{Fixture, browser, member_of, published, team, team_of};
 
@@ -295,6 +296,189 @@ async fn a_team_with_an_application_to_review_keeps_a_member(_app: Application) 
         .decide(Decision::Approved, None, &senior, &browser())
         .await?;
     assert!(!fixture.seniors.is_relied_on().await?);
+
+    Ok(())
+}
+
+/// Whether the list of the applications of the repository has the reviewer undo a move.
+async fn can_undo(app: &Application, fixture: &Fixture, reviewer: &User) -> laravel::Result<bool> {
+    let moved = fixture.repository.applications_to_take_back(reviewer).await?;
+    let count = moved.count().await? as usize;
+
+    app.get(format!("/repositories/{}/applications", fixture.repository.id))
+        .acting_as(reviewer)
+        .await
+        .assert_inertia()
+        .has_count("moved", count);
+
+    Ok(count > 0)
+}
+
+#[laravel::test]
+async fn a_reviewer_undoes_a_move_to_a_team_they_are_not_in(app: Application) -> laravel::Result<()> {
+    let (fixture, application, owner, junior) = with_the_juniors().await?;
+    let handover = format!("{}/handover", path(&fixture, &application));
+
+    app.post(&handover)
+        .acting_as(&junior)
+        .form([("team_id", fixture.seniors.id)])
+        .await;
+    app.get(format!("/repositories/{}/applications", fixture.repository.id))
+        .acting_as(&junior)
+        .await
+        .assert_inertia()
+        .has_count("moved", 1)
+        .equals("moved.0.id", application.id)
+        .equals("moved.0.submitted_by", owner.email.as_str())
+        .equals("moved.0.team", "Seniors");
+
+    app.travel(29.minutes());
+    app.delete(&handover)
+        .acting_as(&junior)
+        .await
+        .assert_redirect_to_route(repositories::applications::show, (&fixture.repository, &application));
+
+    let application = fresh(&application).await?;
+    assert_eq!(team_of(&application).await?, "Juniors");
+    assert_eq!(application.routed, Routed::Automatically);
+    assert_eq!(last_handover(&application).await?.cause, HandoverCause::Undo);
+
+    // What was undone isn't undone again.
+    assert!(!can_undo(&app, &fixture, &junior).await?);
+    app.delete(&handover).acting_as(&junior).await.assert_redirect();
+    assert_eq!(application.handovers().count().await?, 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn undoing_a_move_leaves_the_one_before(app: Application) -> laravel::Result<()> {
+    let (fixture, mut application, _, junior) = with_the_juniors().await?;
+    create!(TeamMembership {
+        team: &fixture.seniors,
+        user: &junior
+    })
+    .await?;
+    let generalists = Team::query()
+        .filter(Team::name.eq("Generalists"))
+        .first_or_fail()
+        .await?;
+
+    application.move_to(&fixture.seniors, &junior, &browser()).await?;
+    app.travel(1.minutes());
+    application.move_to(&generalists, &junior, &browser()).await?;
+    app.travel(1.minutes());
+    application.undo_move(&junior, &browser()).await?;
+
+    assert_eq!(team_of(&application).await?, "Seniors");
+    assert_eq!(application.routed, Routed::Manually);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_move_is_undone_within_half_an_hour(app: Application) -> laravel::Result<()> {
+    let (fixture, mut application, _, junior) = with_the_juniors().await?;
+    application.move_to(&fixture.seniors, &junior, &browser()).await?;
+    assert!(can_undo(&app, &fixture, &junior).await?);
+
+    app.travel(31.minutes());
+
+    assert!(!can_undo(&app, &fixture, &junior).await?);
+    app.delete(format!("{}/handover", path(&fixture, &application)))
+        .acting_as(&junior)
+        .await
+        .assert_redirect_to_route(repositories::applications::index, &fixture.repository);
+    assert!(application.undo_move(&junior, &browser()).await.is_err());
+    assert_eq!(team_of(&application).await?, "Seniors");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_move_is_no_longer_undone_once_the_other_team_reviews(app: Application) -> laravel::Result<()> {
+    let (fixture, mut started, _, junior) = with_the_juniors().await?;
+    let senior = member_of(&fixture.seniors).await?;
+    let generalists = Team::query()
+        .filter(Team::name.eq("Generalists"))
+        .first_or_fail()
+        .await?;
+    let (mut answered, owner) = fixture.submitted(Some(10)).await?;
+    let (mut moved_on, _) = fixture.submitted(Some(10)).await?;
+    for application in [&mut started, &mut answered, &mut moved_on] {
+        application.move_to(&fixture.seniors, &junior, &browser()).await?;
+    }
+    app.travel(1.minutes());
+    let left = async || {
+        let left = fixture.repository.applications_to_take_back(&junior).await?;
+
+        left.count().await
+    };
+    assert_eq!(left().await?, 3);
+
+    // What its owners do doesn't count, nor what a reviewer hasn't submitted.
+    fixture
+        .correct(&answered, ChangesetKind::OwnerCorrection, &owner, 11)
+        .await?;
+    let score = FieldKey {
+        node: fixture.score.clone(),
+        row: None,
+    };
+    ApplicationChangeset::open(&answered, ChangesetKind::Review, &senior)
+        .await?
+        .write_answer(&senior, &score, Some(json!(5)), 2)
+        .await?;
+    assert_eq!(left().await?, 3);
+
+    ApplicationChangeset::merge(&answered, ChangesetKind::Review, &senior, &browser()).await?;
+    assert_eq!(left().await?, 2);
+    started.start_review(&senior, &browser()).await?;
+    assert_eq!(left().await?, 1);
+    moved_on.move_to(&generalists, &senior, &browser()).await?;
+    assert_eq!(left().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_who_moved_it_and_could_review_it_again_undoes_a_move(app: Application) -> laravel::Result<()> {
+    let (fixture, mut application, owner, junior) = with_the_juniors().await?;
+    let senior = member_of(&fixture.seniors).await?;
+    let other = User::factory().create().await?;
+    create!(TeamMembership {
+        team: &fixture.juniors,
+        user: &other
+    })
+    .await?;
+    application.move_to(&fixture.seniors, &junior, &browser()).await?;
+
+    for user in [&owner, &senior, &other, &fixture.manager] {
+        app.delete(format!("{}/handover", path(&fixture, &application)))
+            .acting_as(user)
+            .await
+            .assert_not_found();
+    }
+
+    let membership = fixture
+        .juniors
+        .memberships()
+        .filter(TeamMembership::user_id.eq(junior.id))
+        .first_or_fail()
+        .await?;
+    fixture.juniors.remove_member(membership).await?;
+    assert!(application.undo_move(&junior, &browser()).await.is_err());
+    assert_eq!(team_of(&application).await?, "Seniors");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_application_does_not_go_back_to_a_team_that_was_unassigned(_app: Application) -> laravel::Result<()> {
+    let (fixture, mut application, _, junior) = with_the_juniors().await?;
+    application.move_to(&fixture.seniors, &junior, &browser()).await?;
+    fixture.repository.unassign(&fixture.juniors).await?;
+
+    assert!(application.undo_move(&junior, &browser()).await.is_err());
 
     Ok(())
 }

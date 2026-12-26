@@ -92,6 +92,29 @@ pub async fn index(
         })
     });
 
+    let moved = repository
+        .applications_to_take_back(&user)
+        .await?
+        .with((Application::submitted_by, Application::team, Application::last_handover))
+        .get()
+        .await?;
+    let mut moved: Vec<_> = moved
+        .iter()
+        .filter_map(|application| Some((application, application.last_handover.as_ref()?)))
+        .collect();
+    moved.sort_by_key(|(_, handover)| std::cmp::Reverse(handover.created_at));
+    let moved: Vec<_> = moved
+        .into_iter()
+        .map(|(application, handover)| {
+            json!({
+                "id": application.id,
+                "submitted_by": applicant(application),
+                "team": application.team.as_ref().map(|team| &team.name),
+                "undone_until": handover.undone_until(),
+            })
+        })
+        .collect();
+
     Ok(render_page(
         "Repositories/Applications",
         &repository.name,
@@ -104,6 +127,8 @@ pub async fn index(
             }),
             organization => json!({ "id": organization.id, "name": organization.name }),
             applications,
+            // Those the reviewer moved to another team a moment ago, for as long as they can undo it.
+            moved,
             // What the forms the applications answer ask for, which the table has a column for.
             columns => schema.fillable_nodes(),
             views => views.iter().map(|view| json!({ "id": view.id, "name": view.name })).collect::<Vec<_>>(),

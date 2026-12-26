@@ -51,6 +51,7 @@ async function open() {
         prev_page_url: null,
         next_page_url: null,
       }}
+      moved={[]}
       columns={columns}
       views={[{ id: 'view', name: 'Answers' }]}
       view={{ id: 'view', name: 'Answers', columns: ['id', 'node:name', 'node:kid'] }}
