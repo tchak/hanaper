@@ -18,6 +18,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .references("teams")
                 .null_on_delete();
             table.string("cause");
+            // What the application was left with: see its column of the same name.
+            table.string("routed");
             // A changeset that was merged is only deleted with its application.
             table
                 .foreign_uuid("changeset_id")

@@ -342,6 +342,9 @@ fn wording() -> Value {
         "corrected_by_reviewer": lang::get!("Answers corrected by a reviewer"),
         "sent_to_team": lang::get!("The application went to the :team team."),
         "reviewed": lang::get!("Fields for reviewers only answered"),
+        "moved": lang::get!("Moved to another team"),
+        "automatic_routing": lang::get!("Back to automatic routing"),
+        "deleted_team": lang::get!("Deleted team"),
     })
 }
 

@@ -15,18 +15,18 @@ use support::{after, labelled, write_answer};
 
 /// A repository whose form asks for a name, an age, and a score to its reviewers. Its default team
 /// is `generalists`, and it has two others, each with a member.
-struct Fixture {
-    manager: User,
-    organization: Organization,
-    repository: Repository,
-    name: NodeId,
-    age: NodeId,
-    score: NodeId,
-    juniors: Team,
-    seniors: Team,
+pub struct Fixture {
+    pub manager: User,
+    pub organization: Organization,
+    pub repository: Repository,
+    pub name: NodeId,
+    pub age: NodeId,
+    pub score: NodeId,
+    pub juniors: Team,
+    pub seniors: Team,
 }
 
-fn browser() -> UserAgent {
+pub fn browser() -> UserAgent {
     UserAgent::new("Firefox")
 }
 
@@ -47,7 +47,7 @@ fn number(label: &str, audience: Audience, unit: Option<Unit>) -> NodeAttributes
     }
 }
 
-async fn team(organization: &Organization, name: &str) -> laravel::Result<Team> {
+pub async fn team(organization: &Organization, name: &str) -> laravel::Result<Team> {
     let member = User::factory().create().await?;
 
     create!(Team::factory().with_member(&member) { organization, name }).await
@@ -88,7 +88,7 @@ async fn draft() -> laravel::Result<Fixture> {
 }
 
 /// The same once it is published.
-async fn published() -> laravel::Result<Fixture> {
+pub async fn published() -> laravel::Result<Fixture> {
     let mut fixture = draft().await?;
     fixture.repository.publish(&fixture.manager, &browser()).await?;
 
@@ -104,11 +104,11 @@ impl Fixture {
         format!("{}/{}/routing-rule", self.teams(), team.id)
     }
 
-    fn on_age(&self, operator: &str, age: i64) -> Value {
+    pub fn on_age(&self, operator: &str, age: i64) -> Value {
         json!([operator, format!("node:{}", self.age), age])
     }
 
-    async fn send(&self, team: &Team, condition: Value) -> laravel::Result<()> {
+    pub async fn send(&self, team: &Team, condition: Value) -> laravel::Result<()> {
         let condition = Condition::parse(&condition).unwrap();
 
         self.repository.set_routing_rule(team, condition).await
@@ -135,14 +135,14 @@ impl Fixture {
         Ok((application, owner))
     }
 
-    async fn submitted(&self, age: Option<i64>) -> laravel::Result<(models::Application, User)> {
+    pub async fn submitted(&self, age: Option<i64>) -> laravel::Result<(models::Application, User)> {
         let (mut application, owner) = self.started(age).await?;
         application.submit(&owner, &browser()).await?;
 
         Ok((application, owner))
     }
 
-    async fn correct(
+    pub async fn correct(
         &self,
         application: &models::Application,
         kind: ChangesetKind,
@@ -165,14 +165,14 @@ impl Fixture {
     }
 }
 
-async fn team_of(application: &models::Application) -> laravel::Result<String> {
+pub async fn team_of(application: &models::Application) -> laravel::Result<String> {
     let mut application = application.fresh().await?.unwrap();
     application.load(models::Application::team).await?;
 
     Ok(application.team.as_ref().unwrap().name.clone())
 }
 
-async fn member_of(team: &Team) -> laravel::Result<User> {
+pub async fn member_of(team: &Team) -> laravel::Result<User> {
     let membership = team.memberships().first_or_fail().await?;
 
     User::find_or_fail(membership.user_id).await
@@ -386,7 +386,7 @@ async fn what_an_owner_corrects_takes_the_application_to_another_team(_app: Appl
         let history = application.history(reader).await?;
         let sent = history.into_iter().filter_map(|entry| match entry.event {
             HistoryEvent::StateChange { team, .. } | HistoryEvent::Correction { team, .. } => Some(team),
-            HistoryEvent::Review => None,
+            _ => None,
         });
 
         Ok::<_, laravel::Error>(sent.collect::<Vec<_>>())

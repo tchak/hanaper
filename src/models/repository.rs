@@ -198,14 +198,26 @@ impl Repository {
         self.default_team_id == Some(team.id)
     }
 
+    /// The teams a reviewer can move the application to: those that have someone to review it, but for
+    /// the one it is with.
+    pub fn teams_to_hand_over_to(&self, application: &Application) -> db::Builder<Team> {
+        self.teams()
+            .query()
+            .has(Team::memberships)
+            .filter(Team::id.is_not_in(application.team_id))
+    }
+
     /// The repositories that rely on the team, which must keep a member: those it is the default
-    /// team of, or that have a rule that sends applications to it, once they are no longer drafts.
+    /// team of, that have a rule that sends applications to it, or that have some with it which
+    /// await a decision, once they are no longer drafts.
     pub fn relying_on(team: &Team) -> db::Builder<Repository> {
         let has_rule =
             Repository::teams.exists_where(Team::id.eq(team.id) & TeamAssignment::routing_condition.is_not_null());
+        let has_pending = Repository::applications
+            .exists_where(Application::team_id.eq(team.id) & Application::state.is_in(ApplicationState::PENDING));
 
         Repository::query()
-            .filter(Repository::default_team_id.eq(team.id) | has_rule)
+            .filter(Repository::default_team_id.eq(team.id) | has_rule | has_pending)
             .filter(Repository::state.ne(RepositoryState::Draft))
     }
 

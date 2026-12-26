@@ -17,7 +17,9 @@ use super::{
     validation,
 };
 use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
-use crate::models::{Application, HandoverCause, Repository, RepositoryRevision, RowId, Schema, User, UserAgent};
+use crate::models::{
+    Application, HandoverCause, Repository, RepositoryRevision, Routed, RowId, Schema, User, UserAgent,
+};
 
 /// What main has by now that isn't what the editor was shown when they wrote over it. Their
 /// buffer isn't merged until they have settled each: the last writer never wins silently.
@@ -459,8 +461,9 @@ impl ApplicationChangeset {
             let merged_at: Timestamp = laravel::now().into();
 
             // Only what its owners send takes an application to another team: a reviewer doesn't lose
-            // it by correcting it.
+            // it by correcting it. One that a reviewer moved stays where it was moved.
             if kind == ChangesetKind::OwnerCorrection
+                && application.routed == Routed::Automatically
                 && let Some(team) = repository.route(&application, &schema, &form).await?
                 && application.team_id != Some(team)
             {

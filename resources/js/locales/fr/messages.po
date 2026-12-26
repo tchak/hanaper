@@ -22,6 +22,11 @@ msgstr " · Expire le {expiresOn}"
 msgid "(has errors)"
 msgstr "(contient des erreurs)"
 
+#. After the name of the team an application is with: a reviewer moved it there, so its answers no longer tell its team
+#: resources/js/pages/Repositories/Application.tsx
+msgid "(moved there by a reviewer)"
+msgstr "(déplacé par un instructeur)"
+
 #. After the title of a tab, for screen readers, when something in it has to be corrected
 #: resources/js/components/Tabs.tsx
 msgid "(to correct)"
@@ -1116,6 +1121,11 @@ msgstr "automatiquement le {date}"
 msgid "Back"
 msgstr "Retour"
 
+#. In the history of an application, for its reviewers: one of them had its answers tell its team again, once it had been moved
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Back to automatic routing"
+msgstr "Retour à l’affectation automatique"
+
 #. Label next to the answer a field had before it was corrected
 #: resources/js/components/application/AnswerChanges.tsx
 msgid "Before"
@@ -1282,6 +1292,8 @@ msgid "Choose a file"
 msgstr "Choisir un fichier"
 
 #. Placeholder of the field that picks the team to assign to a repository
+#. Placeholder of the field that picks the team to move an application to
+#: resources/js/components/application/HandoverActions.tsx
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Choose a team"
 msgstr "Choisir une équipe"
@@ -1654,6 +1666,11 @@ msgstr "Supprimer cette vue ?"
 #: resources/js/components/views/ViewToolbar.tsx
 msgid "Delete view"
 msgstr "Supprimer la vue"
+
+#. In the history of an application, in place of the name of a team that was deleted since
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Deleted team"
+msgstr "Équipe supprimée"
 
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "Deleting a repository removes it for every team it is assigned to."
@@ -2609,6 +2626,11 @@ msgstr "mois"
 msgid "Months"
 msgstr "Mois"
 
+#. Button that confirms an application should be moved to the chosen team
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Move"
+msgstr "Déplacer"
+
 #. Accessible name of the button on an element of a form that moves it after the next one; {label} is the element
 #: resources/js/components/schema/NodeList.tsx
 msgid "Move {label} down"
@@ -2686,6 +2708,15 @@ msgstr "Avancer la page {label}"
 msgid "Move page {label} later"
 msgstr "Reculer la page {label}"
 
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Move the application to another team?"
+msgstr "Déplacer le dossier vers une autre équipe ?"
+
+#. Button that opens the dialog where a reviewer moves an application to another team
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Move to another team"
+msgstr "Changer d’équipe"
+
 #. Button that moves an entry of a repeated group of fields up
 #. Tooltip of the button on an element of a form that moves it before the previous one
 #. Tooltip of the button that moves an option of a choice field before the previous one
@@ -2701,6 +2732,11 @@ msgstr "Monter"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Moved"
 msgstr "Déplacé"
+
+#. In the history of an application, for its reviewers: one of them moved it to another team
+#: resources/js/components/application/ApplicationHistory.tsx
+msgid "Moved to another team"
+msgstr "Déplacé vers une autre équipe"
 
 #. Type of form element: a field that takes several of a list of options
 #: resources/js/components/schema/nodeTypes.ts
@@ -3081,6 +3117,10 @@ msgstr "Seule l’option sélectionnée dans un choix le remplit : les demandeu
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Only the repositories I pick to review"
 msgstr "Seulement les démarches que je choisis d’instruire"
+
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Only the teams of the repository that have members are listed."
+msgstr "Seules les équipes de la démarche qui ont des membres sont proposées."
 
 #. Gives a new access token only the organisations, teams or applications picked below
 #: resources/js/components/profile/NewAccessTokenForm.tsx
@@ -3734,6 +3774,16 @@ msgstr "Renvoyer le lien de confirmation à {email}"
 msgid "Reset password"
 msgstr "Réinitialiser le mot de passe"
 
+#. Button that confirms the answers of an application should tell its team again
+#. Button that has the answers of an application tell which team it goes to again, once a reviewer had moved it
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Return to automatic routing"
+msgstr "Revenir à l’affectation automatique"
+
+#: resources/js/components/application/HandoverActions.tsx
+msgid "Return to automatic routing?"
+msgstr "Revenir à l’affectation automatique ?"
+
 #. Title of the last step of the corrections to an application, after its pages, from which they are sent
 #: resources/js/components/application/ApplicationForm.tsx
 msgid "Review and send"
@@ -4163,9 +4213,11 @@ msgid "Teal"
 msgstr "Turquoise"
 
 #. Column of the applications table holding the name of the team each application was submitted to
-#. Label next to the name of the team an application was submitted to
+#. Label next to the name of the team an application is with
 #. Label next to the name of the team an application was submitted to
 #. Label of the field that picks the team to assign to a repository
+#. Label of the field that picks the team to move an application to
+#: resources/js/components/application/HandoverActions.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
@@ -4280,10 +4332,24 @@ msgstr "Le dossier est clos sans être accepté ni refusé, par exemple s’il a
 msgid "The application is refused."
 msgstr "Le dossier est refusé."
 
+#. {team} is the name of the team the application is with, where its answers send it too
+#: resources/js/components/application/HandoverActions.tsx
+msgid "The application stays with the {team} team for now. If its owners correct their answers, it may go to another."
+msgstr "Le dossier reste pour l’instant à l’équipe {team}. Si ses titulaires corrigent leurs réponses, il pourra passer à une autre."
+
 #. In the history of an application, for its reviewers, under its submission or a correction: its answers sent it to a team, or to another one; {teamName} is that team
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "The application went to the {teamName} team."
 msgstr "Le dossier est passé à l’équipe {teamName}."
+
+#: resources/js/components/application/HandoverActions.tsx
+msgid "The application will be for the members of that team only. Whoever isn't one of them can no longer open it, and loses what they haven't sent or submitted. It stays there whatever its answers become."
+msgstr "Seuls les membres de cette équipe auront accès au dossier. Les autres ne pourront plus l’ouvrir et perdront ce qu’ils n’ont pas encore envoyé ou validé. Le dossier y restera même si ses réponses changent."
+
+#. {automaticTeam} is the name of the team the answers of the application send it to
+#: resources/js/components/application/HandoverActions.tsx
+msgid "The application will go to the {automaticTeam} team at once. Whoever isn't in that team can no longer open it, and loses what they haven't sent or submitted."
+msgstr "Le dossier passera immédiatement à l’équipe {automaticTeam}. Les personnes qui n’en font pas partie ne pourront plus l’ouvrir et perdront ce qu’elles n’ont pas encore envoyé ou validé."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Publication.tsx
@@ -4639,6 +4705,7 @@ msgid "This was filled in with:"
 msgstr "Ce champ a été rempli avec :"
 
 #. Between the state an application left and the one it went to
+#. Between the team an application left and the one it went to
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "to"
 msgstr "vers"

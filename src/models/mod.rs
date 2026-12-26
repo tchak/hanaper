@@ -39,7 +39,7 @@ pub use application::{
 };
 pub use application_document::{ApplicationDocument, Reader};
 pub use application_export::ApplicationExport;
-pub use application_handover::{ApplicationHandover, HandoverCause};
+pub use application_handover::{ApplicationHandover, HandoverCause, Routed};
 pub use application_history::{AnswerVersion, HistoryEntry, HistoryEvent, MergedChanges};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use ids::{ItemId, RowId};

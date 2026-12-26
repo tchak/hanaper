@@ -9,6 +9,7 @@ import { answersOf, type SentAnswers } from '../../components/application/answer
 import { AssessmentButton, AssessmentForm, type SentAssessment } from '../../components/application/AssessmentForm';
 import { CorrectionButton } from '../../components/application/CorrectionButton';
 import { lacksForDecision, pageIn, visiblePages } from '../../components/application/pages';
+import { type Handover, MoveToTeam, RestoreAutomaticRouting } from '../../components/application/HandoverActions';
 import { ReviewActions, type ReviewMoves } from '../../components/application/ReviewActions';
 import { hiddenBy } from '../../components/application/visibility';
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
@@ -31,13 +32,15 @@ interface Props {
     submitted_at: string;
     /** The email address of the owner who submitted the application. */
     submitted_by: string;
-    /** The name of the team the application was submitted to, which the reviewer is a member of. */
+    /** The name of the team the application is with, which the reviewer is a member of. */
     team: string;
     /** What reviewers marked the application with, in the order they put the labels on it. */
     labels: Label[];
     /** Whether its answers or its form can have changed since it was submitted. */
     changed_since_submitted: boolean;
   };
+  /** Where the reviewer can move the application, and what tells its team. */
+  handover: Handover;
   /** The labels of the repository, which the application can be marked with. */
   labels: Label[];
   /** The form the application answers now, and its answers. */
@@ -68,6 +71,7 @@ export default function Application({
   repository,
   organization,
   application,
+  handover,
   labels,
   form,
   changed,
@@ -136,6 +140,10 @@ export default function Application({
           {!assessment && can.correct && (
             <CorrectionButton path={`${path}/correction`} hasCorrection={hasCorrection} variant="secondary" />
           )}
+          {!assessment && handover.teams.length > 0 && <MoveToTeam path={path} teams={handover.teams} />}
+          {!assessment && handover.automatic_team !== null && (
+            <RestoreAutomaticRouting path={path} team={application.team} automaticTeam={handover.automatic_team} />
+          )}
           <ApplicationLabelsMenu action={`${path}/labels`} labels={labels} chosen={application.labels} />
           <Link variant="secondary" href={`${path}/pdf`} download>
             <Trans comment="Link at the top of the page of an application a reviewer reads to a PDF of it, which the browser saves">
@@ -174,9 +182,19 @@ export default function Application({
           </dt>
           <dd>{dates.format(new Date(application.submitted_at))}</dd>
           <dt className={muted}>
-            <Trans comment="Label next to the name of the team an application was submitted to">Team</Trans>
+            <Trans comment="Label next to the name of the team an application is with">Team</Trans>
           </dt>
-          <dd>{application.team}</dd>
+          <dd>
+            {application.team}
+            {handover.is_manual && (
+              <span className={muted}>
+                {' '}
+                <Trans comment="After the name of the team an application is with: a reviewer moved it there, so its answers no longer tell its team">
+                  (moved there by a reviewer)
+                </Trans>
+              </span>
+            )}
+          </dd>
           <dt className={muted}>
             <Trans comment="Label next to the labels reviewers marked an application with">Labels</Trans>
           </dt>

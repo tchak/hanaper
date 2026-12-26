@@ -196,7 +196,9 @@
   block(breakable: true, below: 0.9em, {
     text(weight: "medium", if entry.type == "correction" {
       if entry.role == "reviewer" { wording.corrected_by_reviewer } else { wording.corrected }
-    } else if entry.type == "review" { wording.reviewed } else {
+    } else if entry.type == "review" { wording.reviewed } else if entry.type == "handover" {
+      if entry.cause == "move" { wording.moved } else { wording.automatic_routing }
+    } else {
       states.at(entry.from_state) + " → " + states.at(entry.to_state)
     })
     linebreak()
@@ -205,6 +207,11 @@
       if entry.at("automatic", default: false) [#wording.automatically, ]
       entry.at
     })
+    if entry.type == "handover" and entry.from_team != entry.to_team {
+      let named(team) = if team == none { wording.deleted_team } else { team }
+      linebreak()
+      text(size: 9pt, named(entry.from_team) + " → " + named(entry.to_team))
+    }
     if entry.at("team", default: none) != none {
       linebreak()
       text(size: 9pt, fill-in(wording.sent_to_team, team: entry.team))

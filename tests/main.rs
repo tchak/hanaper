@@ -14,6 +14,7 @@ mod application_corrections;
 mod application_decisions;
 mod application_exports;
 mod application_fills;
+mod application_handovers;
 mod application_invitations;
 mod application_labels;
 mod application_notifications;

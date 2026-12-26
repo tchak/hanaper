@@ -1,9 +1,11 @@
 pub mod answers;
 pub mod as_submitted;
 pub mod assessment;
+pub mod automatic_routing;
 pub mod changesets;
 pub mod correction;
 pub mod decision;
+pub mod handover;
 pub mod labels;
 pub mod pdf;
 pub mod review;
@@ -19,7 +21,7 @@ use crate::http::handlers::applications::{answers_for_reviewers, changed_answers
 use crate::http::{Notice, render_page};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationTable, ChangesetKind, Organization, Reader, Repository,
-    RepositoryLabel, RepositoryView, User, ViewColumn,
+    RepositoryLabel, RepositoryView, Routed, Team, User, ViewColumn,
 };
 use crate::policies::{ApplicationPolicy, RepositoryPolicy};
 
@@ -145,6 +147,26 @@ async fn page(
         ))
         .await?;
 
+    let teams = match application.can_be_handed_over() {
+        true => {
+            repository
+                .teams_to_hand_over_to(&application)
+                .order_by(Team::name)
+                .order_by(Team::id)
+                .get()
+                .await?
+        }
+        false => Vec::new(),
+    };
+    // Where its answers would take an application that was moved by hand.
+    let automatic_team = match application.can_be_handed_over() && application.routed == Routed::Manually {
+        true => match application.team_by_answers(repository).await? {
+            Some(team) => Some(Team::find_or_fail(team).await?),
+            None => None,
+        },
+        false => None,
+    };
+
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let schema = application.schema().await?;
     let answers = Answers::main(&application).await?;
@@ -170,6 +192,12 @@ async fn page(
                 "team": application.team.as_ref().map(|team| &team.name),
                 "labels": application.labels.iter().map(|marked| label(marked)).collect::<Vec<_>>(),
                 "changed_since_submitted": application.has_changed_since_submitted().await?,
+            }),
+            // Where the reviewer can move the application, and what tells its team.
+            handover => json!({
+                "teams": teams.iter().map(|team| json!({ "id": team.id, "name": team.name })).collect::<Vec<_>>(),
+                "is_manual": application.routed == Routed::Manually,
+                "automatic_team": automatic_team.map(|team| team.name),
             }),
             // What the reviewer can mark the application with.
             labels => RepositoryLabel::in_order(repository.labels())

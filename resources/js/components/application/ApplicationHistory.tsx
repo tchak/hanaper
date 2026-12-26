@@ -29,9 +29,19 @@ export type MergeEntry = Entry &
     | { type: 'review' }
   );
 
-/** Something that happened to an application: a change of its state, or a merge of what somebody changed of it. */
+/** The application was moved, or its answers tell its team again, which only the reviewers are told. */
+type HandoverEntry = Entry & {
+  type: 'handover';
+  cause: 'move' | 'automatic_routing';
+  /** The team it left, and the one it went to, which may be the same. None for a team that was deleted since. */
+  from_team: string | null;
+  to_team: string | null;
+};
+
+/** Something that happened to an application: a change of its state or of its team, or a merge of what somebody changed of it. */
 export type HistoryEntry =
   | MergeEntry
+  | HandoverEntry
   | (Entry & {
       type: 'state_change';
       from_state: ApplicationState;
@@ -91,12 +101,12 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
             </>
           ) : (
             <span className="text-sm font-medium">
-              <MergeName entry={entry} />
+              {entry.type === 'handover' ? <HandoverName cause={entry.cause} /> : <MergeName entry={entry} />}
             </span>
           )}
           <DoneBy user={entry.user} at={entry.at} automatic={entry.type === 'state_change' && entry.automatic} />
         </div>
-        {entry.type !== 'state_change' && (
+        {(entry.type === 'correction' || entry.type === 'review') && (
           <Link href={`${path}/changesets/${entry.id}`} aria-describedby={id} className="text-sm">
             <Trans comment="Link next to a correction in the history of an application, to the answers it changed">
               See what changed
@@ -104,11 +114,53 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
           </Link>
         )}
       </div>
-      {entry.type !== 'review' && entry.team && <SentToTeam teamName={entry.team} />}
+      {(entry.type === 'state_change' || entry.type === 'correction') && entry.team && (
+        <SentToTeam teamName={entry.team} />
+      )}
+      {entry.type === 'handover' && entry.from_team !== entry.to_team && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <TeamName name={entry.from_team} />
+          <ArrowRight
+            role="img"
+            aria-label={t({ comment: 'Between the team an application left and the one it went to', message: 'to' })}
+            className="size-3.5 text-fg-muted"
+          />
+          <TeamName name={entry.to_team} />
+        </p>
+      )}
       {entry.type === 'state_change' && entry.reason && (
         <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-line">{entry.reason}</p>
       )}
     </li>
+  );
+}
+
+function HandoverName({ cause }: Pick<HandoverEntry, 'cause'>) {
+  switch (cause) {
+    case 'move':
+      return (
+        <Trans comment="In the history of an application, for its reviewers: one of them moved it to another team">
+          Moved to another team
+        </Trans>
+      );
+    case 'automatic_routing':
+      return (
+        <Trans comment="In the history of an application, for its reviewers: one of them had its answers tell its team again, once it had been moved">
+          Back to automatic routing
+        </Trans>
+      );
+  }
+}
+
+function TeamName({ name }: { name: string | null }) {
+  return (
+    name ?? (
+      <span className={muted}>
+        <Trans comment="In the history of an application, in place of the name of a team that was deleted since">
+          Deleted team
+        </Trans>
+      </span>
+    )
   );
 }
 

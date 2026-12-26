@@ -263,6 +263,12 @@ pub fn routes(route: &mut Router) {
             resource!(repositories::applications::decision::{store, destroy})
                 .single()
                 .middleware(throttle_reviews());
+            resource!(repositories::applications::handover::{store})
+                .single()
+                .middleware(throttle_reviews());
+            resource!(repositories::applications::automatic_routing::{store})
+                .single()
+                .middleware(throttle_reviews());
             resource!(repositories::applications::as_submitted::{show}).single();
             resource!(repositories::applications::answers::versions::{index});
             resource!(repositories::applications::changesets::{show})

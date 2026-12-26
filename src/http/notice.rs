@@ -53,6 +53,8 @@ pub enum Notice {
     ReviewReopened,
     /// A change to the state of an application was refused: another reviewer changed it meanwhile.
     ApplicationChangedMeanwhile,
+    ApplicationMoved,
+    AutomaticRoutingRestored,
     TeamAssigned,
     TeamUnassigned,
     DefaultTeamChanged,
@@ -208,6 +210,10 @@ impl Notice {
             Self::ApplicationChangedMeanwhile => lang::get!(
                 "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
             ),
+            Self::ApplicationMoved => lang::get!("The application has been moved to the other team."),
+            Self::AutomaticRoutingRestored => {
+                lang::get!("The answers of the application tell its team again.")
+            }
             Self::TeamAssigned => lang::get!("The team has been assigned to the repository."),
             Self::TeamUnassigned => lang::get!("The team is no longer assigned to the repository."),
             Self::DefaultTeamChanged => lang::get!("Submitted applications will go to the new default team."),

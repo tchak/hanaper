@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::mail::InvitedToApplication;
 use crate::models::{
     Answers, ApplicationChangeset, ApplicationHandover, ApplicationLabel, ChangesetKind, HandoverCause, Invitation,
-    Invites, LinkAnswers, OnSubmission, Organization, Repository, RepositoryLabel, RepositoryRevision, Schema, Team,
-    TeamMembership, User, UserAgent, UserEmail, invitation, validation,
+    Invites, LinkAnswers, OnSubmission, Organization, Repository, RepositoryLabel, RepositoryRevision, Routed, Schema,
+    Team, TeamMembership, User, UserAgent, UserEmail, invitation, validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -94,6 +94,9 @@ pub struct Application {
     pub submitted_by_id: Option<Uuid>,
     pub submitted_repository_revision_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
+    /// What tells which team it is with.
+    #[default]
+    pub routed: Routed,
     /// When the application was put under review. Like what follows, it tells how the application
     /// came to the state it is in: its transitions tell the rest.
     pub review_started_at: Option<Timestamp>,
@@ -124,7 +127,8 @@ pub struct Application {
     /// the application answers follows what is published.
     #[belongs_to]
     pub submitted_repository_revision: BelongsTo<Option<RepositoryRevision>>,
-    /// The team of the repository the application was submitted to, which reviews it.
+    /// The team of the repository the application is with, which reviews it: the one it was
+    /// submitted to, until it goes to another.
     #[belongs_to]
     pub team: BelongsTo<Option<Team>>,
     /// The reviewer who put the application under review. None when it was on its submission.
@@ -411,6 +415,119 @@ impl Application {
         Ok(())
     }
 
+    /// Whether a reviewer can move it to another team: once it is submitted, until it is decided on.
+    pub fn can_be_handed_over(&self) -> bool {
+        matches!(self.state, ApplicationState::Submitted | ApplicationState::UnderReview)
+    }
+
+    /// Moves the application to the team, another one of its repository, in the name of the user, who
+    /// reviews it and may not be in that team. Its state stays what it is, and it stays with the
+    /// team whatever its owners correct: see `Routed`.
+    pub async fn move_to(&mut self, team: &Team, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let (repository, current) = self.locked_for_handover(user).await?;
+
+            // The team stays assigned, and keeps a member, for as long as the repository is locked.
+            if !repository
+                .teams_to_hand_over_to(&current)
+                .filter(Team::id.eq(team.id))
+                .exists()
+                .await?
+            {
+                return Err(laravel::abort_with(
+                    409,
+                    lang::get!("Choose another of the repository's teams, with at least one member."),
+                ));
+            }
+
+            // What is written is compared with the application as it is, not as it was read.
+            *self = current;
+            update!(self {
+                routed: Routed::Manually
+            })
+            .await?;
+
+            self.hand_over(
+                team.id,
+                HandoverCause::Move,
+                None,
+                user,
+                user_agent,
+                laravel::now().into(),
+            )
+            .await
+        })
+        .await
+    }
+
+    /// Has the answers of the application tell its team again, in the name of the user, who reviews
+    /// it: it goes at once where they send it.
+    pub async fn route_automatically(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            let (repository, current) = self.locked_for_handover(user).await?;
+
+            if current.routed == Routed::Automatically {
+                return Err(changed_meanwhile());
+            }
+
+            let team = current.team_by_answers(&repository).await?.or_abort(409)?;
+
+            *self = current;
+            update!(self {
+                routed: Routed::Automatically
+            })
+            .await?;
+
+            self.hand_over(
+                team,
+                HandoverCause::AutomaticRouting,
+                None,
+                user,
+                user_agent,
+                laravel::now().into(),
+            )
+            .await
+        })
+        .await
+    }
+
+    /// The team its answers, as they are on main, send it to.
+    pub async fn team_by_answers(&self, repository: &Repository) -> laravel::Result<Option<Uuid>> {
+        let schema = self.schema().await?;
+        let form = Answers::main(self).await?.on(&schema);
+
+        repository.route(self, &schema, &form).await
+    }
+
+    /// The application as it is now, locked for the user to hand it over, and its repository, whose
+    /// teams, their members and its rules stay as they are meanwhile.
+    async fn locked_for_handover(&self, user: &User) -> laravel::Result<(Repository, Application)> {
+        let repository = self.repository_in_share().await?;
+        let current = self.locked().await?;
+
+        if !current.can_be_handed_over() {
+            return Err(changed_meanwhile());
+        }
+        // It may have gone to another team since it was read.
+        if !current.is_reviewed_by(user).await? {
+            return Err(laravel::abort(404));
+        }
+
+        Ok((repository, current))
+    }
+
+    /// The repository of the application, locked in share, which is done before the application is.
+    async fn repository_in_share(&self) -> laravel::Result<Repository> {
+        Repository::query()
+            .has_where(
+                Repository::revisions,
+                RepositoryRevision::id.eq(self.repository_revision_id),
+            )
+            .shared_lock()
+            .first_or_fail()
+            .await
+    }
+
     /// Adds to the log that the application went to the team it is with now. What changes its team
     /// calls it in the same transaction, with the application locked.
     pub(super) async fn record_handover(
@@ -427,6 +544,7 @@ impl Application {
             from_team_id: from_team,
             to_team_id: self.team_id,
             cause,
+            routed: self.routed,
             changeset_id: changeset,
             user,
             user_agent: user_agent.as_str(),
@@ -650,15 +768,7 @@ impl Application {
             // A publication waits here, and is waited for: it would miss an application that
             // becomes pending meanwhile. The repository is locked before the application, as a
             // publication does.
-            let repository = Repository::query()
-                .has_where(
-                    Repository::revisions,
-                    RepositoryRevision::id.eq(self.repository_revision_id),
-                )
-                .shared_lock()
-                .first_or_fail()
-                .await?;
-
+            let repository = self.repository_in_share().await?;
             let current = self.locked().await?;
 
             if !current.can_be_reopened() {
@@ -834,6 +944,15 @@ impl Invites for Application {
             .count()
             .await
     }
+}
+
+fn changed_meanwhile() -> laravel::Error {
+    laravel::abort_with(
+        409,
+        lang::get!(
+            "Another reviewer changed this application meanwhile, so nothing was done. Check its state before trying again."
+        ),
+    )
 }
 
 async fn schema_of(revision: Uuid) -> laravel::Result<Schema> {

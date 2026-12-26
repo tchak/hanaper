@@ -7,8 +7,8 @@ use serde::Serialize;
 use crate::models::schema::{NodeId, Unit};
 use crate::models::{
     Answers, Application, ApplicationAtom, ApplicationChangeset, ApplicationHandover, ApplicationState,
-    ApplicationTransition, AtomData, ChangesetKind, FilledFrom, Form, Reader, RepositoryRevision, RowId, Schema, Shown,
-    User,
+    ApplicationTransition, AtomData, ChangesetKind, FilledFrom, Form, HandoverCause, Reader, RepositoryRevision, RowId,
+    Schema, Shown, Team, User,
 };
 
 /// Something that happened to an application, as a reader is told of it.
@@ -55,6 +55,15 @@ pub enum HistoryEvent {
     },
     /// A reviewer answered the fields for the reviewers only. An applicant isn't told.
     Review,
+    /// A reviewer moved the application to another team, or had its answers tell its team again. An
+    /// applicant isn't told.
+    Handover {
+        cause: HandoverCause,
+        /// The team it left, and the one it went to, which may be the same. None for a team that was
+        /// deleted since.
+        from_team: Option<String>,
+        to_team: Option<String>,
+    },
 }
 
 /// What a merge changed of an application: main as it found it and as it left it, both on the
@@ -154,7 +163,7 @@ impl Application {
     /// The changes of its state and what was merged since it was submitted, the first first. An applicant
     /// isn't told which reviewer changed its state or corrected it, the reviewers staying behind
     /// their team, but is told which of its owners corrected it. Nor are they told that the fields
-    /// for the reviewers only were answered, or that the application went to another team.
+    /// for the reviewers only were answered, or which teams the application was with.
     pub async fn history(&self, reader: Reader) -> laravel::Result<Vec<HistoryEntry>> {
         let transitions = self
             .transitions()
@@ -173,15 +182,25 @@ impl Application {
             .await?;
         let handovers = match reader {
             Reader::Applicant => Vec::new(),
-            Reader::Reviewer => self.handovers().with(ApplicationHandover::to_team).get().await?,
+            Reader::Reviewer => {
+                self.handovers()
+                    .with((
+                        ApplicationHandover::from_team,
+                        ApplicationHandover::to_team,
+                        ApplicationHandover::user,
+                    ))
+                    .order_by(ApplicationHandover::created_at)
+                    .order_by(ApplicationHandover::id)
+                    .get()
+                    .await?
+            }
         };
         // Where what was merged sent the application.
         let sent_to = |changeset: Uuid| {
             handovers
                 .iter()
                 .find(|handover| handover.changeset_id == Some(changeset))
-                .and_then(|handover| handover.to_team.as_ref())
-                .map(|team| team.name.clone())
+                .and_then(|handover| name(&handover.to_team))
         };
         let draft = merged.iter().find(|changeset| changeset.kind == ChangesetKind::Draft);
 
@@ -213,6 +232,22 @@ impl Application {
 
                 Some(entry)
             }))
+            // The others go with what was merged.
+            .chain(
+                handovers
+                    .iter()
+                    .filter(|handover| handover.changeset_id.is_none())
+                    .map(|handover| HistoryEntry {
+                        id: handover.id,
+                        event: HistoryEvent::Handover {
+                            cause: handover.cause,
+                            from_team: name(&handover.from_team),
+                            to_team: name(&handover.to_team),
+                        },
+                        user: Some(handover.user.email.clone()),
+                        at: handover.created_at,
+                    }),
+            )
             .collect();
         history.sort_by_key(|entry| entry.at);
 
@@ -328,6 +363,10 @@ impl Application {
 
         Ok(Some(versions))
     }
+}
+
+fn name(team: &Option<Team>) -> Option<String> {
+    team.as_ref().map(|team| team.name.clone())
 }
 
 fn email(user: &Option<User>) -> Option<String> {

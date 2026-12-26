@@ -77,7 +77,7 @@ impl Team {
             if last && self.is_relied_on().await? {
                 return Err(laravel::abort_with(
                     409,
-                    lang::get!("A repository that is no longer a draft sends applications to this team, so it must keep at least one member."),
+                    lang::get!("A repository that is no longer a draft relies on this team to review its applications, so it must keep at least one member."),
                 ));
             }
 
@@ -111,8 +111,8 @@ impl Team {
         Ok(())
     }
 
-    /// Whether the team has to keep a member, because a repository that is no longer a draft sends
-    /// applications to it: see `Repository::relying_on`.
+    /// Whether the team has to keep a member, because a repository that is no longer a draft relies
+    /// on it for its applications: see `Repository::relying_on`.
     pub async fn is_relied_on(&self) -> laravel::Result<bool> {
         Repository::relying_on(self).exists().await
     }

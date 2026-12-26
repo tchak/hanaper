@@ -14,6 +14,20 @@ pub enum HandoverCause {
     Submission,
     /// What an owner corrected sends it to another team.
     Correction,
+    /// A reviewer moved it.
+    Move,
+    /// A reviewer had its answers tell its team again, which may be the one it was with.
+    AutomaticRouting,
+}
+
+/// What tells which team an application is with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Routed {
+    /// Its answers, by the rules of its repository: what its owners correct may send it to another.
+    Automatically,
+    /// A reviewer, who moved it there. It stays, whatever its answers become.
+    Manually,
 }
 
 /// An application that went to a team: from which one to which, why, when, by whom and from where.
@@ -29,6 +43,8 @@ pub struct ApplicationHandover {
     /// None for a team that was deleted since.
     pub to_team_id: Option<Uuid>,
     pub cause: HandoverCause,
+    /// What tells its team from then on.
+    pub routed: Routed,
     /// The changeset whose merge took it there, for what its answers did.
     pub changeset_id: Option<Uuid>,
     pub user_id: Uuid,
