@@ -27,9 +27,9 @@ import {
   SchemaEditorContext,
 } from '../../components/schema/SchemaEditorContext';
 import {
-  type ChoiceOption,
   count,
   type Fill,
+  type FillingOption,
   type NodeType,
   onPage,
   type Place,
@@ -67,7 +67,7 @@ interface Props {
   /** The unit each number was published with, by id, for those that were published with one. */
   published_units: Record<string, Unit>;
   /** The options each choice was published with, by id, for those that were. */
-  published_options: Record<string, ChoiceOption[]>;
+  published_options: Record<string, FillingOption[]>;
   /** The option set each choice was published with, as its `setKey`, by id, for those that left their options to one. */
   published_option_sets: Record<string, string>;
   /** What each choice was published filling in, by id, for those that did. */

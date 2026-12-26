@@ -5,14 +5,13 @@ import { Radio, RadioGroup } from '../RadioGroup';
 import { muted } from '../styles';
 import { FilledFields, StagedFields } from './FilledFields';
 import type { FillTarget } from './fills';
-import { type DrawerTarget, keepsOptionsInSet, type NodeFormData, type OptionRow } from './nodeForm';
+import { type DrawerTarget, fillsOf, keepsOptionsInSet, type NodeFormData, type OptionRow } from './nodeForm';
 import { OptionImportDialog } from './OptionImportDialog';
 import { countAfter, countBefore, type ImportMode, isFilledIn, listedOf, type StagedImport } from './optionImport';
 import { OptionRefusals } from './OptionRefusals';
 import { OptionsEditor } from './OptionsEditor';
 import { type OptionRefusal, refusalsAt, type SetEdits } from './setEdits';
 import { SetOptionsEditor } from './SetOptionsEditor';
-import type { Fill } from './types';
 
 interface Props {
   data: Pick<NodeFormData, 'kind' | 'options' | 'import' | 'import_mode' | 'set_edits' | 'removed_fills'>;
@@ -49,7 +48,7 @@ export function ChoiceOptions({
 }: Props) {
   const set = target.mode === 'edit' ? target.optionSet : null;
   const staged = data.import;
-  const fills = target.mode === 'edit' ? fillsOf(target) : [];
+  const fills = fillsOf(target);
 
   if (staged) {
     return (
@@ -60,7 +59,6 @@ export function ChoiceOptions({
         onDiscard={() => onImport(null)}
         // A list that a choice doesn't show any more than it does is no news.
         outgrows={set === null && countAfter(staged, data.import_mode) > max ? max : null}
-        isLeavingForm={set === null && staged.fills.length > 0}
         errors={[errors.import, errors.options].filter((error) => error !== undefined)}
         // The options the form lists are sent along, those left blank aside: see `payloadOf`.
         refusals={data.options
@@ -71,6 +69,16 @@ export function ChoiceOptions({
       />
     );
   }
+
+  const filled = fills.length > 0 && (
+    <FilledFields
+      fills={fills}
+      removed={data.removed_fills}
+      onRemovedChange={onRemovedFillsChange}
+      isSingle={data.kind === 'choice'}
+      error={errors.fills}
+    />
+  );
 
   return (
     <>
@@ -89,14 +97,7 @@ export function ChoiceOptions({
               )}
             </p>
           </div>
-          {fills.length > 0 && (
-            <FilledFields
-              fills={fills}
-              removed={data.removed_fills}
-              onRemovedChange={onRemovedFillsChange}
-              isSingle={data.kind === 'choice'}
-            />
-          )}
+          {filled}
           <SetOptionsEditor
             nodeId={target.node.id}
             edits={data.set_edits}
@@ -105,7 +106,18 @@ export function ChoiceOptions({
           />
         </div>
       ) : (
-        <OptionsEditor value={data.options} onChange={onOptionsChange} max={max} error={errors.options} />
+        <div className="flex flex-col gap-4">
+          {filled}
+          <OptionRefusals
+            refusals={data.options.flatMap(({ label, value }, place) =>
+              refusalsAt(`options.${place}.cells`, errors).map((message) => ({
+                label: label.trim() || value,
+                message,
+              })),
+            )}
+          />
+          <OptionsEditor value={data.options} onChange={onOptionsChange} max={max} error={errors.options} />
+        </div>
       )}
       <OptionImportDialog
         nodeId={target.mode === 'edit' ? target.node.id : null}
@@ -124,8 +136,6 @@ interface StagedProps {
   onDiscard: () => void;
   /** How many options a choice lists itself, when taking the import leaves it with more. */
   outgrows: number | null;
-  /** Whether the choice, which lists its options itself, no longer does once they fill in other fields. */
-  isLeavingForm: boolean;
   /** What the server refused when the choice was saved: of the import, and of the options as a whole. */
   errors: string[];
   /** What it refused of the options the form lists, which are out of sight until the import is given up. */
@@ -133,16 +143,7 @@ interface StagedProps {
 }
 
 /** A list that was imported, and what the choice makes of it once it is saved. */
-function StagedOptions({
-  staged,
-  mode,
-  onModeChange,
-  onDiscard,
-  outgrows,
-  isLeavingForm,
-  errors,
-  refusals,
-}: StagedProps) {
+function StagedOptions({ staged, mode, onModeChange, onDiscard, outgrows, errors, refusals }: StagedProps) {
   const { t } = useLingui();
   const { replace, add } = staged;
 
@@ -220,14 +221,6 @@ function StagedOptions({
         </RadioGroup>
       )}
       {staged.fills.length > 0 && <StagedFields fills={staged.fills} />}
-      {outgrows === null && isLeavingForm && (
-        <p className={muted}>
-          <Trans>
-            As the options fill in other fields, they are no longer listed here one by one: search for one to change it,
-            or import another list.
-          </Trans>
-        </p>
-      )}
       {outgrows !== null && (
         <p className={muted}>
           <Plural
@@ -261,13 +254,6 @@ function StagedOptions({
       </Button>
     </div>
   );
-}
-
-/** What the choice fills in or, for a node that is no longer one, what it goes back to filling in. */
-function fillsOf({ node: { options }, publishedFills }: Extract<DrawerTarget, { mode: 'edit' }>): Fill[] {
-  if (!options) return publishedFills;
-
-  return options.source === 'option_set' ? (options.fills ?? []) : [];
 }
 
 /** How many options a list has, and the first of them. */

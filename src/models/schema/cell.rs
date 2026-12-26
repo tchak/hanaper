@@ -120,6 +120,21 @@ impl NodeType {
     }
 }
 
+impl Value {
+    /// The value as a cell has it, the way `NodeType::read` reads it back. None for the options of a
+    /// choice, which no cell has.
+    pub(super) fn written(&self) -> Option<String> {
+        match self {
+            Value::Text(text) => Some(text.clone()),
+            Value::Number(number) => Some(number.to_string()),
+            Value::Boolean(boolean) => Some(boolean.to_string()),
+            Value::Date(date) => Some(date.to_string()),
+            Value::DateTime(moment) => Some(moment.to_string()),
+            Value::Choice(_) | Value::Choices(_) => None,
+        }
+    }
+}
+
 /// A number the way it is read back, without the spaces that part its thousands: `-1234.5` for
 /// `-1 234,5`. None for what is written in any other way.
 fn digits(cell: &str) -> Option<String> {

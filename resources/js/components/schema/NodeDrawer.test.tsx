@@ -1030,6 +1030,63 @@ describe('importing the options of a choice', () => {
     await expect.poll(() => requests).toMatchObject([{ data: { removed_fills: ['inhabitants'] } }]);
   });
 
+  test('still fills in the other fields from the options it lists', async () => {
+    const requests = fakeServer({ 'options.0.cells.notes': 'This has to be shorter.' });
+    const cells = { inhabitants: '2133111', notes: 'By the river' };
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [{ id: 'paris', label: 'Paris', value: null, cells }],
+        fills: [
+          { node: 'inhabitants', column: { index: 1, header: 'Population' } },
+          { node: 'notes', column: null },
+        ],
+      },
+    });
+    await open(editing(town), [town, node('inhabitants', 'integer'), node('notes', 'text')]);
+
+    await tab('Options').click();
+    await expect.element(page.getByText('notes', { exact: true })).toBeVisible();
+    await button('Stop filling in inhabitants').click();
+    await button('Add option').click();
+    await field('Label').nth(1).fill('Lyon');
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        {
+          data: {
+            fills: ['notes'],
+            options: [
+              { id: 'paris', cells },
+              { label: 'Lyon', cells: {} },
+            ],
+          },
+        },
+      ]);
+    await expect.element(page.getByText('Paris: This has to be shorter.')).toBeVisible();
+  });
+
+  test('tells that a field can no longer be filled in, until it is given up', async () => {
+    fakeServer({ fills: 'One of the fields comes before the choice.' });
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [{ id: 'paris', label: 'Paris', value: null }],
+        fills: [{ node: 'notes', column: null }],
+      },
+    });
+    await open(editing(town), [node('notes', 'text'), town]);
+
+    await button('Save').click();
+    const refusal = page.getByText('One of the fields comes before the choice.');
+    await expect.element(refusal).toBeVisible();
+
+    await button('Stop filling in notes').click();
+    await expect.element(refusal).not.toBeInTheDocument();
+  });
+
   test('shows what a node that was a choice goes back to filling in', async () => {
     const requests = fakeServer();
     serveOptions([{ id: 'paris', label: 'Paris' }]);

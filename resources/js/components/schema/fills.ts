@@ -28,7 +28,7 @@ export function fillTargets(nodes: SchemaNode[], choice: Target, audience: Schem
   const taken = new Set(
     entries
       .filter(({ node }) => !('id' in choice) || node.id !== choice.id)
-      .flatMap(({ node }) => (node.options?.source === 'option_set' ? (node.options.fills ?? []) : []))
+      .flatMap(({ node }) => node.options?.fills ?? [])
       .map((fill) => fill.node),
   );
 
@@ -42,9 +42,7 @@ export function fillTargets(nodes: SchemaNode[], choice: Target, audience: Schem
 
 /** The choice that fills in the field, if one does. */
 export function choiceFilling(nodes: Iterable<SchemaNode>, field: string): SchemaNode | undefined {
-  return [...nodes].find(
-    ({ options }) => options?.source === 'option_set' && options.fills?.some((fill) => fill.node === field),
-  );
+  return [...nodes].find(({ options }) => options?.fills?.some((fill) => fill.node === field));
 }
 
 /** Whether a choice that applicants pick an option of fills in the field, which is of the type by now. */

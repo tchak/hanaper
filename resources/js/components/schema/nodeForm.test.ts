@@ -61,7 +61,7 @@ describe('forAudience', () => {
 
 describe('initialData', () => {
   test('starts a new choice with an option to fill in, and no other type', () => {
-    expect(initialData(adding('choice')).options).toEqual([{ key: 0, id: null, label: '', value: '' }]);
+    expect(initialData(adding('choice')).options).toEqual([{ key: 0, id: null, label: '', value: '', cells: {} }]);
     expect(initialData(adding('text')).options).toEqual([]);
   });
 
@@ -197,7 +197,7 @@ describe('payloadOf', () => {
       fills: [],
     };
     const form = { ...initialData(adding('choice')), import: staged, import_mode: 'add' as const };
-    const filled = { key: 1, id: null, label: 'Nice', value: '' };
+    const filled = { key: 1, id: null, label: 'Nice', value: '', cells: {} };
 
     expect(payloadOf(form, adding('choice'))).toMatchObject({ options: [], import: 'towns', import_mode: 'add' });
     expect(payloadOf({ ...form, options: [...form.options, filled] }, adding('choice')).options).toEqual([
@@ -213,7 +213,7 @@ describe('payloadOf', () => {
     });
     const form = initialData(target);
     const payload = payloadOf(
-      { ...form, options: [...form.options, { key: 1, id: null, label: 'Spain', value: 'ES' }] },
+      { ...form, options: [...form.options, { key: 1, id: null, label: 'Spain', value: 'ES', cells: {} }] },
       target,
     );
 
@@ -335,7 +335,7 @@ describe('retyped', () => {
   });
 
   test('gives a choice an option to fill in, unless it has some', () => {
-    const options = [{ key: 4, id: 'fr', label: 'France', value: '' }];
+    const options = [{ key: 4, id: 'fr', label: 'France', value: '', cells: {} }];
 
     expect(retyped(data('text'), 'choice').options).toHaveLength(1);
     expect(retyped(data('choice', { options }), 'choice_list').options).toBe(options);
@@ -391,6 +391,7 @@ test('withBounds empties the bounds that are turned off', () => {
 test('tabOf finds the tab of an error by the field it is about', () => {
   expect(tabOf('options.0.label')).toBe('options');
   expect(tabOf('import')).toBe('options');
+  expect(tabOf('fills')).toBe('options');
   expect(tabOf('condition')).toBe('condition');
   expect(tabOf('condition.1')).toBe('condition');
   expect(tabOf('max_length')).toBe('general');

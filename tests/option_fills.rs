@@ -135,8 +135,28 @@ fn cells(filled: &[(String, Option<String>)]) -> Vec<(&str, Option<&str>)> {
         .collect()
 }
 
+/// Adds a choice that takes the options of the text, as `import` reads them, once it had too many to
+/// list them: an option set keeps them, however few they are.
+async fn add_with_set(
+    app: &Application,
+    fixture: &Fixture,
+    label: &str,
+    text: &str,
+    fills: &[(usize, &NodeId)],
+) -> laravel::Result<NodeId> {
+    let many: String = (1..=101).map(|number| format!("Place {number};p{number}\n")).collect();
+    let many = import(app, fixture, &format!("Place;Code\n{many}"), &[]).await;
+    let taking = |import: &TestResponse| json!({ "kind": "choice", "label": label, "import": id_of(import) });
+    let choice = add_node(app, fixture, None, taking(&many)).await?;
+
+    let imported = import(app, fixture, text, fills).await;
+    save(app, fixture, &choice, taking(&imported)).await?.assert_redirect();
+
+    Ok(choice)
+}
+
 /// A form that asks for a town, then for its inhabitants and since when it is one, which the
-/// town fills in.
+/// town fills in. An option set keeps the towns.
 struct Towns {
     town: NodeId,
     inhabitants: NodeId,
@@ -146,9 +166,7 @@ struct Towns {
 async fn towns(app: &Application, fixture: &Fixture) -> laravel::Result<Towns> {
     let since = add_node(app, fixture, None, json!({ "kind": "date", "label": "Since" })).await?;
     let inhabitants = add_node(app, fixture, None, json!({ "kind": "integer", "label": "Inhabitants" })).await?;
-    let imported = import(app, fixture, TOWNS, &[(2, &inhabitants), (3, &since)]).await;
-    let town = json!({ "kind": "choice", "label": "Town", "import": id_of(&imported) });
-    let town = add_node(app, fixture, None, town).await?;
+    let town = add_with_set(app, fixture, "Town", TOWNS, &[(2, &inhabitants), (3, &since)]).await?;
 
     Ok(Towns {
         town,
@@ -422,20 +440,21 @@ async fn a_choice_fills_in_fields_from_the_columns_of_its_import(app: Applicatio
     let schema = draft(&fixture.repository).await?;
     let town = schema.node(&town).expect("the choice");
 
-    // However few they are, an option set keeps the options that fill in other fields.
-    assert!(town.attributes.kind.option_set().is_some());
+    // The choice lists the options, as their form would have them.
+    assert!(town.attributes.kind.inline_options().is_some());
+    assert_eq!(OptionSet::query().count().await?, 0);
     assert_eq!(fills_of(&schema, &town.id), [inhabitants.clone(), since.clone()]);
     assert_eq!(
         cells(&filled_by(town, &inhabitants).await?),
-        [("Paris", Some("2 133 111")), ("Lyon", Some("522 250")), ("Nice", None)]
+        [("Paris", Some("2133111")), ("Lyon", Some("522250")), ("Nice", None)]
     );
-    // What can't be read is kept as it was written: the field may become a text.
+    // What can't be read is left out, as whoever imported them was told.
     assert_eq!(
         cells(&filled_by(town, &since).await?),
         [
-            ("Paris", Some("01/03/1850")),
-            ("Lyon", Some("n/a")),
-            ("Nice", Some("12/10/1860"))
+            ("Paris", Some("1850-03-01")),
+            ("Lyon", None),
+            ("Nice", Some("1860-10-12"))
         ]
     );
 
@@ -781,9 +800,8 @@ async fn an_applicant_is_sent_whole_the_option_sets_that_have_few_options(app: A
     // One option more than the page shows whole, filling a field of its own.
     let houses = add_node(&app, &fixture, None, json!({ "kind": "integer", "label": "Houses" })).await?;
     let many: String = (1..=8).map(|number| format!("Hamlet {number};{number};1\n")).collect();
-    let imported = import(&app, &fixture, &format!("Hamlet;Code;Houses\n{many}"), &[(2, &houses)]).await;
-    let hamlet = json!({ "kind": "choice", "label": "Hamlet", "import": id_of(&imported) });
-    let hamlet = add_node(&app, &fixture, None, hamlet).await?;
+    let many = format!("Hamlet;Code;Houses\n{many}");
+    let hamlet = add_with_set(&app, &fixture, "Hamlet", &many, &[(2, &houses)]).await?;
 
     fixture
         .repository
@@ -1186,9 +1204,10 @@ async fn publishing_tells_what_listed_options_fill_in_otherwise(app: Application
         .assert_redirect();
     assert_eq!(changed().await?, std::slice::from_ref(&refilled));
 
-    // Nor does it take the options for others once an option set keeps them.
-    let recount = "Town;Code;Inhabitants;Since\nParis;;2133111;1850-03-01\nLyon;;519127;\n";
-    let recount = import(&app, &fixture, recount, &[(2, &inhabitants), (3, &since)]).await;
+    // Nor does it take the options for others once they are too many to be listed.
+    let hamlets: String = (1..=99).map(|number| format!("Hamlet {number};;;\n")).collect();
+    let recount = format!("Town;Code;Inhabitants;Since\nParis;;2133111;1850-03-01\nLyon;;519127;\n{hamlets}");
+    let recount = import(&app, &fixture, &recount, &[(2, &inhabitants), (3, &since)]).await;
     let imported = json!({ "kind": "choice", "label": "Town", "import": id_of(&recount) });
     save(&app, &fixture, &id, imported).await?.assert_redirect();
     let schema = draft(&fixture.repository).await?;
@@ -1197,7 +1216,17 @@ async fn publishing_tells_what_listed_options_fill_in_otherwise(app: Application
             .node(&id)
             .is_some_and(|node| node.attributes.kind.option_set().is_some())
     );
-    assert_eq!(changed().await?, [refilled]);
+    let changes = changed().await?;
+    let is_added = |change: &&PropertyChange| {
+        matches!(
+            change,
+            PropertyChange::OptionAdded { .. } | PropertyChange::OtherOptions { .. }
+        )
+    };
+    assert_eq!(
+        changes.iter().filter(|change| !is_added(change)).collect::<Vec<_>>(),
+        [&refilled]
+    );
 
     Ok(())
 }
@@ -1247,6 +1276,74 @@ async fn an_applicant_is_not_told_what_listed_options_fill_in(app: Application) 
                 && options["items"][0]["label"] == "Paris"
                 && !form.to_string().contains("\"cells\"")
         });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_import_fills_in_from_the_options_a_choice_goes_on_listing(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town: id,
+        inhabitants,
+        since,
+    } = listed_towns(&app, &fixture).await?;
+    let motto = json!({ "kind": "text", "label": "Motto", "max_length": 6 });
+    let motto = add_node(&app, &fixture, Some(&id), motto).await?;
+
+    // Added to the options of the form, those of the import bring the motto, and leave them the rest.
+    let more = "Town;Code;Motto\nNice;;Nicaea\nBrest;;Forward, Brest\n";
+    let more = import(&app, &fixture, more, &[(2, &motto)]).await;
+    more.assert_json_path("fills.0.unread", 1);
+    let mut choice = town(listed_by(&fixture.repository, &id).await?, &[&inhabitants, &since]);
+    choice["import"] = json!(id_of(&more));
+    choice["import_mode"] = json!("add");
+    save(&app, &fixture, &id, choice).await?.assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    let node = schema.node(&id).expect("the choice");
+    assert!(node.attributes.kind.inline_options().is_some());
+    assert_eq!(
+        fills_of(&schema, &id),
+        [inhabitants.clone(), since.clone(), motto.clone()]
+    );
+    assert_eq!(
+        cells(&filled_by(node, &inhabitants).await?),
+        [
+            ("Paris", Some("2133111")),
+            ("Lyon", Some("522250")),
+            ("Nice", None),
+            ("Brest", None)
+        ]
+    );
+    assert_eq!(
+        cells(&filled_by(node, &motto).await?),
+        [
+            ("Paris", None),
+            ("Lyon", None),
+            ("Nice", Some("Nicaea")),
+            ("Brest", None)
+        ]
+    );
+
+    // An option set takes what they fill in along with them, once they are too many.
+    let hamlets: String = (1..=100).map(|number| format!("Hamlet {number};{number}\n")).collect();
+    let hamlets = import(&app, &fixture, &format!("Hamlet;Code\n{hamlets}"), &[]).await;
+    let mut choice = town(
+        listed_by(&fixture.repository, &id).await?,
+        &[&inhabitants, &since, &motto],
+    );
+    choice["import"] = json!(id_of(&hamlets));
+    choice["import_mode"] = json!("add");
+    save(&app, &fixture, &id, choice).await?.assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    let node = schema.node(&id).expect("the choice");
+    assert!(node.attributes.kind.option_set().is_some());
+    assert_eq!(
+        cells(&filled_by(node, &inhabitants).await?)[..2],
+        [("Paris", Some("2133111")), ("Lyon", Some("522250"))]
+    );
 
     Ok(())
 }

@@ -7,8 +7,8 @@ import { type ImportMode, isFilledIn, type OptionSetSummary, type StagedImport }
 import { changedOptionsOf, hasSetEdits, isSetEditsField, noSetEdits, type SetEdits } from './setEdits';
 import {
   type AudienceLock,
-  type ChoiceOption,
   type Fill,
+  type FillingOption,
   hasOptions,
   isText,
   type NodeType,
@@ -31,7 +31,7 @@ export type DrawerTarget = { lock: AudienceLock | null } & (
       retypes: NodeType[];
       published: NodeType | null;
       publishedUnit: Unit | null;
-      publishedOptions: ChoiceOption[];
+      publishedOptions: FillingOption[];
       publishedFills: Fill[];
       optionSet: OptionSetSummary | null;
     }
@@ -43,6 +43,8 @@ export interface OptionRow {
   id: string | null;
   label: string;
   value: string;
+  /** What it fills in other fields with: see `FillingOption`. */
+  cells: Record<string, string>;
 }
 
 /** The bounds of a number, and what they are counted in. */
@@ -95,7 +97,7 @@ export type PropertyTab = (typeof tabs)[number];
 export function tabOf(field: string): PropertyTab {
   const [name] = field.split('.');
 
-  if (name === 'import' || isSetEditsField(field)) return 'options';
+  if (name === 'import' || name === 'fills' || isSetEditsField(field)) return 'options';
 
   return name === 'condition' ? name : 'general';
 }
@@ -143,7 +145,16 @@ export function initialData(target: DrawerTarget): NodeFormData {
     latest: typeof node?.max === 'string' ? node.max : null,
     past: node?.past ?? false,
     level: node?.level ?? 'info',
-    options: [...options.map(({ id, label, value }, key) => ({ key, id, label, value: value ?? '' })), ...blank],
+    options: [
+      ...options.map(({ id, label, value, cells }, key) => ({
+        key,
+        id,
+        label,
+        value: value ?? '',
+        cells: cells ?? {},
+      })),
+      ...blank,
+    ],
     import: null,
     import_mode: 'replace',
     set_edits: noSetEdits,
@@ -206,6 +217,8 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
   const isChoice = hasOptions(properties.kind);
   // The rows that were left blank give way to an import, which is told apart from the others only.
   const rows = staged ? options.filter(isFilledIn) : options;
+  const fills = properties.kind === 'choice' ? fillsOf(target).map(({ node }) => node) : [];
+  const keptFills = fills.filter((field) => !removed_fills.includes(field));
 
   return {
     ...properties,
@@ -215,7 +228,15 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
     // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
     // A choice whose options an option set keeps lists none: left out, it goes on with its set.
     ...(isChoice && !keepsOptionsInSet(target)
-      ? { options: rows.map(({ id, label, value }) => ({ ...(id ? { id } : {}), label, value })) }
+      ? {
+          options: rows.map(({ id, label, value, cells }) => ({
+            ...(id ? { id } : {}),
+            label,
+            value,
+            ...(keptFills.length > 0 ? { cells } : {}),
+          })),
+          ...(keptFills.length > 0 ? { fills: keptFills } : {}),
+        }
       : {}),
     ...(isChoice && staged ? { import: staged.id, import_mode } : {}),
     // An import has the last word on the options: what was changed of them one at a time waits for it to be given up.
@@ -226,6 +247,13 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
     // A condition that wasn't touched stays as the server has it, which may be written another way.
     ...(isSameCondition(condition, saved) ? {} : { condition: conditionOf(condition) }),
   };
+}
+
+/** What the choice fills in or, for a node that is no longer one, what it goes back to filling in. */
+export function fillsOf(target: DrawerTarget): Fill[] {
+  if (target.mode === 'add') return [];
+
+  return target.node.options ? (target.node.options.fills ?? []) : target.publishedFills;
 }
 
 /** Whether an option set keeps the options of the node, which then lists none itself. */
@@ -400,7 +428,7 @@ export function earlier(one: string | null, other: string | null): string | null
 }
 
 export function blankOption(key: number): OptionRow {
-  return { key, id: null, label: '', value: '' };
+  return { key, id: null, label: '', value: '', cells: {} };
 }
 
 /** A key that tells a new row, an option or a rule, from those there are. */

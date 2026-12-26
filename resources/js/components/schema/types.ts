@@ -85,7 +85,20 @@ export interface SchemaNode {
   /** Whether a number has to be positive, zero included. */
   positive?: boolean;
   level?: 'info' | 'warning';
-  options?: { source: 'inline'; items: ChoiceOption[] } | OptionSetOptions;
+  options?: InlineOptions | OptionSetOptions;
+}
+
+/** The options a choice lists itself. */
+export interface InlineOptions {
+  source: 'inline';
+  items: FillingOption[];
+  /** The fields that picking one of the options fills in. Left out when there are none. */
+  fills?: Fill[];
+}
+
+/** An option, with what it fills in other fields with, by their ids, written as the cells of a file are. */
+export interface FillingOption extends ChoiceOption {
+  cells?: Record<string, string>;
 }
 
 /** The options an option set keeps for a choice: the set, and the version of its options the choice goes by. */

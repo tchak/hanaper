@@ -67,6 +67,11 @@ test('tells the fields that what applicants pick fills in', () => {
   expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'text')).toBe(true);
   expect(isFilledByApplicants([filling('reviewers', 'desk')], 'desk', 'text')).toBe(false);
   expect(isFilledByApplicants([filling('everyone', 'notes')], 'desk', 'text')).toBe(false);
+  // Nor does it matter where the options are kept.
+  const listing = node('town', 'choice', {
+    options: { source: 'inline', items: [], fills: [{ node: 'desk', column: null }] },
+  });
+  expect(isFilledByApplicants([listing], 'desk', 'text')).toBe(true);
   // It was just given a type that nothing fills in.
   expect(isFilledByApplicants([filling('everyone', 'desk')], 'desk', 'choice')).toBe(false);
 });

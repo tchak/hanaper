@@ -14,10 +14,12 @@ interface Props {
   onRemovedChange: (removed: string[]) => void;
   /** Whether the choice is one of a single option: any other fills in nothing. */
   isSingle: boolean;
+  /** What the server refused of the fields to fill in. */
+  error?: string;
 }
 
 /** The fields that picking an option of a choice fills in, each of which can be left for applicants to fill in. */
-export function FilledFields({ fills, removed, onRemovedChange, isSingle }: Props) {
+export function FilledFields({ fills, removed, onRemovedChange, isSingle, error }: Props) {
   const { t } = useLingui();
   const { byId } = useSchema();
 
@@ -78,6 +80,11 @@ export function FilledFields({ fills, removed, onRemovedChange, isSingle }: Prop
           );
         })}
       </ul>
+      {error && (
+        <p role="alert" className="text-sm text-error">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

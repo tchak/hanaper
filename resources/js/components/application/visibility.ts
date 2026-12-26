@@ -84,8 +84,7 @@ export function withReadOnly(pages: SchemaNode[], answers: Answers): Answers {
   let settled = answers;
 
   for (const { node: choice, repetition } of all) {
-    const fills = choice.options?.source === 'option_set' ? (choice.options.fills ?? []) : [];
-    const fields = fills.map((fill) => fill.node).filter((field) => readOnly.has(field));
+    const fields = (choice.options?.fills ?? []).map((fill) => fill.node).filter((field) => readOnly.has(field));
     if (fields.length === 0) continue;
 
     const hidden = hiddenBy(pages, settled);

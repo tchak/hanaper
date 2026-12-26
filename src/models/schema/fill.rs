@@ -144,6 +144,21 @@ impl Schema {
             false => Err(SchemaError::CellsRefused(refused)),
         }
     }
+
+    /// Writes what the options of an import fill the fields in with as the form of a choice does,
+    /// for a choice that lists them. What a field can't take is left out, as the import tells.
+    pub(in crate::models) fn tidy_cells(&self, options: &mut [FillingOption]) {
+        for FillingOption { cells, .. } in options {
+            cells.0 = std::mem::take(&mut cells.0)
+                .into_iter()
+                .filter_map(|(field, cell)| {
+                    let read = self.node(&field)?.attributes.kind.read(&cell).ok()?;
+
+                    Some((field, read.written()?))
+                })
+                .collect();
+        }
+    }
 }
 
 impl ChoiceOptions {

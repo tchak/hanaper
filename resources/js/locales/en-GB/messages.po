@@ -1085,10 +1085,6 @@ msgstr "Area"
 msgid "As submitted"
 msgstr "As submitted"
 
-#: resources/js/components/schema/ChoiceOptions.tsx
-msgid "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
-msgstr "As the options fill in other fields, they are no longer listed here one by one: search for one to change it, or import another list."
-
 #. Switch in the properties of a date field of a form: applicants give a time of day along with the date
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Ask for a time too"

@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use serde_json::{Value, json};
 
-use crate::models::schema::{Cells, ChoiceOption, NodeId, NodeType, OptionId};
+use crate::models::schema::{Cells, ChoiceOption, NodeId, NodeKind, OptionId};
 use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
 use crate::policies::RepositoryPolicy;
 
@@ -56,7 +56,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
     let (options, fills, unread) = match (&input.file, &input.text) {
         (Some(file), _) => {
             let filled = filled(&repository, input.fills.unwrap_or_default()).await?;
-            let types: Vec<NodeType> = filled.iter().map(|(.., node_type)| *node_type).collect();
+            let kinds: Vec<NodeKind> = filled.iter().map(|(.., kind)| kind.clone()).collect();
             let columns = Columns {
                 label: input.label_column.unwrap_or(0),
                 value: input.value_column,
@@ -71,8 +71,8 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
                 let options = table.options(columns)?;
                 let unread: Vec<usize> = fills
                     .iter()
-                    .zip(types)
-                    .map(|(fill, node_type)| unread(options.iter().map(|option| &option.cells), &fill.node, node_type))
+                    .zip(kinds)
+                    .map(|(fill, kind)| unread(options.iter().map(|option| &option.cells), &fill.node, &kind))
                     .collect();
 
                 Ok((options, fills, unread))
@@ -112,20 +112,20 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
     })))
 }
 
-/// The fields of the draft to fill in, each with its type and a column of its own, so that no more
+/// The fields of the draft to fill in, each with what it is and a column of its own, so that no more
 /// is kept of a file than it has. Whether the choice can fill them in from where it is depends on
 /// where that is once it is saved: see `Schema::settle_fills`.
-async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Result<Vec<(usize, NodeId, NodeType)>> {
+async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Result<Vec<(usize, NodeId, NodeKind)>> {
     if fills.is_empty() {
         return Ok(Vec::new());
     }
 
     let draft = repository.draft_revision().first_or_fail().await?;
-    let mut filled: Vec<(usize, NodeId, NodeType)> = Vec::with_capacity(fills.len());
+    let mut filled: Vec<(usize, NodeId, NodeKind)> = Vec::with_capacity(fills.len());
 
     for FillInput { column, node } in fills {
-        let node_type = draft.schema.node(&node).map(|node| node.attributes.kind.node_type());
-        let Some(node_type) = node_type.filter(|node_type| node_type.reads_cells()) else {
+        let kind = draft.schema.node(&node).map(|node| node.attributes.kind.clone());
+        let Some(kind) = kind.filter(|kind| kind.node_type().reads_cells()) else {
             invalid!("fills" => lang::get!("One of the fields to fill in is no longer there, or can't be filled in from a file."));
         };
 
@@ -137,17 +137,17 @@ async fn filled(repository: &Repository, fills: Vec<FillInput>) -> laravel::Resu
             invalid!("fills" => lang::get!("A column can only fill in one field."));
         }
 
-        filled.push((column, node, node_type));
+        filled.push((column, node, kind));
     }
 
     Ok(filled)
 }
 
-/// How many of the cells that are there to fill in the field have nothing one of its type takes.
-fn unread<'a>(cells: impl Iterator<Item = &'a Cells>, field: &NodeId, node_type: NodeType) -> usize {
+/// How many of the cells that are there to fill in the field have nothing it takes.
+fn unread<'a>(cells: impl Iterator<Item = &'a Cells>, field: &NodeId, kind: &NodeKind) -> usize {
     cells
         .filter_map(|cells| cells.get(field))
-        .filter(|cell| node_type.read(cell).is_none())
+        .filter(|cell| kind.read(cell).is_err())
         .count()
 }
 

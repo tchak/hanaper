@@ -1131,10 +1131,10 @@ impl SetEdits {
 impl Import {
     /// Has a choice of the repository's form take the import, and tells the options it goes by
     /// from then on, given those it had: it lists them itself until they are more than a schema
-    /// lists or they fill in other fields, and an option set keeps them from then on, however many
-    /// are left. Those that are new to a set get their ids from the schema. A set the choice had takes them as a change to
-    /// its options. One that would be left with few of its rows is left for the import, which
-    /// becomes the set of the choice, as it does for a choice that had none.
+    /// lists, and an option set keeps them from then on, however many are left. Those that are new
+    /// to a set get their ids from the schema. A set the choice had takes them as a change to its
+    /// options. One that would be left with few of its rows is left for the import, which becomes the
+    /// set of the choice, as it does for a choice that had none.
     pub(super) async fn take(
         &self,
         repository: &Repository,
@@ -1185,8 +1185,9 @@ impl Import {
             }
         };
 
-        if is_listed && fills.is_empty() && options.len() <= Schema::MAX_INLINE_OPTIONS {
+        if is_listed && options.len() <= Schema::MAX_INLINE_OPTIONS {
             import.delete().await?;
+            schema.tidy_cells(&mut options);
 
             return Ok(ChoiceOptions::listing(options, fills));
         }

@@ -53,9 +53,9 @@ describe('the columns of a file', () => {
 
 test('an import is told apart from the options that were filled in', () => {
   const rows = [
-    { key: 0, id: 'a', label: ' Paris ', value: '' },
-    { key: 1, id: null, label: '', value: '' },
-    { key: 2, id: null, label: '', value: '69' },
+    { key: 0, id: 'a', label: ' Paris ', value: '', cells: {} },
+    { key: 1, id: null, label: '', value: '', cells: {} },
+    { key: 2, id: null, label: '', value: '69', cells: {} },
   ];
 
   expect(listedOf(rows)).toEqual([

@@ -253,9 +253,11 @@ async fn fixture() -> laravel::Result<Fixture> {
         .await?;
 
     let page = support::page();
-    let towns: Vec<(&str, &[&str])> = TOWNS.iter().map(|(town, cells)| (*town, cells.as_slice())).collect();
+    let hamlets: Vec<String> = (1..=100).map(|number| format!("Hamlet {number}")).collect();
+    let mut towns: Vec<(&str, &[&str])> = TOWNS.iter().map(|(town, cells)| (*town, cells.as_slice())).collect();
+    towns.extend(hamlets.iter().map(|hamlet| (hamlet.as_str(), [].as_slice())));
     let filled = [&inhabitants, &since, &motto, &desk, &contact];
-    // Those of the towns are kept in an option set. The other choices list theirs.
+    // With the hamlets, the towns are too many for a choice to list them. The other choices list theirs.
     let towns = imported(&repository, &filled, &towns).await?;
     let town = add_choice(&repository, "Town", Audience::Everyone, &page, towns).await?;
     let places: [(&str, &[&str]); 2] = [("Rome", &["Italy", "None"]), ("Oslo", &["Norway", "Needed"])];

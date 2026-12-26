@@ -210,6 +210,11 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
     clearStale(fields.filter(isSetEditsField));
   }
 
+  function setRemovedFills(removed: string[]) {
+    set('removed_fills', removed);
+    clearStale(fields.filter((field) => field === 'fills'));
+  }
+
   function setCondition(condition: ConditionForm, edited?: number) {
     edit((current) => ({ ...current, condition: condition }));
     clearStale(staleFields(fields, 'condition', edited));
@@ -356,7 +361,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                 onImport={setImport}
                 onImportModeChange={(mode) => set('import_mode', mode)}
                 onSetEditsChange={setSetEdits}
-                onRemovedFillsChange={(removed) => set('removed_fills', removed)}
+                onRemovedFillsChange={setRemovedFills}
                 fillTargets={type === 'choice' ? fillTargets(nodes, place, data.audience) : null}
                 max={limits.inline_options}
                 errors={errors}
