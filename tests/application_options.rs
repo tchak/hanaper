@@ -1,5 +1,6 @@
+use app::models::schema::Cells;
 use app::models::schema::NodeId;
-use app::models::{self, Cells, ImportedOption, OptionSet, Organization, Repository, TeamMembership, User, UserAgent};
+use app::models::{self, ImportedOption, OptionSet, Organization, Repository, TeamMembership, User, UserAgent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};

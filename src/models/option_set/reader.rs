@@ -10,7 +10,7 @@ use serde::Serialize;
 use tokio::sync::Semaphore;
 
 use super::{Cells, ImportedOption, OptionSet, sheet};
-use crate::models::schema::{Alike, Distinct, Fill, MAX_CELL, NodeId, NodeType};
+use crate::models::schema::{Alike, Distinct, Fill, FillColumn, MAX_CELL, NodeId, NodeType};
 use crate::text;
 
 /// The rows of a file that holds a table, each cut into its cells, with the line of the file it
@@ -224,8 +224,10 @@ impl Table {
 
                 Fill {
                     node: node.clone(),
-                    column: *column,
-                    header: name.map(|name| name.chars().take(MAX_LENGTH).collect()),
+                    column: Some(FillColumn {
+                        index: *column,
+                        header: name.map(|name| name.chars().take(MAX_LENGTH).collect()),
+                    }),
                 }
             })
             .collect()
@@ -274,7 +276,6 @@ fn filled(cells: &[String], fills: &[(usize, NodeId)]) -> Cells {
     fills
         .iter()
         .filter_map(|(column, node)| Some((node.clone(), cells.get(*column)?)))
-        .filter(|(_, cell)| !text::is_invisible(cell))
         .map(|(node, cell)| (node, cell.chars().take(MAX_CELL + 1).collect()))
         .collect()
 }

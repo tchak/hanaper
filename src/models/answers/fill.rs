@@ -7,8 +7,8 @@ use serde::Serialize;
 use super::changeset::{at, is_live, said, says_what_main_says};
 use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Form, Overlay, Shown};
 use crate::models::schema::condition::Value;
-use crate::models::schema::{Node, NodeId, NodeKind, OptionId};
-use crate::models::{Application, Cells, OptionSet, RowId, Schema, User};
+use crate::models::schema::{Cells, Node, NodeId, NodeKind, OptionId};
+use crate::models::{Application, OptionSet, RowId, Schema, User};
 
 /// The fields a choice fills in, in the row it is in, as a buffer has them. None for one that the
 /// buffer changes nothing of, which is as main has it.
@@ -516,20 +516,13 @@ impl Filling {
 
 impl Answer {
     /// The answer the cell of a spreadsheet gives to the field, counted in its unit: see
-    /// `NodeType::read`. None for a cell that has nothing for it, or a text longer than it takes.
+    /// `NodeKind::read`. None for a cell that has nothing for it, or a text longer than it takes.
     pub(super) fn of_cell(field: &Node, cell: &str) -> Option<Answer> {
         let kind = &field.attributes.kind;
-        let is_taken = |text: &str, max_length: &Option<u32>| {
-            max_length.is_none_or(|max_length| text.chars().count() <= max_length as usize)
-        };
 
-        Some(match (kind, kind.node_type().read(cell)?) {
-            (NodeKind::Text { max_length, .. }, Value::Text(text)) if is_taken(&text, max_length) => {
-                Answer::Text { value: Some(text) }
-            }
-            (NodeKind::TextLong { max_length, .. }, Value::Text(text)) if is_taken(&text, max_length) => {
-                Answer::TextLong { value: Some(text) }
-            }
+        Some(match (kind, kind.read(cell).ok()?) {
+            (NodeKind::Text { .. }, Value::Text(text)) => Answer::Text { value: Some(text) },
+            (NodeKind::TextLong { .. }, Value::Text(text)) => Answer::TextLong { value: Some(text) },
             (NodeKind::Integer { unit, .. }, Value::Number(number)) => Answer::Integer {
                 unit: *unit,
                 value: Some(number as i64),

@@ -253,7 +253,7 @@ fn option(source: &NodeKind, value: &Constant) -> Result<OptionId, RuleIssue> {
     // one that names none of them is one no answer has. See `Schema::forget_set_options`.
     let is_known = source
         .inline_options()
-        .is_none_or(|options| options.iter().any(|option| option.id.as_str() == id));
+        .is_none_or(|options| options.iter().any(|item| item.option.id.as_str() == id));
 
     match is_known {
         true => Ok(OptionId::from(id.clone())),

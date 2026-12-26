@@ -120,10 +120,13 @@ function Heading() {
   );
 }
 
-function FilledField({ fill: { node, column, header } }: { fill: Fill }) {
+function FilledField({ fill: { node, column } }: { fill: Fill }) {
   const { byId } = useSchema();
   const label = byId.get(node)?.label ?? node;
-  const number = column + 1;
+  if (!column) return label;
+
+  const { index, header } = column;
+  const number = index + 1;
 
   return header === null ? (
     <Trans comment="A field that is filled in from the option picked in a choice field: {label} is the field, and {number} the place of the column of the imported file it is filled in from">

@@ -3,10 +3,10 @@ use std::thread;
 use std::time::Duration;
 
 use app::http::handlers::repositories::schema;
-use app::models::schema::Node;
+use app::models::schema::{Cells, Node};
 use app::models::{
-    Cells, Columns, ImportedOption, LineProblem, OptionSet, Organization, READERS, ReadError, Repository, Table, User,
-    listed, read_apart,
+    Columns, ImportedOption, LineProblem, OptionSet, Organization, READERS, ReadError, Repository, Table, User, listed,
+    read_apart,
 };
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -110,7 +110,7 @@ async fn listed_by_first_node(repository: &Repository) -> laravel::Result<Vec<(S
 
     Ok(options
         .iter()
-        .map(|option| (option.label.clone(), option.value.clone()))
+        .map(|item| (item.option.label.clone(), item.option.value.clone()))
         .collect())
 }
 

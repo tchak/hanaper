@@ -1,19 +1,56 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use laravel::db;
 use serde::{Deserialize, Serialize};
 
-use super::{ChoiceOptions, Node, NodeId, NodeKind, NodeType, Placed, Schema, SchemaError, node_mut};
+use super::{
+    CellError, ChoiceOption, ChoiceOptions, Node, NodeId, NodeKind, NodeType, Placed, Schema, SchemaError, node_mut,
+};
+use crate::text;
 
-/// A field that picking an option of a choice fills in, from the column of the spreadsheet the
-/// options were imported from. The option set that keeps the options has what each of them fills
-/// it in with.
+/// A field that picking an option of a choice fills in. What each option fills it in with goes
+/// with the option, wherever it is kept: see `Cells`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fill {
     pub node: NodeId,
-    /// The place of the column in the spreadsheet, from 0, and what its first row called it.
-    pub column: usize,
-    #[serde(default)]
+    /// The column of the spreadsheet it is filled in from. None when what fills it in was typed in
+    /// the form of the choice.
+    pub column: Option<FillColumn>,
+}
+
+/// A column of the spreadsheet that the options of a choice were imported from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FillColumn {
+    /// Its place, from 0.
+    pub index: usize,
+    /// What the first row called it, if it named the columns.
     pub header: Option<String>,
+}
+
+/// What picking an option fills in other fields with, by field: as the cells of a spreadsheet, the
+/// way they were written. What a field makes of its cell is up to the type it has by the time it is
+/// filled in: see `NodeKind::read`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, db::Json)]
+#[serde(transparent)]
+pub struct Cells(BTreeMap<NodeId, String>);
+
+/// An option with what picking it fills in other fields with. Whoever picks one is only told the
+/// option: a field it fills in may be for the reviewers only.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FillingOption {
+    #[serde(flatten)]
+    pub option: ChoiceOption,
+    #[serde(default, skip_serializing_if = "Cells::is_empty")]
+    pub cells: Cells,
+}
+
+/// A cell that the form of a choice gives an option, and that the field it is for can't take.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefusedCell {
+    /// The place of the option in the form, from 0.
+    pub option: usize,
+    pub field: NodeId,
+    pub error: CellError,
 }
 
 impl Schema {
@@ -70,13 +107,134 @@ impl Schema {
         for (choice, field) in dropped {
             let node = node_mut(&mut self.nodes, &choice)?;
 
-            if let Some(ChoiceOptions::OptionSet { fills, .. }) = node.attributes.kind.options_mut() {
-                fills.retain(|fill| fill.node != field);
+            if let Some(options) = node.attributes.kind.options_mut() {
+                options.retain_fills(|fill| fill.node != field);
             }
             node.edits = node.edits.wrapping_add(1);
         }
 
         Ok(())
+    }
+
+    /// Checks that the fields can take what the options a form lists fill them in with. A field that
+    /// can't be filled in at all is left for `settle_fills` to refuse.
+    pub(in crate::models) fn check_cells(&self, options: &[FillingOption], fills: &[Fill]) -> Result<(), SchemaError> {
+        let fields: Vec<&Node> = fills
+            .iter()
+            .filter_map(|fill| self.node(&fill.node))
+            .filter(|field| field.attributes.kind.node_type().reads_cells())
+            .collect();
+        let refused: Vec<RefusedCell> = options
+            .iter()
+            .enumerate()
+            .flat_map(|(place, option)| fields.iter().map(move |field| (place, option, field)))
+            .filter_map(|(place, option, field)| {
+                let error = field.attributes.kind.read(option.cells.get(&field.id)?).err()?;
+
+                Some(RefusedCell {
+                    option: place,
+                    field: field.id.clone(),
+                    error,
+                })
+            })
+            .collect();
+
+        match refused.is_empty() {
+            true => Ok(()),
+            false => Err(SchemaError::CellsRefused(refused)),
+        }
+    }
+}
+
+impl ChoiceOptions {
+    /// Options that the choice lists itself, and that fill in no other field.
+    pub fn inline(options: impl IntoIterator<Item = ChoiceOption>) -> ChoiceOptions {
+        ChoiceOptions::Inline {
+            items: options.into_iter().map(FillingOption::from).collect(),
+            fills: Vec::new(),
+        }
+    }
+
+    /// Options that the choice lists itself, and that fill in the fields. What they have for any
+    /// other field is left out.
+    pub fn listing(items: Vec<FillingOption>, fills: Vec<Fill>) -> ChoiceOptions {
+        let mut options = ChoiceOptions::Inline { items, fills };
+        options.retain_fills(|_| true);
+
+        options
+    }
+
+    /// The fields that picking one of the options fills in.
+    pub fn fills(&self) -> &[Fill] {
+        match self {
+            ChoiceOptions::Inline { fills, .. } | ChoiceOptions::OptionSet { fills, .. } => fills,
+        }
+    }
+
+    /// Has the options fill in no other field than those that are kept. An option set still has what
+    /// they filled the others in with, which its versions may have in common.
+    pub(in crate::models) fn retain_fills(&mut self, is_kept: impl Fn(&Fill) -> bool) {
+        match self {
+            ChoiceOptions::Inline { items, fills } => {
+                fills.retain(is_kept);
+                items.iter_mut().for_each(|item| item.cells.retain_for(fills));
+            }
+            ChoiceOptions::OptionSet { fills, .. } => fills.retain(is_kept),
+        }
+    }
+
+    /// Leaves out what the options fill in other fields with, but for the read-only ones, which are
+    /// only told to be filled in: as whoever picks one of them is told.
+    pub(super) fn conceal_fills(&mut self, read_only: &HashSet<&NodeId>) {
+        self.retain_fills(|fill| read_only.contains(&fill.node));
+
+        if let ChoiceOptions::Inline { items, .. } = self {
+            items.iter_mut().for_each(|item| item.cells = Cells::default());
+        }
+
+        let (ChoiceOptions::Inline { fills, .. } | ChoiceOptions::OptionSet { fills, .. }) = self;
+        fills.iter_mut().for_each(|fill| fill.column = None);
+    }
+}
+
+impl Cells {
+    /// What the field is filled in with, if with anything.
+    pub fn get(&self, node: &NodeId) -> Option<&str> {
+        self.0.get(node).map(String::as_str)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Keeps what there is for the fields only.
+    pub(in crate::models) fn retain_for(&mut self, fills: &[Fill]) {
+        self.0.retain(|node, _| fills.iter().any(|fill| fill.node == *node));
+    }
+
+    /// Leaves out what there is for the fields.
+    pub(in crate::models) fn without(mut self, fields: &[&NodeId]) -> Self {
+        self.0.retain(|field, _| !fields.contains(&field));
+
+        self
+    }
+}
+
+/// A blank cell is as good as none.
+impl FromIterator<(NodeId, String)> for Cells {
+    fn from_iter<Written: IntoIterator<Item = (NodeId, String)>>(written: Written) -> Self {
+        let written = written.into_iter().filter(|(_, cell)| !text::is_invisible(cell));
+
+        Cells(written.collect())
+    }
+}
+
+impl From<ChoiceOption> for FillingOption {
+    fn from(option: ChoiceOption) -> Self {
+        FillingOption {
+            option,
+            cells: Cells::default(),
+        }
     }
 }
 

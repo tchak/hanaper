@@ -1,11 +1,62 @@
+use laravel::lang;
 use laravel::time::civil;
 
 use super::condition::Value;
-use super::{NodeKind, NodeType};
+use super::{NodeKind, NodeType, Schema};
 use crate::text;
 
 /// How long a cell is at most for a field to be filled in from it.
 pub const MAX_CELL: usize = 1_000;
+
+/// Why a field can't be filled in from a cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum CellError {
+    #[error("{}", lang::choice!(.0, "This can be :count character long at most.", "This can be :count characters long at most."))]
+    TooLong(usize),
+    #[error("{}", lang::get!("This has to be a whole number, between -:max and :max.", max = NodeKind::MAX_SAFE_INTEGER))]
+    NotAnInteger,
+    #[error("{}", lang::get!("This has to be a number between -:max and :max, with :decimals decimals at most.", max = NodeKind::MAX_SAFE_INTEGER, decimals = Schema::MAX_DECIMALS))]
+    NotANumber,
+    #[error("{}", lang::get!("This has to be a date."))]
+    NotADate,
+    #[error("{}", lang::get!("This has to be a date and a time."))]
+    NotAMoment,
+    #[error("{}", lang::get!("This has to be yes or no."))]
+    NotABoolean,
+    /// It has nothing to see, or something that isn't shown as it is.
+    #[error("{}", lang::get!("This has to be a text, without control characters."))]
+    NotAText,
+}
+
+impl NodeKind {
+    /// The answer the cell of a spreadsheet gives to the field, as `NodeType::read` tells it, as
+    /// long as the field takes one of that length.
+    pub fn read(&self, cell: &str) -> Result<Value, CellError> {
+        let max_length = match self {
+            NodeKind::Text { max_length, .. } | NodeKind::TextLong { max_length, .. } => *max_length,
+            _ => None,
+        };
+        let max_length = max_length.map_or(MAX_CELL, |max_length| MAX_CELL.min(max_length as usize));
+        let is_taken = |value: &Value| match value {
+            Value::Text(text) => text.chars().count() <= max_length,
+            _ => true,
+        };
+
+        if let Some(value) = self.node_type().read(cell).filter(is_taken) {
+            return Ok(value);
+        }
+
+        Err(match self {
+            _ if cell.trim().chars().count() > max_length => CellError::TooLong(max_length),
+            NodeKind::Integer { .. } => CellError::NotAnInteger,
+            NodeKind::Float { .. } => CellError::NotANumber,
+            NodeKind::Date { .. } => CellError::NotADate,
+            NodeKind::DateTime { .. } => CellError::NotAMoment,
+            NodeKind::Boolean { .. } => CellError::NotABoolean,
+            _ => CellError::NotAText,
+        })
+    }
+}
 
 impl NodeType {
     /// Whether a field of the type can be filled in from the cell of a spreadsheet. The options of

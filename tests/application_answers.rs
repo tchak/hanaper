@@ -162,7 +162,7 @@ async fn fixture() -> laravel::Result<Fixture> {
                 let node = schema.node(id).expect("the choice exists");
                 let items = node.attributes.kind.inline_options().expect("inline options");
 
-                items.iter().map(|item| item.id.clone()).collect()
+                items.iter().map(|item| item.option.id.clone()).collect()
             };
             let [red, _] = <[OptionId; 2]>::try_from(ids(&colour)).expect("two options");
             let [reds, blues] = <[OptionId; 2]>::try_from(ids(&colours)).expect("two options");
@@ -244,9 +244,7 @@ fn options() -> ChoiceOptions {
         value: None,
     };
 
-    ChoiceOptions::Inline {
-        items: vec![option("Red"), option("Blue")],
-    }
+    ChoiceOptions::inline([option("Red"), option("Blue")])
 }
 
 /// Answers what the form requires, which is text, then submits it to the repository's team.

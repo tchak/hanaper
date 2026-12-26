@@ -129,7 +129,7 @@ fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
         label,
         NodeKind::Choice {
             required: false,
-            options: ChoiceOptions::Inline { items },
+            options: ChoiceOptions::inline(items),
         },
     )
 }
@@ -139,7 +139,7 @@ fn choice_list(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
         label,
         NodeKind::ChoiceList {
             required: false,
-            options: ChoiceOptions::Inline { items },
+            options: ChoiceOptions::inline(items),
         },
     )
 }
@@ -183,7 +183,7 @@ fn options_of(schema: &Schema, id: &NodeId) -> Vec<ChoiceOption> {
     let kind = &schema.node(id).expect("the node exists").attributes.kind;
 
     match kind.inline_options() {
-        Some(options) => options.to_vec(),
+        Some(options) => options.iter().map(|item| item.option.clone()).collect(),
         None => panic!("expected a choice with inline options, got {kind:?}"),
     }
 }

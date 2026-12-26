@@ -850,7 +850,7 @@ test('shows a read-only field as the choice fills it in, with nothing to change 
       source: 'option_set',
       option_set_id: 'towns',
       version: 1,
-      fills: [{ node: 'region', column: 1, header: null }],
+      fills: [{ node: 'region', column: null }],
     },
   });
   const nodes = [

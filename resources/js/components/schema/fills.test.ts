@@ -43,7 +43,7 @@ describe('fillTargets', () => {
   });
 
   test('leaves out what another choice fills in, and not what the choice does itself', () => {
-    const fills = [{ node: 'notes', column: 2, header: null }];
+    const fills = [{ node: 'notes', column: { index: 2, header: null } }];
     const options = { source: 'option_set', option_set_id: 'towns', version: 1, fills } as const;
     const filling = nodes.map((node) => (node.id === 'town' ? { ...node, options: { ...options, fills } } : node));
 
@@ -60,7 +60,7 @@ test('tells the fields that what applicants pick fills in', () => {
         source: 'option_set',
         option_set_id: 'towns',
         version: 1,
-        fills: [{ node: field, column: 1, header: null }],
+        fills: [{ node: field, column: { index: 1, header: null } }],
       },
     });
 

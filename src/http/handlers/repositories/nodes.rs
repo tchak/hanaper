@@ -1,6 +1,7 @@
 pub mod options;
 pub mod position;
 
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use laravel::lang;
@@ -13,8 +14,8 @@ use serde::Deserialize;
 use crate::http::handlers::repositories::schema;
 use crate::http::{Notice, SingleLine};
 use crate::models::schema::{
-    Audience, Children, ChoiceOption, ChoiceOptions, Condition, NodeAttributes, NodeId, NodeKind, NodeType,
-    NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
+    Audience, Children, ChoiceOption, ChoiceOptions, Condition, FillingOption, NodeAttributes, NodeId, NodeKind,
+    NodeType, NoticeLevel, OptionId, Position, Schema, SchemaError, Unit,
 };
 use crate::models::{FormOptions, Import, ImportError, ImportMode, Repository, SetEdits, User};
 use crate::policies::RepositoryPolicy;
@@ -53,6 +54,10 @@ pub struct NodeInput {
     /// goes on with them.
     #[validate(max_items(100))]
     options: Option<Vec<OptionInput>>,
+    /// The fields that picking one of those options fills in, and no other: see
+    /// `OptionInput::cells`.
+    #[validate(max_items(20), distinct)]
+    fills: Option<Vec<NodeId>>,
     /// The import a choice takes its options from: see `Import`.
     import: Option<Uuid>,
     import_mode: Option<ImportMode>,
@@ -90,6 +95,9 @@ pub struct OptionInput {
     label: String,
     #[validate(max_length(200), SingleLine, label = "value")]
     value: Option<String>,
+    /// What picking it fills in other fields with, by field, written the way the cells of an import
+    /// are. A blank one leaves the field as it is.
+    cells: Option<BTreeMap<NodeId, Option<String>>>,
 }
 
 /// Where a new node goes: first in its parent, or right after one of the parent's nodes.
@@ -126,6 +134,7 @@ pub async fn store(
     Valid(mut input): Valid<NodeInput>,
 ) -> laravel::Result<Redirect> {
     let node_type = input.kind;
+    let has_import = input.import.is_some();
     let options = input.options();
     let mut attributes = input.into_attributes()?;
     let position = Position {
@@ -144,7 +153,7 @@ pub async fn store(
             Ok(Vec::new())
         })
         .await
-        .map_err(|error| for_the_form(error, node_type))?;
+        .map_err(|error| for_the_form(error, node_type, has_import))?;
 
     match node_type {
         NodeType::Page => Notice::PageAdded.flash()?,
@@ -163,6 +172,7 @@ pub async fn update(
     let audience = input.audience;
     let keeps_condition = input.condition.is_missing();
     let node_type = input.kind;
+    let has_import = input.import.is_some();
     let options = input.options();
     let mut attributes = input.into_attributes()?;
     let mut lost_fills = false;
@@ -195,7 +205,7 @@ pub async fn update(
             },
         )
         .await
-        .map_err(|error| for_the_form(error, node_type))?;
+        .map_err(|error| for_the_form(error, node_type, has_import))?;
 
     let notice = match incomplete.is_empty() {
         true if node_type == NodeType::Page => Notice::PageUpdated,
@@ -245,8 +255,8 @@ pub async fn destroy(
 }
 
 impl NodeInput {
-    /// What the node says of its options, for a choice: those it lists, when it lists any, the
-    /// import it is given, which takes the place of the options the choice had unless it is to
+    /// What the node says of its options, for a choice: those it lists, when it lists any, with the
+    /// fields they fill in, the import it is given, which takes the place of the options the choice had unless it is to
     /// add to them, what it changes of the options an option set keeps, and the fields they no
     /// longer fill in.
     fn options(&mut self) -> Option<FormOptions> {
@@ -259,6 +269,7 @@ impl NodeInput {
 
         Some(FormOptions {
             listed: listed.map(|options| options.into_iter().map(OptionInput::into_option).collect()),
+            filled: self.fills.take().unwrap_or_default(),
             import: self.import.map(|set| Import {
                 set,
                 mode: self.import_mode.unwrap_or_default(),
@@ -274,7 +285,7 @@ impl NodeInput {
     fn into_attributes(self) -> laravel::Result<NodeAttributes> {
         let required = self.required.unwrap_or(false);
         // A choice is given its options once they are settled: see `options`.
-        let options = || ChoiceOptions::Inline { items: Vec::new() };
+        let options = || ChoiceOptions::inline([]);
 
         let kind = match self.kind {
             NodeType::Page => NodeKind::Page,
@@ -342,11 +353,16 @@ impl NodeInput {
 }
 
 impl OptionInput {
-    fn into_option(self) -> ChoiceOption {
-        ChoiceOption {
-            id: self.id.unwrap_or_default(),
-            label: self.label,
-            value: self.value,
+    fn into_option(self) -> FillingOption {
+        let cells = self.cells.unwrap_or_default().into_iter();
+
+        FillingOption {
+            option: ChoiceOption {
+                id: self.id.unwrap_or_default(),
+                label: self.label,
+                value: self.value,
+            },
+            cells: cells.filter_map(|(field, cell)| Some((field, cell?))).collect(),
         }
     }
 }
@@ -482,8 +498,9 @@ fn decimal(field: &str, bound: Option<f64>) -> laravel::Result<Option<f64>> {
 /// What the schema refuses of a node goes back to its form, which stays open with what was
 /// typed: under the field to correct when it is one of the node's attributes, and under `node`
 /// when it comes of what the schema has become meanwhile. The bounds of a date are fields of their
-/// own, and so are the rules of a condition: `condition.1` for its second one.
-fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
+/// own, and so are the rules of a condition: `condition.1` for its second one. The fields that the
+/// options fill in are those of the import, for a form that `has_import`.
+fn for_the_form(error: laravel::Error, node_type: NodeType, has_import: bool) -> laravel::Error {
     if error.downcast_ref::<ImportError>().is_some() {
         let mut errors = InvalidInput::new();
         errors.add("import", error.to_string());
@@ -520,10 +537,25 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
 
             return errors.into();
         }
+        SchemaError::CellsRefused(cells) => {
+            let mut errors = InvalidInput::new();
+
+            for cell in cells {
+                errors.add(
+                    format!("options.{}.cells.{}", cell.option, cell.field),
+                    cell.error.to_string(),
+                );
+            }
+
+            return errors.into();
+        }
         SchemaError::ConditionMalformed(_) => "condition",
-        // Only an import brings any: those a choice had are dropped rather than refused.
+        // Those a choice had are dropped rather than refused.
         SchemaError::FillsFromSeveralOptions | SchemaError::CantBeFilledIn(_) | SchemaError::AlreadyFilledIn(_) => {
-            "import"
+            match has_import {
+                true => "import",
+                false => "fills",
+            }
         }
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",

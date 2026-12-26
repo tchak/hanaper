@@ -146,7 +146,7 @@ describe('a read-only field', () => {
   test('is told the choice that fills it in, and is only one for everyone', async () => {
     fakeServer();
     const region = node('region', 'text', { label: 'Region', read_only: true });
-    const fills = [{ node: 'region', column: 1, header: null }];
+    const fills = [{ node: 'region', column: { index: 1, header: null } }];
     const town = node('town', 'choice', {
       label: 'Town',
       options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
@@ -518,7 +518,7 @@ describe('a field the reviewers have to fill in', () => {
 
   test('is told apart when what applicants pick can fill it in', async () => {
     const desk = node('desk', 'text', { audience: 'reviewers', required: true });
-    const fills = [{ node: 'desk', column: 1, header: null }];
+    const fills = [{ node: 'desk', column: { index: 1, header: null } }];
     const town = node('town', 'choice', {
       options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
     });
@@ -966,7 +966,7 @@ describe('importing the options of a choice', () => {
 
   test('fills in the fields after the choice from the other columns of a file', async () => {
     const requests = fakeServer();
-    const fills = [{ node: 'inhabitants', column: 1, header: 'Population', unread: 2 }];
+    const fills = [{ node: 'inhabitants', column: { index: 1, header: 'Population' }, unread: 2 }];
     fakeEndpoint('/repositories/repo/option-import-preview', () => ({
       data: {
         columns: 3,
@@ -1011,8 +1011,8 @@ describe('importing the options of a choice', () => {
     const requests = fakeServer();
     serveOptions([{ id: 'paris', label: 'Paris' }]);
     const fills = [
-      { node: 'inhabitants', column: 1, header: 'Population' },
-      { node: 'notes', column: 2, header: null },
+      { node: 'inhabitants', column: { index: 1, header: 'Population' } },
+      { node: 'notes', column: { index: 2, header: null } },
     ];
     const town = node('town', 'choice', {
       options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
@@ -1037,7 +1037,7 @@ describe('importing the options of a choice', () => {
     const target = {
       ...editing(town, ['choice']),
       published: 'choice' as const,
-      publishedFills: [{ node: 'notes', column: 2, header: null }],
+      publishedFills: [{ node: 'notes', column: { index: 2, header: null } }],
       optionSet: { count: 1, first: ['Paris'] },
     };
     await open(target, [town, node('notes', 'text')]);

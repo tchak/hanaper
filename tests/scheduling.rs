@@ -1,8 +1,9 @@
 use app::console::{
     forget_abandoned_imports, forget_expired_access_tokens, forget_idle_guests, forget_stale_invitations,
 };
+use app::models::schema::Cells;
 use app::models::{
-    self, AccessGrant, AccessToken, ApplicationInvitation, Cells, ImportedOption, OptionSet, OrganizationInvitation,
+    self, AccessGrant, AccessToken, ApplicationInvitation, ImportedOption, OptionSet, OrganizationInvitation,
     Repository, TeamInvitation, User, UserSession, invitation,
 };
 use laravel::model::create;

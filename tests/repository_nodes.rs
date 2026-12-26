@@ -913,7 +913,14 @@ fn options_of<const N: usize>(node: &Node) -> [(String, String, Option<String>);
 
     let options: Vec<_> = items
         .iter()
-        .map(|item| (item.id.as_str().to_owned(), item.label.clone(), item.value.clone()))
+        .map(|item| &item.option)
+        .map(|option| {
+            (
+                option.id.as_str().to_owned(),
+                option.label.clone(),
+                option.value.clone(),
+            )
+        })
         .collect();
 
     options.try_into().expect("the choice has that many options")

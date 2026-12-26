@@ -225,7 +225,9 @@ impl Answers {
 impl Options {
     fn of(options: &ChoiceOptions) -> Self {
         match options {
-            ChoiceOptions::Inline { items } => Options::Only(items.iter().map(|item| item.id.clone()).collect()),
+            ChoiceOptions::Inline { items, .. } => {
+                Options::Only(items.iter().map(|item| item.option.id.clone()).collect())
+            }
             ChoiceOptions::OptionSet { .. } => Options::AllBut(HashSet::new()),
         }
     }

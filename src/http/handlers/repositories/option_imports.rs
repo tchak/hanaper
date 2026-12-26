@@ -4,8 +4,8 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use serde_json::{Value, json};
 
-use crate::models::schema::{ChoiceOption, NodeId, NodeType, OptionId};
-use crate::models::{Cells, Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
+use crate::models::schema::{Cells, ChoiceOption, NodeId, NodeType, OptionId};
+use crate::models::{Columns, ImportOutcome, OptionSet, ReadError, Repository, Table, listed, read_apart};
 use crate::policies::RepositoryPolicy;
 
 /// A list of options to import: a file that holds a table, of which a column has the labels and
@@ -98,7 +98,7 @@ pub async fn store(repository: Repository, Valid(input): Valid<ImportInput>) -> 
     let told: Vec<Value> = fills
         .iter()
         .zip(unread)
-        .map(|(fill, unread)| json!({ "node": fill.node, "column": fill.column, "header": fill.header, "unread": unread }))
+        .map(|(fill, unread)| json!({ "node": fill.node, "column": fill.column, "unread": unread }))
         .collect();
     let import = OptionSet::import(&repository, &options, fills).await?;
 

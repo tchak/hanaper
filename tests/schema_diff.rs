@@ -47,7 +47,7 @@ fn choice(label: &str, items: Vec<ChoiceOption>) -> NodeAttributes {
         label,
         NodeKind::Choice {
             required: false,
-            options: ChoiceOptions::Inline { items },
+            options: ChoiceOptions::inline(items),
         },
     )
 }
@@ -532,9 +532,7 @@ fn a_choice_given_several_options_keeps_its_options_compared() -> Result<(), Sch
     };
     let several = NodeKind::ChoiceList {
         required: true,
-        options: ChoiceOptions::Inline {
-            items: vec![french.clone(), option("Breton")],
-        },
+        options: ChoiceOptions::inline([french.option.clone(), option("Breton")]),
     };
     let before = published
         .node(&languages)
@@ -542,7 +540,7 @@ fn a_choice_given_several_options_keeps_its_options_compared() -> Result<(), Sch
         .attributes
         .kind
         .clone();
-    let welsh = welsh.label.clone();
+    let welsh = welsh.option.label.clone();
 
     let mut draft = published.clone();
     draft.update_node(&languages, labelled("Languages", several), None)?;
@@ -572,7 +570,7 @@ fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError
     )?;
 
     let NodeKind::Choice {
-        options: ChoiceOptions::Inline { items },
+        options: ChoiceOptions::Inline { items, .. },
         ..
     } = &published.node(&colour).expect("the node exists").attributes.kind
     else {
@@ -584,11 +582,11 @@ fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError
 
     let renamed = ChoiceOption {
         label: "Green".to_owned(),
-        ..green.clone()
+        ..green.option.clone()
     };
     let valued = ChoiceOption {
         value: Some("b".to_owned()),
-        ..blue.clone()
+        ..blue.option.clone()
     };
 
     // Red is gone, the other two swapped places, and Yellow came last.
@@ -618,7 +616,7 @@ fn the_options_of_a_choice_are_followed_by_their_ids() -> Result<(), SchemaError
     let mut shorter = published.clone();
     shorter.update_node(
         &colour,
-        choice("Colour", vec![option("Black"), red.clone(), blue.clone()]),
+        choice("Colour", vec![option("Black"), red.option.clone(), blue.option.clone()]),
         None,
     )?;
 

@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::condition::{Column, SetOption};
 use super::{
-    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel,
+    Audience, ChoiceOptions, Condition, Fill, FillingOption, Node, NodeAttributes, NodeId, NodeKind, NoticeLevel,
     Placed, Schema, SetVersion, Unit,
 };
 
@@ -361,7 +361,7 @@ fn fill_changes(
             Some(PropertyChange::Filled {
                 id: fill.node.clone(),
                 label: label(is, fill)?,
-                header: fill.header.clone(),
+                header: fill.column.as_ref().and_then(|column| column.header.clone()),
             })
         });
     let unfilled = before
@@ -585,8 +585,20 @@ fn is_same_set(before: &ChoiceOptions, after: &ChoiceOptions) -> bool {
     before.set().is_some() && before.set() == after.set()
 }
 
+/// The fields that picking an option fills in after a change as it did before.
+pub(in crate::models) fn filled_in_both<'a>(
+    before: &'a ChoiceOptions,
+    after: &'a ChoiceOptions,
+) -> impl Iterator<Item = &'a NodeId> {
+    let was_filled = |fill: &&Fill| before.fills().iter().any(|was| was.node == fill.node);
+
+    after.fills().iter().filter(was_filled).map(|fill| &fill.node)
+}
+
 fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<PropertyChange> {
-    let (ChoiceOptions::Inline { items: before }, ChoiceOptions::Inline { items: after }) = (before, after) else {
+    let filled: Vec<&NodeId> = filled_in_both(before, after).collect();
+    let (ChoiceOptions::Inline { items: before, .. }, ChoiceOptions::Inline { items: after, .. }) = (before, after)
+    else {
         return match is_same_set(before, after) {
             true => Vec::new(),
             false => vec![PropertyChange::OptionsSource],
@@ -595,8 +607,12 @@ fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<Property
 
     let mut changes = Vec::new();
 
-    for option in after {
-        let Some(former) = before.iter().find(|former| former.id == option.id) else {
+    for FillingOption { option, cells } in after {
+        let Some(FillingOption {
+            option: former,
+            cells: former_cells,
+        }) = before.iter().find(|former| former.option.id == option.id)
+        else {
             changes.push(PropertyChange::OptionAdded {
                 label: option.label.clone(),
             });
@@ -612,19 +628,25 @@ fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<Property
                 after: option.value.clone(),
             });
         }
+
+        if filled.iter().any(|field| former_cells.get(field) != cells.get(field)) {
+            changes.push(PropertyChange::OptionFills {
+                label: option.label.clone(),
+            });
+        }
     }
 
     let removed = before.iter().filter(|former| !is_among(former, after));
     changes.extend(removed.map(|former| PropertyChange::OptionRemoved {
-        label: former.label.clone(),
+        label: former.option.label.clone(),
     }));
 
     let kept_before = before.iter().filter(|former| is_among(former, after));
-    let kept_after = after.iter().filter(|option| is_among(option, before));
+    let kept_after = after.iter().filter(|item| is_among(item, before));
 
     if !kept_before
-        .map(|former| &former.id)
-        .eq(kept_after.map(|option| &option.id))
+        .map(|former| &former.option.id)
+        .eq(kept_after.map(|item| &item.option.id))
     {
         changes.push(PropertyChange::OptionsReordered);
     }
@@ -632,6 +654,6 @@ fn option_changes(before: &ChoiceOptions, after: &ChoiceOptions) -> Vec<Property
     changes
 }
 
-fn is_among(option: &ChoiceOption, options: &[ChoiceOption]) -> bool {
-    options.iter().any(|other| other.id == option.id)
+fn is_among(item: &FillingOption, items: &[FillingOption]) -> bool {
+    items.iter().any(|other| other.option.id == item.option.id)
 }

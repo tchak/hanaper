@@ -25,13 +25,14 @@ use condition::{ConditionIssue, Contradiction, NeverHolds, Scope};
 
 pub use super::ids::{NodeId, OptionId};
 pub use aggregate::{AggregateFillable, AggregateSchema};
-pub use cell::MAX_CELL;
+pub use cell::{CellError, MAX_CELL};
 pub use condition::{Condition, ParseError};
+pub(in crate::models) use diff::filled_in_both;
 pub use diff::{
     Bound, Change, ConditionSource, DescribedCondition, NodeChange, OptionChange, OptionChanges, PropertyChange,
     SchemaDiff, Values,
 };
-pub use fill::Fill;
+pub use fill::{Cells, Fill, FillColumn, FillingOption, RefusedCell};
 pub use routing::{RouteIssue, Routing};
 pub use unit::{Dimension, Unit};
 pub use visibility::{Answered, Hidden, Layout};
@@ -196,13 +197,15 @@ pub enum NoticeLevel {
 }
 
 /// A few options are written in the schema. Many are kept, in order, in an option set, which the
-/// schema only names, with the version of its options that the choice goes by. Those that fill in
-/// other fields are kept in a set however few they are, with what they fill them in with.
+/// schema only names, with the version of its options that the choice goes by. Either way, what an
+/// option fills in other fields with is kept with it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum ChoiceOptions {
     Inline {
-        items: Vec<ChoiceOption>,
+        items: Vec<FillingOption>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        fills: Vec<Fill>,
     },
     OptionSet {
         option_set_id: Uuid,
@@ -254,17 +257,9 @@ impl ChoiceOptions {
             } => Some(SetVersion { option_set_id, version }),
         }
     }
-
-    /// The fields that picking one of the options fills in.
-    pub fn fills(&self) -> &[Fill] {
-        match self {
-            ChoiceOptions::Inline { .. } => &[],
-            ChoiceOptions::OptionSet { fills, .. } => fills,
-        }
-    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, db::FromRow)]
 pub struct ChoiceOption {
     /// Left out for a new option, which the schema then gives one.
     #[serde(default)]
@@ -454,6 +449,10 @@ pub enum SchemaError {
     #[error("{}", lang::get!("The field `:field` is filled in by another choice already.", field = .0))]
     #[status(422)]
     AlreadyFilledIn(String),
+    /// With each of the cells that a field can't be filled in from.
+    #[error("{}", lang::get!("Some of the options have something for a field that it doesn't take."))]
+    #[status(422)]
+    CellsRefused(Vec<RefusedCell>),
     #[error("{}", lang::get!("The option `:option` is not one of the node's options.", option = .0))]
     #[status(409)]
     UnknownOption(OptionId),
@@ -528,9 +527,8 @@ impl Schema {
                 .map(|node| {
                     let mut attributes = node.attributes.clone();
 
-                    if let Some(ChoiceOptions::OptionSet { fills, .. }) = attributes.kind.options_mut() {
-                        fills.retain(|fill| read_only.contains(&fill.node));
-                        fills.iter_mut().for_each(|fill| fill.header = None);
+                    if let Some(options) = attributes.kind.options_mut() {
+                        options.conceal_fills(read_only);
                     }
 
                     Node {
@@ -683,7 +681,7 @@ impl Schema {
 
     /// The options each choice lists itself. Those of the published schema are what a choice that
     /// became a text can have back.
-    pub fn inline_options(&self) -> HashMap<&NodeId, &[ChoiceOption]> {
+    pub fn inline_options(&self) -> HashMap<&NodeId, &[FillingOption]> {
         Placed::all(&self.nodes)
             .into_iter()
             .filter_map(|placed| Some((&placed.node.id, placed.node.attributes.kind.inline_options()?)))
@@ -713,17 +711,17 @@ impl Schema {
         &self,
         choice: Option<&NodeId>,
         published: Option<&Schema>,
-        mut items: Vec<ChoiceOption>,
-    ) -> Result<Vec<ChoiceOption>, SchemaError> {
+        mut items: Vec<FillingOption>,
+    ) -> Result<Vec<FillingOption>, SchemaError> {
         let nodes = [Some(self), published].into_iter().flatten();
         let known: Vec<OptionId> = nodes
             .filter_map(|schema| schema.node(choice?))
             .flat_map(Node::option_ids)
             .collect();
 
-        items.iter_mut().for_each(ChoiceOption::trim);
+        items.iter_mut().for_each(|item| item.option.trim());
         check_known(&items, &known)?;
-        ChoiceOption::check_distinct(&items)?;
+        ChoiceOption::check_distinct(items.iter().map(|item| &item.option))?;
 
         Ok(items)
     }
@@ -1050,7 +1048,7 @@ impl Node {
     fn option_ids(&self) -> Vec<OptionId> {
         let options = self.attributes.kind.inline_options().unwrap_or_default();
 
-        options.iter().map(|option| option.id.clone()).collect()
+        options.iter().map(|item| item.option.id.clone()).collect()
     }
 }
 
@@ -1130,7 +1128,7 @@ impl NodeKind {
         self.inline_options_mut()
             .into_iter()
             .flatten()
-            .for_each(ChoiceOption::trim);
+            .for_each(|item| item.option.trim());
     }
 
     /// The options of a choice, wherever they are kept.
@@ -1156,9 +1154,9 @@ impl NodeKind {
     }
 
     /// The options a choice lists itself, whether it takes one of them or several.
-    pub fn inline_options(&self) -> Option<&[ChoiceOption]> {
+    pub fn inline_options(&self) -> Option<&[FillingOption]> {
         match self.options()? {
-            ChoiceOptions::Inline { items } => Some(items),
+            ChoiceOptions::Inline { items, .. } => Some(items),
             ChoiceOptions::OptionSet { .. } => None,
         }
     }
@@ -1169,9 +1167,9 @@ impl NodeKind {
         self.options()?.set()
     }
 
-    fn inline_options_mut(&mut self) -> Option<&mut Vec<ChoiceOption>> {
+    fn inline_options_mut(&mut self) -> Option<&mut Vec<FillingOption>> {
         match self.options_mut()? {
-            ChoiceOptions::Inline { items } => Some(items),
+            ChoiceOptions::Inline { items, .. } => Some(items),
             ChoiceOptions::OptionSet { .. } => None,
         }
     }
@@ -1366,10 +1364,12 @@ impl ChoiceOption {
     }
 
     /// Checks that no two of the options come with the same id.
-    pub(in crate::models) fn check_named_once(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+    pub(in crate::models) fn check_named_once<'a>(
+        options: impl IntoIterator<Item = &'a ChoiceOption>,
+    ) -> Result<(), SchemaError> {
         let mut named = HashSet::new();
 
-        for option in options.iter().filter(|option| !option.id.is_unassigned()) {
+        for option in options.into_iter().filter(|option| !option.id.is_unassigned()) {
             if !named.insert(&option.id) {
                 return Err(SchemaError::DuplicateOption(option.id.clone()));
             }
@@ -1379,7 +1379,9 @@ impl ChoiceOption {
     }
 
     /// Checks that each of the options has a label, and that they are told apart.
-    pub(in crate::models) fn check_distinct(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+    pub(in crate::models) fn check_distinct<'a>(
+        options: impl IntoIterator<Item = &'a ChoiceOption>,
+    ) -> Result<(), SchemaError> {
         let mut distinct = Distinct::default();
 
         for (place, option) in (0..).zip(options) {
@@ -1572,7 +1574,7 @@ fn check_positive<T: PartialOrd + Default>(
 }
 
 /// Checks the options a choice lists itself: there is one at least, and they are told apart.
-fn check_options(options: &[ChoiceOption]) -> Result<(), SchemaError> {
+fn check_options(options: &[FillingOption]) -> Result<(), SchemaError> {
     if options.is_empty() {
         return Err(SchemaError::NoOptions);
     }
@@ -1581,7 +1583,7 @@ fn check_options(options: &[ChoiceOption]) -> Result<(), SchemaError> {
         return Err(SchemaError::TooManyOptions);
     }
 
-    ChoiceOption::check_distinct(options)
+    ChoiceOption::check_distinct(options.iter().map(|item| &item.option))
 }
 
 fn trim(text: &mut String) {
@@ -1615,22 +1617,26 @@ fn identify_options(next_id: &mut u64, kind: &mut NodeKind, known: &[OptionId]) 
 
     check_known(items, known)?;
 
-    for item in items.iter_mut().filter(|item| item.id.is_unassigned()) {
-        item.id = OptionId::from(take_id(next_id)?);
+    for option in items.iter_mut().map(|item| &mut item.option) {
+        if option.id.is_unassigned() {
+            option.id = OptionId::from(take_id(next_id)?);
+        }
     }
 
     Ok(())
 }
 
 /// Checks that each option that comes with an id comes with one of `known`, and with its own.
-fn check_known(items: &[ChoiceOption], known: &[OptionId]) -> Result<(), SchemaError> {
-    for item in items.iter().filter(|item| !item.id.is_unassigned()) {
-        if !known.contains(&item.id) {
-            return Err(SchemaError::UnknownOption(item.id.clone()));
+fn check_known(items: &[FillingOption], known: &[OptionId]) -> Result<(), SchemaError> {
+    let options = || items.iter().map(|item| &item.option);
+
+    for option in options().filter(|option| !option.id.is_unassigned()) {
+        if !known.contains(&option.id) {
+            return Err(SchemaError::UnknownOption(option.id.clone()));
         }
     }
 
-    ChoiceOption::check_named_once(items)
+    ChoiceOption::check_named_once(options())
 }
 
 fn trace<'a>(nodes: &'a [Node], id: &NodeId, lineage: &mut Vec<&'a Node>) -> bool {

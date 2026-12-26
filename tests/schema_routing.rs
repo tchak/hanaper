@@ -45,7 +45,7 @@ fn choice(options: &[(&str, &str)]) -> NodeKind {
 
     NodeKind::Choice {
         required: false,
-        options: ChoiceOptions::Inline { items: items.collect() },
+        options: ChoiceOptions::inline(items),
     }
 }
 
@@ -257,7 +257,7 @@ fn a_condition_follows_the_units_and_the_options_of_the_form_but_keeps_what_it_l
         .inline_options()
         .unwrap()
         .to_vec();
-    let (kept, lost) = (options[0].id.as_str(), options[1].id.as_str());
+    let (kept, lost) = (options[0].option.id.as_str(), options[1].option.id.as_str());
 
     let mut after_change = before.clone();
     after_change

@@ -46,7 +46,7 @@ pub use ids::{ItemId, RowId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};
 pub use locale::Locale;
 pub use option_set::{
-    Cells, ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,
+    ColumnTypes, Columns, Fills, FormOptions, Import, ImportError, ImportMode, ImportOutcome, ImportedOption,
     LineProblem, OptionPage, OptionSet, READERS, ReadError, SetEdits, Table, listed, read_apart,
 };
 pub use organization::{

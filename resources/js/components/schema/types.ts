@@ -101,8 +101,14 @@ export interface OptionSetOptions {
 export interface Fill {
   /** The id of the field. */
   node: string;
-  /** The place of the column, from 0, and what the first row of the file called it. */
-  column: number;
+  /** The column, or none when what fills the field in was typed for each option. */
+  column: FillColumn | null;
+}
+
+export interface FillColumn {
+  /** Its place, from 0. */
+  index: number;
+  /** What the first row of the file called it, if it named the columns. */
   header: string | null;
 }
 

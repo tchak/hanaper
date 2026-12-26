@@ -1,9 +1,10 @@
 use app::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId, SchemaError,
+    Audience, Cells, ChoiceOption, ChoiceOptions, Condition, Fill, FillColumn, FillingOption, NodeAttributes, NodeId,
+    NodeKind, OptionId, SchemaError,
 };
 use app::models::{
-    self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, Cells, ChangesetKind, FieldKey, FilledFrom,
-    Form, FormOptions, Import, ImportMode, ImportedOption, Merge, OnSubmission, OptionSet, Overlay, Repository, RowId,
+    self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, ChangesetKind, FieldKey, FilledFrom, Form,
+    FormOptions, Import, ImportMode, ImportedOption, Merge, OnSubmission, OptionSet, Overlay, Repository, RowId,
     RowRef, Schema, Shown, TeamMembership, User, UserAgent,
 };
 use laravel::model::create;
@@ -86,48 +87,78 @@ fn browser() -> UserAgent {
     UserAgent::new("Firefox")
 }
 
-/// Adds a choice ahead of the fields its options fill in, each with the cells for them in order.
-async fn add_choice(
+/// What an option fills the fields in with, given the cells for them in order.
+fn cells(fields: &[&NodeId], cells: &[&str]) -> Cells {
+    let cells = fields.iter().zip(cells);
+
+    cells
+        .map(|(field, cell)| ((*field).clone(), (*cell).to_owned()))
+        .collect()
+}
+
+/// Options that a choice lists itself, each with the cells for the fields in order.
+fn listed(fields: &[&NodeId], options: &[(&str, &[&str])]) -> FormOptions {
+    let options = options.iter().map(|(label, written)| FillingOption {
+        option: ChoiceOption {
+            label: (*label).to_owned(),
+            ..ChoiceOption::default()
+        },
+        cells: cells(fields, written),
+    });
+
+    FormOptions {
+        listed: Some(options.collect()),
+        filled: fields.iter().map(|field| (*field).clone()).collect(),
+        ..FormOptions::default()
+    }
+}
+
+/// As `listed`, for options that an option set keeps.
+async fn imported(
     repository: &Repository,
-    label: &str,
-    audience: Audience,
-    parent: &NodeId,
     fields: &[&NodeId],
     options: &[(&str, &[&str])],
-) -> laravel::Result<NodeId> {
+) -> laravel::Result<FormOptions> {
     let options: Vec<ImportedOption> = options
         .iter()
-        .map(|(label, cells)| ImportedOption {
+        .map(|(label, written)| ImportedOption {
             label: (*label).to_owned(),
             value: None,
-            cells: fields
-                .iter()
-                .zip(*cells)
-                .filter(|(_, cell)| !cell.is_empty())
-                .map(|(field, cell)| ((*field).clone(), (*cell).to_owned()))
-                .collect::<Cells>(),
+            cells: cells(fields, written),
         })
         .collect();
     let fills = (1..)
         .zip(fields)
         .map(|(column, field)| Fill {
             node: (*field).clone(),
-            column,
-            header: None,
+            column: Some(FillColumn {
+                index: column,
+                header: None,
+            }),
         })
         .collect();
     let set = OptionSet::import(repository, &options, fills).await?;
-    let import = FormOptions {
+
+    Ok(FormOptions {
         import: Some(Import {
             set: set.id,
             mode: ImportMode::Replace,
         }),
         ..FormOptions::default()
-    };
+    })
+}
 
+/// Adds a choice ahead of the fields its options fill in.
+async fn add_choice(
+    repository: &Repository,
+    label: &str,
+    audience: Audience,
+    parent: &NodeId,
+    options: FormOptions,
+) -> laravel::Result<NodeId> {
     repository
-        .edit_node(None, Some(import), |schema, _, options| {
-            let options = options.expect("the import gives the options");
+        .edit_node(None, Some(options), |schema, _, options| {
+            let options = options.expect("the form gives the options");
             let choice = NodeAttributes {
                 audience,
                 ..field(
@@ -224,19 +255,15 @@ async fn fixture() -> laravel::Result<Fixture> {
     let page = support::page();
     let towns: Vec<(&str, &[&str])> = TOWNS.iter().map(|(town, cells)| (*town, cells.as_slice())).collect();
     let filled = [&inhabitants, &since, &motto, &desk, &contact];
-    let town = add_choice(&repository, "Town", Audience::Everyone, &page, &filled, &towns).await?;
+    // Those of the towns are kept in an option set. The other choices list theirs.
+    let towns = imported(&repository, &filled, &towns).await?;
+    let town = add_choice(&repository, "Town", Audience::Everyone, &page, towns).await?;
     let places: [(&str, &[&str]); 2] = [("Rome", &["Italy", "None"]), ("Oslo", &["Norway", "Needed"])];
-    let place = add_choice(
-        &repository,
-        "Place",
-        Audience::Everyone,
-        &stays,
-        &[&country, &visa],
-        &places,
-    )
-    .await?;
+    let places = listed(&[&country, &visa], &places);
+    let place = add_choice(&repository, "Place", Audience::Everyone, &stays, places).await?;
     let offices: [(&str, &[&str]); 1] = [("Head office", &["Grace"])];
-    let office = add_choice(&repository, "Office", Audience::Reviewers, &page, &[&officer], &offices).await?;
+    let offices = listed(&[&officer], &offices);
+    let office = add_choice(&repository, "Office", Audience::Reviewers, &page, offices).await?;
     repository.publish(&User::factory().create().await?, &browser()).await?;
 
     Ok(Fixture {
@@ -1095,7 +1122,7 @@ async fn a_start_link_names_an_option_by_its_id_its_value_or_its_label(app: Appl
     ];
     let themes = repository
         .edit_schema(|schema| {
-            let options = ChoiceOptions::Inline { items };
+            let options = ChoiceOptions::inline(items);
             schema.add_node(
                 field(
                     "Themes",

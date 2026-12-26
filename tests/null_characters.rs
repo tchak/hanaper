@@ -54,7 +54,7 @@ async fn json_is_stored_without_its_null_characters(app: Application) -> laravel
     let options = status.kind.inline_options().expect("the choice lists its options");
 
     assert_eq!(status.label, "Status");
-    assert_eq!(options[0].label, "Single");
+    assert_eq!(options[0].option.label, "Single");
     assert_eq!(json!(status.condition), json!(["in", null, "b3k9m"]));
 
     Ok(())

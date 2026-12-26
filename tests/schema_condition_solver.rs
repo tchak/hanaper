@@ -134,7 +134,7 @@ impl Form {
             .inline_options()
             .expect("the field lists its options");
 
-        options.iter().map(|option| option.id.clone()).collect()
+        options.iter().map(|item| item.option.id.clone()).collect()
     }
 
     /// What would never hold of the node after the fields, were it only shown when the condition
@@ -260,7 +260,7 @@ fn choice(labels: &[&str]) -> NodeKind {
 
     NodeKind::Choice {
         required: false,
-        options: ChoiceOptions::Inline { items: items.collect() },
+        options: ChoiceOptions::inline(items),
     }
 }
 
@@ -1162,7 +1162,10 @@ fn answers(kind: &NodeKind) -> Vec<Value> {
         NodeKind::Choice { .. } => {
             let options = kind.inline_options().expect("the choice lists its options");
 
-            options.iter().map(|option| Value::Choice(option.id.clone())).collect()
+            options
+                .iter()
+                .map(|item| Value::Choice(item.option.id.clone()))
+                .collect()
         }
         NodeKind::Text { .. } => vec![Value::Text("Answer".to_owned())],
         _ => Vec::new(),

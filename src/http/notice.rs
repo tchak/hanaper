@@ -135,7 +135,7 @@ impl Notice {
         if lost_fills {
             shown.message.push(' ');
             shown.message.push_str(&lang::get!(
-                "A choice no longer fills in a field that it filled in: import its options again to have it do so."
+                "A choice no longer fills in a field that it filled in. Change its options to have it do so again."
             ));
         }
 

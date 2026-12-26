@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use app::http::Notice;
 use app::http::handlers::repositories::{self, schema};
-use app::models::schema::{Node, NodeId, OptionId, SetVersion};
-use app::models::{Cells, ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
+use app::models::schema::{Cells, Node, NodeId, OptionId, SetVersion};
+use app::models::{ImportedOption, OptionSet, Organization, Repository, User, UserAgent};
 use laravel::model::create;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;

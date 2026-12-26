@@ -137,13 +137,11 @@ fn text(label: &str) -> NodeAttributes {
 /// A field of the type, with one option when it is a choice.
 fn of_type(node_type: NodeType) -> NodeKind {
     let required = false;
-    let options = ChoiceOptions::Inline {
-        items: vec![ChoiceOption {
-            id: OptionId::default(),
-            label: "Option".to_owned(),
-            value: None,
-        }],
-    };
+    let options = ChoiceOptions::inline([ChoiceOption {
+        id: OptionId::default(),
+        label: "Option".to_owned(),
+        value: None,
+    }]);
 
     match node_type {
         NodeType::Page => NodeKind::Page,
@@ -223,7 +221,7 @@ fn choice(label: &str, options: &[&str], known: &[OptionId]) -> NodeAttributes {
     });
     let kind = NodeKind::Choice {
         required: false,
-        options: ChoiceOptions::Inline { items: items.collect() },
+        options: ChoiceOptions::inline(items),
     };
 
     field(label, kind)
@@ -233,7 +231,7 @@ fn options_of(schema: &Schema, id: &NodeId) -> Vec<OptionId> {
     let kind = &schema.node(id).expect("the node exists").attributes.kind;
     let options = kind.inline_options().expect("the node lists its options");
 
-    options.iter().map(|option| option.id.clone()).collect()
+    options.iter().map(|item| item.option.id.clone()).collect()
 }
 
 /// The node, shown when the condition written this way holds.
@@ -497,7 +495,7 @@ fn a_type_takes_the_operators_it_offers_and_no_other() -> Result<(), SchemaError
         let target = schema.add_node(text("Target"), after(&source))?;
 
         let kind = &schema.node(&source).expect("the source was added").attributes.kind;
-        let option = kind.inline_options().map(|options| options[0].id.to_string());
+        let option = kind.inline_options().map(|options| options[0].option.id.to_string());
         let value_type = node_type.value_type().expect("a field has answers");
         let value = match value_type {
             ValueType::Text => Constant::Text("Ada".to_owned()),

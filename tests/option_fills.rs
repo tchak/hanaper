@@ -2,8 +2,8 @@ use app::http::Notice;
 use app::http::handlers::repositories::schema;
 use app::models::schema::condition::Value;
 use app::models::schema::{
-    Audience, Change, ChoiceOptions, Fill, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType, Position,
-    PropertyChange, Schema, SchemaError, SchemaIssue, SetVersion, Values,
+    Audience, Change, ChoiceOptions, Fill, FillColumn, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType,
+    Position, PropertyChange, Schema, SchemaError, SchemaIssue, SetVersion, Values,
 };
 use app::models::{OptionSet, Organization, Repository, User, UserAgent};
 use laravel::http::client::Attachment;
@@ -252,8 +252,10 @@ fn filling(fields: &[&NodeId]) -> ChoiceOptions {
     };
     let fills = (2..).zip(fields).map(|(column, field)| Fill {
         node: (*field).clone(),
-        column,
-        header: None,
+        column: Some(FillColumn {
+            index: column,
+            header: None,
+        }),
     });
 
     set.filling(fills.collect())
@@ -410,8 +412,8 @@ async fn a_choice_fills_in_fields_from_the_columns_of_its_import(app: Applicatio
     imported.assert_json_path(
         "fills",
         json!([
-            { "node": inhabitants, "column": 2, "header": "Inhabitants", "unread": 0 },
-            { "node": since, "column": 3, "header": "Since", "unread": 1 },
+            { "node": inhabitants, "column": { "index": 2, "header": "Inhabitants" }, "unread": 0 },
+            { "node": since, "column": { "index": 3, "header": "Since" }, "unread": 1 },
         ]),
     );
 
@@ -536,7 +538,7 @@ async fn a_change_that_has_a_choice_fill_in_less_says_so(app: Application) -> la
     put(&since, None).await.assert_inertia().flash(
         "notice",
         json!({
-            "message": "The element has been moved. A choice no longer fills in a field that it filled in: import its options again to have it do so.",
+            "message": "The element has been moved. A choice no longer fills in a field that it filled in. Change its options to have it do so again.",
             "is_refusal": false,
         }),
     );
@@ -994,6 +996,257 @@ async fn the_editor_makes_a_field_read_only(app: Application) -> laravel::Result
         .assert_inertia()
         .equals("issues.0.issue", "never_filled")
         .equals("can.publish", false);
+
+    Ok(())
+}
+
+/// A choice as its form sends it, with the options it lists and the fields they fill in.
+fn town(options: serde_json::Value, fills: &[&NodeId]) -> serde_json::Value {
+    json!({ "kind": "choice", "label": "Town", "options": options, "fills": fills })
+}
+
+/// As `towns`, for a choice that lists its options itself. Lyon has nothing for the date.
+async fn listed_towns(app: &Application, fixture: &Fixture) -> laravel::Result<Towns> {
+    let since = add_node(app, fixture, None, json!({ "kind": "date", "label": "Since" })).await?;
+    let inhabitants = add_node(app, fixture, None, json!({ "kind": "integer", "label": "Inhabitants" })).await?;
+    let options = json!([
+        { "label": "Paris", "cells": { (inhabitants.as_str()): "2133111", (since.as_str()): "1850-03-01" } },
+        { "label": "Lyon", "cells": { (inhabitants.as_str()): "522250", (since.as_str()): "" } },
+    ]);
+    let town = add_node(app, fixture, None, town(options, &[&inhabitants, &since])).await?;
+
+    Ok(Towns {
+        town,
+        inhabitants,
+        since,
+    })
+}
+
+/// The options the choice lists as its form sends them back, with what they fill in.
+async fn listed_by(repository: &Repository, choice: &NodeId) -> laravel::Result<serde_json::Value> {
+    let schema = draft(repository).await?;
+    let node = schema.node(choice).expect("the choice");
+
+    Ok(json!(
+        node.attributes.kind.inline_options().expect("it lists its options")
+    ))
+}
+
+#[laravel::test]
+async fn a_choice_that_lists_its_options_fills_in_what_is_typed_for_them(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town: id,
+        inhabitants,
+        since,
+    } = listed_towns(&app, &fixture).await?;
+    let schema = draft(&fixture.repository).await?;
+    let node = schema.node(&id).expect("the choice");
+
+    assert_eq!(fills_of(&schema, &id), [inhabitants.clone(), since.clone()]);
+    assert_eq!(
+        cells(&filled_by(node, &inhabitants).await?),
+        [("Paris", Some("2133111")), ("Lyon", Some("522250"))]
+    );
+    assert_eq!(
+        cells(&filled_by(node, &since).await?),
+        [("Paris", Some("1850-03-01")), ("Lyon", None)]
+    );
+
+    // What the options have for a field they no longer fill in goes with it.
+    let options = listed_by(&fixture.repository, &id).await?;
+    save(&app, &fixture, &id, town(options, &[&since]))
+        .await?
+        .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    assert_eq!(fills_of(&schema, &id), std::slice::from_ref(&since));
+    let options = listed_by(&fixture.repository, &id).await?;
+    assert_eq!(options[0]["cells"], json!({ (since.as_str()): "1850-03-01" }));
+    assert_eq!(options[1].get("cells"), None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_the_options_of_a_form_cant_fill_in_is_refused(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let motto = json!({ "kind": "text", "label": "Motto", "max_length": 5 });
+    let motto = add_node(&app, &fixture, None, motto).await?;
+    let score = add_node(&app, &fixture, None, json!({ "kind": "float", "label": "Score" })).await?;
+    let is_big = add_node(&app, &fixture, None, json!({ "kind": "boolean", "label": "Big" })).await?;
+    let since = add_node(&app, &fixture, None, json!({ "kind": "date", "label": "Since" })).await?;
+    let post = async |url: String, sent: serde_json::Value| {
+        app.post(url)
+            .acting_as(&fixture.manager)
+            .header("accept", "application/json")
+            .json(sent)
+            .await
+    };
+    let page = on_the_page(&fixture.repository);
+
+    let options = json!([
+        { "label": "Paris", "cells": { (motto.as_str()): "Afloat", (score.as_str()): "9.5", (is_big.as_str()): "yes" } },
+        { "label": "Lyon", "cells": { (motto.as_str()): "Lyon", (score.as_str()): "high", (since.as_str()): "Monday" } },
+    ]);
+    let refused = post(page.clone(), town(options.clone(), &[&motto, &score, &is_big, &since])).await;
+    refused.assert_invalid(&[
+        format!("options.0.cells.{motto}").as_str(),
+        format!("options.1.cells.{score}").as_str(),
+        format!("options.1.cells.{since}").as_str(),
+    ]);
+    let errors = refused.json()["errors"].clone();
+    assert_eq!(errors.as_object().map(serde_json::Map::len), Some(3));
+    assert_eq!(
+        errors[format!("options.0.cells.{motto}")],
+        json!(["This can be 5 characters long at most."])
+    );
+
+    // A field that comes ahead of the choice, one that is named twice, and several options at once.
+    let options = json!([{ "label": "Paris" }]);
+    post(format!("{page}&after={motto}"), town(options.clone(), &[&motto]))
+        .await
+        .assert_invalid(&["fills"]);
+    post(page.clone(), town(options.clone(), &[&motto, &motto]))
+        .await
+        .assert_invalid(&["fills"]);
+    let several = json!({ "kind": "choice_list", "label": "Towns", "options": options, "fills": [motto] });
+    post(page, several).await.assert_invalid(&["fills"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_that_lists_its_options_loses_what_it_can_no_longer_fill_in(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Towns {
+        town,
+        inhabitants,
+        since,
+    } = listed_towns(&app, &fixture).await?;
+
+    // Ahead of the choice, the date is out of its reach.
+    let page = draft(&fixture.repository).await?.nodes()[0].id.clone();
+    app.put(format!("{}/{since}/position", nodes(&fixture.repository)))
+        .acting_as(&fixture.manager)
+        .json(json!({ "parent": page, "after": null }))
+        .await
+        .assert_redirect();
+
+    let schema = draft(&fixture.repository).await?;
+    assert_eq!(fills_of(&schema, &town), std::slice::from_ref(&inhabitants));
+    let options = listed_by(&fixture.repository, &town).await?;
+    assert_eq!(options[0]["cells"], json!({ (inhabitants.as_str()): "2133111" }));
+
+    // A field that takes another type isn't held to what the options have for it.
+    save(
+        &app,
+        &fixture,
+        &inhabitants,
+        json!({ "kind": "date", "label": "Counted" }),
+    )
+    .await?
+    .assert_redirect();
+    assert_eq!(
+        fills_of(&draft(&fixture.repository).await?, &town),
+        std::slice::from_ref(&inhabitants)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_tells_what_listed_options_fill_in_otherwise(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns {
+        town: id,
+        inhabitants,
+        since,
+    } = listed_towns(&app, &fixture).await?;
+    let manager = fixture.manager.clone();
+    fixture.repository.publish(&manager, &UserAgent::new("Firefox")).await?;
+
+    let changed = async || -> laravel::Result<Vec<PropertyChange>> {
+        let publication = fixture.repository.publication().await?;
+        let change = publication.changes.changes().iter().find(|change| change.id == id);
+
+        match change.map(|change| &change.change) {
+            Some(Change::Changed { properties, .. }) => Ok(properties.clone()),
+            _ => panic!("the choice changed"),
+        }
+    };
+    let refilled = PropertyChange::OptionFills {
+        label: "Lyon".to_owned(),
+    };
+
+    let mut options = listed_by(&fixture.repository, &id).await?;
+    options[1]["cells"][inhabitants.as_str()] = json!("519127");
+    save(&app, &fixture, &id, town(options, &[&inhabitants, &since]))
+        .await?
+        .assert_redirect();
+    assert_eq!(changed().await?, std::slice::from_ref(&refilled));
+
+    // Nor does it take the options for others once an option set keeps them.
+    let recount = "Town;Code;Inhabitants;Since\nParis;;2133111;1850-03-01\nLyon;;519127;\n";
+    let recount = import(&app, &fixture, recount, &[(2, &inhabitants), (3, &since)]).await;
+    let imported = json!({ "kind": "choice", "label": "Town", "import": id_of(&recount) });
+    save(&app, &fixture, &id, imported).await?.assert_redirect();
+    let schema = draft(&fixture.repository).await?;
+    assert!(
+        schema
+            .node(&id)
+            .is_some_and(|node| node.attributes.kind.option_set().is_some())
+    );
+    assert_eq!(changed().await?, [refilled]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_applicant_is_not_told_what_listed_options_fill_in(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?;
+    let Towns { town, inhabitants, .. } = listed_towns(&app, &fixture).await?;
+    let shown = json!({ "kind": "integer", "label": "Inhabitants", "read_only": true });
+    save(&app, &fixture, &inhabitants, shown).await?.assert_redirect();
+    fixture
+        .repository
+        .publish(&fixture.manager, &UserAgent::new("Firefox"))
+        .await?;
+    let owner = User::factory().create().await?;
+    let application = app::models::Application::start(&fixture.repository, &owner).await?;
+    let schema = application.schema().await?;
+    let paris = schema
+        .node(&town)
+        .and_then(|node| node.attributes.kind.inline_options())
+        .map(|options| options[0].option.id.clone())
+        .expect("the options are listed");
+
+    app.put(format!("/applications/{}/answers/{town}", application.id))
+        .acting_as(&owner)
+        .header("accept", "application/json")
+        .json(json!({ "sequence": 0, "value": paris }))
+        .await
+        .assert_ok()
+        .assert_json_path(&format!("filled.{inhabitants}.value.value"), 2_133_111);
+
+    app.get(format!("/applications/{}", application.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .satisfies("form", move |form: serde_json::Value| {
+            let nodes = form["nodes"][0]["children"].as_array().cloned().unwrap_or_default();
+            let options = nodes
+                .iter()
+                .find(|node| node["id"] == town.as_str())
+                .map(|node| node["options"].clone())
+                .unwrap_or_default();
+
+            // The page only goes by which read-only fields the choice fills in.
+            options["fills"] == json!([{ "node": inhabitants, "column": null }])
+                && options["items"][0]["label"] == "Paris"
+                && !form.to_string().contains("\"cells\"")
+        });
 
     Ok(())
 }

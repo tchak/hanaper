@@ -141,7 +141,7 @@ describe('read-only fields', () => {
             source: 'option_set',
             option_set_id: 'towns',
             version: 1,
-            fills: ['region', 'note'].map((node, column) => ({ node, column, header: null })),
+            fills: ['region', 'note'].map((node) => ({ node, column: null })),
           },
         },
         { id: 'region', type: 'text', read_only: true },

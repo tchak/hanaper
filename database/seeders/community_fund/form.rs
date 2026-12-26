@@ -6,10 +6,10 @@ use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, NoticeLevel, OptionId,
-    Position, SchemaError, Unit,
+    Audience, Cells, ChoiceOption, ChoiceOptions, Condition, Fill, FillColumn, NodeAttributes, NodeId, NodeKind,
+    NoticeLevel, OptionId, Position, SchemaError, Unit,
 };
-use crate::models::{Cells, FormOptions, Import, ImportMode, ImportedOption, OptionSet, Repository, Schema};
+use crate::models::{FormOptions, Import, ImportMode, ImportedOption, OptionSet, Repository, Schema};
 
 /// The towns and villages of the borough, with the ward each is in and its code at the council.
 pub const TOWNS: [(&str, &str, &str); 24] = [
@@ -64,8 +64,10 @@ pub async fn first_revision(repository: &Repository) -> laravel::Result<()> {
         .collect();
     let fills = vec![Fill {
         node: ward,
-        column: 1,
-        header: Some("Ward".to_owned()),
+        column: Some(FillColumn {
+            index: 1,
+            header: Some("Ward".to_owned()),
+        }),
     }];
     let set = OptionSet::import(repository, &towns, fills).await?;
     let import = FormOptions {
@@ -107,11 +109,11 @@ pub async fn second_revision(repository: &Repository) -> laravel::Result<()> {
                 value: None,
             };
             if let NodeKind::Choice {
-                options: ChoiceOptions::Inline { items },
+                options: ChoiceOptions::Inline { items, .. },
                 ..
             } = &mut attributes.kind
             {
-                items.insert(1, cio);
+                items.insert(1, cio.into());
             }
             schema.update_node(&status, attributes, published)?;
 
@@ -833,15 +835,11 @@ fn scores() -> NodeKind {
 }
 
 fn listed<'a>(options: impl Iterator<Item = (&'a str, Option<&'a str>)>) -> ChoiceOptions {
-    ChoiceOptions::Inline {
-        items: options
-            .map(|(label, value)| ChoiceOption {
-                id: OptionId::default(),
-                label: label.to_owned(),
-                value: value.map(str::to_owned),
-            })
-            .collect(),
-    }
+    ChoiceOptions::inline(options.map(|(label, value)| ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: value.map(str::to_owned),
+    }))
 }
 
 trait Positive {
@@ -966,6 +964,7 @@ fn option(schema: &Schema, choice: &NodeId, label: &str) -> OptionId {
 
     options
         .iter()
+        .map(|item| &item.option)
         .find(|option| option.label == label)
         .map(|option| option.id.clone())
         .unwrap_or_else(|| panic!("the choice has the option `{label}`"))

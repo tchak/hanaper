@@ -98,7 +98,7 @@ fn listed(ids: &[&str]) -> ChoiceOptions {
         value: None,
     });
 
-    ChoiceOptions::Inline { items: items.collect() }
+    ChoiceOptions::inline(items)
 }
 
 fn in_a_set() -> ChoiceOptions {

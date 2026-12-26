@@ -50,9 +50,7 @@ fn float(unit: Option<Unit>) -> NodeKind {
 }
 
 fn options() -> ChoiceOptions {
-    ChoiceOptions::Inline {
-        items: vec![option("Red"), option("Blue")],
-    }
+    ChoiceOptions::inline([option("Red"), option("Blue")])
 }
 
 fn option(label: &str) -> ChoiceOption {
