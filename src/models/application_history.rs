@@ -165,14 +165,10 @@ impl Application {
     /// their team, but is told which of its owners corrected it. Nor are they told that the fields
     /// for the reviewers only were answered, or which teams the application was with.
     pub async fn history(&self, reader: Reader) -> laravel::Result<Vec<HistoryEntry>> {
-        let transitions = self
-            .transitions()
-            .with(ApplicationTransition::user)
-            .order_by(ApplicationTransition::created_at)
-            // Those made at once, on its submission, are told apart by their ids, which follow each other.
-            .order_by(ApplicationTransition::id)
-            .get()
-            .await?;
+        let mut transitions = self.transitions().with(ApplicationTransition::user).get().await?;
+        // Those made at once, on its submission, each leave a later state than the one before. Their
+        // ids don't tell: they are random within a millisecond.
+        transitions.sort_by_key(|transition| (transition.created_at, transition.from_state as u8));
         let merged = ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.id))
             .filter(ApplicationChangeset::sequence.is_not_null())

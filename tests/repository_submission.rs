@@ -2,9 +2,10 @@ use app::http::Notice;
 use app::mail::ApplicationTransitioned;
 use app::models::schema::{Audience, NodeAttributes, NodeKind};
 use app::models::{
-    Application as Submission, ApplicationDocument, ApplicationState, ApplicationTransition, Decision, OnSubmission,
-    Organization, Reader, Repository, User, UserAgent,
+    Application as Submission, ApplicationDocument, ApplicationState, ApplicationTransition, Decision, HistoryEvent,
+    OnSubmission, Organization, Reader, Repository, User, UserAgent,
 };
+use laravel::db;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -34,15 +35,18 @@ async fn draft_to(on_submission: OnSubmission) -> laravel::Result<(Repository, S
     Ok((repository, application, applicant))
 }
 
-/// Each transition of the application, in the order of its log, with whether it was automatic.
+/// Each transition of the application, in the order of its history, with whether it was automatic.
 async fn log(application: &Submission) -> laravel::Result<Vec<(ApplicationState, bool)>> {
     Ok(application
-        .transitions()
-        .order_by(ApplicationTransition::id)
-        .get()
+        .history(Reader::Reviewer)
         .await?
-        .iter()
-        .map(|transition| (transition.to_state, transition.is_automatic()))
+        .into_iter()
+        .filter_map(|entry| match entry.event {
+            HistoryEvent::StateChange {
+                to_state, automatic, ..
+            } => Some((to_state, automatic)),
+            _ => None,
+        })
         .collect())
 }
 
@@ -162,6 +166,13 @@ async fn an_application_is_approved_as_it_is_submitted(_app: Application) -> lar
             .await?
             .and_then(|repository| repository.default_team_id)
     );
+    // Whatever their ids, which are random within a millisecond.
+    db::query!(
+        "UPDATE application_transitions SET id = 'ffffffff-ffff-7fff-bfff-ffffffffffff' \
+         WHERE application_id = {application.id} AND to_state = 'submitted'"
+    )
+    .update()
+    .await?;
     assert_eq!(
         log(&application).await?,
         [
