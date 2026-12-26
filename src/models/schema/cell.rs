@@ -67,6 +67,12 @@ impl NodeType {
         matches!(self, Text | TextLong | Integer | Float | Date | DateTime | Boolean)
     }
 
+    /// Whether the option of a choice can fill in a field of the type: one that reads its cell, or a
+    /// choice of a single option, which the cell names an option of.
+    pub fn can_be_filled_in(self) -> bool {
+        self.reads_cells() || self == NodeType::Choice
+    }
+
     /// The answer the cell of a spreadsheet gives to a field of the type: none when it is blank,
     /// too long, or not written as one. A text takes any. Days come ahead of months, and a comma
     /// is a decimal point.

@@ -581,6 +581,34 @@ impl OptionSet {
         Ok(called)
     }
 
+    /// The option of a choice that a cell names: the one whose value it is, or else whose label.
+    pub async fn named_by(options: &ChoiceOptions, cell: &str) -> laravel::Result<Option<ChoiceOption>> {
+        let name = cell.trim();
+        let called: Vec<ChoiceOption> = match options {
+            ChoiceOptions::Inline { items, .. } => {
+                let listed = items.iter().map(|item| &item.option);
+                let is_called = |option: &&ChoiceOption| option.value.as_deref() == Some(name) || option.label == name;
+
+                listed.filter(is_called).cloned().collect()
+            }
+            ChoiceOptions::OptionSet {
+                option_set_id, version, ..
+            } => {
+                db::query!(
+                    "SELECT id, label, value FROM option_set_options \
+                     WHERE option_set_id = {option_set_id} AND (value = {name} OR label = {name}) \
+                       AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                     ORDER BY position"
+                )
+                .select_as()
+                .await?
+            }
+        };
+        let by_value = called.iter().position(|option| option.value.as_deref() == Some(name));
+
+        Ok(called.into_iter().nth(by_value.unwrap_or(0)))
+    }
+
     /// How many options each of the sets has at the version it is named at, and what the first of
     /// them are.
     pub async fn summaries(sets: HashSet<SetVersion>) -> laravel::Result<HashMap<SetVersion, Summary>> {

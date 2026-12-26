@@ -147,6 +147,34 @@ async fn a_choice_lists_the_options_of_a_short_import_itself(app: Application) -
 }
 
 #[laravel::test]
+async fn a_cell_names_an_option_of_a_set_by_its_value_or_else_its_label(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let towns: Vec<String> = (1..=100).map(|number| format!("Town {number}")).collect();
+    // The second is called what the first is worth.
+    let mut themes = vec![("Air", Some("sky")), ("sky", None), ("Sea", None)];
+    themes.extend(towns.iter().map(|town| (town.as_str(), None)));
+    let themes = import(&fixture.repository, &themes).await?;
+    add_choice(&app, &fixture, json!({ "import": themes.id })).await?;
+
+    let theme = first_node(&fixture.repository).await?;
+    let options = theme.attributes.kind.options().expect("a choice");
+    assert!(theme.attributes.kind.option_set().is_some());
+    let named = async |cell: &str| {
+        let option = OptionSet::named_by(options, cell).await?;
+
+        Ok::<_, laravel::Error>(option.map(|option| option.label))
+    };
+
+    assert_eq!(named("sky").await?.as_deref(), Some("Air"));
+    assert_eq!(named(" Sea ").await?.as_deref(), Some("Sea"));
+    // As it is written, and not by its id.
+    assert_eq!(named("sea").await?, None);
+    assert_eq!(named("Fire").await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_choice_leaves_a_long_import_to_an_option_set(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let towns = import_of(&fixture.repository, "Town", 101).await?;

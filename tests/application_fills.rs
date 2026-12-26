@@ -1580,3 +1580,301 @@ async fn a_start_link_does_not_fill_in_a_read_only_field(app: Application) -> la
 
     Ok(())
 }
+
+/// What each region fills in the town, the climate and the branch of the reviewers with. The town
+/// and the branch are choices that fill in fields of their own. The first region names the climate
+/// by a value, and the last a town the form doesn't have.
+const REGIONS: [(&str, &[&str]); 3] = [
+    ("Paris region", &["Paris", "sea", "North"]),
+    ("Rhône", &["Lyon", "Dry", "South"]),
+    ("Elsewhere", &["Atlantis", "", "South"]),
+];
+
+/// The fixture, with a choice ahead of the others that fills in choices.
+struct Chained {
+    fixture: Fixture,
+    region: NodeId,
+    climate: NodeId,
+    /// A choice for the reviewers only, which fills in the keeper.
+    branch: NodeId,
+    keeper: NodeId,
+}
+
+async fn chained() -> laravel::Result<Chained> {
+    let mut fixture = fixture().await?;
+    let mut repository = fixture.application.repository().await?;
+    let page = support::page();
+    let keeper = repository
+        .edit_schema(|schema| schema.add_node(for_reviewers(field("Keeper", text(None))), first()))
+        .await?;
+    let branches: [(&str, &[&str]); 2] = [("North", &["Nora"]), ("South", &["Sam"])];
+    let branches = listed(&[&keeper], &branches);
+    let branch = add_choice(&repository, "Branch", Audience::Reviewers, &page, branches).await?;
+    // One is worth what another is called.
+    let climates = [("Mild", Some("sea")), ("sea", None), ("Dry", None)].map(|(label, value)| ChoiceOption {
+        id: OptionId::default(),
+        label: label.to_owned(),
+        value: value.map(str::to_owned),
+    });
+    let climates = FormOptions {
+        listed: Some(climates.map(FillingOption::from).to_vec()),
+        ..FormOptions::default()
+    };
+    let climate = add_choice(&repository, "Climate", Audience::Everyone, &page, climates).await?;
+    let regions = listed(&[&fixture.fields.town, &climate, &branch], &REGIONS);
+    let region = add_choice(&repository, "Region", Audience::Everyone, &page, regions).await?;
+    repository.publish(&User::factory().create().await?, &browser()).await?;
+    fixture.application = fixture.application.fresh().await?.expect("the application exists");
+
+    Ok(Chained {
+        fixture,
+        region,
+        climate,
+        branch,
+        keeper,
+    })
+}
+
+impl Chained {
+    /// Picks the region as the owner, and tells what the page is told was filled in.
+    async fn pick(&self, app: &Application, region: &str, sequence: i32) -> laravel::Result<Value> {
+        let option = self.fixture.option(&self.region, region).await?;
+        let response = self
+            .fixture
+            .write(app, self.region.as_str(), json!(option), sequence)
+            .await;
+        response.assert_ok();
+
+        Ok(response.json()["filled"].clone())
+    }
+}
+
+#[laravel::test]
+async fn a_choice_that_is_filled_in_fills_in_its_own_fields(app: Application) -> laravel::Result<()> {
+    let chained = chained().await?;
+    let Chained {
+        fixture,
+        region,
+        climate,
+        branch,
+        keeper,
+    } = &chained;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        ..
+    } = &fixture.fields;
+
+    // The page is told of them all, but for what is the reviewers'.
+    let filled = chained.pick(&app, "Paris region", 0).await?;
+    let told: Vec<&str> = filled
+        .as_object()
+        .expect("the fields")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let mut expected = [town, climate, inhabitants, since, motto].map(NodeId::as_str);
+    expected.sort_unstable();
+    assert_eq!(told, expected);
+    assert_eq!(filled[town.as_str()]["value"]["value"]["label"], json!("Paris"));
+    assert_eq!(filled[inhabitants.as_str()]["value"]["value"], json!(2_133_111));
+
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, town), both("Paris", "Paris"));
+    // An option is named by its value ahead of its label.
+    assert_eq!(answered(&draft, climate), both("Mild", "Mild"));
+    assert_eq!(answered(&draft, motto), both("Afloat", "Afloat"));
+    assert_eq!((draft.value(branch, None), draft.value(keeper, None)), (None, None));
+
+    // Each is filled in from the choice that has it among its fields.
+    let from = async |field: &NodeId| {
+        let atom = ApplicationAtom::query()
+            .filter(ApplicationAtom::node_id.eq(field))
+            .sole()
+            .await?;
+
+        Ok::<_, laravel::Error>(atom.filled_from)
+    };
+    assert_eq!(
+        from(town).await?,
+        Some(FilledFrom::Option {
+            node: region.clone(),
+            option: fixture.option(region, "Paris region").await?
+        })
+    );
+    assert_eq!(
+        from(inhabitants).await?,
+        Some(FilledFrom::Option {
+            node: town.clone(),
+            option: fixture.option(town, "Paris").await?
+        })
+    );
+
+    chained.pick(&app, "Rhône", 0).await?;
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, town), both("Lyon", "Lyon"));
+    assert_eq!(answered(&draft, inhabitants), both("522,250", "522,250"));
+
+    // A cell that names no option leaves the choice without one, and what it filled in as it is.
+    chained.pick(&app, "Elsewhere", 0).await?;
+    let draft = fixture.draft().await?;
+    assert_eq!((draft.value(town, None), draft.value(climate, None)), (None, None));
+    assert_eq!(answered(&draft, inhabitants), both("522,250", "522,250"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_that_keeps_its_option_fills_in_nothing(app: Application) -> laravel::Result<()> {
+    let chained = chained().await?;
+    let fixture = &chained.fixture;
+    let Fields { town, inhabitants, .. } = &fixture.fields;
+    chained.pick(&app, "Paris region", 0).await?;
+
+    // Nice has no inhabitants to tell of.
+    fixture.pick(&app, "Nice", 0).await?;
+    fixture
+        .write(&app, chained.region.as_str(), json!(null), 0)
+        .await
+        .assert_ok();
+    chained.pick(&app, "Paris region", 0).await?;
+
+    // The same region keeps the town that was picked over its own, which fills in nothing again.
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, town), both("Nice", "Paris"));
+    assert_eq!(draft.value(inhabitants, None), None);
+
+    // Another has the last word, down to what its town fills in.
+    chained.pick(&app, "Rhône", 0).await?;
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, town), both("Lyon", "Lyon"));
+    assert_eq!(answered(&draft, inhabitants), both("522,250", "522,250"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn going_back_on_a_choice_goes_back_on_what_the_choices_it_filled_in_did(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut chained = chained().await?;
+    chained.pick(&app, "Paris region", 0).await?;
+    let owner = chained.fixture.owner.clone();
+    chained.fixture.application.submit(&owner, &browser()).await?;
+    let fixture = &chained.fixture;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        ..
+    } = &fixture.fields;
+
+    fixture.correction().await?;
+    chained.pick(&app, "Rhône", 1).await?;
+    assert!(fixture.corrected().await?.contains(inhabitants));
+    fixture.write(&app, since.as_str(), json!("1900-01-01"), 1).await;
+
+    let response = app
+        .delete(format!(
+            "/applications/{}/answers/{}",
+            fixture.application.id, chained.region
+        ))
+        .acting_as(&owner)
+        .header("accept", "application/json")
+        .await;
+    response.assert_ok();
+
+    // What was typed since is kept, and the others are as main has them.
+    let filled = response.json()["filled"].clone();
+    assert_eq!(filled[town.as_str()], json!(null));
+    assert_eq!(filled[inhabitants.as_str()], json!(null));
+    assert_eq!(filled[since.as_str()]["value"]["value"], json!("1900-01-01"));
+    assert_eq!(fixture.corrected().await?, std::slice::from_ref(since));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_choice_for_the_reviewers_that_a_merge_fills_in_fills_in_its_own_fields(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut chained = chained().await?;
+    chained.pick(&app, "Paris region", 0).await?;
+    let owner = chained.fixture.owner.clone();
+    chained.fixture.application.submit(&owner, &browser()).await?;
+    let Chained {
+        fixture,
+        branch,
+        keeper,
+        ..
+    } = &chained;
+
+    let main = fixture.main().await?;
+    assert_eq!(answered(&main, branch), both("North", "North"));
+    assert_eq!(answered(&main, keeper), both("Nora", "Nora"));
+    // The town was filled in when the region was picked, and fills in the desk like any other.
+    assert_eq!(answered(&main, &fixture.fields.desk), both("1", "1"));
+    assert_eq!(
+        fixture.on_main(keeper).await?.filled_from,
+        Some(FilledFrom::Option {
+            node: branch.clone(),
+            option: fixture.option(branch, "North").await?
+        })
+    );
+
+    // Its owners aren't told.
+    let page = app
+        .get(format!("/applications/{}", fixture.application.id))
+        .acting_as(&owner)
+        .await;
+    page.assert_inertia()
+        .missing(&format!("form.answers.values.{branch}"))
+        .missing(&format!("form.answers.values.{keeper}"));
+    page.assert_dont_see("Nora");
+
+    // A correction leaves what the reviewers made of a field, and tells what it would be.
+    let reviewer = fixture.reviewer().await?;
+    fixture.reviewed(&reviewer, keeper, json!("Hopper")).await?;
+    let sequence = fixture.main().await?.sequence();
+    fixture.correction().await?;
+    chained.pick(&app, "Rhône", sequence).await?;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+
+    let main = fixture.main().await?;
+    assert_eq!(answered(&main, branch), both("South", "South"));
+    assert_eq!(answered(&main, keeper), both("Hopper", "Sam"));
+
+    // A choice they picked another option of is left too, and fills in nothing again.
+    let north = fixture.option(branch, "North").await?;
+    fixture.reviewed(&reviewer, branch, json!(north)).await?;
+    assert_eq!(answered(&fixture.main().await?, keeper), both("Nora", "Nora"));
+    let sequence = fixture.main().await?.sequence();
+    fixture.correction().await?;
+    chained.pick(&app, "Elsewhere", sequence).await?;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+
+    let main = fixture.main().await?;
+    assert_eq!(answered(&main, branch), both("North", "South"));
+    assert_eq!(answered(&main, keeper), both("Nora", "Nora"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_start_link_fills_in_what_the_choices_it_fills_in_do(app: Application) -> laravel::Result<()> {
+    let chained = chained().await?;
+    let (town, inhabitants) = (
+        chained.fixture.fields.town.clone(),
+        chained.fixture.fields.inhabitants.clone(),
+    );
+    let link = chained.fixture.link(&[(&chained.region, "Rhône")]).await?;
+    let fixture = chained.fixture.started_from(&app, &link).await?;
+
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, &town), both("Lyon", "Lyon"));
+    assert_eq!(answered(&draft, &inhabitants), both("522,250", "522,250"));
+
+    Ok(())
+}

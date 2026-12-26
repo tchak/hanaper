@@ -1,13 +1,13 @@
 //! What picking an option of a choice fills in other fields with: see "Fills" in design/atoms.md.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use serde::Serialize;
 
 use super::changeset::{at, is_live, said, says_what_main_says};
 use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Form, Overlay, Shown};
 use crate::models::schema::condition::Value;
-use crate::models::schema::{Cells, Node, NodeId, NodeKind, OptionId};
+use crate::models::schema::{Audience, Cells, Node, NodeId, NodeKind, OptionId};
 use crate::models::{Application, OptionSet, RowId, Schema, User};
 
 /// The fields a choice fills in, in the row it is in, as a buffer has them. None for one that the
@@ -35,25 +35,21 @@ impl ApplicationChangeset {
         row: Option<&RowId>,
         sequence: i32,
     ) -> laravel::Result<Option<OptionId>> {
-        let Answer::Choice { value: Some(option) } = answer else {
-            return Ok(None);
-        };
-        if choice.fills().is_empty() {
+        if !picks_an_option_that_fills(choice, answer) {
             return Ok(None);
         }
 
         let shown = self.shown_at(&choice.id, row, sequence).await?;
-        let is_picked = shown.is_some_and(|shown| match &shown.data {
-            AtomData::Value(shown) => said(Some(shown), choice) == said(Some(answer), choice),
-            AtomData::Row(_) => false,
-        });
 
-        Ok((!is_picked).then(|| option.id.clone()))
+        Ok(picked_over(shown.as_ref(), choice, answer))
     }
 
     /// Fills in the fields the choice does with what its option has for them, over whatever they
     /// were answered. What was customised of a field since the same option filled it in is kept. An
     /// option that has nothing for a field only clears what another of the choice filled it in with.
+    ///
+    /// A choice that is given another option this way fills in its own fields in turn, which all
+    /// come after it.
     pub(super) async fn fill_in(
         &self,
         writer: &User,
@@ -63,46 +59,64 @@ impl ApplicationChangeset {
         row: Option<&RowId>,
         sequence: i32,
     ) -> laravel::Result<()> {
-        let Some(options) = choice.attributes.kind.options() else {
-            return Ok(());
-        };
-        let cells = OptionSet::cells_of(options, option).await?;
+        let mut picked = VecDeque::from([(choice, option.clone())]);
 
-        for field in self.fields_filled_by(schema, choice) {
-            let shown = self.shown_at(&field.id, row, sequence).await?;
+        while let Some((choice, option)) = picked.pop_front() {
+            let Some(options) = choice.attributes.kind.options() else {
+                continue;
+            };
+            let cells = OptionSet::cells_of(options, &option).await?;
 
-            if let Some((data, filling)) = filled_over(shown.as_ref(), field, choice, option, &cells).await? {
+            for field in self.fields_filled_by(schema, choice) {
+                let shown = self.shown_at(&field.id, row, sequence).await?;
+                let filled = filled_over(shown.as_ref(), field, choice, &option, &cells, false).await?;
+                let Some((data, filling)) = filled else {
+                    continue;
+                };
+                let next = match &data {
+                    AtomData::Value(answer) => picked_over(shown.as_ref(), field, answer),
+                    AtomData::Row(_) => None,
+                };
+
                 self.put(writer, field, row, data, Some(filling), sequence).await?;
+                picked.extend(next.map(|option| (field, option)));
             }
         }
 
         Ok(())
     }
 
-    /// Takes back what the buffer filled in from the choice, but for what its editor customised.
+    /// Takes back what the buffer filled in from the choice, but for what its editor customised. A
+    /// choice that is taken back takes what it filled in with it.
     pub(super) async fn revert_filled_by(
         &self,
         schema: &Schema,
         choice: &Node,
         row: Option<&RowId>,
     ) -> laravel::Result<()> {
-        for field in self.fields_filled_by(schema, choice) {
-            let Some(written) = self.atoms().filter(at(&field.id, row)).first().await? else {
-                continue;
-            };
-            let is_as_filled = written
-                .filling()
-                .is_some_and(|filling| filling.is_from(choice) && filling.is_answered(&written.data, field));
+        let mut reverted = VecDeque::from([choice]);
 
-            if is_as_filled {
-                written.delete().await?;
+        while let Some(choice) = reverted.pop_front() {
+            for field in self.fields_filled_by(schema, choice) {
+                let Some(written) = self.atoms().filter(at(&field.id, row)).first().await? else {
+                    continue;
+                };
+                let is_as_filled = written
+                    .filling()
+                    .is_some_and(|filling| filling.is_from(choice) && filling.is_answered(&written.data, field));
+
+                if is_as_filled {
+                    written.delete().await?;
+                    reverted.push_back(field);
+                }
             }
         }
 
         Ok(())
     }
 
-    /// The fields the choice fills in, as the buffer has them.
+    /// The fields the choice fills in, as the buffer has them, with those of the choices it fills
+    /// in: what a write changes of them all is told at once.
     pub(super) async fn filled_by(
         &self,
         application: &Application,
@@ -110,8 +124,12 @@ impl ApplicationChangeset {
         choice: &Node,
         row: Option<&RowId>,
     ) -> laravel::Result<FilledFields> {
-        let mut filled = self.read_only_filled_by(application, schema, choice, row).await?;
-        let fields = self.fields_filled_by(schema, choice);
+        let choices = filled_through(schema, choice);
+        let mut filled = self.read_only_filled_by(application, schema, &choices, row).await?;
+        let fields: Vec<&Node> = choices
+            .iter()
+            .flat_map(|choice| self.fields_filled_by(schema, choice))
+            .collect();
 
         if fields.is_empty() {
             return Ok(filled);
@@ -145,15 +163,15 @@ impl ApplicationChangeset {
         Ok(filled)
     }
 
-    /// The read-only fields the choice fills in, which the buffer has nothing of: they are worked out.
+    /// The read-only fields the choices fill in, which the buffer has nothing of: they are worked out.
     async fn read_only_filled_by(
         &self,
         application: &Application,
         schema: &Schema,
-        choice: &Node,
+        choices: &[&Node],
         row: Option<&RowId>,
     ) -> laravel::Result<FilledFields> {
-        let fields: Vec<&Node> = read_only_of(schema, choice).collect();
+        let fields: Vec<&Node> = choices.iter().flat_map(|choice| read_only_of(schema, choice)).collect();
 
         if fields.is_empty() {
             return Ok(FilledFields::new());
@@ -337,17 +355,18 @@ impl Overlay<'_> {
     /// What the merge fills in of the fields for the reviewers only: those of the choices for
     /// everyone that the buffer picks an option of, over main as it is. The atoms of the buffer
     /// that are merged are `kept`. The fields are taken in the order of the schema, as what fills
-    /// one in can hide or show those after it, and one that is hidden isn't filled in.
+    /// one in can hide or show those after it, and one that is hidden isn't filled in. A choice
+    /// among them that is given another option fills in its own fields in turn: nobody wrote to it
+    /// for them to be filled in sooner.
     pub(super) async fn fills(&self, kept: &[&ApplicationAtom]) -> laravel::Result<Vec<ApplicationAtom>> {
         let mut picks = Vec::new();
 
         for atom in kept {
             if let Some(choice) = self.schema.node(&atom.node_id)
-                && let Some(option) = self.newly_picked(choice, atom)
-                && let Some(options) = choice.attributes.kind.options()
                 && self.fills_for_reviewers(choice)
+                && let Some(pick) = self.pick_of(choice, atom).await?
             {
-                picks.push((*atom, choice, OptionSet::cells_of(options, &option).await?, option));
+                picks.push(pick);
             }
         }
 
@@ -359,10 +378,11 @@ impl Overlay<'_> {
 
         for place in self.schema.placed() {
             let field = place.node;
-            let filling: Vec<_> = picks
+            // Those for everyone were filled in when their choice was written to.
+            let filling: Vec<&Pick> = picks
                 .iter()
-                .filter(|(_, choice, ..)| crosses_audiences(choice, field))
-                .filter(|(_, choice, ..)| choice.fills().iter().any(|fill| fill.node == field.id))
+                .filter(|_| field.attributes.audience == Audience::Reviewers)
+                .filter(|pick| pick.choice.fills().iter().any(|fill| fill.node == field.id))
                 .collect();
 
             if filling.is_empty() {
@@ -370,8 +390,15 @@ impl Overlay<'_> {
             }
 
             let form = self.with(fills.iter().cloned()).on(self.schema);
+            let mut picked_in_turn = Vec::new();
 
-            for (picked, choice, cells, option) in filling {
+            for Pick {
+                atom: picked,
+                choice,
+                cells,
+                option,
+            } in filling
+            {
                 let row = picked.row_id.as_ref();
 
                 if !form.is_shown(&field.id, row) {
@@ -379,7 +406,7 @@ impl Overlay<'_> {
                 }
 
                 let on_main = self.main.atoms.get(&(field.id.clone(), row.cloned(), None));
-                let Some((data, filling)) = filled_over(on_main, field, choice, option, cells).await? else {
+                let Some((data, filling)) = filled_over(on_main, field, choice, option, cells, true).await? else {
                     continue;
                 };
                 // It is written along with the choice: in its changeset, and in its row.
@@ -390,16 +417,37 @@ impl Overlay<'_> {
                     filled_from: Some(filling.from),
                     replaces_id: on_main.map(|on_main| on_main.id),
                     base: self.main.sequence,
-                    ..(*picked).clone()
+                    ..picked.clone()
                 };
 
                 if !self.is_as_on_main(&fill, &place) {
+                    picked_in_turn.extend(self.pick_of(field, &fill).await?);
                     fills.push(fill);
                 }
             }
+
+            picks.extend(picked_in_turn);
         }
 
         Ok(fills)
+    }
+
+    /// The atom as what picks another option of the choice than main has, with what the option has
+    /// for the fields the choice fills in.
+    async fn pick_of<'a>(&self, choice: &'a Node, atom: &ApplicationAtom) -> laravel::Result<Option<Pick<'a>>> {
+        let Some(options) = choice.attributes.kind.options().filter(|_| !choice.fills().is_empty()) else {
+            return Ok(None);
+        };
+        let Some(option) = self.newly_picked(choice, atom) else {
+            return Ok(None);
+        };
+
+        Ok(Some(Pick {
+            atom: atom.clone(),
+            choice,
+            cells: OptionSet::cells_of(options, &option).await?,
+            option,
+        }))
     }
 
     /// The option the atom picks of the choice, when it isn't the one main has.
@@ -427,33 +475,82 @@ impl Overlay<'_> {
     }
 }
 
+/// An option that a merge picks of a choice: the atom that picks it, and what it has for the fields
+/// the choice fills in.
+struct Pick<'a> {
+    atom: ApplicationAtom,
+    choice: &'a Node,
+    cells: Cells,
+    option: OptionId,
+}
+
+/// Whether the answer is an option of a choice that fills in fields.
+fn picks_an_option_that_fills(choice: &Node, answer: &Answer) -> bool {
+    matches!(answer, Answer::Choice { value: Some(_) }) && !choice.fills().is_empty()
+}
+
+/// The option the answer picks of the choice, when the choice fills in fields and its editor isn't
+/// `shown` to have picked that one already.
+fn picked_over(shown: Option<&ApplicationAtom>, choice: &Node, answer: &Answer) -> Option<OptionId> {
+    let Answer::Choice { value: Some(option) } = answer else {
+        return None;
+    };
+    let is_picked = shown.is_some_and(|shown| match &shown.data {
+        AtomData::Value(shown) => said(Some(shown), choice) == said(Some(answer), choice),
+        AtomData::Row(_) => false,
+    });
+
+    (!is_picked && !choice.fills().is_empty()).then(|| option.id.clone())
+}
+
+/// The choice, then the choices it fills in, and those they do in turn. A choice only fills in
+/// fields that come after it, and each of them is filled in by one choice at most.
+fn filled_through<'a>(schema: &'a Schema, choice: &'a Node) -> Vec<&'a Node> {
+    let mut choices = vec![choice];
+    let mut next = 0;
+
+    while let Some(choice) = choices.get(next).copied() {
+        let filled = choice.fills().iter().filter_map(|fill| schema.node(&fill.node));
+
+        choices.extend(filled.filter(|field| !field.fills().is_empty()));
+        next += 1;
+    }
+
+    choices
+}
+
 /// What a field is answered once the option of the choice is picked, and what fills it in, over what
 /// it is answered until then. None when the option leaves it alone: it has nothing for the field,
 /// and no other of the choice filled it in.
 ///
 /// What was customised is kept when the same option filled the field in last, and whichever did when
-/// the field is for others than the choice: whoever picks the option can't see what they would
-/// overwrite.
+/// the field is `unseen` by whoever picks the option, as a merge fills it in: they can't tell what
+/// they would overwrite.
 async fn filled_over(
     shown: Option<&ApplicationAtom>,
     field: &Node,
     choice: &Node,
     option: &OptionId,
     cells: &Cells,
+    unseen: bool,
 ) -> laravel::Result<Option<(AtomData, Filling)>> {
     let from = FilledFrom::Option {
         node: choice.id.clone(),
         option: option.clone(),
     };
     let last = shown.and_then(ApplicationAtom::filling);
-    let with = match cells.get(&field.id).and_then(|cell| Answer::of_cell(field, cell)) {
+    let with = match cells.get(&field.id) {
+        Some(cell) => Answer::of_option_cell(field, cell).await?,
+        None => None,
+    };
+    let with = match with {
         Some(answer) => answer,
         None if last.as_ref().is_some_and(|last| last.is_from(choice)) => Answer::sent(field, None).await?,
         None => return Ok(None),
     };
     let is_same_source = last.as_ref().is_some_and(|last| last.from == from);
     let kept = shown
-        .filter(|_| is_same_source || crosses_audiences(choice, field))
+        .filter(|_| is_same_source || unseen)
         .filter(|shown| match &last {
             Some(last) => !last.is_answered(&shown.data, field),
             None => !says_what_main_says(&shown.data, None, field),
@@ -515,6 +612,19 @@ impl Filling {
 }
 
 impl Answer {
+    /// The answer an option gives to the field with the cell it has for it: the option of a choice
+    /// that the cell names, and what any other field reads of it.
+    async fn of_option_cell(field: &Node, cell: &str) -> laravel::Result<Option<Answer>> {
+        match &field.attributes.kind {
+            NodeKind::Choice { options, .. } => {
+                let named = OptionSet::named_by(options, cell).await?;
+
+                Ok(named.map(|option| Answer::Choice { value: Some(option) }))
+            }
+            _ => Ok(Answer::of_cell(field, cell)),
+        }
+    }
+
     /// The answer the cell of a spreadsheet gives to the field, counted in its unit: see
     /// `NodeKind::read`. None for a cell that has nothing for it, or a text longer than it takes.
     pub(super) fn of_cell(field: &Node, cell: &str) -> Option<Answer> {

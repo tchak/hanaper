@@ -152,9 +152,14 @@ impl Schema {
             cells.0 = std::mem::take(&mut cells.0)
                 .into_iter()
                 .filter_map(|(field, cell)| {
-                    let read = self.node(&field)?.attributes.kind.read(&cell).ok()?;
+                    let kind = &self.node(&field)?.attributes.kind;
 
-                    Some((field, read.written()?))
+                    // A choice has the option that its cell names by the time it is filled in.
+                    if kind.node_type() == NodeType::Choice {
+                        return Some((field, cell));
+                    }
+
+                    Some((field, kind.read(&cell).ok()?.written()?))
                 })
                 .collect();
         }
@@ -286,7 +291,7 @@ fn refusal(placed: &[Placed<'_>], index: usize, fill: &Fill) -> Option<SchemaErr
         let (choice_audience, audience) = (choice.node.attributes.audience, field.node.attributes.audience);
 
         field.node.id == fill.node
-            && field.node.attributes.kind.node_type().reads_cells()
+            && field.node.attributes.kind.node_type().can_be_filled_in()
             && field.repetition == choice.repetition
             && !choice_audience.is_narrower_than(audience)
     });

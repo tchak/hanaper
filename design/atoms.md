@@ -411,12 +411,19 @@ parameters at the start of the form, the API, or an option from an external API.
 - When its source goes away (the choice is cleared), the field is left as it is, with its
   `filled` and `filled_from`. Nothing is cleared after a choice. `filled_from` tells where the
   value came from, not what the choice is now.
+- A choice that is filled in with another option than its editor is shown fills in its own fields in
+  turn, in the same write, as if that option had been picked: each field is filled in from the choice
+  that names it, by the rules above. One that keeps its option, having been customised, fills in
+  nothing, and neither does one that is left without an option. It ends, as a choice only fills in
+  fields after it, and a field is filled in by one choice.
+- The write of a choice is answered with all the fields it filled in this way. Reverting it reverts
+  the choices it filled in that are still as filled, and what each of those filled in.
 
 ### What an option fills in
 
 A choice names the fields that its options fill in (`fills`), and each option has a cell for each of
-them. Only a choice of a single option does, and only for fields of a text, a number, a date or a
-boolean that come after it, in the same repetition if it is in one.
+them. Only a choice of a single option does, and only for fields that come after it, in the same
+repetition if it is in one: a text, a number, a date, a boolean, or another choice of a single option.
 
 - The cells are kept with the options, wherever these are: in the schema while the choice lists them
   itself, which it does up to 100 of them, and in an option set beyond. A choice that was given a set
@@ -429,6 +436,10 @@ boolean that come after it, in the same repetition if it is in one.
 - The form of a choice is refused the cells its fields can't take. An import leaves them out, and tells
   how many there are. What it brings to a choice that lists its options is written the way the form
   sends it, `1850-03-01` for `01/03/1850`. A set keeps cells as the file has them.
+- The cell for a choice names one of its options: the one whose value it is, or else whose label, as it
+  is written (`OptionSet::named_by`). It is looked up when the option is picked, wherever the options of
+  that choice are kept. One that names none is as good as blank. The form of a choice and an import
+  don't check it yet.
 - Publishing a field with another type says nothing of the cells it can no longer take. The options have
   nothing for it from then on, and the form of the choice is refused them the next time it is saved.
 - An answer keeps the id, the label and the value of its option, and never the cells: the applicant sees
@@ -514,6 +525,9 @@ goes with the municipality the applicant picked, is filled in this way:
   without knowing. What a reviewer typed in a field that nothing had filled in is customised too,
   and so is a field they cleared after it was. One that a merge cleared, having hidden it, isn't.
 - The option fills the field with what it has when it is merged, and not when it was picked.
+- A choice for reviewers only that the merge gives another option fills in its own fields then, which
+  are all for reviewers only, by the same rule: nobody wrote to it for them to be filled in sooner.
+  One that a reviewer picked another option of is kept, and fills in nothing.
 
 ## Revisions
 

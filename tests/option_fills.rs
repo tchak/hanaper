@@ -2,8 +2,8 @@ use app::http::Notice;
 use app::http::handlers::repositories::schema;
 use app::models::schema::condition::Value;
 use app::models::schema::{
-    Audience, Change, ChoiceOptions, Fill, FillColumn, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType,
-    Position, PropertyChange, Schema, SchemaError, SchemaIssue, SetVersion, Values,
+    Audience, Change, ChoiceOption, ChoiceOptions, Fill, FillColumn, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind,
+    NodeType, Position, PropertyChange, Schema, SchemaError, SchemaIssue, SetVersion, Values,
 };
 use app::models::{OptionSet, Organization, Repository, User, UserAgent};
 use laravel::http::client::Attachment;
@@ -1082,6 +1082,38 @@ async fn a_choice_that_lists_its_options_fills_in_what_is_typed_for_them(app: Ap
     let options = listed_by(&fixture.repository, &id).await?;
     assert_eq!(options[0]["cells"], json!({ (since.as_str()): "1850-03-01" }));
     assert_eq!(options[1].get("cells"), None);
+
+    Ok(())
+}
+
+#[test]
+fn a_choice_fills_in_a_choice_of_a_single_option() -> Result<(), SchemaError> {
+    let everyone = Audience::Everyone;
+    let mut schema = blank();
+    let wards = || {
+        ChoiceOptions::inline(["North", "South"].map(|label| ChoiceOption {
+            label: label.to_owned(),
+            ..ChoiceOption::default()
+        }))
+    };
+    let one = NodeKind::Choice {
+        required: false,
+        options: wards(),
+    };
+    let several = NodeKind::ChoiceList {
+        required: false,
+        options: wards(),
+    };
+    let ward = schema.add_node(field("Ward", everyone, one), at(None, None))?;
+    let wards = schema.add_node(field("Wards", everyone, several), at(None, Some(&ward)))?;
+    let add = |choice: NodeAttributes| schema.clone().add_node(choice, at(None, None)).map(|_| ());
+
+    assert_eq!(add(choice(everyone, &[&ward])), Ok(()));
+    // Nothing tells which of the options a cell would name.
+    assert_eq!(
+        add(choice(everyone, &[&wards])),
+        Err(SchemaError::CantBeFilledIn("Wards".to_owned()))
+    );
 
     Ok(())
 }
