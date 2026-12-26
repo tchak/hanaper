@@ -62,6 +62,7 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        read_only: false,
         condition: None,
         kind,
     }

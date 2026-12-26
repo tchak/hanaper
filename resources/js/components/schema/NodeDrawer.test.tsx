@@ -128,6 +128,38 @@ function editing(edited: SchemaNode, retypes: NodeType[] = []): DrawerTarget {
   };
 }
 
+describe('a read-only field', () => {
+  test('has no rules, and tells what fills it in', async () => {
+    const requests = fakeServer();
+    const region = node('region', 'text', { label: 'Region', required: true, max_length: 20 });
+    await open(editing(region), [node('town', 'choice', { label: 'Town' }), region]);
+
+    await toggle('Read-only');
+    await expect.element(page.getByText('No choice fills it in yet.', { exact: false })).toBeVisible();
+    await expect.element(page.getByRole('switch', { name: 'Applicants have to fill it in' })).not.toBeInTheDocument();
+    await expect.element(field('Maximum length')).not.toBeInTheDocument();
+
+    await button('Save').click();
+    await expect.poll(() => requests).toMatchObject([{ data: { read_only: true, required: false, max_length: null } }]);
+  });
+
+  test('is told the choice that fills it in, and is only one for everyone', async () => {
+    fakeServer();
+    const region = node('region', 'text', { label: 'Region', read_only: true });
+    const fills = [{ node: 'region', column: 1, header: null }];
+    const town = node('town', 'choice', {
+      label: 'Town',
+      options: { source: 'option_set', option_set_id: 'towns', version: 1, fills },
+    });
+    await open(editing(region), [town, region]);
+
+    await expect.element(page.getByText('The option picked in “Town” fills it in.')).toBeVisible();
+    await toggle('For reviewers only');
+    await expect.element(page.getByRole('switch', { name: 'Read-only' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('switch', { name: 'Reviewers have to fill it in' })).toBeVisible();
+  });
+});
+
 describe('saving', () => {
   test('adds a node at its place, then closes', async () => {
     const requests = fakeServer();

@@ -2,8 +2,8 @@ use app::http::Notice;
 use app::http::handlers::repositories::schema;
 use app::models::schema::condition::Value;
 use app::models::schema::{
-    Audience, ChoiceOptions, Fill, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType, Position,
-    PropertyChange, Schema, SchemaError, SetVersion,
+    Audience, Change, ChoiceOptions, Fill, MAX_CELL, Node, NodeAttributes, NodeId, NodeKind, NodeType, Position,
+    PropertyChange, Schema, SchemaError, SchemaIssue, SetVersion, Values,
 };
 use app::models::{OptionSet, Organization, Repository, User, UserAgent};
 use laravel::http::client::Attachment;
@@ -229,6 +229,7 @@ fn field(label: &str, audience: Audience, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience,
+        read_only: false,
         condition: None,
         kind,
     }
@@ -833,6 +834,166 @@ async fn an_applicant_is_not_told_what_a_choice_fills_in(app: Application) -> la
     // They may be for the reviewers only.
     assert_eq!(fills(schema.nodes()).len(), 2);
     assert_eq!(fills(&schema.for_everyone()), []);
+
+    Ok(())
+}
+
+fn read_only(attributes: NodeAttributes) -> NodeAttributes {
+    NodeAttributes {
+        read_only: true,
+        ..attributes
+    }
+}
+
+#[test]
+fn nothing_is_asked_of_a_read_only_field() -> Result<(), SchemaError> {
+    let mut schema = blank();
+    let mut add = |attributes| schema.add_node(attributes, at(None, None)).map(|_| ());
+    let everyone = Audience::Everyone;
+    let date = |past, min| NodeKind::Date {
+        required: false,
+        past,
+        min,
+        max: None,
+    };
+
+    assert_eq!(add(read_only(text("Region"))), Ok(()));
+    assert_eq!(add(read_only(field("Since", everyone, date(false, None)))), Ok(()));
+    let switch = NodeKind::Boolean { required: false };
+    assert_eq!(add(read_only(field("Coastal", everyone, switch))), Ok(()));
+
+    let several = NodeKind::ChoiceList {
+        required: false,
+        options: filling(&[]),
+    };
+    for kind in [NodeKind::Section, several] {
+        assert_eq!(
+            add(read_only(field("Other", everyone, kind))),
+            Err(SchemaError::ReadOnlyType)
+        );
+    }
+
+    let for_reviewers = NodeAttributes {
+        audience: Audience::Reviewers,
+        ..text("Region")
+    };
+    assert_eq!(add(read_only(for_reviewers)), Err(SchemaError::ReadOnlyForReviewers));
+
+    let ruled = [
+        NodeKind::Boolean { required: true },
+        NodeKind::Text {
+            required: false,
+            max_length: Some(10),
+        },
+        NodeKind::Integer {
+            required: false,
+            positive: true,
+            min: None,
+            max: None,
+            unit: None,
+        },
+        date(true, None),
+        date(false, Some(self::date(2024, 1, 1))),
+    ];
+    for kind in ruled {
+        assert_eq!(
+            add(read_only(field("Ruled", everyone, kind))),
+            Err(SchemaError::ReadOnlyWithRules)
+        );
+    }
+
+    Ok(())
+}
+
+#[test]
+fn a_read_only_field_is_to_be_filled_in_by_a_choice() -> Result<(), SchemaError> {
+    let mut schema = blank();
+    let region = schema.add_node(read_only(text("Region")), at(None, None))?;
+    let note = schema.add_node(text("Note"), at(None, Some(&region)))?;
+    let never_filled = |schema: &Schema| {
+        schema
+            .issues(self::date(2024, 5, 10).at(12, 0, 0, 0))
+            .contains(&SchemaIssue::NeverFilled {
+                id: region.clone(),
+                label: "Region".to_owned(),
+            })
+    };
+    assert!(never_filled(&schema));
+
+    let town = schema.add_node(choice(Audience::Everyone, &[&region, &note]), at(None, None))?;
+    assert_eq!(schema.issues(self::date(2024, 5, 10).at(12, 0, 0, 0)), []);
+
+    // The applicants are told of it alone, as nothing else is only the choice's to fill in.
+    let told = schema.for_everyone();
+    let told: Vec<&Fill> = told[0].children[0].fills().iter().collect();
+    assert_eq!(told.iter().map(|fill| &fill.node).collect::<Vec<_>>(), [&region]);
+
+    let mut unfilled = schema.clone();
+    unfilled.remove_node(&town, Default::default())?;
+    assert!(never_filled(&unfilled));
+
+    // Kept to the reviewers with the section it goes in, it is one of the fields they fill in.
+    let section = field("Review", Audience::Reviewers, NodeKind::Section);
+    let section = schema.add_node(section, at(None, Some(&note)))?;
+    schema.move_node(&region, at(Some(&section), None))?;
+    let moved = &schema.node(&region).expect("the field").attributes;
+    assert_eq!((moved.audience, moved.read_only), (Audience::Reviewers, false));
+    assert_eq!(fills_of(&schema, &town), [region, note]);
+
+    Ok(())
+}
+
+#[test]
+fn a_field_that_becomes_read_only_is_told() -> Result<(), SchemaError> {
+    let mut schema = blank();
+    let region = schema.add_node(text("Region"), at(None, None))?;
+    let before = schema.clone();
+    schema.update_node(&region, read_only(text("Region")), None)?;
+
+    let diff = before.diff(&schema);
+    let Change::Changed { properties, .. } = &diff.changes()[0].change else {
+        panic!("the field changed");
+    };
+    assert_eq!(
+        properties,
+        &[PropertyChange::ReadOnly(Values {
+            before: false,
+            after: true
+        })]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editor_makes_a_field_read_only(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let region = json!({ "kind": "text", "label": "Region", "read_only": true });
+    let region = add_node(&app, &fixture, None, region).await?;
+    assert!(
+        draft(&fixture.repository)
+            .await?
+            .node(&region)
+            .expect("the field")
+            .attributes
+            .read_only
+    );
+
+    let ruled = json!({ "kind": "text", "label": "Region", "read_only": true, "required": true });
+    app.post(on_the_page(&fixture.repository))
+        .acting_as(&fixture.manager)
+        .json(ruled)
+        .await
+        .assert_invalid(&["read_only"]);
+
+    // Nothing fills it in.
+    app.get(format!("/repositories/{}/publication/create", fixture.repository.id))
+        .acting_as(&fixture.manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("issues.0.issue", "never_filled")
+        .equals("can.publish", false);
 
     Ok(())
 }

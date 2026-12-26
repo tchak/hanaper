@@ -306,6 +306,11 @@ msgstr "{label} est vide : ajoutez-y un élément, ou retirez-le. <0>Modifier l
 msgid "{label} is never shown, as its condition can never be met: correct it, or remove it. <0>Edit the form</0>"
 msgstr "{label} n’est jamais affiché, car sa condition ne peut jamais être remplie : corrigez-la, ou retirez-la. <0>Modifier le formulaire</0>"
 
+#. Why a form can't be published; {label} is one of its fields, which applicants can't fill in themselves
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{label} is read-only, and no choice fills it in: import a list of options that does, or let applicants fill it in. <0>Edit the form</0>"
+msgstr "{label} est en lecture seule, et aucun choix ne le remplit : importez une liste d’options qui le fait, ou laissez les demandeurs le remplir. <0>Modifier le formulaire</0>"
+
 #. {label} is the element of a form being removed
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "{label} will be removed from the form."
@@ -2789,6 +2794,11 @@ msgstr "Aucun dossier n’a encore été déposé auprès de vos équipes."
 msgid "No changes to the form."
 msgstr "Aucune modification du formulaire."
 
+#. Under the switch that makes a field of a form read-only, when it is on and no choice field fills the field in yet
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "No choice fills it in yet. Import the options of one with a column for this field before you publish the form."
+msgstr "Aucun choix ne le remplit encore. Importez les options d’un choix avec une colonne pour ce champ avant de publier le formulaire."
+
 #. Under the heading of a repeated group of fields, such as children, while it has no entry
 #: resources/js/components/application/FormNodes.tsx
 msgid "No entries yet."
@@ -2843,6 +2853,11 @@ msgstr "N’a plus à être positif ou nul"
 #: resources/js/components/schema/ChangeList.tsx
 msgid "No longer only shown when"
 msgstr "N’est plus affiché seulement quand"
+
+#. A change to a field of a form: applicants fill it in from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "No longer read-only"
+msgstr "N’est plus en lecture seule"
 
 #. A change to a field of a form: applicants may leave it empty from now on
 #: resources/js/components/schema/ChangeList.tsx
@@ -2971,6 +2986,11 @@ msgstr "Doit désormais être positif ou nul"
 msgid "Now only shown when"
 msgstr "N’est désormais affiché que quand"
 
+#. A change to a field of a form: only the option picked in another field fills it in from now on
+#: resources/js/components/schema/ChangeList.tsx
+msgid "Now read-only"
+msgstr "Est désormais en lecture seule"
+
 #. A change to a field of a form: applicants have to fill it in from now on
 #: resources/js/components/schema/ChangeList.tsx
 msgid "Now required"
@@ -3042,6 +3062,11 @@ msgstr "Seuls les instructeurs voient ce champ : ce que voient les demandeurs n
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Only some of their repositories"
 msgstr "Seulement certaines de leurs démarches"
+
+#. Under the switch that makes a field of a form read-only: what turning it on does
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "Only the option picked in a choice fills it in: applicants see it, and can't change it."
+msgstr "Seule l’option sélectionnée dans un choix le remplit : les demandeurs le voient, sans pouvoir le modifier."
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Only the repositories I pick to review"
@@ -3362,6 +3387,13 @@ msgstr "Lecture"
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Read and write"
 msgstr "Lecture et écriture"
+
+#. Marks a field of a form that only the option picked in another field fills in: applicants see it, and can't change it
+#. Switch in the properties of a field of a form: applicants see the field, and can't fill it in or change it
+#: resources/js/components/schema/AnswerRules.tsx
+#: resources/js/components/schema/NodeBadges.tsx
+msgid "Read-only"
+msgstr "Lecture seule"
 
 #. Label of the field where a reviewer explains their decision
 #. Label of the field where a reviewer explains their decision
@@ -4370,6 +4402,11 @@ msgstr "Les membres de ces équipes instruisent les dossiers déposés pour {nam
 #: resources/js/components/schema/AnswerRules.tsx
 msgid "The number has to be positive or zero"
 msgstr "Le nombre doit être positif ou nul"
+
+#. Under the switch that makes a field of a form read-only, when it is on; {filledBy} is the label of the choice field whose option fills it in
+#: resources/js/components/schema/AnswerRules.tsx
+msgid "The option picked in “{filledBy}” fills it in."
+msgstr "L’option sélectionnée dans « {filledBy} » le remplit."
 
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "The options are imported once the element is saved."

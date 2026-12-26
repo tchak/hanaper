@@ -74,6 +74,10 @@ pub struct NodeAttributes {
     pub description: Option<String>,
     #[serde(default)]
     pub audience: Audience,
+    /// Whether a field is only ever filled in by the option picked of a choice, which nobody can
+    /// correct: nothing is then asked of its answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
     /// When the node is shown, for one that isn't always. It hides what the node holds with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<Condition>,
@@ -387,6 +391,15 @@ pub enum SchemaError {
     #[error("{}", lang::get!("A page is always for everyone."))]
     #[status(422)]
     PageForReviewers,
+    #[error("{}", lang::get!("Only a text, a number, a date or a switch can be read-only."))]
+    #[status(422)]
+    ReadOnlyType,
+    #[error("{}", lang::get!("A field for the reviewers only can't be read-only."))]
+    #[status(422)]
+    ReadOnlyForReviewers,
+    #[error("{}", lang::get!("A read-only field can't have to be filled in, nor have a limit: nobody could correct it."))]
+    #[status(422)]
+    ReadOnlyWithRules,
     #[error("{}", lang::get!("A number that has been published with a unit can't go without one."))]
     #[status(409)]
     UnitRemoved,
@@ -470,6 +483,8 @@ pub enum SchemaIssue {
     EmptyContainer { id: NodeId, label: String },
     /// The condition of a node lacks something: a source, an operator or a value.
     IncompleteCondition { id: NodeId, label: String },
+    /// No choice fills in a read-only field, which then never has an answer.
+    NeverFilled { id: NodeId, label: String },
     /// A node is never shown: no answers get its condition to hold along with those of all
     /// that has to be shown for it to be.
     NeverShown {
@@ -503,9 +518,10 @@ impl Schema {
     }
 
     /// Its pages as the applicants are shown them: without the nodes for the reviewers only, nor
-    /// what they hold, nor what a choice fills in, which may name them.
+    /// what they hold, nor what a choice fills in, which may name them. Only its read-only fields
+    /// are told, which go by whether the choice is answered.
     pub fn for_everyone(&self) -> Vec<Node> {
-        fn keep(nodes: &[Node]) -> Vec<Node> {
+        fn keep(nodes: &[Node], read_only: &HashSet<&NodeId>) -> Vec<Node> {
             nodes
                 .iter()
                 .filter(|node| node.attributes.audience == Audience::Everyone)
@@ -513,7 +529,8 @@ impl Schema {
                     let mut attributes = node.attributes.clone();
 
                     if let Some(ChoiceOptions::OptionSet { fills, .. }) = attributes.kind.options_mut() {
-                        fills.clear();
+                        fills.retain(|fill| read_only.contains(&fill.node));
+                        fills.iter_mut().for_each(|fill| fill.header = None);
                     }
 
                     Node {
@@ -521,13 +538,20 @@ impl Schema {
                         edits: node.edits,
                         first_unit: node.first_unit,
                         attributes,
-                        children: keep(&node.children),
+                        children: keep(&node.children, read_only),
                     }
                 })
                 .collect()
         }
 
-        keep(&self.nodes)
+        let placed = self.placed();
+        let read_only = placed
+            .iter()
+            .filter(|place| place.node.attributes.read_only)
+            .map(|place| &place.node.id)
+            .collect();
+
+        keep(&self.nodes, &read_only)
     }
 
     /// The nodes that are for the reviewers only. Those of a published schema stay theirs: see
@@ -596,12 +620,23 @@ impl Schema {
             issues.push(SchemaIssue::NoFields);
         }
 
+        let filled: HashSet<&NodeId> = placed
+            .iter()
+            .flat_map(|placed| placed.node.fills())
+            .map(|fill| &fill.node)
+            .collect();
+
         for (index, Placed { node, .. }) in placed.iter().enumerate() {
             let named = || (node.id.clone(), node.attributes.label.clone());
 
             if node.attributes.kind.is_container() && node.children.is_empty() {
                 let (id, label) = named();
                 issues.push(SchemaIssue::EmptyContainer { id, label });
+            }
+
+            if node.attributes.read_only && !filled.contains(&node.id) {
+                let (id, label) = named();
+                issues.push(SchemaIssue::NeverFilled { id, label });
             }
 
             let condition = node.attributes.condition.as_ref();
@@ -1047,7 +1082,26 @@ impl NodeAttributes {
             return Err(SchemaError::PageForReviewers);
         }
 
+        if self.read_only {
+            self.check_read_only()?;
+        }
+
         self.kind.check()
+    }
+
+    fn check_read_only(&self) -> Result<(), SchemaError> {
+        if !self.kind.node_type().reads_cells() {
+            return Err(SchemaError::ReadOnlyType);
+        }
+
+        if self.audience != Audience::Everyone {
+            return Err(SchemaError::ReadOnlyForReviewers);
+        }
+
+        match self.kind.has_rules() {
+            true => Err(SchemaError::ReadOnlyWithRules),
+            false => Ok(()),
+        }
     }
 }
 
@@ -1166,6 +1220,20 @@ impl NodeKind {
             | NodeKind::ChoiceList { required, .. } => *required,
             NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => false,
         }
+    }
+
+    /// Whether anything is asked of the answer to the field: that there is one, or what it can be.
+    fn has_rules(&self) -> bool {
+        let is_limited = match self {
+            NodeKind::Text { max_length, .. } | NodeKind::TextLong { max_length, .. } => max_length.is_some(),
+            NodeKind::Integer { positive, min, max, .. } => *positive || min.is_some() || max.is_some(),
+            NodeKind::Float { positive, min, max, .. } => *positive || min.is_some() || max.is_some(),
+            NodeKind::Date { past, min, max, .. } => *past || min.is_some() || max.is_some(),
+            NodeKind::DateTime { past, min, max, .. } => *past || min.is_some() || max.is_some(),
+            _ => false,
+        };
+
+        self.is_required() || is_limited
     }
 
     pub fn is_container(&self) -> bool {
@@ -1460,11 +1528,13 @@ fn count(nodes: &[Node]) -> usize {
 }
 
 /// Keeps to the reviewers what a node for the reviewers holds. A node this takes from everyone
-/// counts as changed, so a form that was opened before doesn't give it back.
+/// counts as changed, so a form that was opened before doesn't give it back. It is no longer
+/// read-only, which only a field for everyone is.
 fn narrow(nodes: &mut [Node], audience: Audience) {
     for node in nodes {
         if audience.is_narrower_than(node.attributes.audience) {
             node.attributes.audience = audience;
+            node.attributes.read_only = false;
             node.edits = node.edits.wrapping_add(1);
         }
 

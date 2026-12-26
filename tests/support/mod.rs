@@ -28,6 +28,7 @@ pub fn blank() -> Schema {
         label: "Page".to_owned(),
         description: None,
         audience: Audience::Everyone,
+        read_only: false,
         condition: None,
         kind: NodeKind::Page,
     };

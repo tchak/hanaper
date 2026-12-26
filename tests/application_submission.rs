@@ -96,6 +96,7 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.to_owned(),
         description: None,
         audience: Audience::Everyone,
+        read_only: false,
         condition: None,
         kind,
     }
@@ -671,6 +672,7 @@ async fn an_answer_to_a_field_since_kept_to_the_reviewers_is_not_submitted(_app:
         label: "Risk level".to_owned(),
         description: None,
         audience,
+        read_only: false,
         condition: None,
         kind: NodeKind::Text {
             required,

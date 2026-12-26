@@ -177,6 +177,9 @@ export default function Publication({
                   {issue.issue === 'incomplete_condition' && (
                     <IncompleteCondition label={issue.label} form={`${form}?node=${issue.id}`} />
                   )}
+                  {issue.issue === 'never_filled' && (
+                    <NeverFilled label={issue.label} form={`${form}?node=${issue.id}`} />
+                  )}
                   {issue.issue === 'never_shown' && (
                     <NeverShown label={issue.label} form={`${form}?node=${issue.id}`} />
                   )}
@@ -288,6 +291,15 @@ function IncompleteCondition({ label, form }: { label: string; form: string }) {
   return (
     <Trans comment="Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds">
       The condition of {label} is not complete: complete it, or remove it. <Link href={form}>Edit the form</Link>
+    </Trans>
+  );
+}
+
+function NeverFilled({ label, form }: { label: string; form: string }) {
+  return (
+    <Trans comment="Why a form can't be published; {label} is one of its fields, which applicants can't fill in themselves">
+      {label} is read-only, and no choice fills it in: import a list of options that does, or let applicants fill it in.{' '}
+      <Link href={form}>Edit the form</Link>
     </Trans>
   );
 }

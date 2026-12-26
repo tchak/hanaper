@@ -35,6 +35,7 @@ fn number(label: &str, audience: Audience, unit: Option<Unit>) -> NodeAttributes
         label: label.to_owned(),
         description: None,
         audience,
+        read_only: false,
         condition: None,
         kind: NodeKind::Integer {
             required: false,

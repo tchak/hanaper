@@ -113,6 +113,24 @@ describe('initialData', () => {
 });
 
 describe('payloadOf', () => {
+  test('asks nothing of a read-only field, for as long as it is one', () => {
+    const target = editing('integer', { required: true, positive: true, min: 1, max: 9 });
+    const readOnly = { ...initialData(target), read_only: true };
+
+    expect(payloadOf(readOnly, target)).toMatchObject({
+      read_only: true,
+      required: false,
+      positive: false,
+      min: null,
+      max: null,
+    });
+
+    // One for the reviewers, or with options, is filled in by hand.
+    const rules = { read_only: false, required: true };
+    expect(payloadOf({ ...readOnly, audience: 'reviewers' }, target)).toMatchObject({ ...rules, min: 1, max: 9 });
+    expect(payloadOf(retyped(readOnly, 'choice'), target)).toMatchObject(rules);
+  });
+
   test('sends the condition only once it was changed', () => {
     const target = editing('text', { condition: ['and', ['>=', 'node:age', 18]] });
     const untouched = initialData(target);

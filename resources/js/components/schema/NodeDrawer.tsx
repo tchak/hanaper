@@ -47,7 +47,7 @@ import {
   tabs,
   withBounds,
 } from './nodeForm';
-import { fillTargets, isFilledByApplicants } from './fills';
+import { choiceFilling, fillTargets, isFilledByApplicants } from './fills';
 import type { StagedImport } from './optionImport';
 import { familyOf, nodeTypes } from './nodeTypes';
 import { useSchema, useSchemaEditor } from './SchemaEditorContext';
@@ -339,6 +339,7 @@ function NodeForm({ conditions, units, target, onClose, isSaving, onSavingChange
                   isFilledByApplicants={
                     target.mode === 'edit' && isFilledByApplicants(byId.values(), target.node.id, type)
                   }
+                  filledBy={(target.mode === 'edit' && choiceFilling(byId.values(), target.node.id)?.label) || null}
                   onPastChange={setPast}
                   onPositiveChange={setPositive}
                   onBoundedChange={setBounded}

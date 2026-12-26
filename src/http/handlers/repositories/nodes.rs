@@ -30,6 +30,8 @@ pub struct NodeInput {
     /// Left out, a new node is for everyone, and one that is updated stays for whom it was.
     audience: Option<Audience>,
     kind: NodeType,
+    /// Whether only a choice fills it in: it then takes none of what an answer is held to.
+    read_only: Option<bool>,
     required: Option<bool>,
     #[validate(min_value(1), label = "maximum length")]
     max_length: Option<u32>,
@@ -332,6 +334,7 @@ impl NodeInput {
             label: self.label,
             description: self.description,
             audience: self.audience.unwrap_or_default(),
+            read_only: self.read_only.unwrap_or(false),
             condition: condition(&self.condition)?,
             kind,
         })
@@ -525,6 +528,7 @@ fn for_the_form(error: laravel::Error, node_type: NodeType) -> laravel::Error {
         SchemaError::BlankLabel => "label",
         SchemaError::TypeChange | SchemaError::RetypeNotAllowed => "kind",
         SchemaError::AudienceWidened | SchemaError::PageForReviewers => "audience",
+        SchemaError::ReadOnlyType | SchemaError::ReadOnlyForReviewers | SchemaError::ReadOnlyWithRules => "read_only",
         SchemaError::UnitRemoved | SchemaError::UnitNotConvertible => "unit",
         SchemaError::MaxLengthOutOfRange => "max_length",
         SchemaError::MinAboveMax | SchemaError::BoundOutOfRange

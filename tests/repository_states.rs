@@ -252,6 +252,7 @@ async fn publishing_the_changes_to_a_form_is_no_transition(app: Application) -> 
         label: "Email".to_owned(),
         description: None,
         audience: Audience::Everyone,
+        read_only: false,
         condition: None,
         kind: NodeKind::Text {
             required: false,

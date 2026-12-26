@@ -1,6 +1,7 @@
 import { getLocalTimeZone, now, toCalendarDateTime, today } from '@internationalized/date';
 
 import { type ConditionForm, conditionOf, formOf, isSameCondition } from './conditions';
+import { canBeFilledIn } from './fills';
 import { familyOf, fieldFamilies, type FieldFamily } from './nodeTypes';
 import { type ImportMode, isFilledIn, type OptionSetSummary, type StagedImport } from './optionImport';
 import { changedOptionsOf, hasSetEdits, isSetEditsField, noSetEdits, type SetEdits } from './setEdits';
@@ -53,6 +54,8 @@ export interface NodeFormData {
   label: string;
   description: string;
   audience: SchemaNode['audience'];
+  /** Whether only a choice fills the field in, for as long as it can be: see `isReadOnly`. */
+  read_only: boolean;
   required: boolean;
   max_length: number | null;
   /** Whether the number or the date has bounds. Turned off, they are emptied. */
@@ -125,6 +128,7 @@ export function initialData(target: DrawerTarget): NodeFormData {
     label: node?.label ?? '',
     description: node?.description ?? '',
     audience,
+    read_only: node?.read_only ?? false,
     required: node?.required ?? isRequiredByDefault(kind, audience),
     max_length: node?.max_length ?? null,
     bounded: node?.min != null || node?.max != null,
@@ -163,6 +167,28 @@ export function forAudience(current: NodeFormData, audience: SchemaNode['audienc
   return { ...current, audience, required };
 }
 
+/** Whether the field can be read-only: one for everyone, of a type that the option of a choice fills in. */
+export function canBeReadOnly({ kind, audience }: Pick<NodeFormData, 'kind' | 'audience'>): boolean {
+  return audience === 'everyone' && canBeFilledIn(kind);
+}
+
+/** Whether the field is read-only. One that no longer can be keeps the setting in case it can again. */
+export function isReadOnly(data: Pick<NodeFormData, 'kind' | 'audience' | 'read_only'>): boolean {
+  return data.read_only && canBeReadOnly(data);
+}
+
+/** What is asked of the answer to a field, where nothing is. */
+const noRules = {
+  required: false,
+  max_length: null,
+  min: null,
+  max: null,
+  positive: false,
+  earliest: null,
+  latest: null,
+  past: false,
+} satisfies Partial<NodeFormData>;
+
 /** The properties as the server reads them. */
 export function payloadOf(data: NodeFormData, target: DrawerTarget) {
   const {
@@ -183,6 +209,9 @@ export function payloadOf(data: NodeFormData, target: DrawerTarget) {
 
   return {
     ...properties,
+    // The rules a read-only field had are kept in the form in case it is one to fill in again.
+    ...(isReadOnly(data) ? noRules : {}),
+    read_only: isReadOnly(data),
     // Those a field had as a choice are kept in case it is one again, and the server would check them all the same.
     // A choice whose options an option set keeps lists none: left out, it goes on with its set.
     ...(isChoice && !keepsOptionsInSet(target)

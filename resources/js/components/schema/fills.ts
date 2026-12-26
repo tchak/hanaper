@@ -5,6 +5,11 @@ import type { NodeType, SchemaNode } from './types';
 /** The types of the fields that can be filled in from the column of a file. */
 const filledTypes: NodeType[] = ['text', 'text_long', 'integer', 'float', 'date', 'datetime', 'boolean'];
 
+/** Whether a field of the type can be filled in from the column of a file. */
+export function canBeFilledIn(type: NodeType): boolean {
+  return filledTypes.includes(type);
+}
+
 /** A field that can be filled in, with the labels of the nodes that hold it, from the top of the schema. */
 export type FillTarget = Source;
 
@@ -29,23 +34,22 @@ export function fillTargets(nodes: SchemaNode[], choice: Target, audience: Schem
 
   return entries
     .slice(end)
-    .filter(({ node }) => filledTypes.includes(node.type) && !taken.has(node.id))
+    .filter(({ node }) => canBeFilledIn(node.type) && !taken.has(node.id))
     .filter((entry) => entry.repetition === repetition)
     .filter(({ node }) => audience === 'everyone' || node.audience === 'reviewers')
     .map(({ node, ancestors }) => ({ node, path: ancestors.map((ancestor) => ancestor.label) }));
 }
 
+/** The choice that fills in the field, if one does. */
+export function choiceFilling(nodes: Iterable<SchemaNode>, field: string): SchemaNode | undefined {
+  return [...nodes].find(
+    ({ options }) => options?.source === 'option_set' && options.fills?.some((fill) => fill.node === field),
+  );
+}
+
 /** Whether a choice that applicants pick an option of fills in the field, which is of the type by now. */
 export function isFilledByApplicants(nodes: Iterable<SchemaNode>, field: string, type: NodeType): boolean {
-  return (
-    filledTypes.includes(type) &&
-    [...nodes].some(
-      ({ audience, options }) =>
-        audience === 'everyone' &&
-        options?.source === 'option_set' &&
-        options.fills?.some((fill) => fill.node === field),
-    )
-  );
+  return canBeFilledIn(type) && choiceFilling(nodes, field)?.audience === 'everyone';
 }
 
 /** The fields the column can fill in: those that take what it has, and that no other column is picked for. */

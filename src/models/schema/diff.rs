@@ -52,6 +52,7 @@ pub enum PropertyChange {
     Label(Values<String>),
     Description(Values<Option<String>>),
     Audience(Values<Audience>),
+    ReadOnly(Values<bool>),
     /// The properties of two types don't compare, but for the two types of texts, of numbers,
     /// of dates and of choices: otherwise only the types are told.
     Type(Values<NodeKind>),
@@ -394,6 +395,7 @@ fn property_changes(
     changes.extend(values(&before.label, &after.label).map(PropertyChange::Label));
     changes.extend(values(&before.description, &after.description).map(PropertyChange::Description));
     changes.extend(values(&before.audience, &after.audience).map(PropertyChange::Audience));
+    changes.extend(values(&before.read_only, &after.read_only).map(PropertyChange::ReadOnly));
     changes.extend(kind_changes(&before.kind, &after.kind, options));
 
     changes

@@ -20,6 +20,7 @@ fn field(label: &str, kind: NodeKind) -> NodeAttributes {
         label: label.into(),
         description: None,
         audience: Audience::Everyone,
+        read_only: false,
         condition: None,
         kind,
     }

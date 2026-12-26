@@ -263,6 +263,7 @@ async fn an_application_its_reviewers_have_to_answer_for_stays_under_review(app:
                 label: "Verdict".to_owned(),
                 description: None,
                 audience: Audience::Reviewers,
+                read_only: false,
                 condition: None,
                 kind: NodeKind::Text {
                     required: true,

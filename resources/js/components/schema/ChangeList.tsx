@@ -190,6 +190,14 @@ function ChangedProperty({
         </Trans>
       );
     }
+    case 'read_only':
+      return change.after ? (
+        <Trans comment="A change to a field of a form: only the option picked in another field fills it in from now on">
+          Now read-only
+        </Trans>
+      ) : (
+        <Trans comment="A change to a field of a form: applicants fill it in from now on">No longer read-only</Trans>
+      );
     case 'required':
       return change.after ? (
         <Trans comment="A change to a field of a form: applicants have to fill it in from now on">Now required</Trans>

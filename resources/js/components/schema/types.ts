@@ -67,6 +67,8 @@ export interface SchemaNode {
   label: string;
   description: string | null;
   audience: 'everyone' | 'reviewers';
+  /** Whether only the option picked in a choice fills the field in. Left out when it doesn't. */
+  read_only?: boolean;
   /** Left out for a node that is always shown. */
   condition?: Condition;
   /** Only a page, a section or a repetition has any. */
@@ -196,7 +198,7 @@ export type PropertyChange =
   | ({ property: 'description' } & Values<string | null>)
   | ({ property: 'audience' } & Values<SchemaNode['audience']>)
   | ({ property: 'type' } & Values<{ type: NodeType }>)
-  | ({ property: 'required' | 'past' | 'positive' } & Values<boolean>)
+  | ({ property: 'read_only' | 'required' | 'past' | 'positive' } & Values<boolean>)
   | ({ property: 'max_length' } & Values<number | null>)
   | ({ property: 'unit' } & Values<Unit | null>)
   | ({ property: 'min' | 'max' } & Values<Bound | null>)
@@ -264,7 +266,7 @@ export interface Contradiction {
 /** What a schema lacks to be published. */
 export type SchemaIssue =
   | { issue: 'no_fields' }
-  | { issue: 'empty_container' | 'incomplete_condition'; id: string; label: string }
+  | { issue: 'empty_container' | 'incomplete_condition' | 'never_filled'; id: string; label: string }
   /** No answers get the node shown. */
   | { issue: 'never_shown'; id: string; label: string; contradictions: Contradiction[] }
   /** The node can be shown, but never for the rules at these places, any of which its condition holds by. */
