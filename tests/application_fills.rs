@@ -1,10 +1,10 @@
 use app::models::schema::{
-    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId,
+    Audience, ChoiceOption, ChoiceOptions, Condition, Fill, NodeAttributes, NodeId, NodeKind, OptionId, SchemaError,
 };
 use app::models::{
     self, Answers, ApplicationAtom, ApplicationChangeset, ApplicationState, Cells, ChangesetKind, FieldKey, FilledFrom,
-    Form, FormOptions, Import, ImportMode, ImportedOption, Merge, OnSubmission, OptionSet, Repository, RowId, RowRef,
-    Shown, TeamMembership, User, UserAgent,
+    Form, FormOptions, Import, ImportMode, ImportedOption, Merge, OnSubmission, OptionSet, Overlay, Repository, RowId,
+    RowRef, Schema, Shown, TeamMembership, User, UserAgent,
 };
 use laravel::model::create;
 use laravel::str;
@@ -299,9 +299,9 @@ impl Fixture {
     async fn draft(&self) -> laravel::Result<Form> {
         let draft = ApplicationChangeset::draft_of(&self.application).await?;
 
-        Ok(Answers::with_buffer(&self.application, &draft)
-            .await?
-            .on(&self.application.schema().await?))
+        let schema = self.application.schema().await?;
+
+        Ok(Overlay::of(&self.application, &draft, &schema).await?.form())
     }
 
     async fn main(&self) -> laravel::Result<Form> {
@@ -1211,6 +1211,343 @@ async fn a_field_filled_in_on_submission_has_a_history(app: Application) -> lara
             .assert_inertia()
             .equals("changed", changed);
     }
+
+    Ok(())
+}
+
+impl Fixture {
+    /// Publishes the form with changes to it, which the application then answers.
+    async fn republished(
+        mut self,
+        change: impl Fn(&mut Schema, &Fields) -> Result<(), SchemaError>,
+    ) -> laravel::Result<Fixture> {
+        let mut repository = self.application.repository().await?;
+        repository.edit_schema(|schema| change(schema, &self.fields)).await?;
+        repository.publish(&User::factory().create().await?, &browser()).await?;
+        self.application = self.application.fresh().await?.expect("the application exists");
+
+        Ok(self)
+    }
+
+    /// Makes what the town and the places fill in read-only.
+    async fn read_only(self) -> laravel::Result<Fixture> {
+        self.republished(|schema, fields| {
+            for field in [&fields.inhabitants, &fields.since, &fields.motto, &fields.country] {
+                changed(schema, field, |attributes| {
+                    attributes.read_only = true;
+                    if let NodeKind::Text { max_length, .. } = &mut attributes.kind {
+                        *max_length = None;
+                    }
+                })?;
+            }
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// The answers main has to what the town fills in.
+    async fn filled_on_main(&self) -> laravel::Result<[Option<String>; 3]> {
+        let main = self.main().await?;
+        let Fields {
+            inhabitants,
+            since,
+            motto,
+            ..
+        } = &self.fields;
+
+        Ok([inhabitants, since, motto].map(|field| answered(&main, field).0))
+    }
+}
+
+fn changed(schema: &mut Schema, node: &NodeId, change: impl Fn(&mut NodeAttributes)) -> Result<(), SchemaError> {
+    let mut attributes = schema.node(node).expect("the node").attributes.clone();
+    change(&mut attributes);
+
+    schema.update_node(node, attributes, None).map(|_| ())
+}
+
+fn told(answer: &str) -> Option<String> {
+    Some(answer.to_owned())
+}
+
+#[laravel::test]
+async fn a_read_only_field_is_what_the_picked_option_has_for_it(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    fixture
+        .write(&app, fixture.fields.motto.as_str(), json!("Typed"), 0)
+        .await
+        .assert_no_content();
+    let mut fixture = fixture.read_only().await?;
+    let owner = fixture.owner.clone();
+
+    // What was typed before the field was read-only is no option's.
+    assert_eq!(answered(&fixture.draft().await?, &fixture.fields.motto), (None, None));
+
+    let filled = fixture.pick(&app, "Paris", 0).await?;
+    let Fields {
+        town,
+        inhabitants,
+        since,
+        motto,
+        ..
+    } = &fixture.fields;
+    assert_eq!(filled[inhabitants.as_str()]["value"]["value"], json!(2_133_111));
+    assert_eq!(answered(&fixture.draft().await?, motto), both("Afloat", "Afloat"));
+
+    fixture
+        .write(&app, motto.as_str(), json!("Forged"), 0)
+        .await
+        .assert_status(410);
+    assert_eq!(answered(&fixture.draft().await?, motto), both("Afloat", "Afloat"));
+
+    // Another option takes the place of everything, even of what it has nothing for.
+    let filled = fixture.pick(&app, "Lyon", 0).await?;
+    assert_eq!(filled[since.as_str()], json!(null));
+    let draft = fixture.draft().await?;
+    assert_eq!(answered(&draft, since), (None, None));
+    assert_eq!(draft.value(inhabitants, None), Some(&Shown::Integer(522_250)));
+
+    // So does picking none.
+    let cleared = fixture.write(&app, town.as_str(), json!(null), 0).await;
+    cleared.assert_ok();
+    assert_eq!(answered(&fixture.draft().await?, inhabitants), (None, None));
+
+    fixture.pick(&app, "Paris", 0).await?;
+    fixture.application.submit(&owner, &browser()).await?;
+    let Fields { inhabitants, motto, .. } = &fixture.fields;
+    assert_eq!(answered(&fixture.main().await?, motto), both("Afloat", "Afloat"));
+    let merged = fixture.on_main(inhabitants).await?;
+    assert_eq!(merged.since, Some(1));
+    assert!(matches!(merged.filled_from, Some(FilledFrom::Option { .. })));
+    // Nobody is told to have written it.
+    assert_eq!(
+        fixture.versions(&app, &owner, motto).await?,
+        [json!([null, null, "Afloat", { "by": "option", "choice": "Town" }])]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_read_only_field_follows_its_choice_through_a_correction(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?.read_only().await?;
+    let owner = fixture.owner.clone();
+    fixture.pick(&app, "Paris", 0).await?;
+    fixture.application.submit(&owner, &browser()).await?;
+    let town = &fixture.fields.town;
+    let paris = fixture.filled_on_main().await?;
+
+    fixture.correction().await?;
+    fixture.pick(&app, "Lyon", 1).await?;
+    // The buffer has nothing of what the town fills in.
+    assert_eq!(fixture.corrected().await?, std::slice::from_ref(town));
+
+    // Going back on the choice goes back on it all.
+    app.delete(format!("/applications/{}/answers/{town}", fixture.application.id))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .await
+        .assert_ok()
+        .assert_json_path(&format!("filled.{}", fixture.fields.motto), json!(null));
+    assert_eq!(fixture.merge().await?, Merge::Unchanged);
+    assert_eq!(fixture.filled_on_main().await?, paris);
+
+    // Only the choice is in conflict, which settles what it fills in too.
+    fixture.correction().await?;
+    fixture.pick(&app, "Lyon", 1).await?;
+    let nice = fixture.option(town, "Nice").await?;
+    fixture.corrected_by_another(town, json!(nice), 1).await?;
+    assert_eq!(fixture.filled_on_main().await?, [None, None, None]);
+    assert_eq!(fixture.merge().await?, Merge::InConflict);
+    fixture.pick(&app, "Lyon", 2).await?;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(
+        fixture.filled_on_main().await?,
+        [told("522,250"), None, told("Forward, forward, Lyon the best")]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_read_only_field_shown_again_is_filled_in_again(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture().await?.read_only().await?;
+    let owner = fixture.owner.clone();
+    fixture.pick(&app, "Paris", 0).await?;
+    fixture.application.submit(&owner, &browser()).await?;
+    let Fields { motto, discreet, .. } = &fixture.fields;
+
+    fixture.correction().await?;
+    fixture.write(&app, discreet.as_str(), json!(true), 1).await;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(answered(&fixture.main().await?, motto), (None, None));
+
+    // The town isn't picked again.
+    fixture.correction().await?;
+    fixture.write(&app, discreet.as_str(), json!(false), 2).await;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(answered(&fixture.main().await?, motto), both("Afloat", "Afloat"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_made_read_only_takes_its_answer_from_the_choice_at_the_next_merge(
+    app: Application,
+) -> laravel::Result<()> {
+    // Submitted with a motto of its own.
+    let fixture = submitted(&app).await?.read_only().await?;
+    let motto = &fixture.fields.motto;
+    assert_eq!(answered(&fixture.main().await?, motto).0, told("Onwards"));
+
+    fixture.correction().await?;
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(answered(&fixture.main().await?, motto), both("Afloat", "Afloat"));
+
+    fixture.correction().await?;
+    assert_eq!(fixture.merge().await?, Merge::Unchanged);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_read_only_field_in_a_row_goes_by_the_choice_of_its_row(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture()
+        .await?
+        .read_only()
+        .await?
+        .republished(|schema, fields| {
+            changed(schema, &fields.place, |place| {
+                place.condition = Condition::parse(&json!(["=", format!("node:{}", fields.discreet), false])).ok();
+            })
+        })
+        .await?;
+    let owner = fixture.owner.clone();
+    let Fields {
+        stays,
+        place,
+        country,
+        discreet,
+        ..
+    } = &fixture.fields;
+    let draft = ApplicationChangeset::draft_of(&fixture.application).await?;
+    let mut rows = Vec::new();
+
+    for (position, option) in [("a0", Some("Rome")), ("a1", Some("Oslo")), ("a2", None)] {
+        let lid = str::uuid();
+        rows.push(draft.add_row(&owner, stays, lid, position.to_owned(), 0).await?);
+
+        if let Some(option) = option {
+            let option = fixture.option(place, option).await?;
+            fixture
+                .write(&app, &format!("{place}:{lid}"), json!(option), 0)
+                .await
+                .assert_ok();
+        }
+    }
+
+    let countries = |form: &Form| -> Vec<Option<Shown>> {
+        rows.iter().map(|row| form.value(country, Some(row)).cloned()).collect()
+    };
+    let country_of = |name: &str| Some(Shown::Text(name.to_owned()));
+    assert_eq!(
+        countries(&fixture.draft().await?),
+        [country_of("Italy"), country_of("Norway"), None]
+    );
+
+    // A choice that is hidden fills in nothing, for as long as it is.
+    fixture.write(&app, discreet.as_str(), json!(true), 0).await;
+    assert_eq!(countries(&fixture.draft().await?), [None, None, None]);
+    // Its page has what it would, for when it is shown again.
+    let first = format!("{country}:{}", rows[0]);
+    app.get(format!("/applications/{}", fixture.application.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .satisfies("form.answers.values", move |values: Value| {
+            values[first.as_str()]["value"] == "Italy"
+        });
+    fixture.write(&app, discreet.as_str(), json!(false), 0).await;
+
+    let mut application = fixture.application.clone();
+    application.submit(&owner, &browser()).await?;
+    fixture.application = application;
+    assert_eq!(
+        countries(&fixture.main().await?),
+        [country_of("Italy"), country_of("Norway"), None]
+    );
+
+    // So does the page of a correction, of what the application has already.
+    fixture.correction().await?;
+    fixture.write(&app, discreet.as_str(), json!(true), 1).await;
+    let first = format!("{country}:{}", rows[0]);
+    app.get(format!("/applications/{}/correction", fixture.application.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .satisfies("form.answers.values", move |values: Value| {
+            values[first.as_str()]["value"] == "Italy"
+        });
+    assert_eq!(fixture.merge().await?, Merge::Merged);
+    assert_eq!(countries(&fixture.main().await?), [None, None, None]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_a_read_only_field_shows_is_asked_for_on_submission(app: Application) -> laravel::Result<()> {
+    let mut fixture = fixture()
+        .await?
+        .read_only()
+        .await?
+        .republished(|schema, fields| {
+            let district = NodeAttributes {
+                condition: Condition::parse(&json!([">", format!("node:{}", fields.inhabitants), 1_000_000])).ok(),
+                ..field(
+                    "District",
+                    NodeKind::Text {
+                        required: true,
+                        max_length: None,
+                    },
+                )
+            };
+
+            schema.add_node(district, after(&fields.inhabitants)).map(|_| ())
+        })
+        .await?;
+    let owner = fixture.owner.clone();
+
+    fixture.pick(&app, "Paris", 0).await?;
+    assert!(fixture.application.submit(&owner, &browser()).await.is_err());
+
+    fixture.pick(&app, "Lyon", 0).await?;
+    fixture.application.submit(&owner, &browser()).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_start_link_does_not_fill_in_a_read_only_field(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?.read_only().await?;
+    let Fields { town, motto, .. } = &fixture.fields;
+
+    let forged = fixture.link(&[(motto, "Forged")]).await?;
+    app.get(&forged)
+        .acting_as(&fixture.owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("is_filled_in", false);
+
+    let link = fixture.link(&[(motto, "Forged"), (town, "Paris")]).await?;
+    let fixture = fixture.started_from(&app, &link).await?;
+    assert_eq!(
+        answered(&fixture.draft().await?, &fixture.fields.motto),
+        both("Afloat", "Afloat")
+    );
 
     Ok(())
 }

@@ -279,7 +279,8 @@ impl Application {
                 };
                 let schema = revisions.get(&atom.changeset.repository_revision_id?)?;
                 let node = schema.node(field)?;
-                let is_theirs = atom.changeset.kind.audience() == node.attributes.audience;
+                let is_theirs =
+                    atom.changeset.kind.audience() == node.attributes.audience && !node.attributes.read_only;
                 let previous = index.checked_sub(1).map(|previous| &atoms[previous]);
                 // An answer that is given to a field keeps what filled it in before.
                 let filling = atom

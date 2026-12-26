@@ -337,26 +337,43 @@ impl OptionSet {
     /// What picking the option of a choice fills in the fields with that the choice fills in, of
     /// those it has anything for.
     pub async fn cells_of(options: &ChoiceOptions, option: &OptionId) -> laravel::Result<Cells> {
-        let Some(SetVersion { option_set_id, version }) = options.set() else {
-            return Ok(Cells::default());
-        };
+        let mut cells = OptionSet::cells_of_each(options, &[option]).await?;
 
-        let id = option.as_str();
-        let cells: Option<Cells> = db::query!(
-            "SELECT cells FROM option_set_options \
-             WHERE option_set_id = {option_set_id} AND id = {id} \
+        Ok(cells.remove(option).unwrap_or_default())
+    }
+
+    /// As `cells_of`, for several options of the choice at once, by their ids.
+    pub async fn cells_of_each(
+        options: &ChoiceOptions,
+        picked: &[&OptionId],
+    ) -> laravel::Result<HashMap<OptionId, Cells>> {
+        let Some(SetVersion { option_set_id, version }) = options.set() else {
+            return Ok(HashMap::new());
+        };
+        if picked.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let ids: Vec<&str> = picked.iter().map(|option| option.as_str()).collect();
+        let found: Vec<(OptionId, Cells)> = db::query!(
+            "SELECT id, cells FROM option_set_options \
+             WHERE option_set_id = {option_set_id} AND id IN ({...ids}) \
                AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
         )
-        .scalar()
+        .select_as()
         .await?;
-        let mut cells = cells.unwrap_or_default();
 
-        // A field that the choice no longer fills in leaves its cells behind.
-        cells
-            .0
-            .retain(|node, _| options.fills().iter().any(|fill| fill.node == *node));
+        Ok(found
+            .into_iter()
+            .map(|(id, mut cells)| {
+                // A field that the choice no longer fills in leaves its cells behind.
+                cells
+                    .0
+                    .retain(|node, _| options.fills().iter().any(|fill| fill.node == *node));
 
-        Ok(cells)
+                (id, cells)
+            })
+            .collect())
     }
 
     /// What changed from the options a choice had to those it has, wherever they are kept: as

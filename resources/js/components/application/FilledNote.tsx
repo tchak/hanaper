@@ -21,7 +21,7 @@ export function FilledNote({ field, row }: { field: SchemaNode; row: string | nu
   const id = useId();
   const filled = answers.filled?.[answerKey(field.id, row)];
 
-  if (!filled || saysTheSame(filled, answerTo(answers, field, row))) return null;
+  if (!filled || field.read_only || saysTheSame(filled, answerTo(answers, field, row))) return null;
 
   if (correction) {
     const isLatest =

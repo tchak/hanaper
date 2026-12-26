@@ -1,7 +1,7 @@
 use app::models::schema::condition::Condition;
 use app::models::schema::{Audience, NodeAttributes, NodeId, NodeKind, Position, SchemaError};
 use app::models::{
-    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, ChangesetKind, Repository, RowId,
+    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, ChangesetKind, Overlay, Repository, RowId,
     RowMarker, Schema, Shown, User,
 };
 use laravel::model::{create, update};
@@ -219,7 +219,7 @@ async fn an_editor_is_shown_main_with_their_buffers_over_it(_app: Application) -
     let theirs = open(&application, &reviewer, ChangesetKind::ReviewerCorrection).await?;
     write(&theirs, &name, None, text("Augusta Ada King")).await?;
 
-    let view = Answers::with_buffer(&application, &mine).await?;
+    let view = Overlay::of(&application, &mine, &schema).await?.answers();
     assert_eq!(view.sequence(), 1);
 
     let form = view.on(&schema);
@@ -260,7 +260,7 @@ async fn rows_go_in_their_order_and_take_their_values_with_them(_app: Applicatio
     let mine = open(&application, &owner, ChangesetKind::OwnerCorrection).await?;
     write(&mine, &children, Some(&ada), row("a1", true)).await?;
 
-    let view = Answers::with_buffer(&application, &mine).await?.on(&schema);
+    let view = Overlay::of(&application, &mine, &schema).await?.answers().on(&schema);
     assert_eq!(view.rows(&children), [byron.clone(), clara.clone()]);
     assert_eq!(view.value(&name, Some(&ada)), None);
 
@@ -321,7 +321,7 @@ async fn conditions_hide_what_the_answers_call_for(_app: Application) -> laravel
     let mine = open(&application, &owner, ChangesetKind::OwnerCorrection).await?;
     write(&mine, &age, None, integer(Some(12))).await?;
 
-    let view = Answers::with_buffer(&application, &mine).await?.on(&schema);
+    let view = Overlay::of(&application, &mine, &schema).await?.answers().on(&schema);
     assert!(view.is_shown(&guardian, None));
     assert!(view.is_shown(&phone, None));
     // What a hidden node holds is hidden with it.
@@ -375,7 +375,7 @@ async fn a_boolean_is_false_until_it_is_switched_on(_app: Application) -> larave
     // Cleared, it is off again.
     let mine = open(&application, &owner, ChangesetKind::OwnerCorrection).await?;
     write(&mine, &consents, None, AtomData::Value(Answer::Boolean { value: None })).await?;
-    let view = Answers::with_buffer(&application, &mine).await?.on(&schema);
+    let view = Overlay::of(&application, &mine, &schema).await?.answers().on(&schema);
     assert_eq!(view.value(&consents, None), Some(&Shown::Boolean(false)));
 
     Ok(())

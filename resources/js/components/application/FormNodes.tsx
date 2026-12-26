@@ -9,6 +9,7 @@ import { muted } from '../styles';
 import { SectionNumber } from '../schema/SectionNumber';
 import type { SchemaNode } from '../schema/types';
 import { AnswerField } from './AnswerField';
+import { ReadOnlyField } from './ReadOnlyField';
 import { answerKey, repetitionOfKey, type Row } from './answers';
 import { AnswerNote, RemovedRows, RowConflicts } from './CorrectionNotes';
 import { FilledNote } from './FilledNote';
@@ -52,7 +53,7 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
     default:
       return (
         <div data-field className="flex flex-col gap-2">
-          <AnswerField field={node} row={row} />
+          {node.read_only ? <ReadOnlyField field={node} row={row} /> : <AnswerField field={node} row={row} />}
           <FilledNote field={node} row={row} />
           <AnswerNote field={node} row={row} />
         </div>

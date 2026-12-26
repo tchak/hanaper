@@ -11,7 +11,7 @@ import { shownNumbers } from './numbers';
 import { latestNow, refusalsByKey, refusedIn, unmetIn, visiblePages } from './pages';
 import { send } from './send';
 import { useReloadedOnReturn } from './useReloadedOnReturn';
-import { hiddenBy, placed } from './visibility';
+import { hiddenBy, placed, withReadOnly } from './visibility';
 
 export interface FormOptions {
   /** The address the answers are saved under. */
@@ -47,7 +47,9 @@ export function useApplicationForm({
   const state = import.meta.env.SSR
     ? new FormState(path, sent, send, sentCorrection)
     : formOf(auth.user?.id ?? null, path, sent, send, sentCorrection);
-  const { answers, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
+  const { answers: kept, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
+  // A reviewer who answers the fields for them only changes nothing of the others.
+  const answers = useMemo(() => (audience === 'everyone' ? withReadOnly(nodes, kept) : kept), [nodes, kept, audience]);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
   const main = correction?.main;
@@ -120,7 +122,7 @@ export function useApplicationForm({
 
     // That can take as long as the connection is lost: whoever left the step or went on answering no longer submits.
     const isGivenUp = step.current !== from || answers !== submitted;
-    const hidden = hiddenBy(nodes, answers);
+    const hidden = hiddenBy(nodes, withReadOnly(nodes, answers));
     const kept = refusedIn(visiblePages(nodes, hidden), answers, hidden, settled.refused, audience);
 
     if (isGivenUp || settled.state !== 'saved' || kept.length > 0) {

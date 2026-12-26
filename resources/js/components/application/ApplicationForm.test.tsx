@@ -63,11 +63,13 @@ function Form({
   maxRows = 100,
   nodes = pages,
   submission = submittable,
+  listed = {},
 }: {
   answers?: SentAnswers;
   maxRows?: number;
   nodes?: SchemaNode[];
   submission?: Submission;
+  listed?: Record<string, ChoiceOption[]>;
 }) {
   return (
     <ApplicationForm
@@ -75,7 +77,7 @@ function Form({
       action={`/applications/${app}/submission`}
       nodes={nodes}
       answers={answers}
-      listed={{}}
+      listed={listed}
       fewOptions={3}
       maxRows={maxRows}
       submission={submission}
@@ -833,4 +835,37 @@ test('tells what a choice filled in once it is changed, and goes back to it', as
   await expect.element(story).toHaveFocus();
   await expect.element(goBack).not.toBeInTheDocument();
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: 'As red' });
+});
+
+test('shows a read-only field as the choice fills it in, with nothing to change it by', async () => {
+  fakeServer();
+  fakeEndpoint(`/applications/${app}/answers/town`, () => {
+    const region = { type: 'text', value: 'Brittany' };
+
+    return { data: { filled: { region: { value: region, filled: region, in_conflict: false } } } };
+  });
+  const town = node('town', 'choice', {
+    label: 'Town',
+    options: {
+      source: 'option_set',
+      option_set_id: 'towns',
+      version: 1,
+      fills: [{ node: 'region', column: 1, header: null }],
+    },
+  });
+  const nodes = [
+    node('page', 'page', { children: [town, node('region', 'text', { label: 'Region', read_only: true })] }),
+  ];
+  await renderInApp(<Form nodes={nodes} listed={{ town: options('Brest', 'Lyon') }} />);
+  const region = page.getByRole('definition').first();
+
+  await expect.element(region).toHaveTextContent('Nothing yet');
+  await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+
+  await page.getByRole('radio', { name: 'Brest' }).click({ force: true });
+  await expect.element(region).toHaveTextContent('Brittany');
+
+  // It doesn't wait for the server to be blank.
+  await page.getByRole('button', { name: /Clear/ }).click();
+  await expect.element(region).toHaveTextContent('Nothing yet');
 });

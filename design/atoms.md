@@ -399,6 +399,36 @@ parameters at the start of the form, the API, or an option from an external API.
   `filled` and `filled_from`. Nothing is cleared after a choice. `filled_from` tells where the
   value came from, not what the choice is now.
 
+### Read-only fields
+
+A field for everyone can be read-only (`NodeAttributes::read_only`). Nobody writes to it: it is answered
+what the option picked of its choice has for it, and nothing else. A text, a number, a date or a boolean
+can be, as an option fills these in. Nothing is asked of its answer, neither that there is one nor what it
+can be, as nobody could correct it. A form with one that no choice fills in isn't published.
+
+The rules above leave its editor to put right what a fill left behind, which no one can here. So none of
+its atoms is ever written to a buffer: its answer is worked out, over main and the buffer
+(`Overlay::fill_in_read_only`).
+
+- It is what the option has for it. It is blank when the option has nothing, when none is picked, and for
+  as long as the choice is hidden.
+- What main has from that same option is left as it is, whatever the option has by now, like any fill.
+- The answer is worked out for the editor's view, for what is validated and for where the application is
+  routed. The merge writes it with what it adds, in the changeset of whoever merges, unless the result
+  hides the field.
+- It is in no conflict of its own. The one over its choice settles it.
+- It is filled in when a publication adds it under a choice that is answered already, or makes a field
+  read-only that wasn't: at once in a draft, and with the next correction once the application is
+  submitted. Until then, main keeps what was typed.
+- A field that the merge cleared, having hidden it, is filled in once it is shown again, without its
+  option being picked again.
+- A write to it is refused like one to a field the form doesn't have, and a start link's answer to it is
+  left out.
+- The page is told which choice fills it in, unlike of any other field, and what a choice that is hidden
+  would. It leaves the field blank by the same rule (`withReadOnly`), so it doesn't wait for the server.
+
+A read-only field that goes to the reviewers only, with the section it is in, is no longer read-only.
+
 ### From a start link
 
 A start link can have answers to fill in the draft with, by the ids of their fields:
@@ -409,7 +439,7 @@ A start link can have answers to fill in the draft with, by the ids of their fie
 - An option fills in the fields it does, but for those the link has an answer to.
 - What can't be read is left out, and never keeps the application from being started: a field or an
   option the form doesn't have, a value of another type, a text that is too long. So are a field in a
-  repetition, which has no row to go in, and one for reviewers only.
+  repetition, which has no row to go in, and one for reviewers only, and a read-only one.
 - The link is a source of its own: an option picked later overwrites what it filled in.
 
 ### Across audiences

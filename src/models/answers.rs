@@ -124,17 +124,6 @@ impl Answers {
         Ok(Answers::of(read_at, sequence, atoms))
     }
 
-    /// Main as it is now, with the atoms of the open buffer in place of those of the same key: what
-    /// the editor whose buffer it is is shown.
-    pub async fn with_buffer(application: &Application, buffer: &ApplicationChangeset) -> laravel::Result<Answers> {
-        let mut answers = Answers::main(application).await?;
-        let written = buffer.written().await?;
-
-        answers.atoms.extend(written.into_iter().map(|atom| (key(&atom), atom)));
-
-        Ok(answers)
-    }
-
     /// The sequence of main the view was read at: 0 before anything was merged.
     pub fn sequence(&self) -> i32 {
         self.sequence

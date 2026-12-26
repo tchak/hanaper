@@ -51,7 +51,7 @@ pub(crate) async fn correction_to_fill_in(
     let overlay = Overlay::of(application, correction, &schema).await?;
 
     Ok((
-        form_to_fill_in(&overlay.form(), &schema).await?,
+        form_to_fill_in(&overlay.answers_to_edit().on(&schema), &schema).await?,
         json!({
             "id": correction.id,
             // What it is held against, which tells what it changes.

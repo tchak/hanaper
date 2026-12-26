@@ -57,7 +57,11 @@ pub struct Overlay<'a> {
     /// Whom the fields the buffer is written to are for.
     audience: Audience,
     pub(super) main: Answers,
-    buffer: HashMap<Key, ApplicationAtom>,
+    pub(super) buffer: HashMap<Key, ApplicationAtom>,
+    /// What the read-only fields are answered, where main has something else: see `fill_in_read_only`.
+    pub(super) read_only: Vec<ApplicationAtom>,
+    /// What they would be, were the choices that the answers hide shown.
+    pub(super) withheld: Vec<ApplicationAtom>,
 }
 
 impl<'a> Overlay<'a> {
@@ -71,17 +75,29 @@ impl<'a> Overlay<'a> {
             audience: changeset.kind.audience(),
             main: Answers::main(application).await?,
             buffer: HashMap::new(),
+            read_only: Vec::new(),
+            withheld: Vec::new(),
         };
         let written = changeset.written().await?;
-        // What was written to a node that the form no longer has, or keeps to others by now, isn't
-        // merged: nothing goes by it either.
-        let nodes: HashSet<NodeId> = overlay.placed().iter().map(|place| place.node.id.clone()).collect();
+        // What was written to a node that the form no longer has, keeps to others by now or made
+        // read-only isn't merged: nothing goes by it either.
+        let nodes: HashSet<NodeId> = overlay
+            .placed()
+            .iter()
+            .filter(|place| !place.node.attributes.read_only)
+            .map(|place| place.node.id.clone())
+            .collect();
 
         overlay.buffer = written
             .into_iter()
             .filter(|atom| nodes.contains(&atom.node_id))
             .map(|atom| (super::key(&atom), atom))
             .collect();
+
+        // What a reviewer answers the fields for them only with changes nothing of those for everyone.
+        if overlay.audience == Audience::Everyone {
+            overlay.fill_in_read_only().await?;
+        }
 
         Ok(overlay)
     }
@@ -93,7 +109,18 @@ impl<'a> Overlay<'a> {
 
     /// What the editor is shown.
     pub fn form(&self) -> Form {
-        self.with([]).on(self.schema)
+        self.answers().on(self.schema)
+    }
+
+    /// As `form`, before the schema shows them.
+    pub fn answers(&self) -> Answers {
+        self.with([])
+    }
+
+    /// As `answers`, for the page that changes them: it also has what a choice that is hidden would
+    /// fill the read-only fields in with, and leaves it out itself for as long as the choice is.
+    pub fn answers_to_edit(&self) -> Answers {
+        self.with(self.withheld.iter().cloned())
     }
 
     /// What main would be once the buffer is merged: what the editor is shown, with what the merge
@@ -342,13 +369,16 @@ impl<'a> Overlay<'a> {
             )
     }
 
-    /// The buffer over main, and the atoms over both.
+    /// The buffer over main, with the read-only fields as it has them, and the atoms over both.
     pub(super) fn with(&self, atoms: impl IntoIterator<Item = ApplicationAtom>) -> Answers {
         let mut answers = self.main.clone();
 
         answers
             .atoms
             .extend(self.buffer.iter().map(|(key, atom)| (key.clone(), atom.clone())));
+        answers
+            .atoms
+            .extend(self.read_only.iter().map(|atom| (super::key(atom), atom.clone())));
         answers
             .atoms
             .extend(atoms.into_iter().map(|atom| (super::key(&atom), atom)));
@@ -410,7 +440,7 @@ impl ApplicationChangeset {
             let form = overlay.form();
             let kept = overlay.kept(&form);
 
-            if kept.is_empty() {
+            if kept.is_empty() && overlay.shown_read_only(&form).is_empty() {
                 changeset.delete().await?;
 
                 return Ok(Merge::Unchanged);
@@ -473,8 +503,8 @@ impl ApplicationChangeset {
             .await
     }
 
-    /// Puts what is kept of the buffer on main, with what it fills in for the reviewers only and
-    /// what clears what the result hides.
+    /// Puts what is kept of the buffer on main, with what the read-only fields are answered, what it
+    /// fills in for the reviewers only and what clears what the result hides.
     async fn merge_atoms(
         mut self,
         application: &Application,
@@ -487,6 +517,12 @@ impl ApplicationChangeset {
         let sequence = overlay.main.sequence + 1;
         let fills = overlay.fills(&kept).await?;
         let form = overlay.with(fills.iter().cloned()).on(overlay.schema);
+        let fills: Vec<ApplicationAtom> = overlay
+            .shown_read_only(&form)
+            .into_iter()
+            .cloned()
+            .chain(fills)
+            .collect();
         let mut replaced: Vec<Uuid> = kept
             .iter()
             .copied()

@@ -1,5 +1,5 @@
 import type { Condition, ConditionRule, ConditionValue, NodeType, Operator, SchemaNode } from '../schema/types';
-import { type Answers, answerKey, answerTo, isBlank, type Shown } from './answers';
+import { type Answers, answerKey, answerTo, isBlank, type Shown, withAnswer, withFilled } from './answers';
 
 /** What a condition compares: a text, a number, a boolean, an option's id, those of several, or a date. */
 type Value = string | number | boolean | string[];
@@ -69,6 +69,40 @@ export function hiddenBy(pages: SchemaNode[], answers: Answers): Set<string> {
   }
 
   return hidden;
+}
+
+/**
+ * The answers of a form that is filled in, with the read-only fields blank wherever the choice that fills them in is
+ * hidden or has no answer, as the server works them out. What they were filled in with stays in the answers that are
+ * kept, for when the choice is shown again.
+ *
+ * The choices are taken in the order of the schema, as what one fills in can hide or show the next.
+ */
+export function withReadOnly(pages: SchemaNode[], answers: Answers): Answers {
+  const all = placed(pages);
+  const readOnly = new Set(all.filter(({ node }) => node.read_only).map(({ node }) => node.id));
+  let settled = answers;
+
+  for (const { node: choice, repetition } of all) {
+    const fills = choice.options?.source === 'option_set' ? (choice.options.fills ?? []) : [];
+    const fields = fills.map((fill) => fill.node).filter((field) => readOnly.has(field));
+    if (fields.length === 0) continue;
+
+    const hidden = hiddenBy(pages, settled);
+    const rows = repetition ? (answers.rows[repetition.id] ?? []).map((row) => row.key) : [null];
+
+    for (const row of rows) {
+      const key = answerKey(choice.id, row);
+      if (key in settled.values && !hidden.has(key)) continue;
+
+      for (const field of fields) {
+        const filled = answerKey(field, row);
+        if (filled in settled.values) settled = withFilled(withAnswer(settled, filled, null), filled, null);
+      }
+    }
+  }
+
+  return settled;
 }
 
 /**

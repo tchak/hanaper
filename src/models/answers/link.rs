@@ -37,7 +37,7 @@ impl LinkAnswers {
     /// What the form makes of them, in its order. Whoever made the link may have been wrong about the
     /// form, which may also have changed since: what it can't read is left for the applicant to
     /// answer. So is a field in a repetition, which has no row to go in, and one for the reviewers
-    /// only, which isn't the applicant's to fill in.
+    /// only or that is read-only, which isn't the applicant's to fill in.
     pub async fn on<'a>(&self, schema: &'a Schema) -> laravel::Result<Vec<(&'a Node, Answer)>> {
         let mut answers = Vec::new();
 
@@ -49,6 +49,7 @@ impl LinkAnswers {
 
             if place.repetition.is_none()
                 && node.attributes.audience == Audience::Everyone
+                && !node.attributes.read_only
                 && let Some(answer) = Answer::given(node, given).await?
             {
                 answers.push((node, answer));

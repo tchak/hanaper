@@ -3,7 +3,7 @@ use app::models::schema::{
     Audience, Children, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, OptionId, Position, Unit,
 };
 use app::models::{
-    self, Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form,
+    self, Answer, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, FieldKey, Form, Overlay,
     Repository, RowId, RowMarker, Schema, Shown, User, UserAgent,
 };
 use laravel::model::{create, row};
@@ -312,9 +312,7 @@ async fn draft(fixture: &Fixture) -> laravel::Result<ApplicationChangeset> {
 async fn view(fixture: &Fixture) -> laravel::Result<Form> {
     let draft = draft(fixture).await?;
 
-    Ok(Answers::with_buffer(&fixture.application, &draft)
-        .await?
-        .on(&fixture.schema))
+    Ok(Overlay::of(&fixture.application, &draft, &fixture.schema).await?.form())
 }
 
 fn row_id(response: &TestResponse) -> RowId {

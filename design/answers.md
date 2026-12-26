@@ -410,6 +410,14 @@ Built ahead of the fills, which it only has to leave out of what an owner is tol
   (`testing/setup.ts`), which it reads to tell Node from a browser.
 - The fields for reviewers only have their columns too.
 
+### 9: Read-only fields
+
+- What "Read-only fields" of the design has: `Overlay::fill_in_read_only` works them out, a query for
+  each choice that fills any in, whatever its rows. `Overlay::read_only` is what differs from main,
+  which `merge_atoms` writes along with the fills across audiences.
+- The draft is shown through `Overlay` too, as a correction is.
+- The write of a choice answers with its read-only fields next to the others it fills in.
+
 ## To do
 
 ### 7b: Filtering

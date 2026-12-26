@@ -104,7 +104,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             let draft = ApplicationChangeset::draft_of(&application).await?;
 
             (
-                Answers::with_buffer(&application, &draft).await?,
+                Overlay::of(&application, &draft, &schema).await?.answers_to_edit(),
                 Some(retention::expiry_of(&application, &draft).await?),
             )
         }

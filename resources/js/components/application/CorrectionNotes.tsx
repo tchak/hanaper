@@ -74,7 +74,7 @@ export function AnswerNote({ field, row }: { field: SchemaNode; row: string | nu
         </span>
         <Written>{written}</Written>
       </div>
-      {!isReadOnly && (
+      {!isReadOnly && !field.read_only && (
         <Button
           variant="secondary"
           aria-describedby={`${id}-field ${id}`}

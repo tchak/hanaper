@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::changeset::{at, is_live, said, says_what_main_says};
-use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Overlay, Shown};
+use super::{Answer, ApplicationAtom, ApplicationChangeset, AtomData, FilledFrom, Filling, Form, Overlay, Shown};
 use crate::models::schema::condition::Value;
 use crate::models::schema::{Node, NodeId, NodeKind, OptionId};
-use crate::models::{Cells, OptionSet, RowId, Schema, User};
+use crate::models::{Application, Cells, OptionSet, RowId, Schema, User};
 
 /// The fields a choice fills in, in the row it is in, as a buffer has them. None for one that the
 /// buffer changes nothing of, which is as main has it.
@@ -105,11 +105,12 @@ impl ApplicationChangeset {
     /// The fields the choice fills in, as the buffer has them.
     pub(super) async fn filled_by(
         &self,
+        application: &Application,
         schema: &Schema,
         choice: &Node,
         row: Option<&RowId>,
     ) -> laravel::Result<FilledFields> {
-        let mut filled = FilledFields::new();
+        let mut filled = self.read_only_filled_by(application, schema, choice, row).await?;
         let fields = self.fields_filled_by(schema, choice);
 
         if fields.is_empty() {
@@ -144,14 +145,52 @@ impl ApplicationChangeset {
         Ok(filled)
     }
 
+    /// The read-only fields the choice fills in, which the buffer has nothing of: they are worked out.
+    async fn read_only_filled_by(
+        &self,
+        application: &Application,
+        schema: &Schema,
+        choice: &Node,
+        row: Option<&RowId>,
+    ) -> laravel::Result<FilledFields> {
+        let fields: Vec<&Node> = read_only_of(schema, choice).collect();
+
+        if fields.is_empty() {
+            return Ok(FilledFields::new());
+        }
+
+        let overlay = Overlay::of(application, self, schema).await?;
+
+        Ok(fields
+            .into_iter()
+            .map(|field| {
+                let atom = overlay
+                    .read_only
+                    .iter()
+                    .find(|atom| atom.node_id == field.id && atom.row_id.as_ref() == row);
+                let state = atom.map(|atom| FilledIn {
+                    value: match &atom.data {
+                        AtomData::Value(answer) => answer.shown_as(field),
+                        AtomData::Row(_) => None,
+                    },
+                    filled: atom.filled.as_ref().and_then(|filled| filled.shown_as(field)),
+                    in_conflict: false,
+                });
+
+                (field.id.clone(), state)
+            })
+            .collect())
+    }
+
     /// The fields the choice fills in that the changeset is written to. Those for the reviewers only
-    /// that a choice for everyone fills in are left to its merge: see `Overlay::fills`.
+    /// that a choice for everyone fills in are left to its merge: see `Overlay::fills`. So are the
+    /// read-only ones: see `Overlay::fill_in_read_only`.
     fn fields_filled_by<'a>(&self, schema: &'a Schema, choice: &Node) -> Vec<&'a Node> {
         choice
             .fills()
             .iter()
             .filter_map(|fill| schema.node(&fill.node))
-            .filter(|field| field.attributes.audience == self.kind.audience())
+            .filter(|field| field.attributes.audience == self.kind.audience() && !field.attributes.read_only)
             .collect()
     }
 
@@ -176,6 +215,125 @@ impl ApplicationChangeset {
 }
 
 impl Overlay<'_> {
+    /// Works out what the read-only fields are answered: what the option picked of their choice has
+    /// for them, and nothing once none is, or once the choice is hidden. What main has from the
+    /// same option is left as it is, whatever the option has by now. Nobody could correct an answer
+    /// that was left behind, or settle a conflict over it, so none is ever written to a buffer.
+    ///
+    /// The choices are taken in the order of the schema, as what one fills in can hide or show the
+    /// next.
+    pub(super) async fn fill_in_read_only(&mut self) -> laravel::Result<()> {
+        let schema = self.schema;
+
+        for place in schema.placed() {
+            let choice = place.node;
+            let fields: Vec<&Node> = read_only_of(schema, choice).collect();
+            let Some(options) = choice.attributes.kind.options().filter(|_| !fields.is_empty()) else {
+                continue;
+            };
+
+            let form = self.form();
+            let rows: Vec<Option<&RowId>> = match place.repetition {
+                Some(repetition) => form.rows(repetition).iter().map(Some).collect(),
+                None => vec![None],
+            };
+            let picked: Vec<(Option<&RowId>, Option<&OptionId>)> = rows
+                .into_iter()
+                .map(|row| (row, picked_of(&form, choice, row)))
+                .collect();
+            let named: Vec<&OptionId> = picked.iter().filter_map(|(_, option)| *option).collect();
+            let cells = OptionSet::cells_of_each(options, &named).await?;
+
+            for (row, option) in picked {
+                let filling = option.map(|option| (option, cells.get(option)));
+                let is_shown = form.is_shown(&choice.id, row);
+
+                for &field in &fields {
+                    let filled = self
+                        .read_only_over_main(field, choice, row, filling.filter(|_| is_shown))
+                        .await?;
+                    self.read_only.extend(filled);
+
+                    if !is_shown {
+                        // Main may have what the option fills in already, which is blank meanwhile.
+                        let withheld = self.read_only_over_main(field, choice, row, filling).await?;
+                        let on_main = self.main.atoms.get(&(field.id.clone(), row.cloned(), None));
+                        self.withheld.extend(withheld.or_else(|| on_main.cloned()));
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// What the read-only field is answered in the row, when it isn't what main has.
+    async fn read_only_over_main(
+        &self,
+        field: &Node,
+        choice: &Node,
+        row: Option<&RowId>,
+        picked: Option<(&OptionId, Option<&Cells>)>,
+    ) -> laravel::Result<Option<ApplicationAtom>> {
+        let atom_of = |node: &NodeId| (node.clone(), row.cloned(), None);
+        let on_main = self.main.atoms.get(&atom_of(&field.id));
+        let filling = picked.and_then(|(option, cells)| {
+            Some(Filling {
+                with: Answer::of_cell(field, cells?.get(&field.id)?)?,
+                from: FilledFrom::Option {
+                    node: choice.id.clone(),
+                    option: option.clone(),
+                },
+            })
+        });
+        let is_from_picked = on_main.is_some_and(|on_main| {
+            on_main.filling().is_some_and(|filling| {
+                filling.is_from_option(choice, picked.map(|(option, _)| option))
+                    && filling.is_answered(&on_main.data, field)
+            })
+        });
+
+        if is_from_picked {
+            return Ok(None);
+        }
+
+        let data = AtomData::Value(match &filling {
+            Some(filling) => filling.with.clone(),
+            None => Answer::sent(field, None).await?,
+        });
+
+        if filling.is_none() && says_what_main_says(&data, on_main.map(|on_main| &on_main.data), field) {
+            return Ok(None);
+        }
+
+        // It is written along with the choice or, once the choice has no answer, over what main has.
+        let key = atom_of(&choice.id);
+        let Some(written) = self.buffer.get(&key).or(self.main.atoms.get(&key)).or(on_main) else {
+            return Ok(None);
+        };
+        let (filled, filled_from) = filling.map(|filling| (filling.with, filling.from)).unzip();
+
+        Ok(Some(ApplicationAtom {
+            node_id: field.id.clone(),
+            data,
+            filled,
+            filled_from,
+            replaces_id: on_main.map(|on_main| on_main.id),
+            base: self.main.sequence,
+            since: None,
+            until: None,
+            ..written.clone()
+        }))
+    }
+
+    /// What a merge writes of the read-only fields: those that the result hides aren't answered.
+    pub(super) fn shown_read_only(&self, form: &Form) -> Vec<&ApplicationAtom> {
+        self.read_only
+            .iter()
+            .filter(|atom| form.is_shown(&atom.node_id, atom.row_id.as_ref()))
+            .collect()
+    }
+
     /// What the merge fills in of the fields for the reviewers only: those of the choices for
     /// everyone that the buffer picks an option of, over main as it is. The atoms of the buffer
     /// that are merged are `kept`. The fields are taken in the order of the schema, as what fills
@@ -308,6 +466,23 @@ async fn filled_over(
     )))
 }
 
+/// The read-only fields that the choice fills in.
+fn read_only_of<'a>(schema: &'a Schema, choice: &'a Node) -> impl Iterator<Item = &'a Node> {
+    choice
+        .fills()
+        .iter()
+        .filter_map(|fill| schema.node(&fill.node))
+        .filter(|field| field.attributes.read_only)
+}
+
+/// The option that is picked of the choice in the row, whether the choice is shown or not.
+fn picked_of<'a>(form: &'a Form, choice: &Node, row: Option<&RowId>) -> Option<&'a OptionId> {
+    match form.value(&choice.id, row) {
+        Some(Shown::Choice(option)) => Some(&option.id),
+        _ => None,
+    }
+}
+
 /// Whether the field is for the reviewers only, and the choice that fills it in for everyone.
 fn crosses_audiences(choice: &Node, field: &Node) -> bool {
     choice.attributes.audience != field.attributes.audience
@@ -318,6 +493,14 @@ impl Filling {
     fn is_from(&self, choice: &Node) -> bool {
         match &self.from {
             FilledFrom::Option { node, .. } => *node == choice.id,
+            FilledFrom::Query => false,
+        }
+    }
+
+    /// Whether it was that option of the choice which filled the field in.
+    fn is_from_option(&self, choice: &Node, picked: Option<&OptionId>) -> bool {
+        match &self.from {
+            FilledFrom::Option { node, option } => *node == choice.id && Some(option) == picked,
             FilledFrom::Query => false,
         }
     }

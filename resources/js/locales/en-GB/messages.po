@@ -1928,6 +1928,11 @@ msgstr "Filled in from “{choice}”"
 msgid "Filled in from another answer"
 msgstr "Filled in from another answer"
 
+#. In an application form, under a field that applicants can't fill in themselves: it goes by the option they pick in another field
+#: resources/js/components/application/ReadOnlyField.tsx
+msgid "Filled in from another of your answers."
+msgstr "Filled in from another of your answers."
+
 #. In the history of an answer: the link the application was started from gave it
 #: resources/js/components/application/AnswerVersions.tsx
 msgid "Filled in from the start link"
@@ -2925,6 +2930,11 @@ msgstr "Not answered"
 #: resources/js/components/application/SaveStatus.tsx
 msgid "Not saved yet. Trying again…"
 msgstr "Not saved yet. Trying again…"
+
+#. In an application form, in place of the answer to a field that applicants can't fill in themselves, for as long as it has none
+#: resources/js/components/application/ReadOnlyField.tsx
+msgid "Nothing yet"
+msgstr "Nothing yet"
 
 #. Type of form element: an explanation or a warning shown in the form, with nothing to fill in
 #: resources/js/components/schema/nodeTypes.ts

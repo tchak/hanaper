@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import vectors from '../../../../tests/fixtures/conditions.json';
 import type { Condition, SchemaNode } from '../schema/types';
 import type { Answers } from './answers';
-import { conditionHolds, hiddenBy, placed } from './visibility';
+import { conditionHolds, hiddenBy, placed, withReadOnly } from './visibility';
 
 interface Vector {
   name: string;
@@ -123,5 +123,42 @@ describe('the nodes the answers hide', () => {
     );
 
     expect(hidden).toEqual(new Set(['school:rbbb']));
+  });
+});
+
+describe('read-only fields', () => {
+  const [page] = complete([
+    {
+      id: 'page',
+      type: 'page',
+      children: [
+        { id: 'abroad', type: 'boolean' },
+        {
+          id: 'town',
+          type: 'choice',
+          condition: ['=', 'node:abroad', false],
+          options: {
+            source: 'option_set',
+            option_set_id: 'towns',
+            version: 1,
+            fills: ['region', 'note'].map((node, column) => ({ node, column, header: null })),
+          },
+        },
+        { id: 'region', type: 'text', read_only: true },
+        { id: 'note', type: 'text' },
+      ] as SchemaNode[],
+    },
+  ]);
+  const text = (value: string) => ({ type: 'text' as const, value });
+  const filled = { region: text('Brittany'), note: text('By the sea') };
+  const town = { type: 'choice' as const, value: { id: 'brest', label: 'Brest', value: null } };
+  const answers: Answers = { values: { ...filled, town }, filled, rows: {} };
+
+  test('are blank for as long as their choice is hidden or has no answer', () => {
+    expect(withReadOnly([page], answers)).toEqual(answers);
+
+    const abroad: Answers = { ...answers, values: { ...answers.values, abroad: { type: 'boolean', value: true } } };
+    expect(Object.keys(withReadOnly([page], abroad).values)).toEqual(['note', 'town', 'abroad']);
+    expect(withReadOnly([page], { ...answers, values: filled }).values).toEqual({ note: filled.note });
   });
 });

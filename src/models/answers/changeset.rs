@@ -293,7 +293,7 @@ impl ApplicationChangeset {
             }
             self.touch().await?;
 
-            self.filled_by(&schema, place.node, row.as_ref()).await
+            self.filled_by(&application, &schema, place.node, row.as_ref()).await
         })
         .await
     }
@@ -437,7 +437,7 @@ impl ApplicationChangeset {
                 Some(node) => {
                     self.revert_filled_by(&schema, node, row.as_ref()).await?;
 
-                    self.filled_by(&schema, node, row.as_ref()).await?
+                    self.filled_by(&application, &schema, node, row.as_ref()).await?
                 }
                 None => FilledFields::default(),
             };
@@ -721,13 +721,14 @@ impl ApplicationChangeset {
     }
 }
 
-/// The node of the schema an editor writes to, where it is, if it is for the audience.
+/// The node of the schema an editor writes to, where it is, if it is for the audience. Nobody writes
+/// to one that is read-only.
 fn placed<'a>(schema: &'a Schema, node: &NodeId, audience: Audience) -> Option<Placed<'a>> {
     schema
         .placed()
         .into_iter()
         .find(|place| place.node.id == *node)
-        .filter(|place| place.node.attributes.audience == audience)
+        .filter(|place| place.node.attributes.audience == audience && !place.node.attributes.read_only)
 }
 
 /// Refuses a correction to an editor who has another open, as an owner or as a reviewer: the two
