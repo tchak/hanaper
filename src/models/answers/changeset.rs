@@ -14,7 +14,7 @@ use super::{
     Answer, ApplicationAtom, AtomData, AtomKind, FieldKey, FilledFields, Filling, RowMarker, RowRef, sequence_of,
 };
 use crate::models::schema::{Audience, Node, NodeId, NodeKind, NodeType, Placed, condition};
-use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, Team, User};
+use crate::models::{Application, ApplicationState, RepositoryRevision, RowId, Schema, User};
 
 /// The flow a changeset is part of, which tells what its merge validates and what it is in the
 /// history.
@@ -84,9 +84,6 @@ pub struct ApplicationChangeset {
     pub sequence: Option<i32>,
     /// The revision the application answered when the changeset was merged.
     pub repository_revision_id: Option<Uuid>,
-    /// The team the application was with once the changeset was merged: the merge of what its
-    /// owners send may take it to another.
-    pub team_id: Option<Uuid>,
     pub merged_at: Option<Timestamp>,
     /// Where the changeset was merged from, as `ApplicationTransition` keeps it.
     pub user_agent: Option<String>,
@@ -100,8 +97,6 @@ pub struct ApplicationChangeset {
     pub author: BelongsTo<Option<User>>,
     #[belongs_to]
     pub repository_revision: BelongsTo<Option<RepositoryRevision>>,
-    #[belongs_to]
-    pub team: BelongsTo<Option<Team>>,
 }
 
 impl ApplicationChangeset {

@@ -385,14 +385,17 @@ async fn what_an_owner_corrects_takes_the_application_to_another_team(_app: Appl
     let teams = async |reader: Reader| {
         let history = application.history(reader).await?;
         let sent = history.into_iter().filter_map(|entry| match entry.event {
-            HistoryEvent::Correction { team, .. } => Some(team),
-            _ => None,
+            HistoryEvent::StateChange { team, .. } | HistoryEvent::Correction { team, .. } => Some(team),
+            HistoryEvent::Review => None,
         });
 
         Ok::<_, laravel::Error>(sent.collect::<Vec<_>>())
     };
-    assert_eq!(teams(Reader::Reviewer).await?, [Some("Seniors".to_owned())]);
-    assert_eq!(teams(Reader::Applicant).await?, [None]);
+    assert_eq!(
+        teams(Reader::Reviewer).await?,
+        [Some("Juniors".to_owned()), Some("Seniors".to_owned())]
+    );
+    assert_eq!(teams(Reader::Applicant).await?, [None, None]);
 
     Ok(())
 }
@@ -426,6 +429,8 @@ async fn what_a_reviewer_corrects_leaves_the_application_with_their_team(_app: A
         .await?;
 
     assert_eq!(team_of(&application).await?, "Juniors");
+    // It went there once, as it was submitted.
+    assert_eq!(application.handovers().count().await?, 1);
 
     Ok(())
 }

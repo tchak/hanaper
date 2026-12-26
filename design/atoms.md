@@ -38,6 +38,14 @@ application_changesets
   unique (application_id, author_id) where sequence is null
     and kind in (owner_correction, reviewer_correction)
 
+application_handovers         the log of the teams it was with, added to and never changed
+  id                          uuid
+  application_id
+  from_team_id, to_team_id    null for a team deleted since; it comes from none as it is submitted
+  cause                       submission | correction
+  changeset_id                the changeset whose merge sent it there
+  user_id, user_agent, created_at
+
 application_atoms
   id                          uuid
   application_id

@@ -4280,7 +4280,7 @@ msgstr "The application is closed without being approved or rejected, such as on
 msgid "The application is refused."
 msgstr "The application is refused."
 
-#. Under a correction in the history of an application, for its reviewers: its new answers sent it to another team; {teamName} is that team
+#. In the history of an application, for its reviewers, under its submission or a correction: its answers sent it to a team, or to another one; {teamName} is that team
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "The application went to the {teamName} team."
 msgstr "The application went to the {teamName} team."

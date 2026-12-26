@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::InvitedToApplication;
 use crate::models::{
-    Answers, ApplicationChangeset, ApplicationLabel, ChangesetKind, Invitation, Invites, LinkAnswers, OnSubmission,
-    Organization, Repository, RepositoryLabel, RepositoryRevision, Schema, Team, TeamMembership, User, UserAgent,
-    UserEmail, invitation, validation,
+    Answers, ApplicationChangeset, ApplicationHandover, ApplicationLabel, ChangesetKind, HandoverCause, Invitation,
+    Invites, LinkAnswers, OnSubmission, Organization, Repository, RepositoryLabel, RepositoryRevision, Schema, Team,
+    TeamMembership, User, UserAgent, UserEmail, invitation, validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -142,6 +142,9 @@ pub struct Application {
     /// Each change of its state since it was started, as it was made.
     #[has_many]
     pub transitions: HasMany<ApplicationTransition>,
+    /// Each time it went to a team, since it was submitted.
+    #[has_many]
+    pub handovers: HasMany<ApplicationHandover>,
     /// What its reviewers marked it with, among its repository's labels. Its owners don't see them.
     #[belongs_to_many]
     pub labels: BelongsToMany<RepositoryLabel, ApplicationLabel>,
@@ -379,8 +382,20 @@ impl Application {
     /// Hands the application, which is locked, over to another team of its repository. What the
     /// members of the one it leaves have open as its reviewers is discarded, but for those who are
     /// in both.
-    pub(super) async fn hand_over(&mut self, team: Uuid) -> laravel::Result<()> {
+    pub(super) async fn hand_over(
+        &mut self,
+        team: Uuid,
+        cause: HandoverCause,
+        changeset: Option<Uuid>,
+        user: &User,
+        user_agent: &UserAgent,
+        at: Timestamp,
+    ) -> laravel::Result<()> {
+        let from_team = self.team_id;
+
         update!(self { team_id: team }).await?;
+        self.record_handover(from_team, cause, changeset, user, user_agent, at)
+            .await?;
 
         let members = TeamMembership::query()
             .filter(TeamMembership::team_id.eq(team))
@@ -392,6 +407,32 @@ impl Application {
             .filter(ApplicationChangeset::author_id.is_not_in(members))
             .delete()
             .await?;
+
+        Ok(())
+    }
+
+    /// Adds to the log that the application went to the team it is with now. What changes its team
+    /// calls it in the same transaction, with the application locked.
+    pub(super) async fn record_handover(
+        &self,
+        from_team: Option<Uuid>,
+        cause: HandoverCause,
+        changeset: Option<Uuid>,
+        user: &User,
+        user_agent: &UserAgent,
+        at: Timestamp,
+    ) -> laravel::Result<()> {
+        create!(ApplicationHandover {
+            application: self,
+            from_team_id: from_team,
+            to_team_id: self.team_id,
+            cause,
+            changeset_id: changeset,
+            user,
+            user_agent: user_agent.as_str(),
+            created_at: at,
+        })
+        .await?;
 
         Ok(())
     }

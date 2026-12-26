@@ -4280,7 +4280,7 @@ msgstr "Le dossier est clos sans être accepté ni refusé, par exemple s’il a
 msgid "The application is refused."
 msgstr "Le dossier est refusé."
 
-#. Under a correction in the history of an application, for its reviewers: its new answers sent it to another team; {teamName} is that team
+#. In the history of an application, for its reviewers, under its submission or a correction: its answers sent it to a team, or to another one; {teamName} is that team
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "The application went to the {teamName} team."
 msgstr "Le dossier est passé à l’équipe {teamName}."

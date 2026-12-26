@@ -12,9 +12,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("sequence").nullable();
             // No cascade, like the revision the application answers.
             table.foreign_uuid("repository_revision_id").nullable().constrained();
-            // The team the application was with once the changeset was merged. A team can be
-            // deleted once it has no application left, while those that left it remember it.
-            table.foreign_uuid("team_id").nullable().constrained().null_on_delete();
             table.timestamp("merged_at").nullable();
             table.text("user_agent").nullable();
             table.timestamps();
@@ -22,7 +19,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["application_id", "sequence"]);
             table.index(["author_id"]);
             table.index(["repository_revision_id"]);
-            table.index(["team_id"]);
 
             // A changeset is merged all at once: its sequence comes with the revision it answered,
             // and when and from where it was merged.

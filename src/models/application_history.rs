@@ -6,8 +6,9 @@ use serde::Serialize;
 
 use crate::models::schema::{NodeId, Unit};
 use crate::models::{
-    Answers, Application, ApplicationAtom, ApplicationChangeset, ApplicationState, ApplicationTransition, AtomData,
-    ChangesetKind, FilledFrom, Form, Reader, RepositoryRevision, RowId, Schema, Shown, User,
+    Answers, Application, ApplicationAtom, ApplicationChangeset, ApplicationHandover, ApplicationState,
+    ApplicationTransition, AtomData, ChangesetKind, FilledFrom, Form, Reader, RepositoryRevision, RowId, Schema, Shown,
+    User,
 };
 
 /// Something that happened to an application, as a reader is told of it.
@@ -40,6 +41,9 @@ pub enum HistoryEvent {
         reason: Option<String>,
         /// Whether nobody made it: the application went on by itself once it was submitted.
         automatic: bool,
+        /// The team its answers sent the application to as it was submitted, for a reviewer.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        team: Option<String>,
     },
     /// An owner or a reviewer sent corrections to the answers.
     Correction {
@@ -163,10 +167,23 @@ impl Application {
         let merged = ApplicationChangeset::query()
             .filter(ApplicationChangeset::application_id.eq(self.id))
             .filter(ApplicationChangeset::sequence.is_not_null())
-            .with((ApplicationChangeset::author, ApplicationChangeset::team))
+            .with(ApplicationChangeset::author)
             .order_by(ApplicationChangeset::sequence)
             .get()
             .await?;
+        let handovers = match reader {
+            Reader::Applicant => Vec::new(),
+            Reader::Reviewer => self.handovers().with(ApplicationHandover::to_team).get().await?,
+        };
+        // Where what was merged sent the application.
+        let sent_to = |changeset: Uuid| {
+            handovers
+                .iter()
+                .find(|handover| handover.changeset_id == Some(changeset))
+                .and_then(|handover| handover.to_team.as_ref())
+                .map(|team| team.name.clone())
+        };
+        let draft = merged.iter().find(|changeset| changeset.kind == ChangesetKind::Draft);
 
         let mut history: Vec<_> = transitions
             .iter()
@@ -177,6 +194,9 @@ impl Application {
                     to_state: transition.to_state,
                     reason: transition.reason.clone(),
                     automatic: transition.is_automatic(),
+                    team: draft
+                        .filter(|_| transition.from_state == ApplicationState::Draft)
+                        .and_then(|draft| sent_to(draft.id)),
                 },
                 user: match reader {
                     Reader::Applicant => None,
@@ -184,15 +204,11 @@ impl Application {
                 },
                 at: transition.created_at,
             })
-            .chain(merged.iter().enumerate().filter_map(|(index, changeset)| {
+            .chain(merged.iter().filter_map(|changeset| {
                 let mut entry = HistoryEntry::of_merge(changeset, reader)?;
-                let previous = index.checked_sub(1).and_then(|previous| merged[previous].team_id);
 
-                if let HistoryEvent::Correction { team, .. } = &mut entry.event
-                    && reader == Reader::Reviewer
-                    && previous.is_some_and(|previous| changeset.team_id != Some(previous))
-                {
-                    *team = changeset.team.as_ref().map(|team| team.name.clone());
+                if let HistoryEvent::Correction { team, .. } = &mut entry.event {
+                    *team = sent_to(changeset.id);
                 }
 
                 Some(entry)

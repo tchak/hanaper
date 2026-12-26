@@ -40,6 +40,8 @@ export type HistoryEntry =
       reason: string | null;
       /** Whether nobody made it: the application went on by itself once it was submitted. */
       automatic: boolean;
+      /** The team that its answers sent the application to as it was submitted, which only reviewers are told. */
+      team?: string;
     });
 
 interface Props {
@@ -102,7 +104,7 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
           </Link>
         )}
       </div>
-      {entry.type === 'correction' && entry.team && <SentToTeam teamName={entry.team} />}
+      {entry.type !== 'review' && entry.team && <SentToTeam teamName={entry.team} />}
       {entry.type === 'state_change' && entry.reason && (
         <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-line">{entry.reason}</p>
       )}
@@ -113,7 +115,7 @@ function HistoryItem({ entry, path }: { entry: HistoryEntry; path: string }) {
 function SentToTeam({ teamName }: { teamName: string }) {
   return (
     <p className="text-sm">
-      <Trans comment="Under a correction in the history of an application, for its reviewers: its new answers sent it to another team; {teamName} is that team">
+      <Trans comment="In the history of an application, for its reviewers, under its submission or a correction: its answers sent it to a team, or to another one; {teamName} is that team">
         The application went to the {teamName} team.
       </Trans>
     </p>

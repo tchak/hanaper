@@ -17,7 +17,7 @@ use super::{
     validation,
 };
 use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
-use crate::models::{Application, Repository, RepositoryRevision, RowId, Schema, User, UserAgent};
+use crate::models::{Application, HandoverCause, Repository, RepositoryRevision, RowId, Schema, User, UserAgent};
 
 /// What main has by now that isn't what the editor was shown when they wrote over it. Their
 /// buffer isn't merged until they have settled each: the last writer never wins silently.
@@ -456,17 +456,28 @@ impl ApplicationChangeset {
             }
             check_rows(&schema, &form)?;
 
+            let merged_at: Timestamp = laravel::now().into();
+
             // Only what its owners send takes an application to another team: a reviewer doesn't lose
             // it by correcting it.
             if kind == ChangesetKind::OwnerCorrection
                 && let Some(team) = repository.route(&application, &schema, &form).await?
                 && application.team_id != Some(team)
             {
-                application.hand_over(team).await?;
+                application
+                    .hand_over(
+                        team,
+                        HandoverCause::Correction,
+                        Some(changeset.id),
+                        author,
+                        user_agent,
+                        merged_at,
+                    )
+                    .await?;
             }
 
             changeset
-                .merge_atoms(&application, author, user_agent, laravel::now().into(), &overlay, kept)
+                .merge_atoms(&application, author, user_agent, merged_at, &overlay, kept)
                 .await?;
 
             Ok(Merge::Merged)
@@ -498,6 +509,16 @@ impl ApplicationChangeset {
         let kept = overlay.kept(&form);
 
         application.team_id = repository.route(application, &schema, &form).await?;
+        application
+            .record_handover(
+                None,
+                HandoverCause::Submission,
+                Some(self.id),
+                author,
+                user_agent,
+                merged_at,
+            )
+            .await?;
 
         self.merge_atoms(application, author, user_agent, merged_at, &overlay, kept)
             .await
@@ -604,7 +625,6 @@ impl ApplicationChangeset {
             author,
             sequence,
             repository_revision_id: application.repository_revision_id,
-            team_id: application.team_id,
             merged_at,
             user_agent: user_agent.as_str(),
         })
