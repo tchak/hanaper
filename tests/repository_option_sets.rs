@@ -157,10 +157,10 @@ async fn a_cell_names_an_option_of_a_set_by_its_value_or_else_its_label(app: App
     add_choice(&app, &fixture, json!({ "import": themes.id })).await?;
 
     let theme = first_node(&fixture.repository).await?;
-    let options = theme.attributes.kind.options().expect("a choice");
+    let kept = theme.attributes.kind.options().expect("a choice");
     assert!(theme.attributes.kind.option_set().is_some());
     let named = async |cell: &str| {
-        let option = OptionSet::named_by(options, cell).await?;
+        let option = OptionSet::named_by(kept, cell).await?;
 
         Ok::<_, laravel::Error>(option.map(|option| option.label))
     };
@@ -170,6 +170,20 @@ async fn a_cell_names_an_option_of_a_set_by_its_value_or_else_its_label(app: App
     // As it is written, and not by its id.
     assert_eq!(named("sea").await?, None);
     assert_eq!(named("Fire").await?, None);
+
+    // Whoever writes such cells is told what the options they name are called.
+    app.get(options(
+        &fixture.repository,
+        &theme.id,
+        "named[]=Sea&named[]=sky&named[]=Fire",
+    ))
+    .acting_as(&fixture.manager)
+    .await
+    .assert_json_count_at("options", 3)
+    .assert_json_path("options.0.label", "Air")
+    .assert_json_path("options.0.value", "sky")
+    .assert_json_path("options.1.label", "sky")
+    .assert_json_path("options.2.label", "Sea");
 
     Ok(())
 }

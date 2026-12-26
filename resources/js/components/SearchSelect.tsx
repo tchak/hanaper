@@ -23,6 +23,8 @@ import { fieldBox } from './styles';
 
 interface Props {
   label: string;
+  /** What the server calls the field, when it tells what is wrong with it in a form. */
+  name?: string;
   selectionMode: 'single' | 'multiple';
   /** The ids of the options that are picked. */
   value: string[];
@@ -53,6 +55,7 @@ interface Props {
  */
 export function SearchSelect({
   label,
+  name,
   selectionMode,
   value,
   onChange,
@@ -88,6 +91,7 @@ export function SearchSelect({
   return (
     <AriaSelect
       validationBehavior="aria"
+      name={name}
       selectionMode={selectionMode}
       value={selectionMode === 'multiple' ? value.filter((id) => shown.has(id)) : (value[0] ?? null)}
       onChange={pick}

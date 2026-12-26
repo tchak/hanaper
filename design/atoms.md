@@ -439,9 +439,10 @@ repetition if it is in one: a text, a number, a date, a boolean, or another choi
 - The cell for a choice names one of its options: the one whose value it is, or else whose label, as it
   is written (`OptionSet::named_by`). It is looked up when the option is picked, wherever the options of
   that choice are kept. One that names none is as good as blank.
-- The form of a choice refuses a cell that names no option of the choice it fills in. An import counts
-  such cells with those a field can't read, and keeps them out of the options that a choice goes on to
-  list. A column of any kind can be picked for a choice, whose options the file knows nothing of.
+- The form of a choice has the option picked, and writes its value, or else its label, as the cell. It
+  refuses a cell that names no option of the choice it fills in. An import counts such cells with those
+  a field can't read, and keeps them out of the options that a choice goes on to list. A column of any
+  kind can be picked for a choice, whose options the file knows nothing of.
 - A cell stops naming an option when that option is given another value or label, or is removed. Saving
   the choice that lost the match says so once, without being refused, and names the choice whose options
   are to be changed (`Repository::unnamed_for`).

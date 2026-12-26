@@ -83,17 +83,24 @@ async function open(target: DrawerTarget, nodes: SchemaNode[] = [], setOptions: 
 
 /**
  * Stands for the server where the options of a choice are looked up, until the test ends: it finds those whose label
- * has what is searched, or those that are asked for by their ids. Returns what it was asked, as it comes.
+ * has what is searched, or those that are asked for by their ids, or by their value or label. Returns what it was
+ * asked, as it comes.
  */
-function serveOptions(options: { id: string; label: string }[], perPage = 20): string[] {
+function serveOptions(options: { id: string; label: string; value?: string }[], perPage = 20): string[] {
   const asked: string[] = [];
   const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname, search, searchParams } = new URL(input instanceof Request ? input.url : input, location.href);
     const ids = searchParams.getAll('ids[]');
+    const named = searchParams.getAll('named[]');
     const text = searchParams.get('search') ?? '';
     const found = options
-      .filter(({ id, label }) => (ids.length > 0 ? ids.includes(id) : label.toLowerCase().includes(text.toLowerCase())))
-      .map((option) => ({ ...option, value: null }));
+      .filter(({ id, label, value }) => {
+        if (ids.length > 0) return ids.includes(id);
+        if (named.length > 0) return named.includes(label) || (value !== undefined && named.includes(value));
+
+        return label.toLowerCase().includes(text.toLowerCase());
+      })
+      .map((option) => ({ value: null, ...option }));
     const page = Number(searchParams.get('page'));
 
     asked.push(pathname + search);
@@ -1138,6 +1145,104 @@ describe('importing the options of a choice', () => {
     await expect
       .poll(() => requests.at(-1))
       .toMatchObject({ data: { options: [{ cells: { inhabitants: '2133111' } }] } });
+  });
+
+  test('fill in another choice with one of the options it lists, named by its value or else its label', async () => {
+    const requests = fakeServer();
+    const ward = node('ward', 'choice', {
+      options: {
+        source: 'inline',
+        items: [
+          { id: 'n', label: 'North', value: 'N' },
+          { id: 's', label: 'South', value: null },
+        ],
+      },
+    });
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [
+          { id: 'paris', label: 'Paris', value: null, cells: { ward: 'N' } },
+          { id: 'lyon', label: 'Lyon', value: null },
+          { id: 'nice', label: 'Nice', value: null, cells: { ward: 'East' } },
+        ],
+        fills: [{ node: 'ward', column: null }],
+      },
+    });
+    await open(editing(town), [town, ward]);
+    await tab('Options').click();
+
+    // The option a cell names is told by its label, and what names none as it is written.
+    await expect.element(button(/^North ward$/)).toBeVisible();
+    await expect.element(button(/^Nothing ward$/)).toBeVisible();
+    await expect.element(field('ward (optional)')).toHaveValue('East');
+
+    await pick(/^North ward$/, 'South');
+    await pick(/^Nothing ward$/, 'North');
+    await field('ward (optional)').fill('');
+    await button('Save').click();
+
+    await expect
+      .poll(() => requests)
+      .toMatchObject([
+        {
+          data: {
+            options: [
+              { id: 'paris', cells: { ward: 'South' } },
+              { id: 'lyon', cells: { ward: 'N' } },
+              { id: 'nice', cells: {} },
+            ],
+          },
+        },
+      ]);
+  });
+
+  test('fill in another choice with an option that is searched among those an option set keeps', async () => {
+    const requests = fakeServer({ 'options.1.cells.ward': 'This has to be the value or the label of an option.' });
+    const asked = serveOptions([
+      { id: 'n', label: 'North', value: 'N' },
+      { id: 's', label: 'South' },
+      { id: 'w', label: 'West' },
+    ]);
+    const ward = node('ward', 'choice', { options: { source: 'option_set', option_set_id: 'wards', version: 1 } });
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [
+          { id: 'paris', label: 'Paris', value: null, cells: { ward: 'N' } },
+          { id: 'nice', label: 'Nice', value: null, cells: { ward: 'East' } },
+        ],
+        fills: [{ node: 'ward', column: null }],
+      },
+    });
+    await open(editing(town), [town, ward]);
+    await tab('Options').click();
+
+    // The page asks what the option a cell names is called. What names none is told as it is written.
+    await expect.element(button(/^North ward/)).toBeVisible();
+    await expect.element(button(/^East ward/)).toBeVisible();
+    expect(asked).toContain('/repositories/repo/nodes/ward/options?named%5B%5D=N');
+
+    await button(/^North ward/).click();
+    await page.getByRole('searchbox', { name: 'Search' }).fill('ou');
+    await expect.element(page.getByRole('option', { name: 'North' })).not.toBeInTheDocument();
+    await page.getByRole('option', { name: 'South' }).click();
+    expect(asked).toContain('/repositories/repo/nodes/ward/options?search=ou');
+    await expect.element(button(/^South ward/)).toBeVisible();
+
+    await button('Save').click();
+    await expect
+      .poll(() => requests)
+      .toMatchObject([{ data: { options: [{ cells: { ward: 'South' } }, { cells: { ward: 'East' } }] } }]);
+    await expect.element(page.getByText('This has to be the value or the label of an option.')).toBeVisible();
+
+    // Nothing is among the options until something is searched.
+    await button(/^East ward/).click();
+    await page.getByRole('option', { name: 'Nothing' }).click();
+    await button('Save').click();
+    await expect
+      .poll(() => requests.at(-1))
+      .toMatchObject({ data: { options: [{ cells: { ward: 'South' } }, { cells: {} }] } });
   });
 
   test('tells that a field can no longer be filled in, until it is given up', async () => {

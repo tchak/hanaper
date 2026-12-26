@@ -2980,7 +2980,7 @@ msgstr "Sans réponse"
 msgid "Not saved yet. Trying again…"
 msgstr "Pas encore enregistré. Nouvel essai…"
 
-#. Choice of what an option of a choice field fills in a yes or no field with: nothing, which leaves the field as it is
+#. Choice of what an option of a choice field fills in another field with: nothing, which leaves the field as it is
 #: resources/js/components/schema/CellField.tsx
 msgid "Nothing"
 msgstr "Rien"

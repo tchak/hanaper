@@ -22,6 +22,10 @@ pub struct Asked {
     /// The options to tell of, in place of a search.
     #[validate(max_items(100))]
     ids: Option<Vec<OptionId>>,
+    /// What the options to tell of go by, in place of a search: their value, or else their label,
+    /// the way the options of another choice name them to fill this one in.
+    #[validate(max_items(100))]
+    named: Option<Vec<String>>,
 }
 
 /// Tells whoever picks among the options of a choice of the draft those they look for: a choice
@@ -53,6 +57,12 @@ pub async fn index(
 
     if let Some(ids) = asked.ids {
         return Ok(Json(json!({ "options": OptionSet::among(options, &ids).await? })));
+    }
+
+    if let Some(named) = asked.named {
+        let named = OptionSet::named_among(options, named.iter().map(String::as_str)).await?;
+
+        return Ok(Json(json!({ "options": named })));
     }
 
     let search = asked.search.unwrap_or_default();

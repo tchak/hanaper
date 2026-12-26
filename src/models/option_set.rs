@@ -609,48 +609,60 @@ impl OptionSet {
         Ok(called.into_iter().nth(by_value.unwrap_or(0)))
     }
 
-    /// Those of the names that an option of the choice goes by, the way a cell names one: see
-    /// `named_by`.
-    pub async fn naming<'a>(
+    /// Those of the options of a choice that go by one of the names, the way a cell names one: see
+    /// `named_by`. In their order, for a choice that lists them.
+    pub async fn named_among<'a>(
         options: &ChoiceOptions,
         names: impl IntoIterator<Item = &'a str>,
-    ) -> laravel::Result<HashSet<String>> {
+    ) -> laravel::Result<Vec<ChoiceOption>> {
         let names: HashSet<&str> = names.into_iter().map(str::trim).collect();
 
         match options {
-            _ if names.is_empty() => Ok(HashSet::new()),
+            _ if names.is_empty() => Ok(Vec::new()),
             ChoiceOptions::Inline { items, .. } => {
-                let goes_by = |name: &&str| {
-                    let mut listed = items.iter().map(|item| &item.option);
-
-                    listed.any(|option| option.value.as_deref() == Some(*name) || option.label == *name)
+                let listed = items.iter().map(|item| &item.option);
+                let goes_by = |option: &&ChoiceOption| {
+                    option.value.as_deref().is_some_and(|value| names.contains(value))
+                        || names.contains(option.label.as_str())
                 };
 
-                Ok(names.into_iter().filter(goes_by).map(str::to_owned).collect())
+                Ok(listed.filter(goes_by).cloned().collect())
             }
             ChoiceOptions::OptionSet {
                 option_set_id, version, ..
             } => {
-                let asked: Vec<&str> = names.iter().copied().collect();
-                let mut named = HashSet::new();
+                let asked: Vec<&str> = names.into_iter().collect();
+                let mut named = Vec::new();
 
                 for asked in asked.chunks(Self::BATCH) {
                     let asked = asked.to_vec();
-                    let found: Vec<(String, Option<String>)> = db::query!(
-                        "SELECT label, value FROM option_set_options \
+                    let found: Vec<ChoiceOption> = db::query!(
+                        "SELECT id, label, value FROM option_set_options \
                          WHERE option_set_id = {option_set_id} AND (value IN ({...asked}) OR label IN ({...asked})) \
-                           AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
+                           AND from_version <= {version} AND (until_version IS NULL OR until_version > {version}) \
+                         ORDER BY position"
                     )
                     .select_as()
                     .await?;
-                    let found = found.into_iter().flat_map(|(label, value)| [Some(label), value]);
 
-                    named.extend(found.flatten().filter(|name| names.contains(name.as_str())));
+                    named.extend(found);
                 }
 
                 Ok(named)
             }
         }
+    }
+
+    /// Those of the names that an option of the choice goes by: see `named_among`.
+    pub async fn naming<'a>(
+        options: &ChoiceOptions,
+        names: impl IntoIterator<Item = &'a str>,
+    ) -> laravel::Result<HashSet<String>> {
+        let names: HashSet<&str> = names.into_iter().map(str::trim).collect();
+        let named = Self::named_among(options, names.iter().copied()).await?;
+        let goes_by = named.into_iter().flat_map(|option| [Some(option.label), option.value]);
+
+        Ok(goes_by.flatten().filter(|name| names.contains(name.as_str())).collect())
     }
 
     /// What the options of a choice have for a field, each cell once.

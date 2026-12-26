@@ -5,7 +5,8 @@ import { DatePicker } from '../DatePicker';
 import { NumberField } from '../NumberField';
 import { Select } from '../Select';
 import { TextField } from '../TextField';
-import { canShow } from './cells';
+import { canShow, namedBy } from './cells';
+import { OptionCell } from './OptionCell';
 import { useSchemaEditor } from './SchemaEditorContext';
 import type { SchemaNode } from './types';
 import { symbolOf } from './units';
@@ -25,8 +26,13 @@ export function CellField({ name, field, value, onChange }: Props) {
   const { decimals } = useSchemaEditor().limits;
   // What the field for the type can't show is there to be read and corrected as it is written. It stays a text until
   // it is saved, rather than turn into another field, and lose the focus, while it is typed.
-  const [isAsWritten] = useState(() => !canShow(field.type, value, decimals));
+  const [isAsWritten] = useState(() => !isShown(field, value, decimals));
   const common = { name, label: field.label };
+  const nothing = t({
+    comment:
+      'Choice of what an option of a choice field fills in another field with: nothing, which leaves the field as it is',
+    message: 'Nothing',
+  });
 
   switch (isAsWritten ? 'text' : field.type) {
     case 'integer':
@@ -57,14 +63,7 @@ export function CellField({ name, field, value, onChange }: Props) {
           selectedKey={value || 'none'}
           onSelectionChange={(key) => onChange(key === 'none' ? '' : String(key))}
           options={[
-            {
-              id: 'none',
-              name: t({
-                comment:
-                  'Choice of what an option of a choice field fills in a yes or no field with: nothing, which leaves the field as it is',
-                message: 'Nothing',
-              }),
-            },
+            { id: 'none', name: nothing },
             {
               id: 'true',
               name: t({
@@ -82,7 +81,19 @@ export function CellField({ name, field, value, onChange }: Props) {
           ]}
         />
       );
+    case 'choice':
+      return <OptionCell name={name} field={field} value={value} onChange={onChange} nothing={nothing} />;
     default:
       return <TextField {...common} multiline={field.type === 'text_long'} value={value} onChange={onChange} />;
   }
+}
+
+/**
+ * Whether the field for the type shows what the cell has. A choice that lists its options shows the one the cell
+ * names. One that leaves them to an option set tells what names none as it is written, in the same field.
+ */
+function isShown(field: SchemaNode, cell: string, decimals: number): boolean {
+  if (field.type !== 'choice' || field.options?.source !== 'inline') return canShow(field.type, cell, decimals);
+
+  return cell.trim() === '' || namedBy(field.options.items, cell) !== undefined;
 }
