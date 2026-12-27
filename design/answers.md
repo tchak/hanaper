@@ -23,8 +23,9 @@ own, comes with its tests, and leaves the app working.
 | 7a    | Answers in the reviewers' table        | done  |
 | 7b    | Filtering                              | next  |
 | 8     | Items and files                        |       |
+| 9     | Read-only fields                       | done  |
 
-Phase 7b is next. Phase 8 comes last.
+Phase 7b is next. Phase 8 comes last: 9 was done ahead of them.
 
 ## Done
 
