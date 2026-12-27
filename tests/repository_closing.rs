@@ -432,6 +432,29 @@ async fn the_owners_of_a_draft_are_told_once_a_week_before_it_closes(app: Applic
 }
 
 #[laravel::test]
+async fn a_draft_whose_owners_cannot_be_told_leaves_the_others_to_be(_app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let repository = closing_in_days(5).await?;
+    // No email can be written to such an address.
+    let unreachable = create!(User::factory() { email: "nobody" }).await?;
+    let owner = User::factory().create().await?;
+    let untold = Submission::start(&repository, &unreachable).await?;
+    let told = Submission::start(&repository, &owner).await?;
+
+    assert!(warn_draft_owners().await.is_err());
+
+    mail.assert_queued_times::<RepositoryClosing>(1);
+    mail.assert_queued_where::<RepositoryClosing>(|queued| queued.has_to(&owner.email));
+    assert_eq!(
+        told.fresh().await?.expect("the draft").closing_warned_of,
+        repository.closes_at
+    );
+    assert_eq!(untold.fresh().await?.expect("the draft").closing_warned_of, None);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_owners_of_a_draft_are_told_again_of_another_closing_time(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let owner = User::factory().create().await?;

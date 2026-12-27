@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
+use crate::console::Failures;
 use crate::mail::RepositoryClosing;
 use crate::models::retention::is_confirmed;
 use crate::models::{
@@ -38,20 +39,39 @@ fn drafts_to_warn(repository: &Repository, closes_at: Timestamp) -> db::Builder<
 }
 
 /// Tells the owners of the drafts that can't be submitted any more once their repository closes. An
-/// address nobody confirmed isn't written to: it may be somebody else's.
+/// address nobody confirmed isn't written to: it may be somebody else's. A repository or a draft
+/// that fails leaves the others to be told.
 pub async fn warn_draft_owners() -> laravel::Result<()> {
     let closing = Repository::query().filter(is_closing_on_drafts()).get().await?;
+    let mut failures = Failures::default();
 
     for repository in closing {
-        let Some(closes_at) = repository.closes_at else {
-            continue;
-        };
-        let organization = Organization::find_or_fail(repository.organization_id).await?;
-        let drafts = drafts_to_warn(&repository, closes_at).pluck(Application::id).await?;
+        let warned = warn_drafts_of(&repository, &mut failures).await;
 
-        for application in drafts {
-            warn_owners(application, &repository, &organization, closes_at).await?;
-        }
+        failures.keep(warned.with_context(|| {
+            format!(
+                "the drafts of the repository `{}` can't be told that it closes",
+                repository.id
+            )
+        }));
+    }
+
+    failures.into_result()
+}
+
+async fn warn_drafts_of(repository: &Repository, failures: &mut Failures) -> laravel::Result<()> {
+    let Some(closes_at) = repository.closes_at else {
+        return Ok(());
+    };
+    let organization = Organization::find_or_fail(repository.organization_id).await?;
+    let drafts = drafts_to_warn(repository, closes_at).pluck(Application::id).await?;
+
+    for application in drafts {
+        let warned = warn_owners(application, repository, &organization, closes_at).await;
+
+        failures.keep(warned.with_context(|| {
+            format!("the owners of the draft `{application}` can't be told that its repository closes")
+        }));
     }
 
     Ok(())
