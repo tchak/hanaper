@@ -183,9 +183,13 @@ async fn page(
         }
         false => Vec::new(),
     };
+    let schema = application.schema().await?;
+    let answers = Answers::main(&application).await?;
+    let changed = changed_answers(&answers, &schema, Reader::Reviewer);
+    let answers = answers.on(&schema);
     // Where its answers would take an application that was moved by hand.
     let automatic_team = match application.can_be_handed_over() && application.routed == Routed::Manually {
-        true => match application.team_by_answers(repository).await? {
+        true => match repository.route(&application, &schema, &answers).await? {
             Some(team) => Some(Team::find_or_fail(team).await?),
             None => None,
         },
@@ -193,11 +197,11 @@ async fn page(
     };
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
-    let schema = application.schema().await?;
-    let answers = Answers::main(&application).await?;
-    let changed = changed_answers(&answers, &schema, Reader::Reviewer);
-    let answers = answers.on(&schema);
-
+    // The review that is being filled in is one they have.
+    let has_assessment = assessment.is_some()
+        || ApplicationChangeset::open_of(&application, ChangesetKind::Review, user)
+            .await?
+            .is_some();
     let has_correction = application.can_be_corrected()
         && ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, user)
             .await?
@@ -242,9 +246,7 @@ async fn page(
             // What the reviewer has open of the fields for them only, while they fill them in.
             assessment,
             // Whether they have some, which nobody else sees until it is submitted.
-            has_assessment => ApplicationChangeset::open_of(&application, ChangesetKind::Review, user)
-                .await?
-                .is_some(),
+            has_assessment,
             // Whether the reviewer has a correction open, which nobody else sees until it is sent.
             has_correction,
             // Where the reviewer can take the application from the state it is in.

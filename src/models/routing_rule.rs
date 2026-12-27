@@ -96,7 +96,7 @@ impl Repository {
     /// The team the application goes to with the answers of the form, which the schema shows: that
     /// of the first rule they meet, or the default one. Without any rule, an application that has
     /// a team stays with it.
-    pub(super) async fn route(
+    pub async fn route(
         &self,
         application: &Application,
         schema: &Schema,
