@@ -40,9 +40,11 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/forgot-password", password_reset_links::create);
-        route
-            .post("/forgot-password", password_reset_links::store)
-            .middleware(Throttle::per_minute(6).bucket("password-reset-link"));
+        route.post("/forgot-password", password_reset_links::store).middleware(
+            Throttle::per_minute(6)
+                .and(Limit::per_hour(60))
+                .bucket("password-reset-link"),
+        );
         route.get("/reset-password/{token}", password_resets::create);
         route
             .post("/reset-password", password_resets::store)

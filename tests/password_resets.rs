@@ -105,6 +105,39 @@ async fn the_answer_does_not_tell_who_has_an_account(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn an_address_is_sent_only_so_many_links_an_hour(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+
+    create!(User::factory() { email: "taylor@example.com" }).await?;
+
+    // A minute apart, as no link is sent within a minute of another.
+    for _ in 0..5 {
+        app.post("/forgot-password")
+            .form([("email", "taylor@example.com")])
+            .from("/forgot-password")
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .flash("notice", Notice::ResetLinkSent);
+        app.travel(61.seconds());
+    }
+
+    let links = mail.queued::<ResetPasswordEmail>();
+
+    assert_eq!(links.len(), 3);
+
+    // The last one is still good, which another would have made void.
+    app.get(&links[2].mailable().url)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("PasswordResets/Create");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_reset_link_opens_the_form(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
     let link = reset_link(&app, &user.email).await;
