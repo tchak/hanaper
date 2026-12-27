@@ -54,7 +54,7 @@ async fn repeated_failed_signins_are_throttled(app: Application) -> laravel::Res
     app.post("/signin")
         .form([("email", user.email.as_str()), ("password", "correct horse")])
         .await
-        .assert_too_many_requests()
+        .assert_invalid(&["email"])
         .assert_guest();
 
     Ok(())
@@ -77,7 +77,8 @@ async fn failed_signins_add_up_across_an_ipv6_network(app: Application) -> larav
         .with_ip(from(6))
         .form([("email", user.email.as_str()), ("password", "correct horse")])
         .await
-        .assert_too_many_requests();
+        .assert_invalid(&["email"])
+        .assert_guest();
 
     // Another network isn't held to it.
     app.post("/signin")
@@ -181,6 +182,9 @@ async fn failed_signins_add_up_over_an_hour(app: Application) -> laravel::Result
         for _ in 0..5 {
             sign_in("wrong horse").await.assert_invalid(&["email"]);
         }
+
+        // Refused for coming too soon, it doesn't count towards the hour.
+        sign_in("wrong horse").await.assert_invalid(&["email"]);
 
         app.travel(1.minute());
     }
