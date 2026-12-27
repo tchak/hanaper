@@ -497,33 +497,18 @@ impl ApplicationChangeset {
     /// What is written in the buffer. An atom it didn't fill in comes with what filled in the one of
     /// main it was written over, as its editor was shown it, which the merge writes into it.
     pub(super) async fn written(&self) -> laravel::Result<Vec<ApplicationAtom>> {
-        let mut written = self.atoms().get().await?;
-        let replaced: Vec<Uuid> = written
-            .iter()
-            .filter(|atom| atom.filled_from.is_none())
-            .filter_map(|atom| atom.replaces_id)
-            .collect();
+        with_replaced_fillings(self.atoms().get().await?).await
+    }
 
-        if replaced.is_empty() {
-            return Ok(written);
-        }
+    /// What is written in the buffer of the key, as `written` has it.
+    pub(super) async fn written_at(
+        &self,
+        node: &NodeId,
+        row: Option<&RowId>,
+    ) -> laravel::Result<Option<ApplicationAtom>> {
+        let written = self.atoms().filter(at(node, row)).get().await?;
 
-        let filled: HashMap<Uuid, ApplicationAtom> = ApplicationAtom::query()
-            .filter(ApplicationAtom::id.is_in(replaced) & ApplicationAtom::filled_from.is_not_null())
-            .get()
-            .await?
-            .into_iter()
-            .map(|atom| (atom.id, atom))
-            .collect();
-
-        for atom in written.iter_mut().filter(|atom| atom.filled_from.is_none()) {
-            if let Some(replaced) = atom.replaces_id.and_then(|id| filled.get(&id)) {
-                atom.filled = replaced.filled.clone();
-                atom.filled_from = replaced.filled_from.clone();
-            }
-        }
-
-        Ok(written)
+        Ok(with_replaced_fillings(written).await?.pop())
     }
 
     /// The application, locked until the transaction ends: a merge waits for the write under way,
@@ -742,6 +727,37 @@ async fn refuse_second_correction(application: &Application, editor: &User) -> l
         )),
         false => Ok(()),
     }
+}
+
+/// The atoms of a buffer, each with what filled in the one of main it was written over: see
+/// `ApplicationChangeset::written`.
+async fn with_replaced_fillings(mut written: Vec<ApplicationAtom>) -> laravel::Result<Vec<ApplicationAtom>> {
+    let replaced: Vec<Uuid> = written
+        .iter()
+        .filter(|atom| atom.filled_from.is_none())
+        .filter_map(|atom| atom.replaces_id)
+        .collect();
+
+    if replaced.is_empty() {
+        return Ok(written);
+    }
+
+    let filled: HashMap<Uuid, ApplicationAtom> = ApplicationAtom::query()
+        .filter(ApplicationAtom::id.is_in(replaced) & ApplicationAtom::filled_from.is_not_null())
+        .get()
+        .await?
+        .into_iter()
+        .map(|atom| (atom.id, atom))
+        .collect();
+
+    for atom in written.iter_mut().filter(|atom| atom.filled_from.is_none()) {
+        if let Some(replaced) = atom.replaces_id.and_then(|id| filled.get(&id)) {
+            atom.filled = replaced.filled.clone();
+            atom.filled_from = replaced.filled_from.clone();
+        }
+    }
+
+    Ok(written)
 }
 
 /// Whether what is written to the node is what main has there. An answer the node can't show

@@ -220,12 +220,7 @@ impl ApplicationChangeset {
         row: Option<&RowId>,
         sequence: i32,
     ) -> laravel::Result<Option<ApplicationAtom>> {
-        let written = self.written().await?;
-
-        match written
-            .into_iter()
-            .find(|atom| atom.node_id == *node && atom.row_id.as_ref() == row)
-        {
+        match self.written_at(node, row).await? {
             Some(atom) => Ok(Some(atom)),
             None => self.on_main_at(node, row, sequence).await,
         }
