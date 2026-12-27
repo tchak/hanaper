@@ -72,13 +72,13 @@ export default function Members({ organization, members, invitations }: Props) {
                       method="delete"
                     >
                       <Trans comment="{name} is the organisation's name">
-                        You will lose access to {name}. Another member can add you again.
+                        You will lose access to {name}. Another member can add you again. You will stay in its teams.
                       </Trans>
                     </ConfirmDialog>
                   ) : (
                     <RemoveMemberButton email={email} action={action}>
                       <Trans comment="{email} is the member's address, {name} the organisation's name">
-                        {email} will lose access to {name}.
+                        {email} will lose access to {name}. They will stay in its teams.
                       </Trans>
                     </RemoveMemberButton>
                   ))}

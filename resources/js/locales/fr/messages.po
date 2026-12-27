@@ -237,8 +237,8 @@ msgstr "{dependents, plural, one {L’affichage de # autre élément dépend de 
 
 #. {email} is the member's address, {name} the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
-msgid "{email} will lose access to {name}."
-msgstr "{email} n’aura plus accès à {name}."
+msgid "{email} will lose access to {name}. They will stay in its teams."
+msgstr "{email} n’aura plus accès à {name}, mais restera dans ses équipes."
 
 #. {email} is the owner's address
 #: resources/js/pages/Applications/Owners.tsx
@@ -5175,8 +5175,8 @@ msgstr "Vous avez supprimé cette entrée :"
 
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
-msgid "You will lose access to {name}. Another member can add you again."
-msgstr "Vous n’aurez plus accès à {name}. Un autre membre pourra vous ajouter de nouveau."
+msgid "You will lose access to {name}. Another member can add you again. You will stay in its teams."
+msgstr "Vous n’aurez plus accès à {name}. Un autre membre pourra vous ajouter de nouveau. Vous resterez dans ses équipes."
 
 #: resources/js/pages/Applications/Owners.tsx
 msgid "You will lose access to this application. Another owner can invite you again."
