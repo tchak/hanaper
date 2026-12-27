@@ -42,6 +42,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             table.primary(["option_set_id", "position", "from_version"]);
             table.unique(["option_set_id", "id", "from_version"]);
+            // An option is looked for by its value or its label in any version, which the unique indexes
+            // below don't have.
+            table.index(["option_set_id", "value"]);
+            table.index(["option_set_id", "label"]);
         })
         .await?;
 
