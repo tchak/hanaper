@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use app::language::Language;
-use app::mail::{InvitedToOrganization, Moment, PasswordChanged};
+use app::mail::{AccessTokenCreated, Day, InvitedToOrganization, Moment, PasswordChanged};
 use app::models::{Locale, Organization, User};
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
@@ -168,6 +168,25 @@ async fn an_email_is_written_in_the_language_of_its_recipient(_app: Application)
             let html = queued.html().unwrap_or_default();
 
             queued.has_to(&user.email) && html.contains(language) && html.contains(date)
+        });
+    }
+
+    // A day is, as a moment is.
+    let until: Timestamp = "2026-10-07T00:00:00Z".parse().expect("a timestamp");
+
+    for user in [&english, &french] {
+        let created = AccessTokenCreated {
+            name: "Back office export".to_owned(),
+            created_at: Moment(at),
+            expires_on: Day(until),
+            url: "https://example.com".to_owned(),
+        };
+        mail::to(user).queue(created).await?;
+    }
+
+    for (user, day) in [(&english, "7 October 2026"), (&french, "7 octobre 2026")] {
+        mail.assert_queued_where::<AccessTokenCreated>(|queued| {
+            queued.has_to(&user.email) && queued.html().unwrap_or_default().contains(day)
         });
     }
 

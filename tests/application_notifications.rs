@@ -1,11 +1,11 @@
 use app::http::handlers::applications;
 use app::mail::ApplicationTransitioned;
 use app::models::{
-    Application as Submission, ApplicationOwnership, ApplicationState, Decision, Organization, Repository, Team, User,
-    UserAgent,
+    Application as Submission, ApplicationOwnership, ApplicationState, Decision, Locale, Organization, Repository,
+    Team, User, UserAgent,
 };
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 use crate::support;
@@ -55,6 +55,35 @@ async fn every_owner_hears_of_the_submission(_app: Application) -> laravel::Resu
                 && email.to_state == ApplicationState::Submitted
                 && email.submitted_by.as_deref() == Some("abigail@example.com")
                 && email.url == route!(applications::show, &application).unwrap()
+        });
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_owner_hears_of_it_in_their_own_language(_app: Application) -> laravel::Result<()> {
+    let (mut application, mut abigail, _, reviewer) = draft().await?;
+    update!(abigail { locale: Locale::Fr }).await?;
+    let browser = UserAgent::new("Safari");
+    application.submit(&abigail, &browser).await?;
+    let mail = mail::fake();
+
+    // Whoever reviews it reads in English, and so does Taylor.
+    application.start_review(&reviewer, &browser).await?;
+
+    for (owner, subject) in [
+        (
+            "abigail@example.com",
+            "Votre dossier pour Research grant est en instruction",
+        ),
+        (
+            "taylor@example.com",
+            "Your application to Research grant is under review",
+        ),
+    ] {
+        mail.assert_queued_where::<ApplicationTransitioned>(|queued| {
+            queued.has_to(owner) && queued.subject() == subject
         });
     }
 
