@@ -543,6 +543,16 @@ async fn a_word_longer_than_a_line_still_makes_an_accessible_pdf(_app: Applicati
 }
 
 #[laravel::test]
+async fn an_answer_in_cyrillic_or_greek_makes_an_accessible_pdf(_app: Application) -> laravel::Result<()> {
+    // The fonts of the themes write neither: Typst refuses to export what it has no glyph for.
+    for name in ["Ада Лавлейс, Київ", "Άντα Λάβλεϊς, Ἀθῆναι"] {
+        assert!(is_accessible(&pdf_answering(name).await?), "{name}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_answer_the_fonts_cannot_show_still_makes_a_pdf(_app: Application) -> laravel::Result<()> {
     assert!(is_accessible(&pdf_answering("Zoë").await?));
 

@@ -24,7 +24,8 @@
 }
 
 #set document(title: data.repository + " — " + data.organization)
-#set text(font: data.font, size: 10pt, fill: fg, lang: data.language.code, region: data.language.region)
+// Noto Sans writes what the font of the theme can't: Cyrillic and Greek.
+#set text(font: (data.font, "Noto Sans"), size: 10pt, fill: fg, lang: data.language.code, region: data.language.region)
 #set par(leading: 0.6em)
 // A long word without spaces may break anywhere, rather than run off the page and be cut. Copied
 // from the PDF, it holds the zero-width spaces it may break at. An id is shorter, and kept whole.

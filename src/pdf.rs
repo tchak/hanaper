@@ -21,11 +21,13 @@ impl Template {
     pub const APPLICATION: Template = Template(include_str!("../resources/pdf/application.typ"));
 }
 
-/// The fonts of the themes. A template picks the one of the theme it is rendered in.
+/// The fonts of the themes, of which a template picks the one of the theme it is rendered in, and
+/// Noto Sans for what they lack: they only write the Latin script, and it writes Cyrillic and Greek.
 static FONTS: LazyLock<Vec<Font>> = LazyLock::new(|| {
-    let files: [&'static [u8]; 2] = [
+    let files: [&'static [u8]; 3] = [
         include_bytes!("../resources/pdf/fonts/InstrumentSans.ttf"),
         include_bytes!("../resources/pdf/fonts/PublicSans.ttf"),
+        include_bytes!("../resources/pdf/fonts/NotoSans.ttf"),
     ];
 
     files
@@ -97,19 +99,19 @@ fn typeset(template: Template, data: Vec<u8>) -> laravel::Result<Vec<u8>> {
     };
 
     typst_pdf::pdf(&document, &options).or_else(|errors| {
-        // ... such as a character that the fonts lack, which anyone can type. It is drawn as a box
-        // then, as a PDF that is less accessible is better than none. The errors quote the text, so
-        // they are left out of the log.
-        laravel::report(laravel::Error::msg(format!(
-            "a PDF breaks PDF/UA-1 in {} places, likely for characters its fonts lack",
-            errors.len()
-        )));
+        // ... such as a character that the fonts lack, an emoji for one, which anyone can type. It
+        // is drawn as a box then, as a PDF that is less accessible is better than none. Nothing
+        // failed, so it is a warning. The errors quote the text, so they are left out of the log.
+        tracing::warn!(
+            places = errors.len(),
+            "a PDF breaks PDF/UA-1, likely for characters its fonts lack"
+        );
 
         typst_pdf::pdf(&document, &PdfOptions::default()).map_err(failure)
     })
 }
 
-/// What a template can reach: itself, its data, and the fonts of the themes. No other file, no
+/// What a template can reach: itself, its data, and the fonts. No other file, no
 /// package, and no clock: the data says when the PDF was made.
 struct Sandbox {
     main: Source,
