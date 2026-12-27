@@ -144,3 +144,66 @@ async fn a_reviewer_searches_the_options_of_the_form_they_correct(app: Applicati
 
     Ok(())
 }
+
+/// Submits the application of the fixture, and has the user review it with its team.
+async fn reviewed_by(fixture: &mut Fixture, reviewer: &User) -> laravel::Result<Repository> {
+    fixture
+        .application
+        .submit(&fixture.owner, &UserAgent::new("Firefox"))
+        .await?;
+    let team = fixture.application.team().first_or_fail().await?;
+    create!(TeamMembership {
+        team: &team,
+        user: reviewer
+    })
+    .await?;
+
+    fixture.application.repository().await
+}
+
+fn assessed_options(repository: &Repository, application: &models::Application, field: &NodeId) -> String {
+    format!(
+        "/repositories/{}/applications/{}/assessment/fields/{field}/options?search=town%2010",
+        repository.id, application.id
+    )
+}
+
+#[laravel::test]
+async fn a_reviewer_searches_the_options_of_a_choice_that_is_theirs_to_answer(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let mut theirs = fixture(&app, "reviewers").await?;
+    let repository = reviewed_by(&mut theirs, &reviewer).await?;
+    let options = assessed_options(&repository, &theirs.application, &theirs.town);
+
+    let response = app.get(&options).acting_as(&reviewer).await;
+    response.assert_ok();
+    assert_eq!(labels(&response.json()), ["Town 10", "Town 100", "Town 101"]);
+
+    // Its owner has no say in what the reviewers answer.
+    app.get(&options).acting_as(&theirs.owner).await.assert_not_found();
+
+    // A choice for everyone is the owner's to answer, and theirs to correct.
+    let mut for_everyone = fixture(&app, "everyone").await?;
+    let other = reviewed_by(&mut for_everyone, &reviewer).await?;
+
+    app.get(assessed_options(&other, &for_everyone.application, &for_everyone.town))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+
+    // Nor is an application reached through another repository, even one they review, to be
+    // assessed or corrected.
+    app.get(assessed_options(&other, &theirs.application, &theirs.town))
+        .acting_as(&reviewer)
+        .await
+        .assert_not_found();
+    app.get(format!(
+        "/repositories/{}/applications/{}/correction/fields/{}/options",
+        repository.id, for_everyone.application.id, for_everyone.town
+    ))
+    .acting_as(&reviewer)
+    .await
+    .assert_not_found();
+
+    Ok(())
+}
