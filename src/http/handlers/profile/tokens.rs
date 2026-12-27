@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::profile::confirmation;
 use crate::http::{Notice, SingleLine, render_page};
 use crate::mail::AccessTokenCreated;
-use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, Team, User};
+use crate::models::{
+    AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, RepositoryRevision, Team, User,
+};
 use crate::policies::AccessGrantPolicy;
 
 /// How long a token lasts. None lasts for good: a token that leaks keeps working until it expires.
@@ -258,6 +260,26 @@ pub async fn store(
     let expires_at = laravel::now().plus(input.lifetime.days().days()).timestamp();
 
     let (grant, token) = db::transaction(async |_| {
+        // A pick holds what it picked until this ends. Leaving an organization or an application
+        // doesn't wait for that when the pick is one of their repositories, so what gives the user
+        // those is held here: before the user is, like whatever else holds both.
+        Organization::query()
+            .has_where(
+                Organization::repositories,
+                Repository::id.is_in(input.organizations.repositories()),
+            )
+            .shared_lock()
+            .pluck(Organization::id)
+            .await?;
+        Application::with_owner(&user)
+            .has_where(
+                Application::repository_revision,
+                RepositoryRevision::repository_id.is_in(input.applications.repositories()),
+            )
+            .shared_lock()
+            .pluck(Application::id)
+            .await?;
+
         user.locked().await?;
         AccessGrant::check_room_for_one_more(&user).await?;
 
@@ -286,8 +308,8 @@ pub async fn store(
             .attach(input.applications.repositories())
             .await?;
 
-        // Again, now that what was picked waits for this to end: whoever was removed from it since
-        // the first check must not keep the pick for when they come back.
+        // Again, now that all of it waits for this to end: whoever was removed from what they
+        // picked since the first check must not keep the pick for when they come back.
         check(&user, &input).await?;
 
         let token = AccessToken::issue(&grant, expires_at).await?;
