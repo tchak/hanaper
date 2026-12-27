@@ -15,8 +15,12 @@ use crate::config::documents::Documents;
 use crate::spreadsheet::{Cell, Format, WriteError, Writer};
 use crate::text::file_safe;
 
-/// How many applications are read, then written, at a time.
+/// How many applications are read at a time.
 const PER_PAGE: u64 = 200;
+
+/// How many lines are held before they are written: an application has one for each row of its
+/// repetitions, each with a cell for every column.
+const LINES_PER_WRITE: usize = 2_000;
 
 /// The table of a repository's applications as a spreadsheet, in the columns of a reviewer's view:
 /// every application submitted to their teams, each on a line followed by those of its rows. The
@@ -94,17 +98,18 @@ impl ApplicationExport {
 
             for application in &applications {
                 let lines = lines.remove(&application.id).unwrap_or_default();
+                let mut places = HashMap::new();
 
-                self.add_rows(&mut rows, application, &lines, &fillables, has_rows);
+                for lines in lines.chunks(LINES_PER_WRITE) {
+                    self.add_rows(&mut rows, application, lines, &mut places, &fillables, has_rows);
+
+                    if rows.len() >= LINES_PER_WRITE {
+                        writer = written_to(writer, std::mem::take(&mut rows)).await?;
+                    }
+                }
             }
 
-            // Packing the lines takes the processor for a while.
-            writer = task::spawn_blocking(move || {
-                rows.iter().try_for_each(|row| writer.row(row))?;
-
-                Ok::<_, WriteError>(writer)
-            })
-            .await??;
+            writer = written_to(writer, rows).await?;
 
             let is_last = (applications.len() as u64) < PER_PAGE;
             last = applications.into_iter().next_back();
@@ -170,17 +175,17 @@ impl ApplicationExport {
         header
     }
 
-    /// Adds the application's line, then those of its rows.
-    fn add_rows(
+    /// Adds some of the lines of the application: its own, then those of its rows. `places` counts
+    /// the rows of each repetition among those added so far.
+    fn add_rows<'a>(
         &self,
         rows: &mut Vec<Vec<Cell>>,
         application: &Application,
-        lines: &[Line],
+        lines: &'a [Line],
+        places: &mut HashMap<&'a NodeId, u32>,
         fillables: &HashMap<&NodeId, &AggregateFillable>,
         has_rows: bool,
     ) {
-        let mut places: HashMap<&NodeId, u32> = HashMap::new();
-
         for line in lines {
             let mut cells = Vec::new();
 
@@ -227,6 +232,18 @@ impl ApplicationExport {
             ViewColumn::Node(_) => Cell::Empty,
         }
     }
+}
+
+/// The writer once it has the rows. Packing them takes the processor for a while.
+async fn written_to(mut writer: Writer<File>, rows: Vec<Vec<Cell>>) -> laravel::Result<Writer<File>> {
+    let writer = task::spawn_blocking(move || {
+        rows.iter().try_for_each(|row| writer.row(row))?;
+
+        Ok::<_, WriteError>(writer)
+    })
+    .await??;
+
+    Ok(writer)
 }
 
 /// What heads the column of something the form asks or asked for: its label, after those of the
