@@ -14,6 +14,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::console::Failures;
 use crate::models::schema::{
     self, AggregateSchema, Audience, ChoiceOption, ChoiceOptions, NodeAttributes, NodeId, NodeKind, Position,
     RouteIssue, SchemaDiff, SchemaError, SchemaIssue,
@@ -696,9 +697,10 @@ impl Repository {
             .filter(Repository::is_due_to_close())
             .pluck(Repository::id)
             .await?;
+        let mut failures = Failures::default();
 
         for id in due {
-            db::transaction(async |_| {
+            let closed = db::transaction(async |_| {
                 // It may have been closed, or its closing time changed, since the others were looked for.
                 let repository = Repository::query()
                     .filter(Repository::id.eq(id) & Repository::is_due_to_close())
@@ -716,10 +718,12 @@ impl Repository {
                     .mark_closed(closes_at, None, &UserAgent::new("redpoll (schedule)"))
                     .await
             })
-            .await?;
+            .await;
+
+            failures.keep(closed.with_context(|| format!("the repository `{id}` can't be closed")));
         }
 
-        Ok(())
+        failures.into_result()
     }
 
     /// Closes the repository, which is locked and as it is now.

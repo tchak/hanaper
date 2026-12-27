@@ -5,6 +5,26 @@ use crate::models::{
     UserSession, closing, retention,
 };
 
+/// What went wrong in a task that goes through things one at a time, and goes on with the others
+/// when one fails: none that fails each time keeps the rest from being done. The first error fails
+/// the task once it is through, and the next ones are reported as they come.
+#[derive(Default)]
+pub struct Failures(Option<laravel::Error>);
+
+impl Failures {
+    pub fn keep(&mut self, done: laravel::Result<()>) {
+        match (done, &self.0) {
+            (Ok(()), _) => {}
+            (Err(error), None) => self.0 = Some(error),
+            (Err(error), Some(_)) => laravel::report(error),
+        }
+    }
+
+    pub fn into_result(self) -> laravel::Result<()> {
+        self.0.map_or(Ok(()), Err)
+    }
+}
+
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule
