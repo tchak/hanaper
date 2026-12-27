@@ -318,11 +318,20 @@ pub async fn store(
     })
     .await?;
 
-    mail::to(&user)
-        .queue(AccessTokenCreated::new(&grant, expires_at)?)
-        .await?;
+    let told = async {
+        mail::to(&user)
+            .queue(AccessTokenCreated::new(&grant, expires_at)?)
+            .await?;
 
-    Notice::AccessTokenCreated.flash()?;
+        Notice::AccessTokenCreated.flash()
+    };
+
+    // The token is only read in this answer: one that isn't given leaves nothing to revoke.
+    if let Err(error) = told.await {
+        grant.delete().await?;
+
+        return Err(error);
+    }
 
     Ok(Json(json!({ "token": token })))
 }

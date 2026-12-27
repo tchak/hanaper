@@ -469,3 +469,27 @@ async fn tokens_wait_for_a_confirmed_address(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_token_that_cannot_be_told_of_is_not_kept(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    // Whose address no email can be sent to, which is only found out once the token is made.
+    let user = create!(User::factory() { email: "not an address" }).await?;
+    let organization = Organization::factory().with_member(&user).create().await?;
+
+    let response = app
+        .post("/profile/tokens")
+        .acting_as(&user)
+        .with_session(confirmed())
+        .json(new_token(picking("read", &[organization.id])))
+        .await;
+
+    assert!(response.json().get("token").is_none());
+    assert!(!response.status().is_success());
+
+    // Nobody was shown the token, so nothing is left of it.
+    app.assert_database_count("access_grants", 0).await;
+    app.assert_database_count("access_tokens", 0).await;
+
+    Ok(())
+}
