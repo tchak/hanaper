@@ -216,7 +216,12 @@ impl ApplicationExport {
     /// application, besides what the row answers.
     fn cell(&self, column: &ViewColumn, application: &Application, line: &Line) -> Cell {
         let text = |text: Option<&String>| text.map_or(Cell::Empty, |text| Cell::Text(text.clone()));
-        let local = |at: Timestamp| Cell::DateTime(at.to_zoned_datetime(self.zone.clone()).datetime());
+        // To the second, which is as far as Excel counts.
+        let local = |at: Timestamp| {
+            let at = at.to_zoned_datetime(self.zone.clone()).datetime();
+
+            Cell::DateTime(at.date().at(at.hour(), at.minute(), at.second(), 0))
+        };
 
         match column {
             ViewColumn::Id => Cell::Text(application.id.to_string()),

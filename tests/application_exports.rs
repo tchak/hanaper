@@ -73,7 +73,8 @@ async fn submitted(repository: &Repository, name: &str) -> laravel::Result<Submi
 
 #[laravel::test(app = paris)]
 async fn reviewers_export_a_view_as_a_spreadsheet(app: Application) -> laravel::Result<()> {
-    app.travel_to("2026-12-19T23:30:00Z".parse::<Timestamp>()?);
+    // No file tells the time further than the second.
+    app.travel_to("2026-12-19T23:30:00.987654Z".parse::<Timestamp>()?);
 
     let (mut repository, reviewer) = reviewed_repository().await?;
     update!(repository { name: "Grants: 2026" }).await?;
