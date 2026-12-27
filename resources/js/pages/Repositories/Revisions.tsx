@@ -28,7 +28,7 @@ interface Props {
     /** Which of the repository's publications it was, from 1. */
     number: number;
     published_at: string;
-    /** From the form published before it, or from none. Empty for a reopening that published the form as it was, as reopenings once did. */
+    /** From the form published before it, or from none for the first. */
     changes: NodeChange[];
     /** When the repository was closed and reopened with this revision published, the earliest first. */
     state_changes: {

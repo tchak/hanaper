@@ -1294,7 +1294,7 @@ pub struct PublishedChanges {
     /// Which of the repository's publications it was, from 1.
     pub number: usize,
     pub published_at: Timestamp,
-    /// None for a revision that a reopening published as the form was, as reopenings once did.
+    /// From the form published before it, or from no form for the first.
     pub changes: SchemaDiff,
     /// The closures and reopenings of the repository made with this revision published, in the
     /// order they were made. A reopening that published the revision comes first.
