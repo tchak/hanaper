@@ -100,6 +100,15 @@ export default function Schema(props: Props) {
   const isMoving = useRef(false);
   // Whether a change came too late, to a form that somebody else had changed: it is then loaded again.
   const [isOutdated, setOutdated] = useState(false);
+
+  // It is told until something else is changed of the form, whatever changes it: loading it again changes nothing.
+  useEffect(
+    () =>
+      router.on('before', ({ detail: { visit } }) => {
+        if (visit.method !== 'get') setOutdated(false);
+      }),
+    [],
+  );
   const followed = useRef<string | null>(null);
   const [folding] = useState(createFolding);
   const { url } = usePage();
@@ -188,7 +197,6 @@ export default function Schema(props: Props) {
         let hasMoved = false;
 
         isMoving.current = true;
-        setOutdated(false);
         followed.current = isFollowed ? node.id : null;
         router.put(
           `/repositories/${id}/nodes/${node.id}/position`,

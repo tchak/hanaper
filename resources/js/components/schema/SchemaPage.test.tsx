@@ -167,6 +167,22 @@ describe('moving a node', () => {
     await expect.element(button('Properties of age')).toBeVisible();
   });
 
+  test('no longer says that the form was changed meanwhile once it is changed again', async () => {
+    failingServer(409);
+    await open([name, age, notes]);
+    const changed = page.getByText(/^The form was changed meanwhile/);
+
+    await button('Move age up').click();
+    await expect.element(changed).toBeVisible();
+
+    const requests = fakeServer();
+    await button('Remove notes').click();
+    await button('Remove element').click();
+
+    await expect.poll(() => requests).toMatchObject([{ method: 'delete' }]);
+    await expect.element(changed).not.toBeInTheDocument();
+  });
+
   test('says so when there is nowhere else for it to go', async () => {
     await open([name]);
 
