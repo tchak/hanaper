@@ -1,7 +1,10 @@
+use app::console::forget_what_was_left;
+use app::models::retention::warn_of_expiring_drafts;
 use app::models::{
     self, AccessGrant, ApplicationOwnership, Organization, OrganizationMembership, Repository, Team, TeamMembership,
     User,
 };
+use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -120,6 +123,46 @@ async fn an_owner_who_leaves_an_application_takes_it_from_what_their_tokens_pick
         grant.applications().query().pluck(models::Application::id).await?,
         [kept.id]
     );
+    assert_eq!(
+        grant.applied_repositories().query().pluck(Repository::id).await?,
+        [kept_repository.id]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_that_is_deleted_for_being_left_is_taken_from_what_the_tokens_of_its_owner_picked(
+    app: Application,
+) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().create().await?;
+    let left_repository = Repository::factory().published().create().await?;
+    let kept_repository = Repository::factory().published().create().await?;
+    let left = models::Application::start(&left_repository, &user).await?;
+
+    // Its owner is told a week before two months have gone by.
+    app.travel(55.days());
+    forget_what_was_left().await?;
+    warn_of_expiring_drafts().await?;
+
+    let kept = models::Application::start(&kept_repository, &user).await?;
+    let grant = grant_of(&user).await?;
+    grant.applications().attach([left.id, kept.id]).await?;
+    grant
+        .applied_repositories()
+        .attach([left_repository.id, kept_repository.id])
+        .await?;
+
+    app.travel(8.days());
+    forget_what_was_left().await?;
+
+    app.assert_model_missing(&left).await;
+    assert_eq!(
+        grant.applications().query().pluck(models::Application::id).await?,
+        [kept.id]
+    );
+    // Which the database does not see to, as it does for the application.
     assert_eq!(
         grant.applied_repositories().query().pluck(Repository::id).await?,
         [kept_repository.id]
