@@ -4000,6 +4000,11 @@ msgctxt "button"
 msgid "Sign in"
 msgstr "Se connecter"
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "Sign in to see this page."
+msgstr "Connectez-vous pour voir cette page."
+
 #. Button on the sign-in page; signs in with a passkey instead of an email address and password
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Sign in with a passkey"
@@ -4669,6 +4674,11 @@ msgstr "Cette organisation n’a pas encore d’équipe."
 msgid "This page doesn't exist."
 msgstr "Cette page n’existe pas."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "This page is no longer available."
+msgstr "Cette page n’est plus disponible."
+
 #: resources/js/components/ConfirmIdentity.tsx
 msgid "This passkey isn't one of yours. Try another, or use your password."
 msgstr "Cette clé d’accès n’est pas l’une des vôtres. Essayez-en une autre, ou utilisez votre mot de passe."
@@ -4729,6 +4739,11 @@ msgstr "Cette démarche est fermée. Rouvrez-la pour choisir une autre date de f
 msgid "This request could not be understood."
 msgstr "Cette requête n’a pas pu être comprise."
 
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "This request doesn't seem to come from this site. Reload the page and try again."
+msgstr "Cette requête ne semble pas venir de ce site. Rechargez la page et réessayez."
+
 #. Badge next to the session the user is reading the page from, in the list of their active sessions
 #: resources/js/components/profile/Sessions.tsx
 msgid "This session"
@@ -4741,6 +4756,11 @@ msgstr "Cette équipe n’a ni membre ni démarche, et peut donc être supprimé
 #: resources/js/pages/Teams/Show.tsx
 msgid "This team has no members yet."
 msgstr "Cette équipe n’a pas encore de membre."
+
+#. Error page, when what the user asked for came too late: somebody else, or the user in another tab, had changed what it was about
+#: resources/js/pages/Error.tsx
+msgid "This was changed meanwhile. Go back and try again."
+msgstr "Une modification a eu lieu entre-temps. Revenez en arrière et réessayez."
 
 #. Under a field that the option picked in another field, or the link the application was started from, filled in, and that the user changed since; above the answer it was filled in with
 #: resources/js/components/application/FilledNote.tsx
@@ -4975,6 +4995,11 @@ msgstr "Ce que vous avez modifié dans les champs réservés aux instructeurs se
 #: resources/js/components/application/CorrectionForm.tsx
 msgid "What you changed will be lost, and the application will stay as it is."
 msgstr "Ce que vous avez modifié sera perdu, et le dossier restera tel quel."
+
+#. Error page
+#: resources/js/pages/Error.tsx
+msgid "What you sent could not be accepted."
+msgstr "Ce que vous avez envoyé n’a pas pu être accepté."
 
 #. Error page
 #: resources/js/pages/Error.tsx
