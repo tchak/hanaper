@@ -155,6 +155,13 @@ impl ApplicationChangeset {
         kind: ChangesetKind,
         editor: &User,
     ) -> laravel::Result<ApplicationChangeset> {
+        // The draft has no author, so the table would take one of the editor's next to it.
+        if kind == ChangesetKind::Draft {
+            return Err(laravel::Error::msg(
+                "a draft is opened with its application, for all its owners",
+            ));
+        }
+
         let is_reviewers = ChangesetKind::OF_REVIEWERS.contains(&kind);
         let team = application.team_id;
 

@@ -329,6 +329,11 @@ async fn an_application_is_started_with_a_draft_its_owners_share(_app: Applicati
     assert_eq!(draft.author_id, None);
     assert!(draft.is_open());
 
+    // None of them opens another, of their own.
+    let opened = ApplicationChangeset::open(&fixture.application, ChangesetKind::Draft, &fixture.owner).await;
+    assert!(opened.is_err());
+    assert_eq!(ApplicationChangeset::query().count().await?, 1);
+
     Ok(())
 }
 
