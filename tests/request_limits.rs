@@ -48,9 +48,20 @@ async fn a_node_takes_as_much_as_its_options_do(app: Application) -> laravel::Re
 
     app.post(&nodes).acting_as(&manager).json(long).await.assert_redirect();
 
+    // As much as a form holds in all, which what its options fill in counts in: what is too long
+    // is told by field.
+    let longer = choice(2_000);
+    assert!(longer.to_string().len() > 256 * 1024);
+
     app.post(&nodes)
         .acting_as(&manager)
-        .json(choice(2_000))
+        .json(longer)
+        .await
+        .assert_invalid(&["options.0.label"]);
+
+    app.post(&nodes)
+        .acting_as(&manager)
+        .json(choice(6_000))
         .await
         .assert_status(413);
 

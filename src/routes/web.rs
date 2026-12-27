@@ -9,6 +9,7 @@ use crate::http::handlers::{
     repositories, sessions, teams, welcome,
 };
 use crate::http::middleware::{ThrottleForm, mark_saved_at};
+use crate::models::Schema;
 
 /// The largest answer there is, in bytes: the 100,000 characters of `NodeKind::MAX_TEXT_LENGTH`, of
 /// up to 4 bytes each, and what is sent around them.
@@ -352,8 +353,9 @@ pub fn routes(route: &mut Router) {
                 .scope_bindings();
             resource!(repositories::schema::{show}).single();
             resource!(repositories::revisions::{index});
-            // A choice comes with all its options, and a condition with all its values.
-            resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(256 * 1024));
+            // A choice comes with all its options and what each fills in, and a condition with all
+            // its values: as much as a form holds in all.
+            resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(Schema::MAX_SIZE));
             resource!(repositories::nodes::position::{update}).single();
             resource!(repositories::nodes::options::{index});
             // A file is read to be shown, then read again to be imported, by whoever looks for
