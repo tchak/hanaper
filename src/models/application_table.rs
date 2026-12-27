@@ -65,6 +65,19 @@ impl<'a> ApplicationTable<'a> {
     /// they answer is read in one query, for the nodes of the columns and what their conditions
     /// need only.
     pub async fn lines(&self, applications: &[Application]) -> laravel::Result<HashMap<Uuid, Vec<Line>>> {
+        // Without a column to show an answer in, each has its own line and nothing is read.
+        if self.columns.is_empty() {
+            let own = Line {
+                row: None,
+                values: BTreeMap::new(),
+            };
+
+            return Ok(applications
+                .iter()
+                .map(|application| (application.id, vec![own.clone()]))
+                .collect());
+        }
+
         let needed = self.schema.needed_for(self.columns.iter().map(|column| column.id));
         let answers = Answers::main_of_each(applications, &needed).await?;
 
