@@ -316,6 +316,20 @@ fn nothing_is_shown_of_a_cleared_answer_or_of_one_its_node_cant_show() -> Result
     Ok(())
 }
 
+#[test]
+fn nothing_is_shown_of_a_number_too_large_to_count() -> Result<(), SchemaError> {
+    let (schema, ids) = nodes(vec![float(None), integer(Some(Unit::Metre))])?;
+    let beyond = Answer::Float {
+        unit: Some(Unit::Kilometre),
+        value: Some(1e300),
+    };
+
+    assert_eq!(beyond.shown_as(node(&schema, &ids[0])), None);
+    assert_eq!(beyond.shown_as(node(&schema, &ids[1])), None);
+
+    Ok(())
+}
+
 /// How an answer is written once the application is submitted, here and in the summary of its
 /// answers.
 #[derive(Deserialize)]

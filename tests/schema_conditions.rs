@@ -871,6 +871,15 @@ fn a_large_whole_number_is_counted_exactly() {
 }
 
 #[test]
+fn a_number_out_of_reach_is_not_counted() {
+    assert_eq!(Unit::Metre.count_in(1e300, Unit::Centimetre, 0), None);
+    assert_eq!(Unit::Metre.count_in(f64::NEG_INFINITY, Unit::Centimetre, 0), None);
+    assert_eq!(Unit::Metre.count_in(f64::NAN, Unit::Centimetre, 0), None);
+    // No unit is counted with more decimals than a number keeps.
+    assert_eq!(Unit::Metre.count_in(1.5, Unit::Centimetre, 4), None);
+}
+
+#[test]
 fn a_rule_counts_its_number_in_the_unit_its_source_is_given() -> Result<(), SchemaError> {
     use NodeType::{Float, Integer};
     use Unit::{Centimetre, Metre};

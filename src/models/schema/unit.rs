@@ -144,12 +144,18 @@ impl Unit {
     pub fn count_in(self, number: f64, other: Unit, decimals: usize) -> Option<(f64, f64)> {
         let power = |decimals: usize| 10_i128.pow(decimals as u32);
 
+        if !number.is_finite() {
+            return None;
+        }
+
         // The whole part is exact as it is: only the decimals have to be rounded.
         let thousandths = (number.fract() * power(Schema::MAX_DECIMALS) as f64).round() as i128;
-        let counted = number.trunc() as i128 * power(Schema::MAX_DECIMALS) + thousandths;
-        let counted = counted.checked_mul(i128::from(self.ratio()))?;
+        let counted = (number.trunc() as i128)
+            .checked_mul(power(Schema::MAX_DECIMALS))?
+            .checked_add(thousandths)?
+            .checked_mul(i128::from(self.ratio()))?;
         // What the last of the decimals is worth.
-        let step = i128::from(other.ratio()) * power(Schema::MAX_DECIMALS - decimals);
+        let step = i128::from(other.ratio()) * power(Schema::MAX_DECIMALS.checked_sub(decimals)?);
 
         let below = counted.div_euclid(step);
         let above = below + i128::from(counted.rem_euclid(step) != 0);

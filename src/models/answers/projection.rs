@@ -182,8 +182,8 @@ fn is_text(to: NodeType) -> bool {
 /// written in.
 fn shown_number(number: f64, unit: Option<Unit>, node: &Node) -> Option<Shown> {
     match node.attributes.kind.node_type() {
-        NodeType::Integer => Some(Shown::Integer(counted(number, unit, node, 0) as i64)),
-        NodeType::Float => Some(Shown::Float(counted(number, unit, node, Schema::MAX_DECIMALS))),
+        NodeType::Integer => Some(Shown::Integer(counted(number, unit, node, 0)? as i64)),
+        NodeType::Float => Some(Shown::Float(counted(number, unit, node, Schema::MAX_DECIMALS)?)),
         to if is_text(to) => Some(Shown::Text(quantity(
             number,
             unit.or(node.first_unit),
@@ -194,18 +194,25 @@ fn shown_number(number: f64, unit: Option<Unit>, node: &Node) -> Option<Shown> {
 }
 
 /// The number in the node's unit, rounded once to so many decimals. It is worked out in whole
-/// numbers, as `Unit::count_in` does.
-fn counted(number: f64, unit: Option<Unit>, node: &Node, decimals: usize) -> f64 {
+/// numbers, as `Unit::count_in` does: None when it is out of reach.
+fn counted(number: f64, unit: Option<Unit>, node: &Node, decimals: usize) -> Option<f64> {
     let power = |decimals: usize| 10_i128.pow(decimals as u32);
     let (from, to) = units(unit, node).map_or((1, 1), |(from, to)| (from.ratio(), to.ratio()));
 
-    let thousandths = (number.fract() * power(Schema::MAX_DECIMALS) as f64).round() as i128;
-    let counted = (number.trunc() as i128 * power(Schema::MAX_DECIMALS) + thousandths) * i128::from(from);
-    // What the last of the decimals is worth.
-    let step = i128::from(to) * power(Schema::MAX_DECIMALS - decimals);
-    let steps = (counted.abs() * 2 + step) / (step * 2) * counted.signum();
+    if !number.is_finite() {
+        return None;
+    }
 
-    steps as f64 / power(decimals) as f64
+    let thousandths = (number.fract() * power(Schema::MAX_DECIMALS) as f64).round() as i128;
+    let counted = (number.trunc() as i128)
+        .checked_mul(power(Schema::MAX_DECIMALS))?
+        .checked_add(thousandths)?
+        .checked_mul(i128::from(from))?;
+    // What the last of the decimals is worth.
+    let step = i128::from(to) * power(Schema::MAX_DECIMALS.checked_sub(decimals)?);
+    let steps = counted.abs().checked_mul(2)?.checked_add(step)? / (step * 2) * counted.signum();
+
+    Some(steps as f64 / power(decimals) as f64)
 }
 
 /// Whether the node counts the number exactly, in its unit and with the decimals it keeps.
