@@ -732,3 +732,19 @@ async fn an_address_made_primary_meanwhile_is_not_removed(app: Application) -> l
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_user_asks_to_confirm_an_address_only_so_many_times(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().create().await?;
+    let email = address(&user, "taylor@work.example", false).await?;
+    let resend = || app.post(format!("{}/verification", path(&email))).acting_as(&user);
+
+    for _ in 0..6 {
+        resend().await.assert_redirect();
+    }
+
+    resend().await.assert_too_many_requests();
+
+    Ok(())
+}

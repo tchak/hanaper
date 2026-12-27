@@ -153,3 +153,20 @@ async fn a_user_invited_to_a_team_only_starts_on_their_team_invitations(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_user_asks_for_only_so_many_links(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory().unverified().create().await?;
+
+    for _ in 0..6 {
+        app.post("/verify-email").acting_as(&user).await.assert_redirect();
+    }
+
+    app.post("/verify-email")
+        .acting_as(&user)
+        .await
+        .assert_too_many_requests();
+
+    Ok(())
+}

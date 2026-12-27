@@ -129,3 +129,86 @@ async fn a_user_without_passkeys_confirms_with_the_password(app: Application) ->
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_session_tries_only_so_many_passwords(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let confirm = |password: &'static str| {
+        app.post("/profile/confirmation")
+            .acting_as(&user)
+            .form([("current_password", password)])
+    };
+
+    // Six in a row, as whoever got hold of the session would guess them.
+    for _ in 0..6 {
+        confirm("not-my-password").await.assert_invalid(&["current_password"]);
+    }
+
+    confirm("password").await.assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nor_many_more_by_waiting_a_minute_each_time(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let confirm = |password: &'static str| {
+        app.post("/profile/confirmation")
+            .acting_as(&user)
+            .form([("current_password", password)])
+    };
+
+    for _ in 0..4 {
+        for _ in 0..5 {
+            confirm("not-my-password").await.assert_invalid(&["current_password"]);
+        }
+
+        app.travel(1.minute());
+    }
+
+    // The hour gives a try back every three minutes: one, by now.
+    confirm("not-my-password").await.assert_invalid(&["current_password"]);
+    app.travel(1.minute());
+
+    confirm("password").await.assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn confirming_with_a_passkey_is_throttled(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let mut authenticator = Authenticator::new();
+    let user = User::factory().create().await?;
+    let session = sign_in(&app, &user).await;
+
+    add_passkey(&app, &mut authenticator, &session, "MacBook").await;
+
+    for _ in 0..30 {
+        app.get("/profile/confirmation/passkey/options")
+            .with_cookies_from(&session)
+            .await
+            .assert_ok();
+    }
+
+    app.get("/profile/confirmation/passkey/options")
+        .with_cookies_from(&session)
+        .await
+        .assert_too_many_requests();
+
+    for _ in 0..12 {
+        app.post("/profile/confirmation/passkey")
+            .with_cookies_from(&session)
+            .json(json!({ "credential": {}, "remember": false }))
+            .await
+            .assert_unprocessable();
+    }
+
+    app.post("/profile/confirmation/passkey")
+        .with_cookies_from(&session)
+        .json(json!({ "credential": {}, "remember": false }))
+        .await
+        .assert_too_many_requests();
+
+    Ok(())
+}

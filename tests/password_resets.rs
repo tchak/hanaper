@@ -283,3 +283,20 @@ async fn resetting_a_password_confirms_the_address_the_link_was_sent_to(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn resetting_a_password_is_throttled(app: Application) {
+    let reset = || {
+        app.post("/reset-password").form([
+            ("token", "made-up"),
+            ("email", "taylor@example.com"),
+            ("password", "correct horse battery"),
+        ])
+    };
+
+    for _ in 0..6 {
+        reset().await.assert_invalid(&["email"]);
+    }
+
+    reset().await.assert_too_many_requests();
+}

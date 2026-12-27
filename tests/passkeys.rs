@@ -381,3 +381,24 @@ async fn changing_the_password_keeps_passkeys(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn signing_in_with_a_passkey_is_throttled(app: Application) {
+    for _ in 0..30 {
+        app.get("/signin/passkey/options").await.assert_ok();
+    }
+
+    app.get("/signin/passkey/options").await.assert_too_many_requests();
+
+    for _ in 0..12 {
+        app.post("/signin/passkey")
+            .json(json!({ "credential": {} }))
+            .await
+            .assert_unprocessable();
+    }
+
+    app.post("/signin/passkey")
+        .json(json!({ "credential": {} }))
+        .await
+        .assert_too_many_requests();
+}
