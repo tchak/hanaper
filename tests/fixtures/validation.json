@@ -1,5 +1,5 @@
 {
-  "about": "What the answers to a form have to be once it is submitted, by example: which requirement of which field each set of answers doesn't meet, in each row of a repetition, in the order of the schema, each field in the rows of its repetition in their order. `now` is the time it is where the day is the furthest along, in UTC+14. Answers are written by the key of their field, `node` or `node:row`, the way the type of the field is; `rows` gives the live rows of each repetition, in their order. Whatever checks the answers, in any language, is held to these.",
+  "about": "What the answers to a form have to be once it is submitted, by example: which requirement of which field each set of answers doesn't meet, in each row of a repetition, in the order of the schema, each field in the rows of its repetition in their order. `now` is the time it is where the day is the furthest along, in UTC+14. Answers are written by the key of their field, `node` or `node:row`, the way the type of the field is; `rows` gives the live rows of each repetition, in their order. A case is for the fields for everyone unless its `audience` says for whom. Whatever checks the answers, in any language, is held to these.",
   "now": "2024-05-10T02:00",
   "schema": {
     "next_id": 0,
@@ -185,6 +185,16 @@
                 "positive": false,
                 "min": null,
                 "max": null
+              },
+              {
+                "id": "grade",
+                "type": "integer",
+                "label": "Grade",
+                "audience": "reviewers",
+                "required": false,
+                "positive": false,
+                "min": null,
+                "max": 20
               }
             ]
           },
@@ -765,6 +775,23 @@
       },
       "rows": {},
       "unmet": [["renewed", null, "past"]]
+    },
+    {
+      "name": "the reviewers are asked for their own fields, and for nothing of the form",
+      "audience": "reviewers",
+      "values": {},
+      "rows": {},
+      "unmet": [["score", null, "required"]]
+    },
+    {
+      "name": "a field for the reviewers keeps to its bounds",
+      "audience": "reviewers",
+      "values": {
+        "score": 5,
+        "grade": 21
+      },
+      "rows": {},
+      "unmet": [["grade", null, "max"]]
     }
   ]
 }

@@ -19,6 +19,9 @@ struct Vectors {
 #[derive(Deserialize)]
 struct Case {
     name: String,
+    /// Whom the fields it asks of are for: everyone, when it doesn't say.
+    #[serde(default)]
+    audience: Audience,
     /// The answers by the keys of their fields, each written the way the type of its field is.
     values: HashMap<String, Json>,
     rows: HashMap<NodeId, Vec<RowId>>,
@@ -107,7 +110,7 @@ fn the_answers_meet_what_the_schema_asks_as_the_vectors_have_it() {
         let answers = given(&vectors.schema, case);
         let hidden = vectors.schema.hidden(&answers);
 
-        let found: Vec<_> = unmet(&vectors.schema, Audience::Everyone, &answers, &hidden, vectors.now)
+        let found: Vec<_> = unmet(&vectors.schema, case.audience, &answers, &hidden, vectors.now)
             .into_iter()
             .map(|unmet| (unmet.field, unmet.row, unmet.requirement))
             .collect();

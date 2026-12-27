@@ -105,6 +105,8 @@ describe('a page', () => {
 
 interface Vector {
   name: string;
+  /** Whom the fields it asks of are for: everyone, when it doesn't say. */
+  audience?: SchemaNode['audience'];
   values: Record<string, string | number | boolean | string[]>;
   rows: Record<string, string[]>;
   unmet: [string, string | null, Unmet['requirement']][];
@@ -145,7 +147,9 @@ describe('the answers to a form', () => {
       );
       const given = answers(values, rows);
 
-      expect(unmetIn(nodes, given, hiddenBy(nodes, given), vectors.now).map(Object.values)).toEqual(vector.unmet);
+      const unmet = unmetIn(nodes, given, hiddenBy(nodes, given), vectors.now, vector.audience);
+
+      expect(unmet.map(Object.values)).toEqual(vector.unmet);
     });
   }
 });
