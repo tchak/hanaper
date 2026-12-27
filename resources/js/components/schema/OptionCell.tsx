@@ -66,7 +66,7 @@ function SetOptionCell({ name, field, value, onChange, nothing }: Props) {
   const { repositoryId } = useSchemaEditor();
   const [search, setSearch] = useState('');
   // What the options picked since the form was opened are called, by what names them.
-  const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
+  const [pickedNames, setPickedNames] = useState<ReadonlyMap<string, string>>(new Map());
   const cell = value.trim();
   const url = `/repositories/${repositoryId}/nodes/${field.id}/options`;
   const searched = `${url}?${new URLSearchParams({ search })}`;
@@ -74,11 +74,11 @@ function SetOptionCell({ name, field, value, onChange, nothing }: Props) {
   const { answer, hasFailed } = useAnswer<Found>(searched);
   // What an earlier search found says nothing of one that failed.
   const found = (!hasFailed && answer?.data.options) || [];
-  const isNamed = cell === '' || cell in pickedNames;
+  const isNamed = cell === '' || pickedNames.has(cell);
   const asked = isNamed ? null : `${url}?${new URLSearchParams([['named[]', cell]])}`;
   const named = useAnswer<Found>(asked).answer?.data.options ?? [];
   // One that names no option, or none that is known yet, is told as it is written.
-  const called = pickedNames[cell] ?? namedBy(named, cell)?.label ?? cell;
+  const called = pickedNames.get(cell) ?? namedBy(named, cell)?.label ?? cell;
   const options = nameable(found).map((option) => ({ id: keyOf(cellNaming(option)), name: option.label }));
   const nothingPicked = { id: none, name: nothing };
 
@@ -91,7 +91,7 @@ function SetOptionCell({ name, field, value, onChange, nothing }: Props) {
       onChange={([key = none], [picked]) => {
         const written = key === none ? '' : key.slice(keyOf('').length);
 
-        if (written !== '' && picked) setPickedNames((known) => ({ ...known, [written]: picked.name }));
+        if (written !== '' && picked) setPickedNames((known) => new Map(known).set(written, picked.name));
         onChange(written);
       }}
       // Nothing is a search away from any option, rather than one of those a search finds.

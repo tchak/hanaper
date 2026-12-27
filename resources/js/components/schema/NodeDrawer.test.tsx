@@ -1245,6 +1245,24 @@ describe('importing the options of a choice', () => {
       .toMatchObject({ data: { options: [{ cells: { ward: 'South' } }, { cells: {} }] } });
   });
 
+  test('ask what an option is called whatever names it, as what every object has does', async () => {
+    fakeServer();
+    const asked = serveOptions([{ id: 't', label: 'Text', value: 'toString' }]);
+    const ward = node('ward', 'choice', { options: { source: 'option_set', option_set_id: 'wards', version: 1 } });
+    const town = node('town', 'choice', {
+      options: {
+        source: 'inline',
+        items: [{ id: 'paris', label: 'Paris', value: null, cells: { ward: 'toString' } }],
+        fills: [{ node: 'ward', column: null }],
+      },
+    });
+    await open(editing(town), [town, ward]);
+    await tab('Options').click();
+
+    await expect.element(button(/^Text ward/)).toBeVisible();
+    expect(asked).toContain('/repositories/repo/nodes/ward/options?named%5B%5D=toString');
+  });
+
   test('tells that a field can no longer be filled in, until it is given up', async () => {
     fakeServer({ fills: 'One of the fields comes before the choice.' });
     const town = node('town', 'choice', {
