@@ -40,7 +40,12 @@ export function ClosingForm({ path, closesAt, isClosed, ...current }: Props) {
         method="patch"
         transform={() => ({
           closes_automatically: closesAutomatically,
-          closes_at: closesAutomatically && shown ? asMoment(shown, timeZone) : null,
+          // The time it came with is sent as it came: clocks may show it twice, and read back it would be the first.
+          closes_at: !closesAutomatically
+            ? null
+            : picked === undefined
+              ? closesAt
+              : picked && asMoment(picked, timeZone),
           accepts_drafts_once_closed: acceptsDrafts,
         })}
         className="flex flex-col gap-6"
