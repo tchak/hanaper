@@ -12,7 +12,7 @@ interface Placed {
 }
 
 /** The operators the answers of a field of each type take: those the server's catalogue gives them. */
-const operators: Partial<Record<NodeType, Operator[]>> = {
+export const operators: Partial<Record<NodeType, Operator[]>> = {
   text: ['blank?', 'present?'],
   text_long: ['blank?', 'present?'],
   integer: ['=', '!=', '<', '<=', '>', '>=', 'blank?', 'present?'],

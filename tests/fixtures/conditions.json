@@ -1,5 +1,5 @@
 {
-  "about": "What conditions are, by example: which fields one may refer to, how it is written, what a schema refuses of it, and when it holds. Whatever reads, checks or evaluates conditions, in any language, is held to these.",
+  "about": "What conditions are, by example: which fields one may refer to, which operators the answers of a field of each type take, how it is written, what a schema refuses of it, and when it holds. Whatever reads, checks or evaluates conditions, in any language, is held to these.",
   "schema": {
     "next_id": 0,
     "nodes": [
@@ -133,6 +133,17 @@
         ]
       }
     ]
+  },
+  "operators": {
+    "text": ["blank?", "present?"],
+    "text_long": ["blank?", "present?"],
+    "integer": ["=", "!=", "<", "<=", ">", ">=", "blank?", "present?"],
+    "float": ["=", "!=", "<", "<=", ">", ">=", "blank?", "present?"],
+    "date": ["=", "<", "<=", ">", ">=", "blank?", "present?"],
+    "datetime": ["=", "<", "<=", ">", ">=", "blank?", "present?"],
+    "boolean": ["="],
+    "choice": ["=", "!=", "in", "not-in", "blank?", "present?"],
+    "choice_list": ["includes", "excludes", "blank?", "present?"]
   },
   "scope": [
     { "name": "the first node has nothing to depend on", "target": "age", "sources": [] },

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import vectors from '../../../../tests/fixtures/conditions.json';
 import type { Condition, SchemaNode } from '../schema/types';
 import type { Answers } from './answers';
-import { conditionHolds, hiddenBy, placed, withReadOnly } from './visibility';
+import { conditionHolds, hiddenBy, operators, placed, withReadOnly } from './visibility';
 
 interface Vector {
   name: string;
@@ -35,6 +35,10 @@ describe('a condition', () => {
       }
     });
   }
+
+  test('takes the operators the server gives the answers of each type of field', () => {
+    expect(operators).toEqual(vectors.operators);
+  });
 
   test('that is in the making hides nothing', () => {
     expect(

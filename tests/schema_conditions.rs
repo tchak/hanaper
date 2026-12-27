@@ -27,6 +27,8 @@ fn now() -> civil::DateTime {
 #[derive(Deserialize)]
 struct Vectors {
     schema: Schema,
+    /// The operators the answers of a field of each type take, as they are written.
+    operators: HashMap<String, Vec<String>>,
     scope: Vec<ScopeVector>,
     parse: Vec<ParseVector>,
     check: Vec<CheckVector>,
@@ -522,6 +524,21 @@ fn a_type_takes_the_operators_it_offers_and_no_other() -> Result<(), SchemaError
     }
 
     Ok(())
+}
+
+#[test]
+fn a_type_offers_the_operators_the_vectors_give_it() {
+    let offered: HashMap<String, Vec<String>> = NodeType::ALL
+        .into_iter()
+        .filter_map(|node_type| {
+            let operators = node_type.value_type()?.operators();
+            let written = serde_json::to_value(node_type).ok()?.as_str()?.to_owned();
+
+            Some((written, operators.iter().map(Operator::to_string).collect()))
+        })
+        .collect();
+
+    assert_eq!(offered, vectors().operators);
 }
 
 #[test]
