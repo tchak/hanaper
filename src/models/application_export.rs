@@ -190,12 +190,7 @@ impl ApplicationExport {
             let mut cells = Vec::new();
 
             for column in &self.columns {
-                cells.push(match (column, &line.row) {
-                    (ViewColumn::Id, _) => Cell::Text(application.id.to_string()),
-                    (ViewColumn::Node(id), _) => line.values.get(id).map_or(Cell::Empty, shown),
-                    (_, Some(_)) => Cell::Empty,
-                    (column, None) => self.fixed(column, application),
-                });
+                cells.push(self.cell(column, application, line));
 
                 if *column == ViewColumn::Id && has_rows {
                     cells.extend(match &line.row {
@@ -217,19 +212,21 @@ impl ApplicationExport {
         }
     }
 
-    /// What the application shows in one of the columns every application has.
-    fn fixed(&self, column: &ViewColumn, application: &Application) -> Cell {
+    /// What a line of the application shows in the column. That of a row only repeats the id of its
+    /// application, besides what the row answers.
+    fn cell(&self, column: &ViewColumn, application: &Application, line: &Line) -> Cell {
         let text = |text: Option<&String>| text.map_or(Cell::Empty, |text| Cell::Text(text.clone()));
         let local = |at: Timestamp| Cell::DateTime(at.to_zoned_datetime(self.zone.clone()).datetime());
 
         match column {
             ViewColumn::Id => Cell::Text(application.id.to_string()),
+            ViewColumn::Node(id) => line.values.get(id).map_or(Cell::Empty, shown),
+            _ if line.row.is_some() => Cell::Empty,
             ViewColumn::State => Cell::Text(application.state.name()),
             ViewColumn::SubmittedAt => application.submitted_at.map_or(Cell::Empty, local),
             ViewColumn::SubmittedBy => text(application.submitted_by.as_ref().map(|user| &user.email)),
             ViewColumn::Team => text(application.team.as_ref().map(|team| &team.name)),
             ViewColumn::Labels => listed(application.labels.iter().map(|label| label.name.as_str())),
-            ViewColumn::Node(_) => Cell::Empty,
         }
     }
 }
