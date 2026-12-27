@@ -1,0 +1,11 @@
+{#-
+    What every email of the application is laid out in. One that has a `url`, which its button
+    leads to, writes it out under what it says. `url` is also a function of every view: only an
+    email's own is a string.
+-#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block subcopy %}{% if url is string %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endif %}{% endblock %}

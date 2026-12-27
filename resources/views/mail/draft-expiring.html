@@ -1,4 +1,4 @@
-{% extends "laravel::mail.message" %}
+{% extends "mail.base" %}
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
@@ -9,8 +9,4 @@
     {{ mail.button(__("See your application"), url) }}
 
     <p>{{ __("If you no longer need it, you have nothing to do.") }}</p>
-{% endblock %}
-
-{% block subcopy %}
-    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

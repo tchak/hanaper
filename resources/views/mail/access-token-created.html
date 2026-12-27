@@ -1,4 +1,4 @@
-{% extends "laravel::mail.message" %}
+{% extends "mail.base" %}
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
@@ -8,8 +8,4 @@
     <p>{{ __("If you didn't, someone else may be using your account: revoke the token, change your password, and get in touch with the people who run :app.", app=app_name) }}</p>
 
     {{ mail.button(__("See your access tokens"), url) }}
-{% endblock %}
-
-{% block subcopy %}
-    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this URL into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}
