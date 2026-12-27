@@ -10,6 +10,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamps();
 
             table.index(["organization_id"]);
+            // What the repositories a team is assigned to point to, for both to be of one organization.
+            table.unique(["id", "organization_id"]);
         })
         .await?;
 

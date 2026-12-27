@@ -18,6 +18,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             table.index(["organization_id"]);
             table.index(["default_team_id"]);
+            // What its teams point to: see below.
+            table.unique(["id", "organization_id"]);
             // One that is reopened isn't to close again at a time set before it was closed.
             table.check(
                 "repositories_closed_have_no_closing_time",
@@ -28,13 +30,24 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
     tx.schema()
         .create("repository_team", |table| {
-            table.foreign_uuid("repository_id").constrained().cascade_on_delete();
-            table.foreign_uuid("team_id").constrained().cascade_on_delete();
+            table.uuid("repository_id");
+            table.uuid("team_id");
+            // That of the repository and of the team alike: the reviewers of another organization are
+            // never given its applications.
+            table.uuid("organization_id");
             table.integer("routing_position").nullable();
             table.jsonb("routing_condition").nullable();
 
             table.unique(["repository_id", "team_id"]);
             table.index(["team_id"]);
+            table
+                .foreign(["repository_id", "organization_id"])
+                .references("repositories", ["id", "organization_id"])
+                .cascade_on_delete();
+            table
+                .foreign(["team_id", "organization_id"])
+                .references("teams", ["id", "organization_id"])
+                .cascade_on_delete();
             // What sends applications to a team has a place among those of the other teams.
             table.check(
                 "repository_team_routing_is_whole",

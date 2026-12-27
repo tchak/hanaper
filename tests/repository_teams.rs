@@ -40,7 +40,16 @@ async fn a_repository_is_not_assigned_a_team_of_another_organization(_app: Appli
     let Fixture { repository, .. } = fixture().await?;
     let stranger = Team::factory().create().await?;
 
-    assert!(repository.assign(&stranger).await.is_err());
+    let refused = repository
+        .assign(&stranger)
+        .await
+        .expect_err("a team of another organization");
+    let refusal = format!("{refused:?}");
+
+    assert!(
+        refusal.contains("repository_team_team_id_organization_id_foreign"),
+        "{refusal}"
+    );
     assert_eq!(assigned(&repository).await?, 0);
     assert!(Repository::find_or_fail(repository.id).await?.default_team_id.is_none());
 

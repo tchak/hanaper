@@ -4,8 +4,8 @@ use laravel::db::{self, Condition};
 use laravel::errors::Status;
 use laravel::lang;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, join_row, model,
-    update,
+    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, join_row, joined,
+    model, update,
 };
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -127,6 +127,8 @@ pub struct Repository {
 /// What the assignment of a team to a repository says of it.
 #[join_row(table = "repository_team")]
 pub struct TeamAssignment {
+    /// The organization of both.
+    pub organization_id: Uuid,
     /// Where the condition comes among those of the other teams, from 0. There is one when there is
     /// the other.
     pub routing_position: Option<i32>,
@@ -962,13 +964,6 @@ impl Repository {
     /// Assigns the team to the repository, unless it already is. The first team assigned becomes
     /// its default one.
     pub async fn assign(&self, team: &Team) -> laravel::Result<()> {
-        // Nothing in the database ties the two, and its reviewers would be given the applications.
-        if team.organization_id != self.organization_id {
-            return Err(laravel::Error::msg(
-                "a repository is only assigned a team of its organisation",
-            ));
-        }
-
         db::transaction(async |_| {
             let mut current = self.locked().await?;
 
@@ -991,7 +986,11 @@ impl Repository {
                 ));
             }
 
-            self.teams().attach(team).await?;
+            // The database refuses a team of another organization.
+            let assignment = joined!(TeamAssignment {
+                organization_id: self.organization_id
+            });
+            self.teams().attach((team, assignment)).await?;
 
             if current.default_team_id.is_none() {
                 update!(current { default_team: team }).await?;
