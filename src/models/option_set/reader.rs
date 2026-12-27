@@ -22,6 +22,8 @@ use crate::text;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     rows: Vec<(u64, Vec<String>)>,
+    /// The line of the row that opens a quote nothing closes, which has it take the lines after it.
+    left_open: Option<u64>,
 }
 
 /// How many files are read at once. One may take seconds to read and a hundred megabytes or so,
@@ -92,6 +94,7 @@ pub enum LineProblem {
     NoLabel { line: u64 },
     TooLong { line: u64 },
     Unreadable { line: u64 },
+    LeftOpen { line: u64 },
     SameLabel { line: u64, first: u64, label: String },
     SameValue { line: u64, first: u64, value: String },
 }
@@ -111,6 +114,10 @@ impl fmt::Display for LineProblem {
                     line = line
                 )
             }
+            LineProblem::LeftOpen { line } => lang::get!(
+                "Line :line opens a quotation mark that nothing closes: the lines after it were read as one cell.",
+                line = line
+            ),
             LineProblem::SameLabel { line, first, label } => lang::get!(
                 "Lines :first and :line have the same label, `:label`.",
                 first = first,
@@ -159,14 +166,23 @@ impl Table {
         if sheet::is_packed(bytes) {
             return Ok(Table {
                 rows: sheet::rows(bytes, rows)?,
+                left_open: None,
             });
         }
 
         let text = decoded(bytes)?;
         let delimiter = delimiter(&text);
-        let rows = records(&text, delimiter).take(rows).collect();
+        let mut records = records(&text, delimiter);
+        let rows: Vec<_> = records.by_ref().take(rows).collect();
+        // Only the last cell of the text can be, which runs to its end. A row of more cells than
+        // are read doesn't have its last one to tell.
+        let left_open = rows
+            .last()
+            .filter(|(_, cells)| cells.len() < Self::MAX_COLUMNS && is_left_open(&text, cells))
+            .filter(|_| records.next().is_none())
+            .map(|(line, _)| *line);
 
-        Ok(Table { rows })
+        Ok(Table { rows, left_open })
     }
 
     /// How many columns the table has: as many as its row with the most cells.
@@ -183,6 +199,14 @@ impl Table {
     pub fn options(&self, columns: Columns) -> Result<Vec<ImportedOption>, ReadError> {
         if self.rows.is_empty() {
             return Err(ReadError::NoOptions);
+        }
+
+        // The rows it took are not there to be told of, whichever column it is in.
+        if let Some(line) = self.left_open {
+            return Err(ReadError::Lines {
+                problems: vec![LineProblem::LeftOpen { line }],
+                others: 0,
+            });
         }
 
         let width = self.width();
@@ -391,6 +415,15 @@ fn delimiter(text: &str) -> u8 {
 
     // The last of the best is picked: the comma, when nothing tells them apart.
     b"|\t;,".iter().copied().max_by_key(consistency).unwrap_or(b',')
+}
+
+/// Whether the last cell of the row that the text ends with opens a quote that nothing closes, and
+/// took other lines for it: the text then ends without the quote that would close it, which is one
+/// more than those the cell has, written twice each.
+fn is_left_open(text: &str, cells: &[String]) -> bool {
+    let quotes = text.trim_end().bytes().rev().take_while(|byte| *byte == b'"').count();
+
+    quotes % 2 == 0 && cells.last().is_some_and(|cell| cell.contains('\n'))
 }
 
 /// The rows of the text, with the lines they start on. What can't be read of it ends them.

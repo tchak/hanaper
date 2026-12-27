@@ -942,3 +942,32 @@ fn an_empty_file_has_no_option() {
 
     assert_eq!(table.options(columns(0, None)), Err(ReadError::NoOptions));
 }
+
+#[test]
+fn a_quote_that_nothing_closes_is_told_rather_than_the_lines_it_takes_lost() {
+    // The note of Paris runs to the end of the file, Lyon and Nice with it.
+    let table = Table::read(b"Town,Code,Note\nParis,75,\"capital\nLyon,69,\nNice,06,\n").unwrap();
+
+    assert_eq!(
+        table.options(columns(0, Some(1))),
+        Err(ReadError::Lines {
+            problems: vec![LineProblem::LeftOpen { line: 2 }],
+            others: 0,
+        })
+    );
+
+    // A cell of several lines that is closed is one, on the last row as on any other, and one
+    // that is left open on its own line takes nothing.
+    for text in [
+        "Town,Code,Note\nLyon,69,\nParis,75,\"the\ncapital\"\n",
+        "Town,Code,Note\nLyon,69,\nParis,75,\"the \"\"capital\"\"\nof France\"",
+        "Town,Code,Note\nParis,75,\"the\ncapital\"\nLyon,69,\"of the Rhône",
+    ] {
+        let table = Table::read(text.as_bytes()).unwrap();
+        let options = table.options(columns(0, Some(1))).expect("the options");
+        let mut labels: Vec<&str> = options.iter().map(|option| option.label.as_str()).collect();
+        labels.sort_unstable();
+
+        assert_eq!(labels, ["Lyon", "Paris"], "{text}");
+    }
+}
