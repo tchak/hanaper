@@ -473,6 +473,11 @@ fn pages_of(pdf: &[u8]) -> usize {
     pdf.matches("/Type/Page").count() - pdf.matches("/Type/Pages").count()
 }
 
+/// Whether the PDF says of itself what PDF/UA-1 has it say.
+fn is_accessible(pdf: &[u8]) -> bool {
+    String::from_utf8_lossy(pdf).contains("pdfuaid")
+}
+
 #[laravel::test]
 async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Result<()> {
     let short = pages_of(&pdf_answering("Ada").await?);
@@ -486,9 +491,6 @@ async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn an_answer_the_fonts_cannot_show_still_makes_a_pdf(_app: Application) -> laravel::Result<()> {
-    // What PDF/UA-1 has a PDF say of itself.
-    let is_accessible = |pdf: &[u8]| String::from_utf8_lossy(pdf).contains("pdfuaid");
-
     assert!(is_accessible(&pdf_answering("Zoë").await?));
 
     let pdf = pdf_answering("Great 🎉 王").await?;
@@ -500,18 +502,26 @@ async fn an_answer_the_fonts_cannot_show_still_makes_a_pdf(_app: Application) ->
 
 #[laravel::test]
 async fn both_pdfs_are_accessible(_app: Application) -> laravel::Result<()> {
-    // Typst refuses to export what breaks PDF/UA-1 wherever the tests run: veraPDF checks what
-    // it exported, where it is installed...
+    let (application, _) = decided_application().await?;
+    let mut pdfs = Vec::new();
+
+    for reader in [Reader::Applicant, Reader::Reviewer] {
+        let pdf = ApplicationDocument::of(&application, reader).await?.render().await?;
+
+        // Typst refuses to export what breaks PDF/UA-1, and a PDF that says nothing of it is made
+        // in its place, wherever the tests run...
+        assert!(is_accessible(&pdf), "the PDF for the {reader:?} is not PDF/UA-1");
+        pdfs.push((reader, pdf));
+    }
+
+    // ... and veraPDF checks what it exported, where it is installed.
     if process::run(["verapdf", "--version"]).await.is_err() {
         eprintln!("veraPDF is not installed: the PDFs were not checked against PDF/UA-1.");
 
         return Ok(());
     }
 
-    let (application, _) = decided_application().await?;
-
-    for reader in [Reader::Applicant, Reader::Reviewer] {
-        let pdf = ApplicationDocument::of(&application, reader).await?.render().await?;
+    for (reader, pdf) in pdfs {
         let path = std::env::temp_dir().join(format!("{}.pdf", str::uuid()));
         std::fs::write(&path, pdf)?;
 
