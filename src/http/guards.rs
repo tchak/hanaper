@@ -7,7 +7,8 @@ use laravel::time::ToSpan;
 use crate::models::{AccessGrant, AccessToken, User};
 
 /// Authenticates a request with the bearer token of an access grant, as the user who gave it.
-/// The grant is left in the context, for the policies to refuse what it doesn't permit.
+/// The grant is left in the context for `policies::granted` to tell what it permits. No policy
+/// asks it yet: a route that does more than tell who the user is has to, before it takes a token.
 #[singleton]
 pub struct AccessTokens;
 

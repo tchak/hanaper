@@ -8,7 +8,9 @@ profile page and pasted.
 The design is built on the access grants and tokens that already exist
 (`src/models/access_grant.rs`). An OAuth authorization becomes one more way to create a grant: the
 same per-kind permission, the same reach (all, picked, repositories), the same guard, and the same
-`granted()` check in policies. Only the way the grant is made and how long its tokens last are new.
+`granted()` check, which the policies have yet to call: `/api/user` is the only route a token
+reaches today, and it checks nothing. Only the way the grant is made and how long its tokens last
+are new.
 
 ## Summary
 

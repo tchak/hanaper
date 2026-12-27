@@ -42,7 +42,8 @@ async fn manages(user_id: Uuid, organization_id: Uuid) -> laravel::Result<bool> 
 
 /// Whether the grant the request was authenticated with lets it do what is `needed` with the
 /// resource. A request authenticated by a session has no grant: what the user can do is all
-/// there is to check.
+/// there is to check. Nothing calls it yet, as no route that takes a token does anything a grant
+/// could refuse.
 pub async fn granted(resource: Granted, needed: Permission) -> laravel::Result<bool> {
     let Some(id) = AccessGrant::current_id() else {
         return Ok(true);
