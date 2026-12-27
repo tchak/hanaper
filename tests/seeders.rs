@@ -2,6 +2,25 @@ use app::models::{self, Answers, ApplicationState, Repository, RepositoryRevisio
 use app::seeders;
 use laravel::testing::prelude::*;
 
+/// An application in production. It has no database to reach: the one it would seed is that of `.env`.
+fn in_production() -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", "postgres://127.0.0.1:1/nowhere"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = in_production)]
+async fn the_accounts_are_not_seeded_in_production(_app: Application) {
+    // Each is signed in to with `password`.
+    let refusal = seeders::users().await.expect_err("the seeds are refused");
+
+    assert!(refusal.to_string().contains("not run in production"), "{refusal}");
+}
+
 #[laravel::test]
 async fn the_fund_has_two_applications_in_each_state(app: Application) -> laravel::Result<()> {
     app.seed(seeders::database).await;

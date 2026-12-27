@@ -10,9 +10,16 @@ pub const REVIEWER: &str = "reviewer@example.com";
 /// Owns every application.
 pub const APPLICANT: &str = "applicant@example.com";
 
-/// One account for each side of the application, each signed in to with `password`.
+/// One account for each side of the application, each signed in to with `password`: never in
+/// production, whatever `--force` says.
 #[seeder]
 pub async fn users() -> laravel::Result<()> {
+    if laravel::config().app.env.is_production() {
+        return Err(laravel::Error::msg(
+            "The seeds create accounts that anyone can sign in to with `password`: they are not run in production.",
+        ));
+    }
+
     for email in [MANAGER, REVIEWER, APPLICANT] {
         create!(User::factory() { email }).await?;
     }
