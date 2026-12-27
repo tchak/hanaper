@@ -54,7 +54,8 @@ add() {
     grep -v '^DATABASE_URL=' "$root/.env" >"$path/.env"
     printf '\nDATABASE_URL=%s\n' "$url" >>"$path/.env"
   )
-  (cd "$path" && npm ci --prefer-offline --no-audit --no-fund)
+  (cd "$path" && npm ci --prefer-offline --no-audit --no-fund) ||
+    fail "its packages couldn't be installed: run \`bin/workspace remove $name\` before adding it again"
 
   echo "Workspace ready: $path"
 }
@@ -62,6 +63,8 @@ add() {
 remove() {
   [[ -d $path/.jj ]] || fail "there is no workspace at $path"
 
+  # Its commits may have been rebased from the main workspace, which leaves it stale.
+  jj -R "$path" workspace update-stale
   # Commit what is left in the working copy, however large, before its files go.
   jj -R "$path" --config snapshot.max-new-file-size=0 status
 
