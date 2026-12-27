@@ -573,3 +573,38 @@ async fn a_condition_goes_with_the_assignment_of_its_team(_app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn conditions_keep_their_order_once_a_team_is_unassigned(_app: Application) -> laravel::Result<()> {
+    let fixture = published().await?;
+    let triage = team(&fixture.organization, "Triage").await?;
+    let seniors_then_juniors = async |juniors: Value| -> laravel::Result<()> {
+        assert_eq!(
+            fixture.conditions().await?,
+            [
+                ("Seniors".to_owned(), fixture.on_age(">", 20)),
+                ("Juniors".to_owned(), juniors)
+            ]
+        );
+
+        Ok(())
+    };
+
+    // A new one comes after the others, though its team is older than theirs.
+    fixture.repository.assign(&triage).await?;
+    fixture.send(&triage, fixture.on_age("<", 10)).await?;
+    fixture.send(&fixture.seniors, fixture.on_age(">", 20)).await?;
+    fixture.repository.unassign(&triage).await?;
+    fixture.send(&fixture.juniors, fixture.on_age("<", 30)).await?;
+    seniors_then_juniors(fixture.on_age("<", 30)).await?;
+
+    // Given another, it keeps its place.
+    fixture.repository.assign(&triage).await?;
+    fixture.send(&triage, fixture.on_age("<", 10)).await?;
+    fixture.repository.move_routing_rule(&triage, 0).await?;
+    fixture.repository.unassign(&triage).await?;
+    fixture.send(&fixture.juniors, fixture.on_age("<", 40)).await?;
+    seniors_then_juniors(fixture.on_age("<", 40)).await?;
+
+    Ok(())
+}

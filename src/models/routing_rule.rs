@@ -142,17 +142,18 @@ impl Repository {
             condition.read_back().map_err(RoutingRuleRefused::Malformed)?;
             current.check_route(&condition).await?;
 
-            let rules = current.rules_in_order().await?;
-            let place = rules.iter().position(|rule| rule.team.id == team.id);
+            let mut rules = current.rules_in_order().await?;
+            let rule = RoutingRule {
+                team: team.clone(),
+                condition,
+            };
 
-            self.save_rule(
-                place.unwrap_or(rules.len()),
-                &RoutingRule {
-                    team: team.clone(),
-                    condition,
-                },
-            )
-            .await
+            match rules.iter_mut().find(|rule| rule.team.id == team.id) {
+                Some(held) => *held = rule,
+                None => rules.push(rule),
+            }
+
+            self.save_rules(&rules).await
         })
         .await
     }
@@ -219,7 +220,7 @@ impl Repository {
     }
 
     /// Keeps the rules, which are all those of the repository, in the order they are in.
-    async fn save_rules(&self, rules: &[RoutingRule]) -> laravel::Result<()> {
+    pub(super) async fn save_rules(&self, rules: &[RoutingRule]) -> laravel::Result<()> {
         for (place, rule) in rules.iter().enumerate() {
             self.save_rule(place, rule).await?;
         }

@@ -1044,6 +1044,8 @@ impl Repository {
             }
 
             self.teams().detach(team).await?;
+            // Its rule goes with it, and the others close ranks.
+            self.save_rules(&self.rules_in_order().await?).await?;
 
             AccessGrant::forget_unreviewed(self).await
         })
