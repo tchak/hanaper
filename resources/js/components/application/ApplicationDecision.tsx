@@ -1,6 +1,7 @@
-import { Trans, useLingui } from '@lingui/react/macro';
-
+import { Trans } from '@lingui/react/macro';
 import { useId } from 'react';
+
+import { useDates } from '../../useDates';
 
 type Decided = 'approved' | 'rejected' | 'dismissed';
 
@@ -19,9 +20,8 @@ export interface Decision {
 
 /** How the review of the applicant's application ended, and why. */
 export function ApplicationDecision({ decision: { state, decided_at, reason } }: { decision: Decision }) {
-  const { i18n } = useLingui();
   const heading = useId();
-  const date = i18n.date(new Date(decided_at), { dateStyle: 'long' });
+  const date = useDates({ dateStyle: 'long' }).format(new Date(decided_at));
 
   return (
     <div
