@@ -123,7 +123,8 @@ pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel:
 
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let can = json!({ "delete": user.can(RepositoryPolicy::delete, &repository).await? });
-    let has_applications = repository.has_applications().await?;
+    let has_applications = repository.has_applications_to_keep().await?;
+    let tests_count = repository.tests_count().await?;
 
     Ok(render_page(
         "Repositories/Edit",
@@ -132,7 +133,9 @@ pub async fn edit(user: Authenticated<User>, repository: Repository) -> laravel:
             path => repository.path().await?.slug,
             repository,
             organization => json!({ "id": organization.id, "name": organization.name }),
+            // Those that keep it from being deleted, which the tests of a draft don't.
             has_applications,
+            tests_count,
             can,
         },
     ))

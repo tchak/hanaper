@@ -18,7 +18,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::http::handlers::applications::{answers_for_reviewers, changed_answers};
-use crate::http::{Notice, render_page};
+use crate::http::{Notice, render_application_page};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationTable, ChangesetKind, Organization, Reader, Repository,
     RepositoryLabel, RepositoryView, Routed, Team, User, ViewColumn,
@@ -115,9 +115,10 @@ pub async fn index(
         })
         .collect();
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Repositories/Applications",
         &repository.name,
+        &repository,
         props! {
             repository => json!({
                 "id": repository.id,
@@ -207,9 +208,10 @@ async fn page(
             .await?
             .is_some();
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Repositories/Application",
         lang::get!("Application from :email", email = applicant(&application)),
+        repository,
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "id": organization.id, "name": organization.name }),

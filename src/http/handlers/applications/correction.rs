@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::applications::{self, answers_for_everyone, form_to_fill_in};
-use crate::http::{Notice, render_page};
+use crate::http::{Notice, render_application_page};
 use crate::models::{Application, ApplicationChangeset, ChangesetKind, Overlay, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -27,9 +27,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     repository.load(Repository::organization).await?;
     let (form, correction) = correction_to_fill_in(&application, &correction).await?;
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Applications/Correction",
         lang::get!("Corrections to :name", name = repository.name),
+        &repository,
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

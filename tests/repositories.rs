@@ -265,8 +265,19 @@ async fn applications_to_earlier_revisions_are_reviewed_too(app: Application) ->
     let mut repository = create!(Repository::factory().with_form() { organization_id: team.organization_id }).await?;
     repository.assign(&team).await?;
 
-    // Made to the first revision, before the repository is published and gets a second one.
+    // Made to the first published revision, before there is a second one.
+    publish(&mut repository).await?;
     submitted(&repository, &applicant, &team).await?;
+    repository
+        .edit_schema(|schema| {
+            let name = support::labelled(schema, "Name");
+            let mut notes = schema.node(&name).expect("the field").attributes.clone();
+            notes.label = "Notes".to_owned();
+            notes.kind = NodeKind::Boolean { required: false };
+
+            schema.add_node(notes, support::after(&name))
+        })
+        .await?;
     publish(&mut repository).await?;
     submitted(&repository, &applicant, &team).await?;
 

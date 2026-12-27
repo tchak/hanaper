@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro';
+import { Plural, Trans } from '@lingui/react/macro';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
@@ -41,6 +41,8 @@ interface Props {
   teams_without_members: NamedTeam[];
   /** Whether the repository was to close by now, which it can't be published with. */
   closing_time_has_passed: boolean;
+  /** How many applications were made to try a draft out, which publishing it deletes. */
+  tests_count: number;
   /** Tells this publication from what it becomes once the repository or its form changes: sent back to confirm it. */
   version: string;
   can: {
@@ -59,6 +61,7 @@ export default function Publication({
   routing_issues,
   teams_without_members,
   closing_time_has_passed: hasClosingTimePassed,
+  tests_count: testsCount,
   version,
   can,
 }: Props) {
@@ -122,6 +125,17 @@ export default function Publication({
           </p>
         )}
       </div>
+
+      {testsCount > 0 && (
+        <p className="rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">
+          <Plural
+            value={testsCount}
+            one="The application made to test this repository will be deleted when it is published."
+            other="The # applications made to test this repository will be deleted when it is published."
+            comment="Where the publication of a draft repository is confirmed"
+          />
+        </p>
+      )}
 
       {isRefused && (
         <div className="flex flex-col gap-2 rounded-box border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg">

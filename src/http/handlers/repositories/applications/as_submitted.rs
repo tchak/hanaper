@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::{applicant, ensure_of};
 use crate::http::handlers::applications::answers_for_everyone;
-use crate::http::render_page;
+use crate::http::render_application_page;
 use crate::models::{Answers, Application, Organization, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -26,9 +26,10 @@ pub async fn show(
     let schema = application.submitted_schema().await?.or_abort(404)?;
     let answers = Answers::as_of(&application, 1).await?.on(&schema);
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Repositories/ApplicationAsSubmitted",
         lang::get!("Application from :email, as submitted", email = applicant(&application)),
+        &repository,
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "name": organization.name }),

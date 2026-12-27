@@ -17,7 +17,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::{Notice, render_page};
+use crate::http::{Notice, render_application_page, render_page};
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationChangeset, ApplicationInvitation, ChangesetKind, Form, LinkAnswers, OptionSet,
@@ -48,6 +48,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "id": application.id,
                 "state": application.state,
                 "created_at": application.created_at,
+                "is_test": repository.takes_tests(),
             "repository": repository.name,
             "organization": repository.organization.name,
         })
@@ -117,9 +118,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             .is_some();
     let reason = application.decision_reason().await?;
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Applications/Show",
         &repository.name,
+        &repository,
         props! {
             application => json!({
                 "id": application.id,
@@ -384,9 +386,10 @@ pub async fn create(
 
     let is_filled_in = !link.is_empty() && !link.on(&repository.active_schema().await?).await?.is_empty();
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Applications/Create",
         &repository.name,
+        repository,
         props! {
             accepts_applications => repository.accepts_applications(),
             // Whether the link has answers that the form takes.

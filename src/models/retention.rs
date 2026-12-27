@@ -139,12 +139,7 @@ pub async fn delete_expired_drafts() -> laravel::Result<()> {
                 return Ok(());
             }
 
-            // One by one, for their tokens to lose what they picked: see `forget_application_picks`.
-            for ownership in application.ownerships().get().await? {
-                ownership.delete().await?;
-            }
-
-            application.delete().await
+            application.discard().await
         })
         .await;
 

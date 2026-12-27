@@ -8,6 +8,7 @@ import { Badge } from '../components/Badge';
 import { Link } from '../components/Link';
 import { Menu, MenuItem, MenuSection, MenuSeparator } from '../components/Menu';
 import { Notice } from '../components/Notice';
+import { TestNotice } from '../components/TestNotice';
 import type { SharedProps } from '../types';
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
 
 export function AppLayout({ breadcrumbs, children }: Props) {
   const { t } = useLingui();
-  const { title, name, auth, navigation } = usePage<SharedProps>().props;
+  const { title, name, is_test: isTest, auth, navigation } = usePage<SharedProps>().props;
   const invitations = navigation.invitations.organizations + navigation.invitations.teams;
   const organizations = t({
     comment: 'Item of the header menu leading to the organisations the user belongs to',
@@ -121,6 +122,7 @@ export function AppLayout({ breadcrumbs, children }: Props) {
         className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 outline-none lg:px-8 lg:py-8"
       >
         {breadcrumbs}
+        {isTest && <TestNotice />}
         <Notice />
         {children}
       </main>

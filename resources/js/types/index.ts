@@ -10,6 +10,8 @@ export interface SharedProps {
   locale: string;
   /** What the page is called: the server gives it to each, along with that of the document. */
   title: string;
+  /** Whether the page is about applications to a draft repository, which are deleted once it is published. */
+  is_test?: boolean;
   auth: {
     user: AuthUser | null;
   };

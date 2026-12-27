@@ -451,6 +451,16 @@ msgstr "{rules, plural, one {Rule {positions} can never be met along with the ru
 msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 msgstr "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 
+#. Where the deletion of a draft repository is confirmed; “it” is the repository
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "{testsCount, plural, one {The application made to test it will be deleted too.} other {The # applications made to test it will be deleted too.}}"
+msgstr "{testsCount, plural, one {The application made to test it will be deleted too.} other {The # applications made to test it will be deleted too.}}"
+
+#. Where the publication of a draft repository is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{testsCount, plural, one {The application made to test this repository will be deleted when it is published.} other {The # applications made to test this repository will be deleted when it is published.}}"
+msgstr "{testsCount, plural, one {The application made to test this repository will be deleted when it is published.} other {The # applications made to test this repository will be deleted when it is published.}}"
+
 #. Under a text field: how many characters were typed, of how many it can have, as in 120 / 1,000
 #: resources/js/components/TextField.tsx
 msgid "{typed} / {limit}"
@@ -4304,6 +4314,11 @@ msgstr "Teams: {names}"
 msgid "Teams: none left of those it picked"
 msgstr "Teams: none left of those it picked"
 
+#. Marks an application, in the user's list, that was made to try out a repository that isn't published yet
+#: resources/js/pages/Applications/Index.tsx
+msgid "Test"
+msgstr "Test"
+
 #. Type of form element: a field that takes text
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Text"
@@ -4660,6 +4675,11 @@ msgstr "This condition no longer fits the form, so no application meets it."
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This device or password manager already holds a passkey for your account."
 msgstr "This device or password manager already holds a passkey for your account."
+
+#. Banner on every page about the applications to a repository that is still a draft, for applicants and reviewers
+#: resources/js/components/TestNotice.tsx
+msgid "This is only a test: this repository isn't published yet. Every application made to it until then will be deleted when it is published."
+msgstr "This is only a test: this repository isn't published yet. Every application made to it until then will be deleted when it is published."
 
 #: resources/js/pages/Organizations/Show.tsx
 msgid "This organisation has no repositories yet."

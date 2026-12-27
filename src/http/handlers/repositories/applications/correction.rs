@@ -12,7 +12,7 @@ use serde_json::json;
 use super::{applicant, ensure_of};
 use crate::http::handlers::applications::correction::correction_to_fill_in;
 use crate::http::handlers::repositories::applications;
-use crate::http::{Notice, render_page};
+use crate::http::{Notice, render_application_page};
 use crate::models::{Application, ApplicationChangeset, ChangesetKind, Organization, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -40,12 +40,13 @@ pub async fn show(
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let (form, correction) = correction_to_fill_in(&application, &correction).await?;
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Repositories/ApplicationCorrection",
         lang::get!(
             "Corrections to the application from :email",
             email = applicant(&application)
         ),
+        &repository,
         props! {
             repository => json!({ "id": repository.id, "name": repository.name }),
             organization => json!({ "name": organization.name }),

@@ -451,6 +451,16 @@ msgstr "{rules, plural, one {La règle {positions} ne peut jamais être respect�
 msgid "{rules, plural, one {Rule {positions} can never be met.} other {Rules {positions} can never be met together.}}"
 msgstr "{rules, plural, one {La règle {positions} ne peut jamais être respectée.} other {Les règles {positions} ne peuvent jamais être respectées ensemble.}}"
 
+#. Where the deletion of a draft repository is confirmed; “it” is the repository
+#: resources/js/pages/Repositories/Edit.tsx
+msgid "{testsCount, plural, one {The application made to test it will be deleted too.} other {The # applications made to test it will be deleted too.}}"
+msgstr "{testsCount, plural, one {Le dossier créé pour la tester sera supprimé aussi.} other {Les # dossiers créés pour la tester seront supprimés aussi.}}"
+
+#. Where the publication of a draft repository is confirmed
+#: resources/js/pages/Repositories/Publication.tsx
+msgid "{testsCount, plural, one {The application made to test this repository will be deleted when it is published.} other {The # applications made to test this repository will be deleted when it is published.}}"
+msgstr "{testsCount, plural, one {Le dossier créé pour tester cette démarche sera supprimé lors de sa publication.} other {Les # dossiers créés pour tester cette démarche seront supprimés lors de sa publication.}}"
+
 #. Under a text field: how many characters were typed, of how many it can have, as in 120 / 1,000
 #: resources/js/components/TextField.tsx
 msgid "{typed} / {limit}"
@@ -4304,6 +4314,11 @@ msgstr "Équipes : {names}"
 msgid "Teams: none left of those it picked"
 msgstr "Équipes : plus aucune de celles qui ont été choisies"
 
+#. Marks an application, in the user's list, that was made to try out a repository that isn't published yet
+#: resources/js/pages/Applications/Index.tsx
+msgid "Test"
+msgstr "Test"
+
 #. Type of form element: a field that takes text
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Text"
@@ -4660,6 +4675,11 @@ msgstr "Cette condition ne correspond plus au formulaire : aucun dossier ne la 
 #: resources/js/components/AddPasskeyForm.tsx
 msgid "This device or password manager already holds a passkey for your account."
 msgstr "Cet appareil ou ce gestionnaire de mots de passe a déjà une clé d’accès pour votre compte."
+
+#. Banner on every page about the applications to a repository that is still a draft, for applicants and reviewers
+#: resources/js/components/TestNotice.tsx
+msgid "This is only a test: this repository isn't published yet. Every application made to it until then will be deleted when it is published."
+msgstr "Ceci n’est qu’un test : cette démarche n’est pas encore publiée. Tous les dossiers créés d’ici là seront supprimés lors de sa publication."
 
 #: resources/js/pages/Organizations/Show.tsx
 msgid "This organisation has no repositories yet."

@@ -233,6 +233,19 @@ impl Repository {
         }
     }
 
+    /// Whether its applications are only tests, which its own people make to try a draft out: see
+    /// `RepositoryPolicy::apply`. They are deleted once it is published, or along with it.
+    pub fn takes_tests(&self) -> bool {
+        self.state == RepositoryState::Draft
+    }
+
+    pub async fn tests_count(&self) -> laravel::Result<u64> {
+        match self.takes_tests() {
+            true => self.applications().count().await,
+            false => Ok(0),
+        }
+    }
+
     pub fn closing_time_has_passed(&self) -> bool {
         self.closes_at
             .is_some_and(|closes_at| closes_at <= laravel::now().timestamp())
@@ -260,8 +273,9 @@ impl Repository {
         self.on_submission == OnSubmission::Wait
     }
 
-    pub async fn has_applications(&self) -> laravel::Result<bool> {
-        self.applications().exists().await
+    /// Whether it has applications that are more than tests, which keep it from being deleted.
+    pub async fn has_applications_to_keep(&self) -> laravel::Result<bool> {
+        Ok(!self.takes_tests() && self.applications().exists().await?)
     }
 
     pub async fn has_team(&self, team: &Team) -> laravel::Result<bool> {
@@ -406,13 +420,13 @@ impl Repository {
     }
 
     /// Deletes the repository. The paths that were published stay with the organization,
-    /// released, while a draft's path that never was goes with it. One that was published, or
-    /// applied to, since it was read is refused.
+    /// released, while a draft's path that never was goes with it, as do its test applications. One
+    /// that was published, or applied to, since it was read is refused.
     pub async fn delete_and_release_paths(self) -> laravel::Result<()> {
         db::transaction(async |_| {
             let current = self.locked().await?;
 
-            if current.has_applications().await? {
+            if current.has_applications_to_keep().await? {
                 return Err(laravel::abort_with(
                     409,
                     lang::get!("A repository that has applications can't be deleted."),
@@ -424,6 +438,10 @@ impl Repository {
                     409,
                     lang::get!("A published repository can't be deleted. Close it first."),
                 ));
+            }
+
+            if current.takes_tests() {
+                self.delete_tests().await?;
             }
 
             for path in self.paths().get().await? {
@@ -594,7 +612,8 @@ impl Repository {
     /// Publishes a draft, the changes made to the form of a published repository, or reopens a
     /// closed one. Its draft revision becomes the active one and a new draft takes its place,
     /// which starts from the schema that was published. The applications that are pending move
-    /// to the revision that is published. A draft's path becomes its canonical one. A closed
+    /// to the revision that is published, but for those made to a draft: they were tests, and are
+    /// deleted, whatever their state. A draft's path becomes its canonical one. A closed
     /// repository whose form has no changes reopens on the revision it had, and publishes none.
     pub async fn publish(&mut self, user: &User, user_agent: &UserAgent) -> laravel::Result<()> {
         self.publish_when(None, user, user_agent).await
@@ -635,6 +654,10 @@ impl Repository {
             }
 
             let published_at: Timestamp = laravel::now().into();
+
+            if current.takes_tests() {
+                self.delete_tests().await?;
+            }
 
             self.publish_draft_path().await?;
 
@@ -1103,6 +1126,24 @@ impl Repository {
         .await?;
 
         Ok(draft.id)
+    }
+
+    /// Deletes the applications made to the draft, with the repository locked: none is started or
+    /// submitted meanwhile.
+    async fn delete_tests(&self) -> laravel::Result<()> {
+        // Whatever else is being done to one is waited for.
+        let tests = self
+            .applications()
+            .order_by(Application::id)
+            .lock_for_update()
+            .get()
+            .await?;
+
+        for test in tests {
+            test.discard().await?;
+        }
+
+        Ok(())
     }
 
     /// Has the applications that still await a decision answer the revision, which was just

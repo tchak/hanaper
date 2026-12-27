@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 
 import { type ApplicationState, ApplicationStateBadge } from '../../components/ApplicationStateBadge';
+import { Badge } from '../../components/Badge';
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type Paginated, Pagination } from '../../components/Pagination';
@@ -12,6 +13,8 @@ interface Application {
   id: string;
   state: ApplicationState;
   created_at: string;
+  /** Whether it was made to a draft repository, which deletes it once it is published. */
+  is_test: boolean;
   /** The name of the repository the application was made to. */
   repository: string;
   organization: string;
@@ -62,6 +65,13 @@ export default function Index({ title, applications, invitations }: Props) {
                   <Link href={`/applications/${application.id}`}>{application.repository}</Link>
                   <span className="text-sm text-fg-muted">{application.organization}</span>
                   <ApplicationStateBadge state={application.state} />
+                  {application.is_test && (
+                    <Badge tone="warning">
+                      <Trans comment="Marks an application, in the user's list, that was made to try out a repository that isn't published yet">
+                        Test
+                      </Trans>
+                    </Badge>
+                  )}
                 </span>
                 <p className="text-sm text-fg-muted">
                   <Trans comment="Under an application in the user's list; {startedOn} is the day they started it">

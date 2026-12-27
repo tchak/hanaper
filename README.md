@@ -7,7 +7,7 @@ It is at an early stage. Building and publishing forms, applying, and reviewing 
 ## How it works
 
 - An **organisation** invites its members and groups them into **teams**.
-- A **repository** holds one form and the applications made to it. It starts as a draft, is published to open it to applicants, and is closed when it no longer takes applications.
+- A **repository** holds one form and the applications made to it. It starts as a draft, is published to open it to applicants, and is closed when it no longer takes applications. The applications made to a draft are tests, which are deleted once it is published, or along with it.
 - The **form** is built in an editor a page at a time, from sections, repeatable blocks, notices and fields (text, numbers, dates, yes/no, choices). Parts of it can be kept for the reviewers only.
 - Each publication is a **revision**. Redpoll shows what a publication changes before it is confirmed, and keeps the history of the form.
 - Applicants start from a link, `/start/{path}`. A repository has a canonical path and can have alternative ones that redirect to it.

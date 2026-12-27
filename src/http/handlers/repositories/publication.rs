@@ -25,6 +25,7 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let publication = repository.publication().await?;
     let can = json!({ "publish": publication.refusal().is_none() });
+    let tests_count = repository.tests_count().await?;
     let title = match repository.state {
         RepositoryState::Draft | RepositoryState::Published => lang::get!("Publish :name", name = repository.name),
         RepositoryState::Closed => lang::get!("Reopen :name", name = repository.name),
@@ -47,6 +48,8 @@ pub async fn create(user: Authenticated<User>, repository: Repository) -> larave
             // The teams that such a condition sends applications to, for nobody to review them.
             teams_without_members => publication.teams_without_members,
             closing_time_has_passed => publication.closing_time_has_passed,
+            // The applications made to try the draft out, which publishing it deletes.
+            tests_count,
             version => publication.version,
             can,
         },

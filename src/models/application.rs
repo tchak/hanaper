@@ -247,6 +247,16 @@ impl Application {
         .await
     }
 
+    /// Deletes the application, which is locked, with its answers and its history.
+    pub(super) async fn discard(self) -> laravel::Result<()> {
+        // One by one, for their tokens to lose what they picked: see `forget_application_picks`.
+        for ownership in self.ownerships().get().await? {
+            ownership.delete().await?;
+        }
+
+        self.delete().await
+    }
+
     /// Whether the user is in the team the application is with, once it is submitted.
     pub async fn is_reviewed_by(&self, user: &User) -> laravel::Result<bool> {
         Application::query()

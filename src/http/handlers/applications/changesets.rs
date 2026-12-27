@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{answers_for_everyone, answers_for_reviewers};
-use crate::http::render_page;
+use crate::http::render_application_page;
 use crate::models::{Application, ApplicationChangeset, MergedChanges, Reader, Repository, User};
 use crate::policies::ApplicationPolicy;
 
@@ -23,9 +23,10 @@ pub async fn show(
     let mut repository = application.repository().first_or_fail().await?;
     repository.load(Repository::organization).await?;
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Applications/Changeset",
         lang::get!("Changes to :name", name = repository.name),
+        &repository,
         props! {
             application => json!({ "id": application.id }),
             repository => json!({ "name": repository.name }),

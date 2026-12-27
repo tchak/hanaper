@@ -76,5 +76,6 @@ mod spreadsheet;
 mod team_invitations;
 mod team_memberships;
 mod teams;
+mod test_applications;
 mod themes;
 mod welcome;

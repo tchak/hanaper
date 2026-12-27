@@ -397,7 +397,13 @@ async fn a_repository_is_deleted_as_it_is_now(app: Application) -> laravel::Resu
     })
     .await?;
     let applied_to = Repository::factory().create().await?;
+    let mut current = fresh(&applied_to).await?;
     app::models::Application::start(&applied_to, &applicant).await?;
+    // Closed, so that only its application, which is no longer a test, stands in the way.
+    update!(current {
+        state: RepositoryState::Closed
+    })
+    .await?;
 
     for repository in [published, applied_to] {
         let id = repository.id;

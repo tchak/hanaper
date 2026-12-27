@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { Breadcrumb, RepositoryBreadcrumbs } from '../../components/Breadcrumbs';
@@ -27,12 +27,23 @@ interface Props {
   };
   /** The repository's path: one a draft can still change, and the canonical one after that. */
   path: string;
+  /** Whether it has applications that keep it from being deleted, which the tests of a draft don't. */
   has_applications: boolean;
-  /** A repository can't be deleted while it is published, nor once it has applications. */
+  /** How many applications were made to try a draft out, which are deleted along with it. */
+  tests_count: number;
+  /** A repository can't be deleted while it is published, nor once it has applications that aren't tests. */
   can: { delete: boolean };
 }
 
-export default function Edit({ title, repository, organization, path: currentPath, has_applications, can }: Props) {
+export default function Edit({
+  title,
+  repository,
+  organization,
+  path: currentPath,
+  has_applications,
+  tests_count: testsCount,
+  can,
+}: Props) {
   const { t } = useLingui();
   const { name } = repository;
   const path = `/repositories/${repository.id}`;
@@ -109,6 +120,16 @@ export default function Edit({ title, repository, organization, path: currentPat
                 method="delete"
               >
                 <Trans comment="{name} is the repository's name">{name} will be deleted. This can't be undone.</Trans>
+                {testsCount > 0 && (
+                  <p className="mt-2">
+                    <Plural
+                      value={testsCount}
+                      one="The application made to test it will be deleted too."
+                      other="The # applications made to test it will be deleted too."
+                      comment="Where the deletion of a draft repository is confirmed; “it” is the repository"
+                    />
+                  </p>
+                )}
               </ConfirmDialog>
             </>
           ) : (

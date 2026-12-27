@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::applications;
-use crate::http::render_page;
+use crate::http::render_application_page;
 use crate::models::{Application, Repository, User, UserAgent};
 use crate::policies::ApplicationPolicy;
 
@@ -19,9 +19,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     let mut repository = application.repository().first_or_fail().await?;
     repository.load(Repository::organization).await?;
 
-    Ok(render_page(
+    Ok(render_application_page(
         "Applications/Submission",
         &repository.name,
+        &repository,
         props! {
             application => json!({ "id": application.id, "state": application.state }),
             repository => json!({ "name": repository.name }),
