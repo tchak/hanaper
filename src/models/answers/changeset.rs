@@ -643,9 +643,15 @@ impl ApplicationChangeset {
         filling: Option<Filling>,
         sequence: i32,
     ) -> laravel::Result<()> {
-        let main = self.on_main(&node.id, row).filter(is_live()).first().await?;
-        // The atom of main its editor was shown, rather than the one main has by now.
-        let replaces = self.on_main_at(&node.id, row, sequence).await?;
+        let (main, replaces) = match self.kind {
+            // The draft is the first merge of its application: main has nothing until then.
+            ChangesetKind::Draft => (None, None),
+            _ => (
+                self.on_main(&node.id, row).filter(is_live()).first().await?,
+                // The atom of main its editor was shown, rather than the one main has by now.
+                self.on_main_at(&node.id, row, sequence).await?,
+            ),
+        };
         let filling = match filling {
             Some(filling) => Some(filling),
             None => {
