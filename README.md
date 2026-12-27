@@ -73,6 +73,7 @@ Have cron run them every minute:
 | Measure the coverage of the Rust code | `cargo coverage --open`, after `cargo install cargo-llvm-cov` and `rustup component add llvm-tools` the first time |
 | Run the frontend tests | `npm test`, after `npx playwright install chromium` the first time |
 | Lint and format Rust | `cargo clippy --all-targets`, `cargo fmt` |
+| Format the migrations, which `cargo fmt` doesn't reach | `rustfmt --edition 2024 database/migrations/*.rs` |
 | Typecheck the frontend | `npm run types:check` |
 | Lint and format the frontend | `npm run check`, `npm run check:fix` |
 | Extract the messages to translate | `npm run i18n:extract` |

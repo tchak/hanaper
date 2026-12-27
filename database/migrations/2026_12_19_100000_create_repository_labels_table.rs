@@ -23,7 +23,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("application_repository_label", |table| {
             table.foreign_uuid("application_id").constrained().cascade_on_delete();
-            table.foreign_uuid("repository_label_id").constrained().cascade_on_delete();
+            table
+                .foreign_uuid("repository_label_id")
+                .constrained()
+                .cascade_on_delete();
             // When it was put on: an application shows its labels in that order.
             table.timestamps();
 

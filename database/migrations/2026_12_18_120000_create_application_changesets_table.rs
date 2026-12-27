@@ -73,7 +73,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.jsonb("filled").nullable();
             table.jsonb("filled_from").nullable();
             table.uuid("lid").nullable();
-            table.foreign_uuid("replaces_id").nullable().references("application_atoms");
+            table
+                .foreign_uuid("replaces_id")
+                .nullable()
+                .references("application_atoms");
             table.integer("base").default(0);
             table.integer("since").nullable();
             table.integer("until").nullable();
@@ -125,9 +128,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     .await?;
 
     // For the marker of a row named by its id alone, whose repetition isn't known.
-    tx.query("CREATE INDEX application_atoms_row_markers ON application_atoms (application_id, row_id) WHERE kind = 'row'")
-        .statement()
-        .await?;
+    tx.query(
+        "CREATE INDEX application_atoms_row_markers ON application_atoms (application_id, row_id) WHERE kind = 'row'",
+    )
+    .statement()
+    .await?;
 
     Ok(())
 }

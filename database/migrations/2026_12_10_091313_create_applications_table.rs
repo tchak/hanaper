@@ -18,7 +18,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Whether its answers tell which team it is with, or a reviewer did.
             table.string("routed").default("automatically");
             table.timestamp("review_started_at").nullable();
-            table.foreign_uuid("review_started_by_id").nullable().references("users");
+            table
+                .foreign_uuid("review_started_by_id")
+                .nullable()
+                .references("users");
             table.timestamp("decided_at").nullable();
             table.foreign_uuid("decided_by_id").nullable().references("users");
             // How many ids of rows and items were handed out, to every changeset of the application.

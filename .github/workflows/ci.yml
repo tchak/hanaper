@@ -45,6 +45,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --check
 
+      # `cargo fmt` follows the modules, and the migrations are found by a macro.
+      - name: Check the formatting of the migrations
+        run: rustfmt --check --edition 2024 database/migrations/*.rs
+
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true

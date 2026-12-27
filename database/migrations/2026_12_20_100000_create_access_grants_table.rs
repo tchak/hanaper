@@ -23,9 +23,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
     // What a grant selects goes with what it selects: a deleted team leaves the grants that had it.
     for (table_name, column, unique) in [
-        ("access_grant_organization", "organization_id", "access_grant_organization_unique"),
+        (
+            "access_grant_organization",
+            "organization_id",
+            "access_grant_organization_unique",
+        ),
         ("access_grant_team", "team_id", "access_grant_team_unique"),
-        ("access_grant_application", "application_id", "access_grant_application_unique"),
+        (
+            "access_grant_application",
+            "application_id",
+            "access_grant_application_unique",
+        ),
     ] {
         tx.schema()
             .create(table_name, |table| {
