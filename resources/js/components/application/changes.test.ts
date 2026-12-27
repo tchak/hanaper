@@ -2,7 +2,16 @@ import { expect, test } from 'vite-plus/test';
 
 import type { SchemaNode } from '../schema/types';
 import type { Answers, Shown } from './answers';
-import { type Change, changesForReviewers, changesOf, pagesInConflict, saysTheSame } from './changes';
+import {
+  type Change,
+  type Conflict,
+  changesForReviewers,
+  changesOf,
+  conflictsShown,
+  pagesInConflict,
+  saysTheSame,
+} from './changes';
+import { hiddenBy } from './visibility';
 
 function node(id: string, type: SchemaNode['type'], extra: Partial<SchemaNode> = {}): SchemaNode {
   return { id, type, label: id, description: null, audience: 'everyone', edits: 0, children: [], ...extra };
@@ -131,6 +140,43 @@ test('finds the pages that hold what is in conflict', () => {
       ]),
     ),
   ).toEqual(['about', 'family']);
+});
+
+test('leaves out the conflicts over what the answers hide, until they show it again', () => {
+  const guarded = [
+    node('about', 'page', {
+      children: [
+        node('member', 'boolean'),
+        node('number', 'text', { condition: ['=', 'node:member', true] }),
+        node('children', 'repetition', {
+          condition: ['=', 'node:member', true],
+          children: [node('child', 'text'), node('school', 'text', { condition: ['present?', 'node:child'] })],
+        }),
+      ],
+    }),
+  ];
+  const answers: Answers = {
+    values: { member: on(true), number: text('42'), 'child:rb': text('Byron') },
+    rows: {
+      children: [
+        { key: 'rb', position: 'a0' },
+        { key: 'rc', position: 'a1' },
+      ],
+    },
+  };
+  const conflicts: Conflict[] = [
+    { type: 'answer', field: 'member', row: null },
+    { type: 'answer', field: 'number', row: null },
+    { type: 'answer', field: 'school', row: 'rb' },
+    { type: 'answer', field: 'school', row: 'rc' },
+    { type: 'row_moved', repetition: 'children', row: 'rb' },
+    { type: 'row_deleted', repetition: 'children', row: 'rd', position: 'a2', values: {} },
+  ];
+  const shown = (given: Answers) => conflictsShown(conflicts, hiddenBy(guarded, given));
+
+  // The entry that names no child has no school to tell.
+  expect(shown(answers)).toEqual(conflicts.filter((conflict) => conflict.row !== 'rc'));
+  expect(shown({ ...answers, values: { ...answers.values, member: on(false) } })).toEqual([conflicts[0]]);
 });
 
 test('tells apart what a correction does to the fields for the reviewers', () => {

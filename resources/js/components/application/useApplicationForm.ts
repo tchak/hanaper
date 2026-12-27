@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { SharedProps } from '../../types';
 import type { ChoiceOption, SchemaNode } from '../schema/types';
 import { fieldOfKey, type SentAnswers } from './answers';
-import { changesOf, pagesInConflict, type SentCorrection } from './changes';
+import { changesOf, conflictsShown, pagesInConflict, type SentCorrection } from './changes';
 import type { FormContextValue } from './FormContext';
 import { FormState, formOf } from './formState';
 import { shownNumbers } from './numbers';
@@ -47,11 +47,16 @@ export function useApplicationForm({
   const state = import.meta.env.SSR
     ? new FormState(path, sent, send, sentCorrection)
     : formOf(auth.user?.id ?? null, path, sent, send, sentCorrection);
-  const { answers: kept, saving, correction } = useSyncExternalStore(state.subscribe, state.current, state.current);
+  const view = useSyncExternalStore(state.subscribe, state.current, state.current);
+  const { answers: kept, saving } = view;
   // A reviewer who answers the fields for them only changes nothing of the others.
   const answers = useMemo(() => (audience === 'everyone' ? withReadOnly(nodes, kept) : kept), [nodes, kept, audience]);
   const hidden = useMemo(() => hiddenBy(nodes, answers), [nodes, answers]);
   const numbers = useMemo(() => shownNumbers(nodes, answers, hidden), [nodes, answers, hidden]);
+  const correction = useMemo(
+    () => view.correction && { ...view.correction, conflicts: conflictsShown(view.correction.conflicts, hidden) },
+    [view.correction, hidden],
+  );
   const main = correction?.main;
   const hiddenInMain = useMemo(() => (main ? hiddenBy(nodes, main) : new Set<string>()), [nodes, main]);
   const changes = useMemo(

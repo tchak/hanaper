@@ -70,6 +70,18 @@ export function nodeOf(conflict: Conflict): string {
   return conflict.type === 'answer' ? conflict.field : conflict.repetition;
 }
 
+/**
+ * The conflicts that are left to settle, as the server tells them: those over what the answers show. One over a field
+ * that they hide, or over a row of a repetition that they hide, is shown nowhere and is dropped when the changes are
+ * sent. It is left again once the answers show what it is about.
+ */
+export function conflictsShown(conflicts: Conflict[], hidden: ReadonlySet<string>): Conflict[] {
+  return conflicts.filter(
+    (conflict) =>
+      !hidden.has(conflict.type === 'answer' ? answerKey(conflict.field, conflict.row) : conflict.repetition),
+  );
+}
+
 /** The pages that hold what is in conflict, in their order. */
 export function pagesInConflict(pages: SchemaNode[], conflicts: Conflict[]): SchemaNode[] {
   return pages.filter((page) => {

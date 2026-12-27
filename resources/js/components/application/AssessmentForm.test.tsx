@@ -45,11 +45,19 @@ beforeEach(() => {
   history.replaceState(history.state, '', location.pathname);
 });
 
-function Assessment({ answers = main, conflicts = [] }: { answers?: SentAnswers; conflicts?: Conflict[] }) {
+function Assessment({
+  answers = main,
+  conflicts = [],
+  nodes = pages,
+}: {
+  answers?: SentAnswers;
+  conflicts?: Conflict[];
+  nodes?: SchemaNode[];
+}) {
   return (
     <AssessmentForm
       path={path}
-      nodes={pages}
+      nodes={nodes}
       assessment={{ id: 'review', main, answers, conflicts, listed: {}, few_options: 3, max_rows: 100 }}
     />
   );
@@ -88,6 +96,38 @@ test('holds back what somebody else changed until it is settled', async () => {
 
   await expect.element(page.getByText(/^Somebody else changed this answer meanwhile/)).toBeVisible();
   await expect.element(page.getByRole('alert').getByRole('link', { name: 'About you' })).toBeVisible();
+  await expect.element(submit).toBeDisabled();
+});
+
+test('holds nothing back for what the answers hide, until they show it again', async () => {
+  fakeServer();
+  const nodes = [
+    node('about', 'page', {
+      label: 'About you',
+      children: [
+        node('score', 'integer', { label: 'Score', audience: 'reviewers' }),
+        node('late', 'boolean', { label: 'Late', audience: 'reviewers' }),
+        node('excuse', 'text', { label: 'Excuse', audience: 'reviewers', condition: ['=', 'node:late', true] }),
+      ],
+    }),
+  ];
+  const answers: SentAnswers = {
+    ...scored,
+    values: { ...scored.values, late: { type: 'boolean', value: true }, excuse: { type: 'text', value: 'Snow' } },
+  };
+  await renderInApp(
+    <Assessment nodes={nodes} answers={answers} conflicts={[{ type: 'answer', field: 'excuse', row: null }]} />,
+  );
+  const late = page.getByRole('switch', { name: 'Late' });
+  await expect.element(submit).toBeDisabled();
+
+  await late.click({ force: true });
+  await expect.element(page.getByText(/^Somebody else changed this answer meanwhile/)).not.toBeInTheDocument();
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(submit).toBeEnabled();
+
+  await late.click({ force: true });
+  await expect.element(page.getByText(/^Somebody else changed this answer meanwhile/)).toBeVisible();
   await expect.element(submit).toBeDisabled();
 });
 
