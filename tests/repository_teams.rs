@@ -36,6 +36,18 @@ async fn assigned(repository: &Repository) -> laravel::Result<usize> {
 }
 
 #[laravel::test]
+async fn a_repository_is_not_assigned_a_team_of_another_organization(_app: Application) -> laravel::Result<()> {
+    let Fixture { repository, .. } = fixture().await?;
+    let stranger = Team::factory().create().await?;
+
+    assert!(repository.assign(&stranger).await.is_err());
+    assert_eq!(assigned(&repository).await?, 0);
+    assert!(Repository::find_or_fail(repository.id).await?.default_team_id.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn organization_members_see_the_teams_of_a_repository(app: Application) -> laravel::Result<()> {
     let Fixture {
         manager,

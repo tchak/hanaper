@@ -962,6 +962,13 @@ impl Repository {
     /// Assigns the team to the repository, unless it already is. The first team assigned becomes
     /// its default one.
     pub async fn assign(&self, team: &Team) -> laravel::Result<()> {
+        // Nothing in the database ties the two, and its reviewers would be given the applications.
+        if team.organization_id != self.organization_id {
+            return Err(laravel::Error::msg(
+                "a repository is only assigned a team of its organisation",
+            ));
+        }
+
         db::transaction(async |_| {
             let mut current = self.locked().await?;
 

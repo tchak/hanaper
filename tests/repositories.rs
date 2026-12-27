@@ -317,7 +317,7 @@ async fn team_members_read_an_application_submitted_to_them(app: Application) ->
         .await
         .assert_not_found();
 
-    let elsewhere = Repository::factory().create().await?;
+    let elsewhere = create!(Repository::factory() { organization: &organization }).await?;
     elsewhere.assign(&team).await?;
     app.get(format!("{}/{}", review(&elsewhere), application.id))
         .acting_as(&reviewer)
@@ -332,8 +332,8 @@ async fn members_of_another_team_cannot_read_an_application(app: Application) ->
     let reviewer = User::factory().create().await?;
     let applicant = User::factory().create().await?;
     let repository = Repository::factory().with_form().create().await?;
-    let submitted_to = Team::factory().create().await?;
-    let other = Team::factory().with_member(&reviewer).create().await?;
+    let submitted_to = create!(Team::factory() { organization_id: repository.organization_id }).await?;
+    let other = create!(Team::factory().with_member(&reviewer) { organization_id: repository.organization_id }).await?;
     repository.assign(&submitted_to).await?;
     repository.assign(&other).await?;
 
