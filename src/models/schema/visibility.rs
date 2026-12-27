@@ -16,11 +16,32 @@ pub trait Answered {
 
 /// The nodes that answers hide, each with its row for a node in a repetition.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Hidden(HashSet<(NodeId, Option<RowId>)>);
+pub struct Hidden(HashMap<NodeId, HiddenIn>);
+
+/// Where a node is hidden: outside any row, or in the rows of its repetition.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct HiddenIn {
+    outside_rows: bool,
+    rows: HashSet<RowId>,
+}
 
 impl Hidden {
     pub fn contains(&self, node: &NodeId, row: Option<&RowId>) -> bool {
-        self.0.contains(&(node.clone(), row.cloned()))
+        self.0.get(node).is_some_and(|hidden| match row {
+            Some(row) => hidden.rows.contains(row),
+            None => hidden.outside_rows,
+        })
+    }
+
+    fn insert(&mut self, node: &NodeId, row: Option<&RowId>) {
+        let hidden = self.0.entry(node.clone()).or_default();
+
+        match row {
+            Some(row) => {
+                hidden.rows.insert(row.clone());
+            }
+            None => hidden.outside_rows = true,
+        }
     }
 }
 
@@ -71,7 +92,7 @@ pub trait Layout {
                 });
 
                 if held_by_hidden || !holds {
-                    hidden.0.insert((place.node.id.clone(), row.cloned()));
+                    hidden.insert(&place.node.id, row);
                 }
             }
         }
