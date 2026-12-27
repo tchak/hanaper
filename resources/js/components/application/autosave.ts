@@ -272,7 +272,7 @@ export class Autosave {
       case 'stopped':
         this.stopped = outcome.error;
         this.isOutdated = outcome.isOutdated ?? false;
-        this.queue.unshift(entry);
+        this.putBack(entry);
         break;
       case 'paused':
         this.isPaused = true;

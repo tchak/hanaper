@@ -257,6 +257,20 @@ test('writes that were stopped go on once the form is shown again', async () => 
   expect(autosave.snapshot()).toMatchObject({ state: 'saved', stopped: null });
 });
 
+test('a write that was stopped gives way to a later one to the same field', async () => {
+  const { requests, send, answer } = server();
+  const autosave = new Autosave({ send, path: '/applications/app' });
+
+  autosave.write({ kind: 'answer', key: 'name', value: 'Ada' }, 0);
+  autosave.write({ kind: 'answer', key: 'name', value: 'Ada King' }, 0);
+  await answer({ status: 'stopped', error: 'This action is unauthorized.' });
+  autosave.reopen();
+  await answer();
+
+  expect(requests.map(({ data }) => data.value)).toEqual(['Ada', 'Ada King']);
+  expect(autosave.snapshot()).toMatchObject({ state: 'saved', stopped: null });
+});
+
 test('a change of a row that the server refused is told until one of the row is saved', async () => {
   const { send, answer } = server();
   const autosave = new Autosave({ send, path: '/applications/app' });
