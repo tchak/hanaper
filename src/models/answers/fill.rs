@@ -237,6 +237,8 @@ impl Overlay<'_> {
     /// next.
     pub(super) async fn fill_in_read_only(&mut self) -> laravel::Result<()> {
         let schema = self.schema;
+        let mut form = self.form();
+        let mut answered = self.read_only.len();
 
         for place in schema.placed() {
             let choice = place.node;
@@ -245,7 +247,11 @@ impl Overlay<'_> {
                 continue;
             };
 
-            let form = self.form();
+            if self.read_only.len() > answered {
+                form = self.form();
+                answered = self.read_only.len();
+            }
+
             let rows: Vec<Option<&RowId>> = match place.repetition {
                 Some(repetition) => form.rows(repetition).iter().map(Some).collect(),
                 None => vec![None],
@@ -356,12 +362,13 @@ impl Overlay<'_> {
     pub(super) async fn fills(&self, kept: &[&ApplicationAtom]) -> laravel::Result<Vec<ApplicationAtom>> {
         let mut picks = Vec::new();
 
-        for atom in kept {
-            if let Some(choice) = self.schema.node(&atom.node_id)
-                && self.fills_for_reviewers(choice)
-                && let Some(pick) = self.pick_of(choice, atom).await?
-            {
-                picks.push(pick);
+        for place in self.schema.placed() {
+            let choice = place.node;
+
+            if self.fills_for_reviewers(choice) {
+                let picking = kept.iter().copied().filter(|atom| atom.node_id == choice.id);
+
+                picks.extend(self.picks_of(choice, picking).await?);
             }
         }
 
@@ -370,6 +377,9 @@ impl Overlay<'_> {
         if picks.is_empty() {
             return Ok(fills);
         }
+
+        let mut form = self.form();
+        let mut shown = 0;
 
         for place in self.schema.placed() {
             let field = place.node;
@@ -384,8 +394,13 @@ impl Overlay<'_> {
                 continue;
             }
 
-            let form = self.with(fills.iter().cloned()).on(self.schema);
-            let mut picked_in_turn = Vec::new();
+            // What was filled in since may hide the field, or show it.
+            if fills.len() > shown {
+                form = self.with(fills.iter().cloned()).on(self.schema);
+                shown = fills.len();
+            }
+
+            let mut filled_in_turn = Vec::new();
 
             for Pick {
                 atom: picked,
@@ -416,33 +431,46 @@ impl Overlay<'_> {
                 };
 
                 if !self.is_as_on_main(&fill, &place) {
-                    picked_in_turn.extend(self.pick_of(field, &fill).await?);
-                    fills.push(fill);
+                    filled_in_turn.push(fill);
                 }
             }
 
+            let picked_in_turn = self.picks_of(field, &filled_in_turn).await?;
+
             picks.extend(picked_in_turn);
+            fills.extend(filled_in_turn);
         }
 
         Ok(fills)
     }
 
-    /// The atom as what picks another option of the choice than main has, with what the option has
-    /// for the fields the choice fills in.
-    async fn pick_of<'a>(&self, choice: &'a Node, atom: &ApplicationAtom) -> laravel::Result<Option<Pick<'a>>> {
+    /// The atoms that pick another option of the choice than main has, each with what its option
+    /// has for the fields the choice fills in: the options are looked up together, whatever their
+    /// rows.
+    async fn picks_of<'a>(
+        &self,
+        choice: &'a Node,
+        atoms: impl IntoIterator<Item = &ApplicationAtom>,
+    ) -> laravel::Result<Vec<Pick<'a>>> {
         let Some(options) = choice.attributes.kind.options().filter(|_| !choice.fills().is_empty()) else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
-        let Some(option) = self.newly_picked(choice, atom) else {
-            return Ok(None);
-        };
+        let picked: Vec<(&ApplicationAtom, OptionId)> = atoms
+            .into_iter()
+            .filter_map(|atom| Some((atom, self.newly_picked(choice, atom)?)))
+            .collect();
+        let named: Vec<&OptionId> = picked.iter().map(|(_, option)| option).collect();
+        let cells = OptionSet::cells_of_each(options, &named).await?;
 
-        Ok(Some(Pick {
-            atom: atom.clone(),
-            choice,
-            cells: OptionSet::cells_of(options, &option).await?,
-            option,
-        }))
+        Ok(picked
+            .into_iter()
+            .map(|(atom, option)| Pick {
+                atom: atom.clone(),
+                choice,
+                cells: cells.get(&option).cloned().unwrap_or_default(),
+                option,
+            })
+            .collect())
     }
 
     /// The option the atom picks of the choice, when it isn't the one main has.
