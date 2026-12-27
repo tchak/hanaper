@@ -1,6 +1,7 @@
 use app::http::Notice;
 use app::http::handlers::teams;
 use app::mail::InvitedToTeam;
+use app::models::invitation::MAX_WAITING;
 use app::models::{Invitation, Organization, Team, TeamInvitation, TeamMembership, User};
 use laravel::mail;
 use laravel::model::create;
@@ -318,6 +319,64 @@ async fn members_of_another_team_cannot_be_removed_through_this_one(app: Applica
         .assert_not_found();
 
     app.assert_model_exists(&elsewhere).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_declined_invitation_is_not_sent_again_until_it_expires(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+    let invitation = create!(TeamInvitation::factory().declined() { team: &team, email: "taylor@example.com" }).await?;
+
+    let invite = || {
+        app.post(memberships(&team))
+            .acting_as(&manager)
+            .form([("email", "taylor@example.com")])
+    };
+
+    invite().await.assert_invalid(&["email"]);
+    mail.assert_nothing_sent();
+
+    app.travel(8.days());
+
+    invite().await.assert_valid(&["email"]);
+
+    let renewed = invitation.fresh().await?.expect("the invitation is kept");
+
+    assert!(renewed.is_waiting());
+    assert_eq!(renewed.invited_by_id, Some(manager.id));
+    mail.assert_queued_times::<InvitedToTeam>(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_so_many_invitations_wait_at_once(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let manager = User::factory().create().await?;
+    let team = team_managed_by(&manager).await?;
+
+    TeamInvitation::factory()
+        .for_(TeamInvitation::team, &team)
+        .count(MAX_WAITING as usize - 1)
+        .create()
+        .await?;
+    create!(TeamInvitation::factory().expired() { team: &team }).await?;
+    create!(TeamInvitation::factory().declined() { team: &team }).await?;
+
+    let invite = |email: &str| {
+        app.post(memberships(&team))
+            .acting_as(&manager)
+            .form([("email", email)])
+    };
+
+    // Neither one that expired nor one that was declined waits any more.
+    invite("taylor@example.com").await.assert_valid(&["email"]);
+    invite("jess@example.com").await.assert_invalid(&["email"]);
+
+    mail.assert_queued_times::<InvitedToTeam>(1);
 
     Ok(())
 }

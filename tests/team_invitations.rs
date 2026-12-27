@@ -128,3 +128,67 @@ async fn invited_people_can_decline_a_team(app: Application) -> laravel::Result<
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_declined_invitation_cannot_be_cancelled_until_it_expires(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&manager).create().await?;
+    let team = create!(Team::factory() { organization: &organization }).await?;
+    let invitation = create!(TeamInvitation::factory().declined() { team: &team }).await?;
+    let cancel = || app.delete(path(&team, &invitation)).acting_as(&manager);
+
+    // It is what keeps the person from being invited again.
+    cancel().await.assert_conflict();
+    app.assert_model_exists(&invitation).await;
+
+    app.travel(8.days());
+    cancel().await.assert_redirect();
+    app.assert_model_missing(&invitation).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_that_no_longer_waits_cannot_be_answered(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let rockets = Team::factory().create().await?;
+    let probes = Team::factory().create().await?;
+    let expired = create!(TeamInvitation::factory().expired() { team: &rockets, email: "taylor@example.com" }).await?;
+    let declined = create!(TeamInvitation::factory().declined() { team: &probes, email: "taylor@example.com" }).await?;
+
+    for (team, invitation) in [(&rockets, &expired), (&probes, &declined)] {
+        app.post(format!("{}/acceptance", path(team, invitation)))
+            .acting_as(&taylor)
+            .await
+            .assert_forbidden();
+        app.post(format!("{}/rejection", path(team, invitation)))
+            .acting_as(&taylor)
+            .await
+            .assert_forbidden();
+    }
+
+    app.assert_database_count("team_memberships", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_to_another_team_cannot_be_answered_through_this_one(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let team = Team::factory().create().await?;
+    let invitation = create!(TeamInvitation::factory() { email: "taylor@example.com" }).await?;
+
+    app.post(format!("{}/acceptance", path(&team, &invitation)))
+        .acting_as(&taylor)
+        .await
+        .assert_not_found();
+    app.post(format!("{}/rejection", path(&team, &invitation)))
+        .acting_as(&taylor)
+        .await
+        .assert_not_found();
+
+    app.assert_database_count("team_memberships", 0).await;
+    assert!(invitation.fresh().await?.expect("the invitation is kept").is_waiting());
+
+    Ok(())
+}
