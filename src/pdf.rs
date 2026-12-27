@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use laravel::task;
+use laravel::{lang, task};
 use serde::Serialize;
 use tokio::sync::Semaphore;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -47,13 +47,25 @@ static DATA: LazyLock<FileId> = LazyLock::new(|| file_id("/data.json"));
 /// little of it is of use to the next, while a large application leaves hundreds of megabytes.
 const MEMOIZED_FOR: usize = 1;
 
-/// How many PDFs are typeset at once: a large one takes a gigabyte of memory. The others wait.
+/// How much data a PDF is typeset from at most, as JSON. Typesetting takes up to 400 MB of memory
+/// for each megabyte of it, and a second or so. An application with thirty answers of 5,000
+/// characters and a hundred rows of ten short ones is a quarter of it.
+pub const MAX_DATA: usize = 1024 * 1024;
+
+/// How many PDFs are typeset at once: the largest takes 400 MB of memory. The others wait.
 static TYPESETTING: Semaphore = Semaphore::const_new(2);
 
 /// Typesets the data with the template, on a thread of its own: the template only ever reads it
-/// as JSON, so what the data says is never read as Typst.
+/// as JSON, so what the data says is never read as Typst. More than `MAX_DATA` of it is refused.
 pub async fn render(template: Template, data: &impl Serialize) -> laravel::Result<Vec<u8>> {
     let data = serde_json::to_vec(data)?;
+
+    if data.len() > MAX_DATA {
+        return Err(laravel::abort_with(
+            413,
+            lang::get!("This document is too long to be made into a PDF."),
+        ));
+    }
 
     let turn = TYPESETTING.acquire().await.expect("the semaphore is never closed");
 

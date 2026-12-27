@@ -490,6 +490,44 @@ async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn an_application_too_long_to_typeset_has_no_pdf(app: Application) -> laravel::Result<()> {
+    let reviewer = User::factory().create().await?;
+    let team = Team::factory().with_member(&reviewer).create().await?;
+    let (repository, fields) = repository_with_a_whole_form(&team).await?;
+
+    let applicant = User::factory().create().await?;
+    let mut application = Submission::start(&repository, &applicant).await?;
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    draft
+        .write_answer(&applicant, &key(&fields.name, None), Some(json!("Ada")), 0)
+        .await?;
+    // Eleven children of 100,000 characters each: more than a megabyte.
+    let child = "word ".repeat(20_000);
+    for position in "0123456789A".chars() {
+        let row = draft
+            .add_row(&applicant, &fields.children, str::uuid(), format!("a{position}"), 0)
+            .await?;
+        let key = key(&fields.child, Some(RowRef::Id(row)));
+
+        draft
+            .write_answer(&applicant, &key, Some(json!(child.trim_end())), 0)
+            .await?;
+    }
+    application.submit(&applicant, &UserAgent::new("Firefox")).await?;
+
+    app.get(applicants_pdf(&application))
+        .acting_as(&applicant)
+        .await
+        .assert_status(413);
+    app.get(reviewers_pdf(&repository, &application))
+        .acting_as(&reviewer)
+        .await
+        .assert_status(413);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_word_longer_than_a_line_still_makes_an_accessible_pdf(_app: Application) -> laravel::Result<()> {
     let address = format!("https://example.org/{}", "a-long-path/".repeat(30));
 

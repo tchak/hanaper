@@ -603,6 +603,7 @@
     "This can't be changed in the state the application is in.": "Ceci ne peut pas être modifié dans l’état où se trouve le dossier.",
     "This can't be in the future, as the date has to be in the past.": "La valeur ne peut pas être dans le futur, car la date doit être dans le passé.",
     "This can't be negative, as the number has to be positive or zero.": "La valeur ne peut pas être négative, car le nombre doit être positif ou nul.",
+    "This document is too long to be made into a PDF.": "Ce document est trop long pour en faire un PDF.",
     "This email address is already taken.": "Cette adresse e-mail est déjà prise.",
     "This field has to be answered.": "Ce champ doit être rempli.",
     "This file can't be read. It has to be a CSV, an Excel (.xlsx) or an OpenDocument (.ods) file.": "Ce fichier n’est pas lisible. Il doit être au format CSV, Excel (.xlsx) ou OpenDocument (.ods).",
