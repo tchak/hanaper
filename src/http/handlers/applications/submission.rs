@@ -31,7 +31,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
     .into_response())
 }
 
-/// Submits the draft to the repository's default team, merged as the application's first
+/// Submits the draft to the team its answers send it to, merged as the application's first
 /// sequence: see `Application::submit`. What its answers lack is refused by field.
 pub async fn store(
     Authenticated(user): Authenticated<User>,

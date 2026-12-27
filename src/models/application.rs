@@ -210,7 +210,7 @@ impl Application {
         Application::query().has_where(Application::ownerships, ApplicationOwnership::user_id.eq(user.id))
     }
 
-    /// What a reviewer gets to see: the applications submitted to one of the user's teams.
+    /// What a reviewer gets to see: the submitted applications that are with one of the user's teams.
     pub fn submitted_to_team_of(user: &User) -> Condition {
         Application::submitted_at.is_not_null()
             & Application::team.exists_where(Team::memberships.exists_where(TeamMembership::user_id.eq(user.id)))
@@ -244,7 +244,7 @@ impl Application {
         .await
     }
 
-    /// Whether the user is in the team the application was submitted to.
+    /// Whether the user is in the team the application is with, once it is submitted.
     pub async fn is_reviewed_by(&self, user: &User) -> laravel::Result<bool> {
         Application::query()
             .filter(Application::id.eq(self.id))

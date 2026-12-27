@@ -22,7 +22,7 @@ impl ApplicationPolicy {
         Self::view(user, application).await
     }
 
-    /// The members of the team an application was submitted to review it, once it is submitted.
+    /// The members of the team an application is with review it, once it is submitted.
     pub async fn review(user: &User, application: &Application) -> laravel::Result<Access> {
         Ok(if application.is_reviewed_by(user).await? {
             Access::allow()
