@@ -33,6 +33,8 @@ const PLURALS = {
 
 const texts = find(TEXTS).union(fieldNames());
 const plurals = find(PLURALS);
+// What the application said before this run: among these, what it no longer says goes from every file.
+const dropped = Object.keys(JSON.parse(read(SOURCE) ?? '{}')).filter((text) => !texts.has(text) && !plurals.has(text));
 const isCheck = process.argv.includes('--check');
 const stale = [SOURCE, ...globSync('lang/*.json').filter((file) => file !== SOURCE)].filter(update);
 
@@ -62,10 +64,9 @@ function update(file) {
   const forms = Object.values(translations).find((value) => typeof value === 'object') ?? { one: '', other: '' };
   const entries = new Map(Object.entries(translations));
 
-  if (file === SOURCE) {
-    // The others may also translate what the framework says, which isn't known here.
-    for (const text of entries.keys()) if (!texts.has(text) && !plurals.has(text)) entries.delete(text);
-  }
+  // The others also translate what the framework says, which isn't known here: they only lose what
+  // the application is known to have said.
+  for (const text of dropped) entries.delete(text);
   for (const text of texts) if (!entries.has(text)) entries.set(text, '');
   for (const text of plurals) {
     if (!entries.has(text)) entries.set(text, Object.fromEntries(Object.keys(forms).map((form) => [form, ''])));

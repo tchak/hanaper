@@ -94,7 +94,6 @@
     "A repository that has applications can't be deleted.": "Une démarche qui a des dossiers ne peut pas être supprimée.",
     "A repository that is no longer a draft needs a default team with at least one member.": "Une démarche qui n’est plus un brouillon a besoin d’une équipe par défaut avec au moins un membre.",
     "A repository that is no longer a draft relies on this team to review its applications, so it must keep at least one member.": "Une démarche qui n’est plus un brouillon compte sur cette équipe pour instruire ses dossiers : elle doit garder au moins un membre.",
-    "A repository that is no longer a draft sends applications to this team, so it must keep at least one member.": "Une démarche qui n’est plus un brouillon envoie des dossiers à cette équipe : elle doit garder au moins un membre.",
     "A rule is written as its operator, its source, then its values.": "Une règle s’écrit avec son opérateur, sa source, puis ses valeurs.",
     "A schema can hold :max nodes.": "Un schéma peut contenir :max éléments.",
     "A source is written as `node:` followed by the id of a node, or as `null` until it is chosen.": "Une source s’écrit `node:` suivi de l’identifiant d’un élément, ou `null` tant qu’elle n’est pas choisie.",
