@@ -10,7 +10,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The id its authenticator gave the credential, which is how it names itself on sign-in.
             table.string("credential_id").length(1024).unique();
             // Its public key, and what else is needed to check its signatures.
-            table.json("credential");
+            table.jsonb("credential");
             table.timestamp("last_used_at").nullable();
             table.timestamps();
 
