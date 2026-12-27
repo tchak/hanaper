@@ -1,3 +1,4 @@
+import { sourceOf } from '../schema/conditions';
 import type { Condition, ConditionRule, ConditionValue, NodeType, Operator, SchemaNode } from '../schema/types';
 import { type Answers, answerKey, answerTo, isBlank, type Shown, withAnswer, withFilled } from './answers';
 
@@ -129,9 +130,11 @@ function isResolved(condition: Condition, fieldOf: (id: string) => Pick<SchemaNo
     return operands.every((operand) => isResolved(operand, fieldOf));
   }
 
-  const [operator, source, ...values] = condition as ConditionRule;
+  const rule = condition as ConditionRule;
+  const [operator, , ...values] = rule;
   const isComplete = operator === 'blank?' || operator === 'present?' || values.length > 0;
-  const field = source?.startsWith('node:') ? fieldOf(source.slice('node:'.length)) : undefined;
+  const id = sourceOf(rule);
+  const field = id === null ? undefined : fieldOf(id);
 
   return operator !== null && isComplete && field !== undefined && (operators[field.type] ?? []).includes(operator);
 }
@@ -148,8 +151,10 @@ function holds(
     return group === 'and' ? operands.every(each) : operands.some(each);
   }
 
-  const [operator, source, ...values] = condition as ConditionRule;
-  const id = (source as string).slice('node:'.length);
+  const rule = condition as ConditionRule;
+  const [operator, , ...values] = rule;
+  // A condition that is resolved names the field of each of its rules.
+  const id = sourceOf(rule)!;
   const field = fieldOf(id) as Pick<SchemaNode, 'type'>;
   const answer = valueOf(id);
   const isUnanswered =
