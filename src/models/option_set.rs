@@ -189,6 +189,37 @@ struct Placed {
     position: i64,
 }
 
+/// What is written of an option, for one that an import brings as for one that a choice has.
+struct Written<'a> {
+    id: Option<&'a str>,
+    label: &'a str,
+    value: Option<&'a str>,
+    cells: &'a Cells,
+}
+
+impl<'a> From<&'a FillingOption> for Written<'a> {
+    fn from(FillingOption { option, cells }: &'a FillingOption) -> Self {
+        Written {
+            id: Some(option.id.as_str()).filter(|id| !id.is_empty()),
+            label: &option.label,
+            value: option.value.as_deref(),
+            cells,
+        }
+    }
+}
+
+/// Before a schema gives the option an id.
+impl<'a> From<&'a ImportedOption> for Written<'a> {
+    fn from(option: &'a ImportedOption) -> Self {
+        Written {
+            id: None,
+            label: &option.label,
+            value: option.value.as_deref(),
+            cells: &option.cells,
+        }
+    }
+}
+
 /// A row of `option_set_options` to add.
 struct NewOption<'a> {
     option_set_id: Uuid,
@@ -259,7 +290,6 @@ impl OptionSet {
             return Err(ImportError::TooManyOptions.into());
         }
 
-        let options: Vec<FillingOption> = options.iter().map(ImportedOption::to_kept).collect();
         let fills = Fills(fills);
 
         db::transaction(async |_| {
@@ -271,7 +301,7 @@ impl OptionSet {
             })
             .await?;
 
-            set.add(spaced(&options)).await?;
+            set.add(spaced(options)).await?;
 
             Ok(set)
         })
@@ -912,18 +942,27 @@ impl OptionSet {
     }
 
     /// Adds the options to the version that is written to, each at its place.
-    async fn add<'a>(&self, options: impl IntoIterator<Item = (i64, &'a FillingOption)>) -> laravel::Result<()> {
+    async fn add<'a>(&self, options: impl IntoIterator<Item = (i64, impl Into<Written<'a>>)>) -> laravel::Result<()> {
         let rows: Vec<NewOption> = options
             .into_iter()
-            .map(|(position, FillingOption { option, cells })| NewOption {
-                option_set_id: self.id,
-                position,
-                id: Some(option.id.as_str()).filter(|id| !id.is_empty()),
-                label: &option.label,
-                value: option.value.as_deref(),
-                search: search_key(&option.label),
-                cells,
-                from_version: self.version,
+            .map(|(position, option)| {
+                let Written {
+                    id,
+                    label,
+                    value,
+                    cells,
+                } = option.into();
+
+                NewOption {
+                    option_set_id: self.id,
+                    position,
+                    id,
+                    label,
+                    value,
+                    search: search_key(label),
+                    cells,
+                    from_version: self.version,
+                }
             })
             .collect();
 
@@ -1457,7 +1496,7 @@ fn places(anchors: &[Option<i64>]) -> Option<Vec<i64>> {
 }
 
 /// The options with the places a set that has no others gives them.
-fn spaced(options: &[FillingOption]) -> impl Iterator<Item = (i64, &FillingOption)> {
+fn spaced<T>(options: &[T]) -> impl Iterator<Item = (i64, &T)> {
     (1..).map(|place| place * OptionSet::ROOM).zip(options)
 }
 
@@ -1649,7 +1688,7 @@ impl ImportOutcome {
     /// What taking the imported options would do to those a choice has.
     pub fn of(had: &[ChoiceOption], imported: &[ImportedOption]) -> ImportOutcome {
         let had: Vec<FillingOption> = had.iter().cloned().map(FillingOption::from).collect();
-        let imported: Vec<FillingOption> = imported.iter().map(ImportedOption::to_kept).collect();
+        let imported: Vec<FillingOption> = imported.iter().map(ImportedOption::compared).collect();
         let count = imported.len();
         let kept = same(&had, &imported).into_iter().flatten().count();
         let added = added(&had, imported).len();
@@ -1669,15 +1708,16 @@ impl ImportOutcome {
 }
 
 impl ImportedOption {
-    /// The option before a schema gives it an id.
-    fn to_kept(&self) -> FillingOption {
+    /// The option as it is told from those a choice has: by its label and its value, without what it
+    /// fills in other fields with, which an import may have a lot of.
+    fn compared(&self) -> FillingOption {
         FillingOption {
             option: ChoiceOption {
                 id: OptionId::default(),
                 label: self.label.clone(),
                 value: self.value.clone(),
             },
-            cells: self.cells.clone(),
+            cells: Cells::default(),
         }
     }
 }
