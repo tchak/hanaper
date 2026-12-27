@@ -11,7 +11,7 @@ use crate::policies::ApplicationPolicy;
 pub async fn index(user: Authenticated<User>, application: Application) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::manage_owners, &application).await?;
 
-    let repository = application.repository().await?;
+    let repository = application.repository().first_or_fail().await?;
     let organization = Organization::find_or_fail(repository.organization_id).await?;
 
     let owners: Vec<_> = application

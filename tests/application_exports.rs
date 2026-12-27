@@ -267,27 +267,35 @@ async fn an_export_has_every_application_once(app: Application) -> laravel::Resu
     publish(&mut repository).await?;
     submitted(&repository, "Ada").await?;
 
-    // All submitted at the same time, on several of the pages they are read in.
+    // On several of the pages they are read in, of which the first ends among those submitted at the
+    // same time, and the second between two times.
     db::query!(
         "INSERT INTO applications
-         SELECT (jsonb_populate_record(application, jsonb_build_object('id', gen_random_uuid()))).*
-         FROM applications AS application, generate_series(1, 399)"
+         SELECT (jsonb_populate_record(application, jsonb_build_object(
+             'id', gen_random_uuid(),
+             'submitted_at', submitted_at - CASE WHEN n < 100 THEN 0 WHEN n < 400 THEN 1 ELSE 2 END * interval '1 hour'
+         ))).*
+         FROM applications AS application, generate_series(1, 449) AS n"
     )
     .statement()
     .await?;
 
     let view = showing(&repository, &reviewer, &[]).await?;
-    let mut ids: Vec<String> = exported(&app, &view, &reviewer)
+    let ids: Vec<String> = exported(&app, &view, &reviewer)
         .await
         .into_iter()
         .skip(1)
         .map(|line| line[0].clone())
         .collect();
-    assert_eq!(ids.len(), 400);
 
-    ids.sort();
-    ids.dedup();
-    assert_eq!(ids.len(), 400);
+    let in_order = repository
+        .applications()
+        .order_by(Submission::submitted_at.desc())
+        .order_by(Submission::id.desc())
+        .pluck(Submission::id)
+        .await?;
+    assert_eq!(in_order.len(), 450);
+    assert_eq!(ids, in_order.iter().map(ToString::to_string).collect::<Vec<_>>());
 
     Ok(())
 }

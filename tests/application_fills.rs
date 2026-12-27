@@ -820,7 +820,7 @@ async fn an_application_is_approved_at_once_when_a_choice_fills_in_what_its_revi
         (None, ApplicationState::UnderReview),
     ] {
         let mut fixture = fixture().await?;
-        let repository = fixture.application.repository().await?;
+        let repository = fixture.application.repository().first_or_fail().await?;
         repository.set_on_submission(OnSubmission::Approve).await?;
         if let Some(town) = town {
             fixture.pick(&app, town, 0).await?;
@@ -927,7 +927,7 @@ async fn a_reviewer_is_told_what_their_correction_fills_in(app: Application) -> 
     let reviewer = fixture.reviewer().await?;
     let outcome = format!(
         "/repositories/{}/applications/{}/correction/outcome",
-        fixture.application.repository().await?.id,
+        fixture.application.repository().first_or_fail().await?.id,
         fixture.application.id
     );
     app.get(&outcome).acting_as(&reviewer).await.assert_not_found();
@@ -957,7 +957,7 @@ async fn a_reviewer_is_told_what_their_correction_fills_in(app: Application) -> 
 impl Fixture {
     /// The start link of the repository with the answers.
     async fn link(&self, answers: &[(&NodeId, &str)]) -> laravel::Result<String> {
-        let path = self.application.repository().await?.path().await?.slug;
+        let path = self.application.repository().first_or_fail().await?.path().await?.slug;
         let answers: Vec<String> = answers
             .iter()
             .map(|(field, given)| format!("answers[{field}]={}", given.replace(' ', "%20")))
@@ -984,7 +984,7 @@ impl Fixture {
             true => format!("/applications/{}", self.application.id),
             false => format!(
                 "/repositories/{}/applications/{}",
-                self.application.repository().await?.id,
+                self.application.repository().first_or_fail().await?.id,
                 self.application.id
             ),
         };
@@ -1109,7 +1109,7 @@ async fn a_start_link_the_form_can_make_nothing_of_starts_an_empty_draft(app: Ap
 #[laravel::test]
 async fn a_start_link_names_an_option_by_its_id_its_value_or_its_label(app: Application) -> laravel::Result<()> {
     let mut fixture = fixture().await?;
-    let mut repository = fixture.application.repository().await?;
+    let mut repository = fixture.application.repository().first_or_fail().await?;
     let option = |label: &str, value: Option<&str>| ChoiceOption {
         id: OptionId::default(),
         label: label.to_owned(),
@@ -1217,7 +1217,7 @@ async fn the_history_of_a_field_tells_what_filled_it_in(app: Application) -> lar
 async fn a_field_filled_in_on_submission_has_a_history(app: Application) -> laravel::Result<()> {
     let fixture = submitted(&app).await?;
     let reviewer = fixture.reviewer().await?;
-    let repository = fixture.application.repository().await?;
+    let repository = fixture.application.repository().first_or_fail().await?;
 
     for (reader, path, changed) in [
         (
@@ -1250,7 +1250,7 @@ impl Fixture {
         mut self,
         change: impl Fn(&mut Schema, &Fields) -> Result<(), SchemaError>,
     ) -> laravel::Result<Fixture> {
-        let mut repository = self.application.repository().await?;
+        let mut repository = self.application.repository().first_or_fail().await?;
         repository.edit_schema(|schema| change(schema, &self.fields)).await?;
         repository.publish(&User::factory().create().await?, &browser()).await?;
         self.application = self.application.fresh().await?.expect("the application exists");
@@ -1602,7 +1602,7 @@ struct Chained {
 
 async fn chained() -> laravel::Result<Chained> {
     let mut fixture = fixture().await?;
-    let mut repository = fixture.application.repository().await?;
+    let mut repository = fixture.application.repository().first_or_fail().await?;
     let page = support::page();
     let keeper = repository
         .edit_schema(|schema| schema.add_node(for_reviewers(field("Keeper", text(None))), first()))

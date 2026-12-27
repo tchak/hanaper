@@ -56,7 +56,7 @@ async fn others_cannot_cancel_an_invitation(app: Application) -> laravel::Result
     let invitation = invite(&application, "taylor@example.com", None).await?;
     let stranger = User::factory().create().await?;
     // Not even through an application of their own.
-    let theirs = models::Application::start(&application.repository().await?, &stranger).await?;
+    let theirs = models::Application::start(&application.repository().first_or_fail().await?, &stranger).await?;
 
     app.delete(path(&application, &invitation))
         .acting_as(&stranger)
@@ -230,7 +230,7 @@ async fn an_invitation_is_only_answered_through_its_application(app: Application
     let application = application_of(&User::factory().create().await?).await?;
     let invitation = invite(&application, "taylor@example.com", None).await?;
     // Not even through an application of their own.
-    let theirs = models::Application::start(&application.repository().await?, &taylor).await?;
+    let theirs = models::Application::start(&application.repository().first_or_fail().await?, &taylor).await?;
 
     for answer in ["acceptance", "rejection"] {
         app.post(format!("{}/{answer}", path(&theirs, &invitation)))

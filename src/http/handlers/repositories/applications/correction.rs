@@ -25,7 +25,7 @@ pub async fn show(
     mut application: Application,
 ) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let correction = match application.can_be_corrected() {
         true => ApplicationChangeset::open_of(&application, ChangesetKind::ReviewerCorrection, &user).await?,
@@ -67,7 +67,7 @@ pub async fn store(
     application: Application,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_corrected() {
         Notice::ReviewStartedMeanwhile.flash()?;
@@ -96,7 +96,7 @@ pub async fn destroy(
     application: Application,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     ApplicationChangeset::discard(&application, ChangesetKind::ReviewerCorrection, &user).await?;
 

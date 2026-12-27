@@ -13,7 +13,7 @@ pub async fn store(
     user_agent: UserAgent,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_put_under_review() {
         return changed_meanwhile();
@@ -35,7 +35,7 @@ pub async fn destroy(
     user_agent: UserAgent,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_have_its_review_cancelled() {
         return changed_meanwhile();

@@ -11,9 +11,7 @@ use laravel::time::Timestamp;
 use crate::console::Failures;
 use crate::mail::RepositoryClosing;
 use crate::models::retention::is_confirmed;
-use crate::models::{
-    Application, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryRevision, RepositoryState,
-};
+use crate::models::{Application, ApplicationOwnership, ApplicationState, Organization, Repository, RepositoryState};
 
 /// How long before a repository closes the owners of its drafts are told.
 pub const DAYS_OF_NOTICE: i64 = 7;
@@ -32,8 +30,8 @@ fn is_closing_on_drafts() -> Condition {
 /// no closing time, or of another.
 fn drafts_to_warn(repository: &Repository, closes_at: Timestamp) -> db::Builder<Application> {
     Application::query()
+        .filter(Application::repository_id.eq(repository.id))
         .filter(Application::state.eq(ApplicationState::Draft))
-        .filter(Application::repository_revision.exists_where(RepositoryRevision::repository_id.eq(repository.id)))
         .filter(Application::closing_warned_of.is_distinct_from(closes_at))
         .filter(Application::ownerships.exists_where(is_confirmed()))
 }

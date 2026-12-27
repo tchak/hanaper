@@ -12,7 +12,7 @@ pub async fn show(
     application: Application,
 ) -> laravel::Result<Download> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let document = ApplicationDocument::of(&application, Reader::Reviewer).await?;
 

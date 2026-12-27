@@ -410,7 +410,10 @@ async fn the_form_lists_only_what_is_the_users(app: Application) -> laravel::Res
         .has_count("repositories.organizations", 0)
         .has_count("repositories.teams", 0)
         .has_count("repositories.applications", 1)
-        .equals("repositories.applications.0.id", application.repository().await?.id);
+        .equals(
+            "repositories.applications.0.id",
+            application.repository().first_or_fail().await?.id,
+        );
 
     Ok(())
 }

@@ -14,7 +14,7 @@ pub async fn store(
     Valid(input): Valid<NewRow>,
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     rows::add(&application, ChangesetKind::Review, &user, input).await
 }
@@ -28,7 +28,7 @@ pub async fn update(
     Valid(input): Valid<RowChange>,
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     rows::change(&application, ChangesetKind::Review, &user, &params, input).await
 }
@@ -41,7 +41,7 @@ pub async fn destroy(
     Params(params): Params<RowParams>,
 ) -> laravel::Result<StatusCode> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     rows::revert(&application, ChangesetKind::Review, &user, &params).await
 }

@@ -38,7 +38,8 @@ async fn draft() -> laravel::Result<(Submission, User, User, User)> {
 #[laravel::test]
 async fn every_owner_hears_of_the_submission(_app: Application) -> laravel::Result<()> {
     let (mut application, abigail, taylor, _) = draft().await?;
-    let organization = Organization::find_or_fail(application.repository().await?.organization_id).await?;
+    let organization =
+        Organization::find_or_fail(application.repository().first_or_fail().await?.organization_id).await?;
     let mail = mail::fake();
 
     application.submit(&abigail, &UserAgent::new("Firefox")).await?;

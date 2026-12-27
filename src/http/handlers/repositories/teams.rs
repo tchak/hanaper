@@ -8,7 +8,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::{Notice, render_page};
-use crate::models::{Application, OptionSet, Organization, Repository, RepositoryRevision, RoutingRule, Team, User};
+use crate::models::{Application, OptionSet, Organization, Repository, RoutingRule, Team, User};
 use crate::policies::RepositoryPolicy;
 
 #[laravel::input]
@@ -29,10 +29,7 @@ pub async fn index(user: Authenticated<User>, repository: Repository) -> laravel
         .teams()
         .query()
         .with_count(Team::memberships)
-        .with_count_where(
-            Team::applications,
-            Application::repository_revision.exists_where(RepositoryRevision::repository_id.eq(repository.id)),
-        )
+        .with_count_where(Team::applications, Application::repository_id.eq(repository.id))
         .order_by(Team::name)
         .order_by(Team::id)
         .get()

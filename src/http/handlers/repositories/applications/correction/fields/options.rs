@@ -17,7 +17,7 @@ pub async fn index(
     Query(asked): Query<Asked>,
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     options::found(&application, Audience::Everyone, &params, asked).await
 }

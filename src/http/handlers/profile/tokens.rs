@@ -13,9 +13,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::profile::confirmation;
 use crate::http::{Notice, SingleLine, render_page};
 use crate::mail::AccessTokenCreated;
-use crate::models::{
-    AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, RepositoryRevision, Team, User,
-};
+use crate::models::{AccessGrant, AccessToken, Application, Organization, Permission, Reach, Repository, Team, User};
 use crate::policies::AccessGrantPolicy;
 
 /// How long a token lasts. None lasts for good: a token that leaks keeps working until it expires.
@@ -97,7 +95,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             AccessGrant::tokens,
             AccessGrant::organizations,
             AccessGrant::teams,
-            AccessGrant::applications,
+            AccessGrant::applications.with(Application::repository),
             AccessGrant::managed_repositories,
             AccessGrant::reviewed_repositories,
             AccessGrant::applied_repositories,
@@ -106,12 +104,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .order_by(AccessGrant::id.desc())
         .get()
         .await?;
-
-    let applications: Vec<Application> = grants
-        .iter()
-        .flat_map(|grant| grant.applications.iter().cloned())
-        .collect();
-    let repositories = Application::repositories_of(&applications).await?;
 
     let tokens: Vec<_> = grants
         .iter()
@@ -140,11 +132,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "applications": scope(
                     grant.application_permission,
                     grant.application_reach,
-                    grant.applications.iter().filter_map(|application| {
-                        repositories
-                            .get(&application.repository_revision_id)
-                            .map(|repository| repository.name.clone())
-                    }),
+                    grant.applications.iter().map(|application| application.repository.name.clone()),
                     grant.applied_repositories.iter().map(|repository| repository.name.clone()),
                 ),
             })
@@ -195,23 +183,20 @@ pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result
         .map(|team| json!({ "id": team.id, "name": team.name, "organization": team.organization.name }))
         .collect();
 
-    let applications = Application::with_owner(&user)
+    let applications: Vec<_> = Application::with_owner(&user)
+        .with(Application::repository.with(Repository::organization))
         .order_by(Application::created_at.desc())
         .order_by(Application::id.desc())
         .get()
-        .await?;
-    let repositories = Application::repositories_of(&applications).await?;
-    let applications: Vec<_> = applications
+        .await?
         .iter()
-        .filter_map(|application| {
-            let repository = repositories.get(&application.repository_revision_id)?;
-
-            Some(json!({
+        .map(|application| {
+            json!({
                 "id": application.id,
-                "repository": repository.name,
-                "organization": repository.organization.name,
+                "repository": application.repository.name,
+                "organization": application.repository.organization.name,
                 "created_at": application.created_at,
-            }))
+            })
         })
         .collect();
 
@@ -272,10 +257,7 @@ pub async fn store(
             .pluck(Organization::id)
             .await?;
         Application::with_owner(&user)
-            .has_where(
-                Application::repository_revision,
-                RepositoryRevision::repository_id.is_in(input.applications.repositories()),
-            )
+            .filter(Application::repository_id.is_in(input.applications.repositories()))
             .shared_lock()
             .pluck(Application::id)
             .await?;

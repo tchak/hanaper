@@ -16,7 +16,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
         return Ok(redirect!(applications::show, &application).into_response());
     }
 
-    let mut repository = application.repository().await?;
+    let mut repository = application.repository().first_or_fail().await?;
     repository.load(Repository::organization).await?;
 
     Ok(render_page(

@@ -69,7 +69,7 @@ impl ApplicationPolicy {
 
         Ok(if !application.can_be_submitted() {
             Access::deny(lang::get!("This application has already been submitted."))
-        } else if !application.repository().await?.accepts_submissions() {
+        } else if !application.repository().first_or_fail().await?.accepts_submissions() {
             Access::deny(lang::get!(
                 "This repository is closed and no longer accepts applications."
             ))

@@ -25,7 +25,7 @@ pub async fn store(
     user_agent: UserAgent,
     Valid(input): Valid<HandOver>,
 ) -> laravel::Result<Redirect> {
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_handed_over() {
         return changed_meanwhile();
@@ -55,7 +55,7 @@ pub async fn destroy(
     user_agent: UserAgent,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::undo_move, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_taken_back_by(&user, &repository).await? {
         Notice::MoveNoLongerUndone.flash()?;

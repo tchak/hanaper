@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use laravel::db::{self, Condition, col};
+use laravel::db::{self, Condition};
 use laravel::lang;
 use laravel::mail;
 use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, create, model, update};
@@ -87,6 +85,7 @@ impl Decision {
 #[model]
 pub struct Application {
     pub id: Uuid,
+    pub repository_id: Uuid,
     pub repository_revision_id: Uuid,
     #[default]
     pub state: ApplicationState,
@@ -116,6 +115,9 @@ pub struct Application {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    /// The repository the application was made to, which both its revisions are of.
+    #[belongs_to]
+    pub repository: BelongsTo<Repository>,
     /// The revision of the repository the application answers: the one that is published for as
     /// long as the application is pending, see `ApplicationState::PENDING`.
     #[belongs_to]
@@ -186,6 +188,7 @@ impl Application {
             }
 
             let application = create!(Application {
+                repository_id: repository.id,
                 repository_revision_id: repository.active_revision_id().await?
             })
             .await?;
@@ -260,49 +263,7 @@ impl Application {
             .await
     }
 
-    /// The repository each of the applications was made to, with its organization, by the id of
-    /// the revision the application answers. The revisions are not read: each comes with the
-    /// schema of a whole form.
-    pub async fn repositories_of(applications: &[Application]) -> laravel::Result<HashMap<Uuid, Repository>> {
-        let revisions: Vec<Uuid> = applications
-            .iter()
-            .map(|application| application.repository_revision_id)
-            .collect();
-
-        let repository_ids = db::table("repository_revisions")
-            .filter(col("id").is_in(&revisions))
-            .select(["id", "repository_id"])
-            .get::<(Uuid, Uuid)>()
-            .await?;
-
-        let repositories: HashMap<Uuid, Repository> = Repository::query()
-            .with(Repository::organization)
-            .filter(Repository::id.is_in(repository_ids.iter().map(|(_, repository)| *repository)))
-            .get()
-            .await?
-            .into_iter()
-            .map(|repository| (repository.id, repository))
-            .collect();
-
-        Ok(repository_ids
-            .into_iter()
-            .filter_map(|(revision, repository)| Some((revision, repositories.get(&repository)?.clone())))
-            .collect())
-    }
-
-    /// The repository the application was made to.
-    pub async fn repository(&self) -> laravel::Result<Repository> {
-        Repository::query()
-            .has_where(
-                Repository::revisions,
-                RepositoryRevision::id.eq(self.repository_revision_id),
-            )
-            .first_or_fail()
-            .await
-    }
-
-    /// The schema of the revision the application answers. Its revisions are not read whole: see
-    /// `repositories_of`.
+    /// The schema of the revision the application answers, which is all that is read of it.
     pub async fn schema(&self) -> laravel::Result<Schema> {
         schema_of(self.repository_revision_id).await
     }
@@ -564,14 +525,7 @@ impl Application {
 
     /// The repository of the application, locked in share, which is done before the application is.
     async fn repository_in_share(&self) -> laravel::Result<Repository> {
-        Repository::query()
-            .has_where(
-                Repository::revisions,
-                RepositoryRevision::id.eq(self.repository_revision_id),
-            )
-            .shared_lock()
-            .first_or_fail()
-            .await
+        self.repository().shared_lock().first_or_fail().await
     }
 
     /// Adds to the log that the application went to the team it is with now. What changes its team
@@ -962,7 +916,7 @@ impl Invites for Application {
     }
 
     async fn send_invitation(&self, email: &str, inviter: &User, invitee: Option<&User>) -> laravel::Result<()> {
-        let repository = self.repository().await?;
+        let repository = self.repository().first_or_fail().await?;
         let organization = Organization::find_or_fail(repository.organization_id).await?;
 
         mail::to(invitation::recipient(email, invitee))

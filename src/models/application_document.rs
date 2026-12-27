@@ -155,7 +155,7 @@ impl ApplicationDocument {
             ))
             .await?;
 
-        let mut repository = application.repository().await?;
+        let mut repository = application.repository().first_or_fail().await?;
         repository.load(Repository::organization).await?;
 
         let schema = application.schema().await?;

@@ -29,7 +29,7 @@ pub async fn store(
     user_agent: UserAgent,
     Valid(input): Valid<Decide>,
 ) -> laravel::Result<Redirect> {
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_decided_on() {
         return changed_meanwhile();
@@ -58,7 +58,7 @@ pub async fn destroy(
     user_agent: UserAgent,
     Valid(input): Valid<Reopen>,
 ) -> laravel::Result<Redirect> {
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_reopened() {
         return changed_meanwhile();

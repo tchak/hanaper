@@ -371,6 +371,26 @@ async fn the_header_links_to_the_lists_that_have_something_in_them(app: Applicat
 }
 
 #[laravel::test]
+async fn an_application_only_answers_a_revision_of_its_repository(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut application = models::Application::start(&Repository::factory().create().await?, &user).await?;
+    let other = Repository::factory().create().await?.active_revision_id().await?;
+
+    let refused = update!(application {
+        repository_revision_id: other
+    })
+    .await;
+    let refusal = format!("{:?}", refused.expect_err("a revision of another repository"));
+
+    assert!(
+        refusal.contains("applications_repository_revision_id_repository_id_foreign"),
+        "{refusal}"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_repository_with_applications_cannot_be_deleted(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;

@@ -15,7 +15,7 @@ pub async fn show(
     application: Application,
 ) -> laravel::Result<Json<Value>> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let correction = ApplicationChangeset::open_to(&application, ChangesetKind::ReviewerCorrection, &user)
         .await?

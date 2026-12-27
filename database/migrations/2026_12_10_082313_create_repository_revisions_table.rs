@@ -11,6 +11,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamps();
 
             table.index(["repository_id", "published_at"]);
+            // What applications point to, for one to be of the repository of its revisions.
+            table.unique(["id", "repository_id"]);
         })
         .await?;
 

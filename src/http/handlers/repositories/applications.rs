@@ -151,7 +151,7 @@ pub async fn show(
     application: Application,
 ) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     page(&user, &repository, application, None).await
 }
@@ -262,8 +262,8 @@ async fn page(
 }
 
 /// The application is reached through the repository it was submitted to, and no other.
-async fn ensure_of(repository: &Repository, application: &Application) -> laravel::Result<()> {
-    if application.repository().await?.id != repository.id {
+fn ensure_of(repository: &Repository, application: &Application) -> laravel::Result<()> {
+    if application.repository_id != repository.id {
         return Err(laravel::abort(404));
     }
 

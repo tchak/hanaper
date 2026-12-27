@@ -35,14 +35,14 @@ const FEW_OPTIONS: usize = 7;
 /// that wait for them.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let applications = Application::with_owner(&user)
+        .with(Application::repository.with(Repository::organization))
         .order_by(Application::created_at.desc())
         .order_by(Application::id.desc())
         .paginate(PER_PAGE)
         .await?;
-    let repositories = Application::repositories_of(applications.items()).await?;
 
     let applications = applications.map(|application| {
-        let repository = &repositories[&application.repository_revision_id];
+        let repository = &application.repository;
 
         json!({
                 "id": application.id,
@@ -54,21 +54,19 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     });
 
     let invitations = ApplicationInvitation::waiting_for(&user)
-        .with((ApplicationInvitation::application, ApplicationInvitation::invited_by))
+        .with((
+            ApplicationInvitation::application.with(Application::repository.with(Repository::organization)),
+            ApplicationInvitation::invited_by,
+        ))
         .order_by(ApplicationInvitation::created_at)
         .order_by(ApplicationInvitation::id)
         .get()
         .await?;
-    let invited_to: Vec<Application> = invitations
-        .iter()
-        .map(|invitation| (*invitation.application).clone())
-        .collect();
-    let repositories = Application::repositories_of(&invited_to).await?;
 
     let invitations: Vec<_> = invitations
         .iter()
         .map(|invitation| {
-            let repository = &repositories[&invitation.application.repository_revision_id];
+            let repository = &invitation.application.repository;
 
             json!({
                 "id": invitation.id,
@@ -93,7 +91,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
 
     application.load(Application::team).await?;
 
-    let mut repository = application.repository().await?;
+    let mut repository = application.repository().first_or_fail().await?;
     repository.load(Repository::organization).await?;
     // What `ApplicationPolicy::submit` allows an owner, which the user is.
     let can_write = application.can_be_submitted();

@@ -6,14 +6,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.uuid("id").primary();
             // No cascade on what an application refers to: neither a revision, and so its
             // repository, nor a team, nor a user can be deleted from under it.
-            table.foreign_uuid("repository_revision_id").constrained();
+            table.uuid("repository_id");
+            table.uuid("repository_revision_id");
             table.string("state").default("draft");
             table.timestamp("submitted_at").nullable();
             table.foreign_uuid("submitted_by_id").nullable().references("users");
-            table
-                .foreign_uuid("submitted_repository_revision_id")
-                .nullable()
-                .references("repository_revisions");
+            table.uuid("submitted_repository_revision_id").nullable();
             table.foreign_uuid("team_id").nullable().constrained();
             // Whether its answers tell which team it is with, or a reviewer did.
             table.string("routed").default("automatically");
@@ -33,9 +31,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp("closing_warned_of").nullable();
             table.timestamps();
 
+            // The table of its reviewers and the exports go through a repository's in this order.
+            table.index(["repository_id", "submitted_at", "id"]);
             table.index(["repository_revision_id"]);
             table.index(["submitted_repository_revision_id"]);
             table.index(["team_id"]);
+
+            // Both revisions are of its repository.
+            table
+                .foreign(["repository_revision_id", "repository_id"])
+                .references("repository_revisions", ["id", "repository_id"]);
+            table
+                .foreign(["submitted_repository_revision_id", "repository_id"])
+                .references("repository_revisions", ["id", "repository_id"])
+                .name("applications_submitted_repository_revision_foreign");
 
             // An application is assigned to a team when it is submitted, and keeps one from then on.
             table.check(

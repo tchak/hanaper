@@ -29,7 +29,7 @@ pub async fn store(
     application: Application,
     Valid(input): Valid<PutLabel>,
 ) -> laravel::Result<Redirect> {
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     match application.labels().attach_missing([input.label_id]).await {
         Err(error) if db::is_unique_violation(&error) => {}
@@ -53,7 +53,7 @@ pub async fn destroy(
     repository_label: RepositoryLabel,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if repository_label.repository_id != repository.id {
         return Err(laravel::abort(404));

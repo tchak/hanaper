@@ -14,7 +14,7 @@ pub async fn store(
     user_agent: UserAgent,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     if !application.can_be_handed_over() || application.routed == Routed::Automatically {
         return changed_meanwhile();

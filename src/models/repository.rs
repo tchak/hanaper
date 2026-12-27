@@ -4,8 +4,7 @@ use laravel::db::{self, Condition};
 use laravel::errors::Status;
 use laravel::lang;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Faker, HasMany, HasManyThrough, HasOne, IntoCreate, create, factory, join_row, joined,
-    model, update,
+    BelongsTo, BelongsToMany, Faker, HasMany, HasOne, IntoCreate, create, factory, join_row, joined, model, update,
 };
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -103,8 +102,8 @@ pub struct Repository {
     /// The last revision to have been published. A repository that was never published has none.
     #[has_one(latest_of_many = RepositoryRevision::published_at)]
     pub published_revision: HasOne<Option<RepositoryRevision>>,
-    #[has_many_through(Repository::revisions, RepositoryRevision::applications)]
-    pub applications: HasManyThrough<Application>,
+    #[has_many]
+    pub applications: HasMany<Application>,
     /// The paths start links reach the repository by: its main one and, once it is published, its
     /// alternatives.
     #[has_many]
@@ -1109,10 +1108,10 @@ impl Repository {
     /// Has the applications that still await a decision answer the revision, which was just
     /// published. Those that were decided on keep the revision they answered.
     async fn move_pending_applications_to(&self, revision: Uuid) -> laravel::Result<()> {
-        let pending = Application::query()
+        let pending = self
+            .applications()
             .filter(Application::state.is_in(ApplicationState::PENDING))
-            .filter(Application::repository_revision_id.ne(revision))
-            .filter(Application::repository_revision.exists_where(RepositoryRevision::repository_id.eq(self.id)));
+            .filter(Application::repository_revision_id.ne(revision));
 
         update!(pending {
             repository_revision_id: revision
@@ -1387,8 +1386,6 @@ pub struct RepositoryRevision {
 
     #[belongs_to]
     pub repository: BelongsTo<Repository>,
-    #[has_many]
-    pub applications: HasMany<Application>,
 }
 
 impl RepositoryRevision {

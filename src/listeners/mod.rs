@@ -68,7 +68,7 @@ pub async fn notify_application_owners(event: Event<Created<ApplicationTransitio
 
     let application = transition.application().first_or_fail().await?;
     let can_be_corrected = !application.went_on_to(ApplicationState::UnderReview).await?;
-    let repository = application.repository().await?;
+    let repository = application.repository().first_or_fail().await?;
     let organization = Organization::find_or_fail(repository.organization_id).await?;
     let submitted_by = match transition.from_state {
         ApplicationState::Draft => transition.user().first().await?,

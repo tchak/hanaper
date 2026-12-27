@@ -783,7 +783,7 @@ async fn a_row_is_added_where_the_client_puts_it_and_to_a_repetition(app: Applic
 async fn a_row_is_written_to_through_its_own_repetition_only(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let Fields { children, child, .. } = &fixture.fields;
-    let mut repository = fixture.application.repository().await?;
+    let mut repository = fixture.application.repository().first_or_fail().await?;
     let pets = repository
         .edit_schema(|schema| {
             let page = schema.nodes()[0].id.clone();
@@ -842,7 +842,7 @@ async fn a_row_whose_repetition_left_the_form_is_written_to_no_more(app: Applica
     let fixture = fixture().await?;
     let Fields { children, child, .. } = &fixture.fields;
     let row = row_id(&add_row(&app, &fixture, str::uuid(), "a0").await);
-    let mut repository = fixture.application.repository().await?;
+    let mut repository = fixture.application.repository().first_or_fail().await?;
     repository
         .edit_schema(|schema| schema.remove_node(children, Children::Remove).map(|_| ()))
         .await?;
@@ -1052,7 +1052,7 @@ async fn only_the_reviewers_are_shown_the_fields_for_them_and_their_answers(app:
 
     let team = fixture.application.team().first_or_fail().await?;
     let reviewer = team.memberships().first_or_fail().await?.user().first_or_fail().await?;
-    let repository = fixture.application.repository().await?;
+    let repository = fixture.application.repository().first_or_fail().await?;
 
     app.get(format!(
         "/repositories/{}/applications/{}",

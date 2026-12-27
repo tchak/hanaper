@@ -130,7 +130,7 @@ async fn a_reviewer_searches_the_options_of_the_form_they_correct(app: Applicati
         user: &reviewer
     })
     .await?;
-    let repository = fixture.application.repository().await?;
+    let repository = fixture.application.repository().first_or_fail().await?;
     let options = format!(
         "/repositories/{}/applications/{}/correction/fields/{}/options?search=town%2010",
         repository.id, fixture.application.id, fixture.town
@@ -158,7 +158,7 @@ async fn reviewed_by(fixture: &mut Fixture, reviewer: &User) -> laravel::Result<
     })
     .await?;
 
-    fixture.application.repository().await
+    fixture.application.repository().first_or_fail().await
 }
 
 fn assessed_options(repository: &Repository, application: &models::Application, field: &NodeId) -> String {

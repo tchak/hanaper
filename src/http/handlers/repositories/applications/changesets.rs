@@ -17,7 +17,7 @@ pub async fn show(
     changeset: ApplicationChangeset,
 ) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let changes = application
         .changes_merged_in(&changeset, Reader::Reviewer)

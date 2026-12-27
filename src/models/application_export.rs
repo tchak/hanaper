@@ -139,10 +139,11 @@ impl ApplicationExport {
             .limit(PER_PAGE);
 
         if let Some((id, submitted_at)) = last.and_then(|last| Some((last.id, last.submitted_at?))) {
-            applications = applications.filter(
-                Application::submitted_at.lt(submitted_at)
-                    | (Application::submitted_at.eq(submitted_at) & Application::id.lt(id)),
-            );
+            // The first bound is what the index is entered at: without it, each page goes through all
+            // those before it.
+            applications = applications
+                .filter(Application::submitted_at.le(submitted_at))
+                .filter(Application::submitted_at.lt(submitted_at) | Application::id.lt(id));
         }
 
         applications.get().await

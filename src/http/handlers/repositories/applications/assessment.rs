@@ -38,7 +38,7 @@ pub async fn show(
     application: Application,
 ) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let Some(review) = ApplicationChangeset::open_of(&application, ChangesetKind::Review, &user).await? else {
         return Ok(redirect!(applications::show, (&repository, &application)).into_response());
@@ -58,7 +58,7 @@ pub async fn store(
     Query(place): Query<Place>,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     ApplicationChangeset::open(&application, ChangesetKind::Review, &user).await?;
 
@@ -73,7 +73,7 @@ pub async fn destroy(
     Query(place): Query<Place>,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     ApplicationChangeset::discard(&application, ChangesetKind::Review, &user).await?;
 

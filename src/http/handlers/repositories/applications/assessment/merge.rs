@@ -16,7 +16,7 @@ pub async fn store(
     Query(place): Query<Place>,
 ) -> laravel::Result<Redirect> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     let shown = redirect!(applications::show, (&repository, &application)).with_query(place);
 

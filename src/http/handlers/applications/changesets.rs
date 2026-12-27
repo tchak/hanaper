@@ -20,7 +20,7 @@ pub async fn show(
         .changes_merged_in(&changeset, Reader::Applicant)
         .await?
         .or_abort(404)?;
-    let mut repository = application.repository().await?;
+    let mut repository = application.repository().first_or_fail().await?;
     repository.load(Repository::organization).await?;
 
     Ok(render_page(

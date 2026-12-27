@@ -14,7 +14,7 @@ pub async fn update(
     Valid(input): Valid<AnswerInput>,
 ) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     answers::write(&application, ChangesetKind::ReviewerCorrection, &user, &params, input).await
 }
@@ -27,7 +27,7 @@ pub async fn destroy(
     Params(params): Params<AnswerParams>,
 ) -> laravel::Result<Response> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     answers::revert(&application, ChangesetKind::ReviewerCorrection, &user, &params).await
 }

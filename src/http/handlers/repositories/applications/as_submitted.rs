@@ -18,7 +18,7 @@ pub async fn show(
     mut application: Application,
 ) -> laravel::Result<Page> {
     user.authorize(ApplicationPolicy::review, &application).await?;
-    ensure_of(&repository, &application).await?;
+    ensure_of(&repository, &application)?;
 
     application.load(Application::submitted_by).await?;
 

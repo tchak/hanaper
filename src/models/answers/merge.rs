@@ -17,9 +17,7 @@ use super::{
     validation,
 };
 use crate::models::schema::{Audience, NodeId, NodeKind, Placed};
-use crate::models::{
-    Application, HandoverCause, Repository, RepositoryRevision, Routed, RowId, Schema, User, UserAgent,
-};
+use crate::models::{Application, HandoverCause, Repository, Routed, RowId, Schema, User, UserAgent};
 
 /// What main has by now that isn't what the editor was shown when they wrote over it. Their
 /// buffer isn't merged until they have settled each: the last writer never wins silently.
@@ -411,14 +409,7 @@ impl ApplicationChangeset {
         db::transaction(async |_| {
             // Taken ahead of the application, as a publication takes them, which then waits for
             // the merges under way.
-            let repository = Repository::query()
-                .has_where(
-                    Repository::revisions,
-                    RepositoryRevision::id.eq(application.repository_revision_id),
-                )
-                .shared_lock()
-                .first_or_fail()
-                .await?;
+            let repository = application.repository().shared_lock().first_or_fail().await?;
             let mut application = Application::query()
                 .filter(Application::id.eq(application.id))
                 .lock_for_update()
