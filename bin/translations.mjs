@@ -4,6 +4,10 @@
 // of another language until it is translated. With `--check`, it only tells whether they are, and translated.
 
 import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+// The paths below are those of the repository, wherever this is run from.
+process.chdir(path.join(import.meta.dirname, '..'));
 
 const SOURCE = 'lang/en-GB.json';
 
@@ -97,7 +101,10 @@ function find(places) {
   const found = new Set();
 
   for (const [files, calls] of Object.entries(places)) {
-    for (const file of globSync(files)) {
+    const sources = globSync(files);
+    if (sources.length === 0) fail(`no file matches ${files}.`);
+
+    for (const file of sources) {
       const source = withoutComments(readFileSync(file, 'utf8'));
 
       for (const call of calls) {
@@ -140,6 +147,11 @@ function byText([a], [b]) {
   if (first !== second) return first < second ? -1 : 1;
 
   return a < b ? -1 : 1;
+}
+
+function fail(reason) {
+  console.error(`bin/translations.mjs: ${reason}`);
+  process.exit(1);
 }
 
 function read(file) {
