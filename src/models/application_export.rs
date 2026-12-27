@@ -272,7 +272,8 @@ fn counted_in(unit: Unit) -> String {
         Unit::Week => lang::get!("weeks"),
         Unit::Month => lang::get!("months"),
         Unit::Year => lang::get!("years"),
-        unit => unit.symbol().unwrap_or("%").to_owned(),
+        Unit::Percent => "%".to_owned(),
+        unit => unit.symbol().unwrap_or_default().to_owned(),
     }
 }
 
