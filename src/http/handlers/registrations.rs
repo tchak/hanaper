@@ -47,7 +47,8 @@ pub async fn store(
         })
         .await
     })
-    .await?;
+    .await
+    .map_err(UserEmail::or_taken)?;
 
     auth.login(&user).await?;
 

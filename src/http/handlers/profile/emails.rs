@@ -53,7 +53,8 @@ pub async fn store(
         })
         .await
     })
-    .await?;
+    .await
+    .map_err(UserEmail::or_taken)?;
 
     mail::to(&email.email).queue(ConfirmEmailAddress::new(&email)?).await?;
 

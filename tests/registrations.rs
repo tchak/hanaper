@@ -108,3 +108,22 @@ async fn signing_up_is_throttled(app: Application) {
 
     app.assert_database_count("users", 6).await;
 }
+
+#[laravel::test]
+async fn signing_up_twice_at_once_makes_one_account(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let sign_up = || {
+        app.post("/signup")
+            .json(json!({ "email": "taylor@example.com", "password": "correct horse" }))
+    };
+
+    // Neither finds the address taken, and the database refuses the second to write it.
+    let (first, second) = tokio::join!(sign_up(), sign_up());
+
+    first.assert_redirect_to_route(applications::index, ());
+    second.assert_invalid(&["email"]).assert_guest();
+
+    app.assert_database_count("users", 1).await;
+
+    Ok(())
+}

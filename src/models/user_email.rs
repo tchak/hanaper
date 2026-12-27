@@ -1,8 +1,10 @@
 use laravel::db::{self, Condition};
+use laravel::lang;
 use laravel::model::{BelongsTo, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+use laravel::validation::InvalidInput;
 
 use crate::models::User;
 
@@ -49,6 +51,17 @@ impl UserEmail {
             .await?;
 
         Ok(())
+    }
+
+    /// What writing an address failed with, as its form tells it: another account may take the
+    /// address once the form has found it free, and the database refuses the second then.
+    pub fn or_taken(error: laravel::Error) -> laravel::Error {
+        match db::is_unique_violation(&error) {
+            true => InvalidInput::new()
+                .with("email", lang::get!("This email address is already taken."))
+                .into(),
+            false => error,
+        }
     }
 
     /// The addresses the user confirmed, as a query to filter others by.
