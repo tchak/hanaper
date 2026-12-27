@@ -59,19 +59,6 @@ impl ApplicationPolicy {
         }
     }
 
-    /// An owner writes the answers of a draft.
-    pub async fn write(user: &User, application: &Application) -> laravel::Result<Access> {
-        let access = Self::view(user, application).await?;
-
-        Ok(if access.allowed() && !application.can_be_submitted() {
-            Access::deny(lang::get!(
-                "This application has been submitted: its answers can no longer be changed."
-            ))
-        } else {
-            access
-        })
-    }
-
     /// An owner submits a draft, as long as its repository still accepts it.
     pub async fn submit(user: &User, application: &Application) -> laravel::Result<Access> {
         let access = Self::view(user, application).await?;

@@ -95,8 +95,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
 
     let mut repository = application.repository().await?;
     repository.load(Repository::organization).await?;
-    let can_submit = user.can(ApplicationPolicy::submit, &application).await?;
-    let can_write = user.can(ApplicationPolicy::write, &application).await?;
+    // What `ApplicationPolicy::submit` allows an owner, which the user is.
+    let can_write = application.can_be_submitted();
+    let can_submit = can_write && repository.accepts_submissions();
     let schema = application.schema().await?;
     // The owners are shown their draft until it is submitted, and main once it is merged.
     let (answers, expires_at) = match application.can_be_submitted() {
