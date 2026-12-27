@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, ToSpan};
 
+use crate::console::Failures;
 use crate::mail::DraftExpiring;
 use crate::models::{
     Application, ApplicationChangeset, ApplicationOwnership, ChangesetKind, Organization, User, UserEmail, UserSession,
@@ -110,15 +111,16 @@ fn expiry_of_confirmed(application: &Application, draft: &ApplicationChangeset) 
     }
 }
 
-/// Deletes the drafts that were left, with their answers.
+/// Deletes the drafts that were left, with their answers. One that fails leaves the others to be.
 pub async fn delete_expired_drafts() -> laravel::Result<()> {
     let expired = drafts()
         .filter(is_expired())
         .pluck(ApplicationChangeset::application_id)
         .await?;
+    let mut failures = Failures::default();
 
     for id in expired {
-        db::transaction(async |_| {
+        let deleted = db::transaction(async |_| {
             // Writes and submissions wait here, and are waited for.
             let Some(application) = Application::query()
                 .filter(Application::id.eq(id))
@@ -144,22 +146,25 @@ pub async fn delete_expired_drafts() -> laravel::Result<()> {
 
             application.delete().await
         })
-        .await?;
+        .await;
+
+        failures.keep(deleted.with_context(|| format!("the draft `{id}` can't be deleted")));
     }
 
-    Ok(())
+    failures.into_result()
 }
 
 /// Tells the owners of the drafts that are about to be deleted. An address nobody confirmed isn't
-/// written to: it may be somebody else's.
+/// written to: it may be somebody else's. A draft that fails leaves the others to be told.
 pub async fn warn_of_expiring_drafts() -> laravel::Result<()> {
     let expiring = drafts()
         .filter(is_expiring())
         .pluck(ApplicationChangeset::application_id)
         .await?;
+    let mut failures = Failures::default();
 
     for id in expiring {
-        db::transaction(async |_| {
+        let warned = db::transaction(async |_| {
             let Some(mut application) = Application::query()
                 .filter(Application::id.eq(id))
                 .lock_for_update()
@@ -203,10 +208,16 @@ pub async fn warn_of_expiring_drafts() -> laravel::Result<()> {
 
             Ok(())
         })
-        .await?;
+        .await;
+
+        failures.keep(
+            warned.with_context(|| {
+                format!("the owners of the draft `{id}` can't be told that it is about to be deleted")
+            }),
+        );
     }
 
-    Ok(())
+    failures.into_result()
 }
 
 /// Deletes the addresses added to an account that nobody confirmed in time.
@@ -219,12 +230,14 @@ pub async fn delete_unconfirmed_addresses() -> laravel::Result<()> {
     Ok(())
 }
 
-/// Deletes the accounts that never confirmed an address, once they have no application left.
+/// Deletes the accounts that never confirmed an address, once they have no application left. One
+/// that fails leaves the others to be.
 pub async fn delete_abandoned_accounts() -> laravel::Result<()> {
     let abandoned = User::query().filter(is_abandoned()).pluck(User::id).await?;
+    let mut failures = Failures::default();
 
     for id in abandoned {
-        db::transaction(async |_| {
+        let deleted = db::transaction(async |_| {
             // An application that is being started waits here, and is waited for.
             User::query().filter(User::id.eq(id)).lock_for_update().first().await?;
 
@@ -235,8 +248,10 @@ pub async fn delete_abandoned_accounts() -> laravel::Result<()> {
 
             Ok(())
         })
-        .await?;
+        .await;
+
+        failures.keep(deleted.with_context(|| format!("the account `{id}` can't be deleted")));
     }
 
-    Ok(())
+    failures.into_result()
 }

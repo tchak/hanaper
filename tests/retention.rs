@@ -116,6 +116,26 @@ async fn the_owners_of_a_draft_are_warned_a_week_before_it_is_deleted(app: Appli
     Ok(())
 }
 
+#[laravel::test]
+async fn a_draft_whose_owners_cannot_be_told_leaves_the_others_to_be(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    // No email can be written to such an address.
+    let unreachable = create!(User::factory() { email: "nobody" }).await?;
+    let owner = User::factory().create().await?;
+    let untold = draft_of(&unreachable).await?;
+    let told = draft_of(&owner).await?;
+
+    app.travel(55.days());
+    assert!(warn_of_expiring_drafts().await.is_err());
+
+    mail.assert_queued_times::<DraftExpiring>(1);
+    mail.assert_queued_where::<DraftExpiring>(|queued| queued.has_to(&owner.email));
+    assert!(told.fresh().await?.expect("the draft").expiry_warned_at.is_some());
+    assert_eq!(untold.fresh().await?.expect("the draft").expiry_warned_at, None);
+
+    Ok(())
+}
+
 /// Answers are saved several at once, each with a shared lock on the application: were they to write
 /// to it, they could wait for each other for good.
 #[laravel::test]

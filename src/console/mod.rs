@@ -112,9 +112,14 @@ pub async fn forget_expired_access_tokens() -> laravel::Result<()> {
 }
 
 /// Deletes the drafts nobody writes to any more, then the addresses and the accounts nobody
-/// confirmed: an account goes with the last of its drafts.
+/// confirmed: an account goes with the last of its drafts. Each is done whatever became of the one
+/// before it.
 pub async fn forget_what_was_left() -> laravel::Result<()> {
-    retention::delete_expired_drafts().await?;
-    retention::delete_unconfirmed_addresses().await?;
-    retention::delete_abandoned_accounts().await
+    let mut failures = Failures::default();
+
+    failures.keep(retention::delete_expired_drafts().await);
+    failures.keep(retention::delete_unconfirmed_addresses().await);
+    failures.keep(retention::delete_abandoned_accounts().await);
+
+    failures.into_result()
 }
