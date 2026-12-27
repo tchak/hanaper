@@ -211,6 +211,10 @@ impl Invites for Team {
     }
 }
 
+/// What makes a user a reviewer of the applications the team is given. It is independent of being a
+/// member of the organization, which is to manage it: a team has members who never were one, and
+/// whoever leaves the organization, or is removed from it, stays in its teams until they leave
+/// those or are removed from them. This is a product decision, not an oversight.
 #[model]
 pub struct TeamMembership {
     pub id: Uuid,

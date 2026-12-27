@@ -240,7 +240,8 @@ writes, the conflicts, the last step and the merge.
   - A write under way holds the application, so the discard waits for it. One that comes
     after is refused, its author being no reviewer any longer.
   - Every way of taking a role away goes through this. `remove_member` is the only one so far:
-    leaving the organisation leaves the teams as they are.
+    leaving the organisation leaves the teams as they are, which is a product decision: see
+    `TeamMembership`.
 - `Application::history` tells of them too. Applicants are told that a reviewer corrected their
   answers, but not which one, as for the changes of state. Reviewers are told who.
 

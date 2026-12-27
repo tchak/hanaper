@@ -2,7 +2,9 @@ use app::http::Notice;
 use app::http::handlers::{organizations, registrations};
 use app::mail::InvitedToOrganization;
 use app::models::invitation::MAX_WAITING;
-use app::models::{Invitation, Organization, OrganizationInvitation, OrganizationMembership, Team, User, UserEmail};
+use app::models::{
+    Invitation, Invites, Organization, OrganizationInvitation, OrganizationMembership, Team, User, UserEmail,
+};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -334,6 +336,32 @@ async fn members_can_leave(app: Application) -> laravel::Result<()> {
         .acting_as(&member)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+/// A product decision: see `TeamMembership`.
+#[laravel::test]
+async fn whoever_leaves_the_organization_or_is_removed_stays_in_its_teams(app: Application) -> laravel::Result<()> {
+    let member = User::factory().create().await?;
+    let leaving = User::factory().create().await?;
+    let removed = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&member).create().await?;
+    let team =
+        create!(Team::factory().with_member(&leaving).with_member(&removed) { organization: &organization }).await?;
+
+    for (user, by) in [(&leaving, &leaving), (&removed, &member)] {
+        let membership = membership(&organization, user).await?;
+
+        app.delete(format!("{}/{}", memberships(&organization), membership.id))
+            .acting_as(by)
+            .await
+            .assert_redirect();
+        app.assert_model_missing(&membership).await;
+
+        assert!(team.has_member(user).await?);
+        app.get(format!("/teams/{}", team.id)).acting_as(user).await.assert_ok();
+    }
 
     Ok(())
 }

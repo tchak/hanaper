@@ -40,6 +40,8 @@ pub async fn store(
     Ok(Redirect::back())
 }
 
+/// Takes the member off the organization, and off nothing else: they stay in its teams, on purpose.
+/// See `TeamMembership`.
 pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     organization: Organization,
