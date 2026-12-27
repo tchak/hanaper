@@ -433,45 +433,69 @@ fn ods_with<W: Write + Seek>(title: &str, header: &[String], file: BufWriter<W>)
     Ok(sheet)
 }
 
+/// The empty cells that a filled one follows are written as one, and those that end the row are
+/// left out: the line of a row of a repetition is mostly empty, in as many columns as the sheet has.
 fn ods_row(xml: &mut String, cells: &[Cell]) {
     xml.push_str("<table:table-row>");
 
-    for cell in cells {
-        let value = plain(cell);
+    let mut empty = 0;
 
-        match cell {
-            Cell::Empty => {
-                xml.push_str("<table:table-cell/>");
-                continue;
-            }
-            Cell::Text(_) => xml.push_str(r#"<table:table-cell office:value-type="string">"#),
-            Cell::Number(_) => push(
+    for cell in cells {
+        if *cell == Cell::Empty {
+            empty += 1;
+            continue;
+        }
+
+        match std::mem::take(&mut empty) {
+            0 => {}
+            1 => ods_cell(xml, &Cell::Empty),
+            empty => push(
                 xml,
-                format_args!(r#"<table:table-cell office:value-type="float" office:value="{value}">"#),
-            ),
-            Cell::Boolean(_) => push(
-                xml,
-                format_args!(r#"<table:table-cell office:value-type="boolean" office:boolean-value="{value}">"#),
-            ),
-            Cell::Date(_) => push(
-                xml,
-                format_args!(
-                    r#"<table:table-cell table:style-name="date" office:value-type="date" office:date-value="{value}">"#
-                ),
-            ),
-            Cell::DateTime(_) => push(
-                xml,
-                format_args!(
-                    r#"<table:table-cell table:style-name="date-time" office:value-type="date" office:date-value="{value}">"#
-                ),
+                format_args!(r#"<table:table-cell table:number-columns-repeated="{empty}"/>"#),
             ),
         }
 
-        ods_text(xml, &value);
-        xml.push_str("</table:table-cell>");
+        ods_cell(xml, cell);
+    }
+
+    // A row has a cell at least.
+    if empty == cells.len() {
+        ods_cell(xml, &Cell::Empty);
     }
 
     xml.push_str("</table:table-row>");
+}
+
+fn ods_cell(xml: &mut String, cell: &Cell) {
+    let value = plain(cell);
+
+    match cell {
+        Cell::Empty => return xml.push_str("<table:table-cell/>"),
+        Cell::Text(_) => xml.push_str(r#"<table:table-cell office:value-type="string">"#),
+        Cell::Number(_) => push(
+            xml,
+            format_args!(r#"<table:table-cell office:value-type="float" office:value="{value}">"#),
+        ),
+        Cell::Boolean(_) => push(
+            xml,
+            format_args!(r#"<table:table-cell office:value-type="boolean" office:boolean-value="{value}">"#),
+        ),
+        Cell::Date(_) => push(
+            xml,
+            format_args!(
+                r#"<table:table-cell table:style-name="date" office:value-type="date" office:date-value="{value}">"#
+            ),
+        ),
+        Cell::DateTime(_) => push(
+            xml,
+            format_args!(
+                r#"<table:table-cell table:style-name="date-time" office:value-type="date" office:date-value="{value}">"#
+            ),
+        ),
+    }
+
+    ods_text(xml, &value);
+    xml.push_str("</table:table-cell>");
 }
 
 /// The text, a paragraph for each of its lines. OpenDocument takes several spaces for one, and

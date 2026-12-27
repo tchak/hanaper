@@ -219,6 +219,49 @@ fn columns_go_past_the_letters() {
 }
 
 #[test]
+fn an_open_document_writes_the_empty_cells_of_a_row_at_once() {
+    let rows = [
+        vec![
+            text("First"),
+            Cell::Empty,
+            Cell::Empty,
+            Cell::Empty,
+            text("Fifth"),
+            Cell::Empty,
+            Cell::Empty,
+        ],
+        vec![Cell::Empty, Cell::Empty],
+        vec![Cell::Empty, text("Second")],
+    ];
+    let file = written(Format::Ods, &["A", "B", "C", "D", "E", "F", "G"], &rows);
+    let content = unpacked(file.clone(), "content.xml");
+    let string = |text: &str| {
+        format!(r#"<table:table-cell office:value-type="string"><text:p>{text}</text:p></table:table-cell>"#)
+    };
+
+    // Those that end a row are left out, but for the one a row has to have.
+    assert!(content.ends_with(&format!(
+        "<table:table-row>{}{}{}</table:table-row>\
+         <table:table-row><table:table-cell/></table:table-row>\
+         <table:table-row><table:table-cell/>{}</table:table-row>\
+         </table:table></office:spreadsheet></office:body></office:document-content>",
+        string("First"),
+        r#"<table:table-cell table:number-columns-repeated="3"/>"#,
+        string("Fifth"),
+        string("Second"),
+    )));
+
+    let sheet = read(Format::Ods, file);
+    let cell = |row, column| sheet.get_value((row, column)).unwrap();
+
+    assert_eq!(cell(1, 0), &Data::String("First".to_owned()));
+    assert_eq!(cell(1, 3), &Data::Empty);
+    assert_eq!(cell(1, 4), &Data::String("Fifth".to_owned()));
+    assert_eq!(cell(2, 0), &Data::Empty);
+    assert_eq!(cell(3, 1), &Data::String("Second".to_owned()));
+}
+
+#[test]
 fn a_sheet_has_as_many_rows_as_spreadsheets_open() {
     let mut writer = Writer::new(Format::Xlsx, "Answers", &[], Cursor::new(Vec::new())).unwrap();
 
