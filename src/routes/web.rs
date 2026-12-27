@@ -65,9 +65,10 @@ pub fn routes(route: &mut Router) {
         // Open to users who haven't confirmed their email address: it is their account all the same.
         route.get("/profile", profile::show);
         route.put("/profile/locale", profile::locale::update);
+        // Each change tells the address of the account, which nobody may have confirmed.
         route
             .put("/profile/password", profile::password::update)
-            .middleware(Throttle::per_minute(6).bucket("password-change"));
+            .middleware(throttle_confirmations("password-change"));
         route.delete("/profile/sessions/{session}", profile::sessions::destroy);
         route.delete("/profile/other-sessions", profile::other_sessions::destroy);
         // Checks the address as it is typed, which tells whether it is somebody's: hence only so many.

@@ -82,6 +82,34 @@ async fn users_open_their_profile_before_confirming_their_email(app: Application
 }
 
 #[laravel::test]
+async fn a_password_is_changed_only_so_many_times_an_hour(app: Application) -> laravel::Result<()> {
+    let user = User::factory().unverified().create().await?;
+    let change = || {
+        app.put("/profile/password")
+            .acting_as(&user)
+            .with_session(confirmed())
+            .form([("password", "short")])
+    };
+
+    // Each change writes to an address that may be somebody else's.
+    for _ in 0..4 {
+        for _ in 0..5 {
+            change().await.assert_invalid(&["password"]);
+        }
+
+        app.travel(1.minute());
+    }
+
+    // The hour gives a change back every three minutes: one, by now.
+    change().await.assert_invalid(&["password"]);
+    app.travel(1.minute());
+
+    change().await.assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn users_change_their_password(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
