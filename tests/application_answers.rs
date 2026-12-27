@@ -630,6 +630,31 @@ async fn a_row_is_taken_back_again_once_it_is_gone(app: Application) -> laravel:
 }
 
 #[laravel::test]
+async fn taking_back_the_answer_to_a_repetition_leaves_its_row_alone(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let Fields { children, child, .. } = &fixture.fields;
+    let lid = str::uuid();
+
+    let row = row_id(&add_row(&app, &fixture, lid, "a1").await);
+    write(&app, &fixture, &format!("{child}:{lid}"), json!("Ada"))
+        .await
+        .assert_no_content();
+
+    // The key of a repetition in a row is that of the row's marker, which is no answer.
+    app.delete(answer(&fixture.application, &format!("{children}:{lid}")))
+        .acting_as(&fixture.owner)
+        .header("accept", "application/json")
+        .await
+        .assert_no_content();
+
+    let form = view(&fixture).await?;
+    assert_eq!(form.rows(children), std::slice::from_ref(&row));
+    assert_eq!(form.value(child, Some(&row)), Some(&Shown::Text("Ada".to_owned())));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_repetition_holds_so_many_rows(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let children = &fixture.fields.children;

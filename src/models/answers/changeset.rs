@@ -428,7 +428,11 @@ impl ApplicationChangeset {
                 None => None,
             };
 
-            self.atoms().filter(at(&field.node, row.as_ref())).delete().await?;
+            // The key of a repetition in a row is that of the row's marker, which `revert_row` takes back.
+            self.atoms()
+                .filter(at(&field.node, row.as_ref()) & ApplicationAtom::kind.eq(AtomKind::Value))
+                .delete()
+                .await?;
 
             let schema = application.schema().await?;
             // One that left the form is reverted all the same.
