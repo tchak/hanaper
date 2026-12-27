@@ -113,6 +113,58 @@
             "max": "2030-01-01T00:00:00"
           },
           {
+            "id": "motto",
+            "type": "text_long",
+            "label": "Motto",
+            "required": false,
+            "max_length": 10
+          },
+          {
+            "id": "guests",
+            "type": "integer",
+            "label": "Guests",
+            "required": false,
+            "positive": true,
+            "min": 2,
+            "max": null
+          },
+          {
+            "id": "weight",
+            "type": "float",
+            "label": "Weight",
+            "required": false,
+            "positive": true,
+            "min": null,
+            "max": 99.5
+          },
+          {
+            "id": "leaves",
+            "type": "date",
+            "label": "Leaves on",
+            "required": false,
+            "past": false,
+            "min": null,
+            "max": "2024-12-31"
+          },
+          {
+            "id": "departure",
+            "type": "datetime",
+            "label": "Departure",
+            "required": false,
+            "past": false,
+            "min": "2024-06-01T08:00:00",
+            "max": "2024-06-30T18:00:00"
+          },
+          {
+            "id": "renewed",
+            "type": "date",
+            "label": "Renewed on",
+            "required": false,
+            "past": true,
+            "min": "2024-05-20",
+            "max": null
+          },
+          {
             "id": "advice",
             "type": "notice",
             "label": "Advice",
@@ -533,6 +585,186 @@
         ["child", "r2", "required"],
         ["school", "r1", "required"]
       ]
+    },
+    {
+      "name": "a long text is no longer than its field takes",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "motto": "Ever onward"
+      },
+      "rows": {},
+      "unmet": [["motto", null, "max_length"]]
+    },
+    {
+      "name": "a long text may be as long as its field takes",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "motto": "Ever on on"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a number may be its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "guests": 2
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a number is no less than its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "guests": 1
+      },
+      "rows": {},
+      "unmet": [["guests", null, "min"]]
+    },
+    {
+      "name": "a negative number is told so rather than below its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "guests": -1
+      },
+      "rows": {},
+      "unmet": [["guests", null, "positive"]]
+    },
+    {
+      "name": "a positive decimal number is not negative",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "weight": -0.5
+      },
+      "rows": {},
+      "unmet": [["weight", null, "positive"]]
+    },
+    {
+      "name": "a decimal number may be its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "weight": 99.5
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a decimal number is no more than its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "weight": 99.6
+      },
+      "rows": {},
+      "unmet": [["weight", null, "max"]]
+    },
+    {
+      "name": "a date that needn't be in the past may be its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "leaves": "2024-12-31"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a date is no later than its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "leaves": "2025-01-01"
+      },
+      "rows": {},
+      "unmet": [["leaves", null, "max"]]
+    },
+    {
+      "name": "a moment may be its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "departure": "2024-06-01T08:00"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a moment is no earlier than its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "departure": "2024-06-01T07:59"
+      },
+      "rows": {},
+      "unmet": [["departure", null, "min"]]
+    },
+    {
+      "name": "a moment may be its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "departure": "2024-06-30T18:00"
+      },
+      "rows": {},
+      "unmet": []
+    },
+    {
+      "name": "a moment is no later than its maximum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "departure": "2024-06-30T18:01"
+      },
+      "rows": {},
+      "unmet": [["departure", null, "max"]]
+    },
+    {
+      "name": "a date after today is told so rather than before its minimum",
+      "values": {
+        "name": "Ada",
+        "member": true,
+        "colour": "red",
+        "languages": ["english"],
+        "renewed": "2024-05-11"
+      },
+      "rows": {},
+      "unmet": [["renewed", null, "past"]]
     }
   ]
 }
