@@ -137,7 +137,8 @@ pub fn routes(route: &mut Router) {
         resource!(applications::{index, show});
         resource!(applications::submission::{show, store})
             .single()
-            .middleware_for([Action::Store], RequireVerifiedEmail);
+            .middleware_for([Action::Store], RequireVerifiedEmail)
+            .middleware_for([Action::Store], throttle_submissions());
         resource!(applications::correction::{show, store, destroy})
             .single()
             .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
@@ -401,6 +402,11 @@ fn throttle_writes() -> Throttle {
     Throttle::per_minute(120)
         .and(Limit::per_day(10_000))
         .bucket("application-writes")
+}
+
+/// Each submission holds every answer of the draft against its form, one that is refused included.
+fn throttle_submissions() -> Throttle {
+    Throttle::per_minute(20).and(Limit::per_day(300)).bucket("submissions")
 }
 
 /// Opening a correction or a review, discarding it and sending it share the limit. Each one sent is added to the

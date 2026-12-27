@@ -326,14 +326,7 @@ impl Application {
             // Changing the default team or a rule waits here, so the application reaches the one read. The
             // repository is locked before the application, as a publication does: it moves the
             // pending applications to the revision it publishes.
-            let repository = Repository::query()
-                .has_where(
-                    Repository::revisions,
-                    RepositoryRevision::id.eq(self.repository_revision_id),
-                )
-                .lock_for_update()
-                .first_or_fail()
-                .await?;
+            let repository = self.repository_in_share().await?;
 
             // Submissions of the same application wait for each other here, so that it keeps the
             // date, the author and the team of the first one.

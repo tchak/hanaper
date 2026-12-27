@@ -202,6 +202,20 @@ async fn a_draft_is_refused_once_for_each_field_it_lacks(app: Application) -> la
 }
 
 #[laravel::test]
+async fn submissions_are_throttled(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+
+    // Each is refused, as the draft lacks its name.
+    for _ in 0..20 {
+        submit(&app, &fixture).await.assert_redirect();
+    }
+
+    submit(&app, &fixture).await.assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_answer_beyond_what_its_field_allows_is_refused_with_the_bound_it_breaks(
     app: Application,
 ) -> laravel::Result<()> {
