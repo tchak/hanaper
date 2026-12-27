@@ -489,3 +489,28 @@ async fn an_invitation_that_cannot_be_sent_is_not_kept(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_member_who_is_removed_meanwhile_removes_nobody(app: Application) -> laravel::Result<()> {
+    let abigail = User::factory().create().await?;
+    let taylor = User::factory().create().await?;
+    let third = User::factory().create().await?;
+    let organization = Organization::factory().with_member(&third).create().await?;
+    let of_abigail = membership(&organization, &abigail).await?;
+    let of_taylor = membership(&organization, &taylor).await?;
+    let remove = |member: &OrganizationMembership, user| {
+        app.delete(format!("{}/{}", memberships(&organization), member.id))
+            .acting_as(user)
+    };
+
+    // Both are members when they ask, and only one still is once the other is removed.
+    let (first, second) = tokio::join!(remove(&of_taylor, &abigail), remove(&of_abigail, &taylor));
+
+    first.assert_redirect();
+    second.assert_not_found();
+
+    app.assert_model_missing(&of_taylor).await;
+    app.assert_model_exists(&of_abigail).await;
+
+    Ok(())
+}

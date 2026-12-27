@@ -54,6 +54,17 @@ pub async fn destroy(
         // once can't empty it.
         organization.locked().await?;
 
+        // Whoever was removed since they asked, which was waited for just above, removes nobody.
+        let is_still_member = organization
+            .memberships()
+            .filter(OrganizationMembership::user_id.eq(user.id))
+            .exists()
+            .await?;
+
+        if !is_still_member {
+            return Err(laravel::abort(404));
+        }
+
         let others = organization
             .memberships()
             .filter(OrganizationMembership::id.ne(membership.id));
