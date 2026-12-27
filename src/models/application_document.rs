@@ -17,8 +17,7 @@ use crate::pdf::{self, Template};
 use crate::text::file_safe;
 
 /// Who a PDF of an application is for, which tells what it shows of the review.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reader {
     /// One of its owners, who is told every reason given, but neither who gave it nor the labels.
     Applicant,
@@ -50,7 +49,6 @@ pub struct ApplicationDocument {
     language: DocumentLanguage,
     /// What the template says itself.
     wording: Value,
-    reader: Reader,
     /// The family of the theme's font.
     font: &'static str,
     id: Uuid,
@@ -197,7 +195,6 @@ impl ApplicationDocument {
                 region: language.region().map(ToOwned::to_owned),
             },
             wording: wording(),
-            reader,
             font: font_of(config.section::<Appearance>().theme),
             id: application.id,
             repository: repository.name.clone(),
