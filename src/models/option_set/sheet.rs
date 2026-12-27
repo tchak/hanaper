@@ -27,6 +27,25 @@ const MAX_STYLES: u64 = 8 * 1024 * 1024;
 const MAX_CELL_FORMATS: usize = 65_490;
 const MAX_STYLE_NAME: usize = 255;
 
+/// What an Excel file keeps at least one thing for once it is opened, before any cell is read, how
+/// many of each it has at most, and whether only its styles have some: the strings its cells
+/// share, of which a file of `MAX_UNPACKED` has no more cells to refer to, its sheets, its names,
+/// and what its styles are made of.
+const KEPT: [(&str, usize, bool); 9] = [
+    ("si", 2_000_000, false),
+    ("sheet", MAX_CELL_FORMATS, false),
+    ("definedName", MAX_CELL_FORMATS, false),
+    ("Relationship", MAX_CELL_FORMATS, false),
+    ("xf", MAX_CELL_FORMATS, true),
+    ("font", MAX_CELL_FORMATS, true),
+    ("fill", MAX_CELL_FORMATS, true),
+    ("border", MAX_CELL_FORMATS, true),
+    ("numFmt", MAX_CELL_FORMATS, true),
+];
+
+/// What a part of an Excel file weighs at most for what it holds not to be counted.
+const MAX_UNCOUNTED: u64 = 1024 * 1024;
+
 const ODS: &[u8] = b"application/vnd.oasis.opendocument.spreadsheet";
 
 type Row = (u64, Vec<String>);
@@ -71,7 +90,7 @@ pub(super) fn rows(bytes: &[u8], limit: usize) -> Result<Vec<Row>, ReadError> {
 
         read_ods(BufReader::new(content), &mut rows)?;
     } else if archive.index_for_name("xl/workbook.xml").is_some() {
-        check_styles(&mut archive)?;
+        check_parts(&mut archive)?;
         read_xlsx(bytes, &mut rows)?;
     } else {
         return Err(ReadError::NotATable);
@@ -141,60 +160,69 @@ impl Rows {
     }
 }
 
-/// Refuses an Excel file whose styles would take far more room once read than they do in the file.
-fn check_styles(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(), ReadError> {
-    let names = archive
-        .file_names()
-        .map(|name| name.map(|name| name.into_owned()))
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(|_| ReadError::Unreadable)?;
-    let is_styles = |name: &String| name.to_ascii_lowercase().ends_with("styles.xml");
+/// Refuses an Excel file that would take far more room once it is opened than it does in the file:
+/// a few bytes of it are enough for one of what is `KEPT`. The file says itself which of its parts
+/// the workbook is, so every part of some weight is counted, whatever its name.
+fn check_parts(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(), ReadError> {
+    for index in 0..archive.len() {
+        // What cannot be unpacked is not opened either.
+        let Ok(part) = archive.by_index(index) else {
+            continue;
+        };
+        let is_styles = part.name_raw().to_ascii_lowercase().ends_with(b"styles.xml");
 
-    for name in names.into_iter().filter(is_styles) {
-        let styles = archive.by_name(&name).map_err(|_| ReadError::Unreadable)?;
-
-        if styles.size() > MAX_STYLES {
+        if is_styles && part.size() > MAX_STYLES {
             return Err(ReadError::TooLarge);
         }
 
-        let mut xml = quick_xml::Reader::from_reader(BufReader::new(styles));
+        if !is_styles && part.size() <= MAX_UNCOUNTED {
+            continue;
+        }
+
+        let mut xml = quick_xml::Reader::from_reader(BufReader::new(part));
+        // As the part is opened, for what is counted to be what is kept.
+        xml.config_mut().check_end_names = false;
+
         let mut buffer = Vec::new();
-        let mut cell_formats = 0;
+        let mut kept = [0; KEPT.len()];
 
         loop {
             buffer.clear();
 
-            let (Event::Start(element) | Event::Empty(element)) =
-                (match xml.read_event_into(&mut buffer).map_err(|_| ReadError::Unreadable)? {
-                    Event::Eof => break,
-                    event => event,
-                })
-            else {
+            let (Event::Start(element) | Event::Empty(element)) = (match xml.read_event_into(&mut buffer) {
+                // No more of a part is opened than is well formed.
+                Ok(Event::Eof) | Err(_) => break,
+                Ok(event) => event,
+            }) else {
                 continue;
             };
+            let name = element.local_name();
 
-            let named = match element.local_name().as_ref() {
-                "xf" => {
-                    cell_formats += 1;
+            let kind = KEPT
+                .iter()
+                .position(|(kept, _, of_styles)| *kept == name.as_ref() && (is_styles || !of_styles));
 
-                    None
+            if let Some(kind) = kind {
+                kept[kind] += 1;
+
+                if kept[kind] > KEPT[kind].1 {
+                    return Err(ReadError::TooLarge);
                 }
-                "numFmt" => Some("formatCode"),
-                "name" => Some("val"),
+            }
+
+            let named = match name.as_ref() {
+                "numFmt" if is_styles => Some("formatCode"),
+                "name" if is_styles => Some("val"),
                 _ => None,
             };
             let named = named.and_then(|name| element.try_get_attribute(name).ok().flatten());
-            let is_too_long = match named {
-                Some(named) => {
-                    let named = unescape(&named.value).map_err(|_| ReadError::Unreadable)?;
 
-                    named.chars().nth(MAX_STYLE_NAME).is_some()
+            if let Some(named) = named {
+                let named = unescape(&named.value).map_err(|_| ReadError::Unreadable)?;
+
+                if named.chars().nth(MAX_STYLE_NAME).is_some() {
+                    return Err(ReadError::TooLarge);
                 }
-                None => false,
-            };
-
-            if is_too_long || cell_formats > MAX_CELL_FORMATS {
-                return Err(ReadError::TooLarge);
             }
         }
     }

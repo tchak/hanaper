@@ -4,7 +4,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use app::models::{ReadError, Table};
 
@@ -62,12 +62,16 @@ fn packed(files: &[(&str, &str)]) -> Vec<u8> {
     archive.finish().expect("an archive").into_inner()
 }
 
-/// The tests take turns, for each to count what it allocates alone.
+/// The tests take turns, for each to count what it allocates alone: each takes its own before it
+/// makes its file, which may take far more room than reading it is allowed.
 static TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What the work gives, and the most room it took at once.
 fn measured<T>(work: impl FnOnce() -> T) -> (T, usize) {
-    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
     let before = ALLOCATED.load(Ordering::Relaxed);
     MOST.store(before, Ordering::Relaxed);
 
@@ -78,6 +82,7 @@ fn measured<T>(work: impl FnOnce() -> T) -> (T, usize) {
 
 #[test]
 fn a_cell_takes_no_more_room_than_is_kept_of_it() {
+    let _turn = turn();
     // A few kilobytes once packed: a cell of ten million spaces, which a hundred columns repeat.
     let spaces = r#"<text:s text:c="250"/>"#.repeat(40_000);
     let row = format!(
@@ -96,6 +101,7 @@ fn a_cell_takes_no_more_room_than_is_kept_of_it() {
 
 #[test]
 fn nor_does_what_it_holds_without_showing_it() {
+    let _turn = turn();
     let value = "A".repeat(4 * 1024 * 1024);
     let file = open_document(&format!(
         r#"<table:table-row><table:table-cell office:string-value="{value}" table:number-columns-repeated="100"/></table:table-row>"#
@@ -109,6 +115,7 @@ fn nor_does_what_it_holds_without_showing_it() {
 
 #[test]
 fn nor_do_the_styles_of_an_excel_file() {
+    let _turn = turn();
     let long = "0".repeat(1024 * 1024);
     let formats = r#"<xf numFmtId="164" fontId="0"/>"#.repeat(1_000);
 
@@ -127,8 +134,88 @@ fn nor_do_the_styles_of_an_excel_file() {
     }
 }
 
+/// An Excel file with the parts, and the ones that tell where its workbook is.
+fn excel(workbook: &str, parts: &[(&str, &str)]) -> Vec<u8> {
+    let package = format!(
+        r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="{workbook}"/></Relationships>"#
+    );
+    let sheets = r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#;
+    let name = workbook.rsplit('/').next().expect("a name");
+
+    packed(
+        &[
+            &[
+                ("_rels/.rels", package.as_str()),
+                (&format!("xl/_rels/{name}.rels"), sheets),
+                ("xl/worksheets/sheet1.xml", "<worksheet><sheetData/></worksheet>"),
+            ],
+            parts,
+        ]
+        .concat(),
+    )
+}
+
+#[test]
+fn nor_do_the_strings_its_cells_share() {
+    let _turn = turn();
+    // Each takes five bytes of the file, and far more once it is read.
+    let strings = format!("<sst>{}</sst>", "<si/>".repeat(12_000_000));
+    let workbook = r#"<workbook><sheets><sheet name="Towns" r:id="rId1"/></sheets></workbook>"#;
+    let file = excel(
+        "xl/workbook.xml",
+        &[("xl/workbook.xml", workbook), ("xl/sharedStrings.xml", &strings)],
+    );
+
+    assert!(file.len() < 512 * 1024);
+
+    let (table, most) = measured(|| Table::first(&file, 6));
+
+    assert_eq!(table, Err(ReadError::TooLarge));
+    assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
+}
+
+#[test]
+fn nor_do_its_sheets_wherever_it_lists_them() {
+    let _turn = turn();
+    let workbook = format!(
+        "<workbook><sheets>{}</sheets></workbook>",
+        r#"<sheet r:id="rId1"/>"#.repeat(3_000_000)
+    );
+    let file = excel(
+        "xl/book.bin",
+        &[("xl/workbook.xml", "<workbook/>"), ("xl/book.bin", &workbook)],
+    );
+
+    let (table, most) = measured(|| Table::first(&file, 6));
+
+    assert_eq!(table, Err(ReadError::TooLarge));
+    assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
+}
+
+#[test]
+fn nor_do_fonts_fills_and_borders() {
+    let _turn = turn();
+    for part in ["font", "fill", "border"] {
+        let styles = format!(
+            "<styleSheet><{part}s>{}</{part}s></styleSheet>",
+            format!("<{part}/>").repeat(800_000)
+        );
+        let workbook = r#"<workbook><sheets><sheet name="Towns" r:id="rId1"/></sheets></workbook>"#;
+        let file = excel(
+            "xl/workbook.xml",
+            &[("xl/workbook.xml", workbook), ("xl/styles.xml", &styles)],
+        );
+
+        let (table, most) = measured(|| Table::first(&file, 6));
+
+        assert_eq!(table, Err(ReadError::TooLarge));
+        assert!(most < 8 * 1024 * 1024, "reading the file took {most} bytes");
+    }
+}
+
 #[test]
 fn a_file_unpacks_to_no_more_than_it_says() {
+    let _turn = turn();
     let mut file = open_document(&"<table:table-row/>".repeat(50_000));
     let size = |file: &[u8], at: usize| u32::from_le_bytes(file[at..at + 4].try_into().expect("a size"));
 
