@@ -96,7 +96,10 @@ struct DocumentPage {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Block {
     /// None for a field left blank.
-    Field { label: String, answer: Option<String> },
+    Field {
+        label: String,
+        answer: Option<String>,
+    },
     /// Its number is none when it is for the reviewers only: see `Numbering`.
     Section {
         number: Option<String>,
@@ -104,9 +107,18 @@ enum Block {
         blocks: Vec<Block>,
     },
     /// The blocks of each of its live rows, in their order.
-    Repetition { label: String, entries: Vec<Vec<Block>> },
+    Repetition {
+        label: String,
+        entries: Vec<Vec<Block>>,
+    },
+    FieldSet {
+        label: String,
+        blocks: Vec<Block>,
+    },
     /// The blocks for the reviewers only that follow each other among those for everyone.
-    Reviewers { blocks: Vec<Block> },
+    Reviewers {
+        blocks: Vec<Block>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -291,6 +303,10 @@ fn block(node: &Node, row: Option<&RowId>, answers: &Form, numbering: &mut Numbe
                 .iter()
                 .map(|row| blocks(node, Some(row), answers, &mut Numbering::default()))
                 .collect(),
+        },
+        NodeKind::FieldSet => Block::FieldSet {
+            label,
+            blocks: blocks(node, row, answers, numbering),
         },
         kind => Block::Field {
             label,

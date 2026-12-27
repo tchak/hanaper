@@ -118,7 +118,7 @@ Leave no message untranslated: `npm run i18n:check` fails on one, on both sides,
 
 - Say "vous", and keep the gender of the reader out of the sentence ("Cette session", not "Vous êtes connecté").
 - Put a non-breaking space before `:`, `;`, `?`, `!` and `%`, and inside « », and write apostrophes as `’`. A straight one before a `{` would escape it.
-- Keep to these words: repository, démarche; application, dossier; applicant, demandeur; reviewer, instructeur; review, instruction; owner of an application, titulaire; draft, brouillon; submitted, déposé; under review, en instruction; approved, accepté; rejected, refusé; dismissed, classé sans suite; path, adresse; label of an application, étiquette; label of a field, libellé; element, élément; repetition, bloc répétable; entry, entrée; read-only, lecture seule; passkey, clé d’accès; access token, jeton d’accès.
+- Keep to these words: repository, démarche; application, dossier; applicant, demandeur; reviewer, instructeur; review, instruction; owner of an application, titulaire; draft, brouillon; submitted, déposé; under review, en instruction; approved, accepté; rejected, refusé; dismissed, classé sans suite; path, adresse; label of an application, étiquette; label of a field, libellé; element, élément; repetition, bloc répétable; field set, groupe de champs; entry, entrée; read-only, lecture seule; passkey, clé d’accès; access token, jeton d’accès.
 
 ### Adding a locale
 

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Which of the sections and repetitions of a form are folded, for as long as the form is being built: a card that goes
+ * Which of the sections, repetitions and field sets of a form are folded, for as long as the form is being built: a card that goes
  * with its page, or to another place, comes back as it was. Each card only follows its own, for the others not to be
  * drawn again.
  */

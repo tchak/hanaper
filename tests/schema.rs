@@ -41,6 +41,10 @@ fn repetition(label: &str) -> NodeAttributes {
     labelled(label, NodeKind::Repetition)
 }
 
+fn field_set(label: &str) -> NodeAttributes {
+    labelled(label, NodeKind::FieldSet)
+}
+
 fn text(label: &str) -> NodeAttributes {
     labelled(
         label,
@@ -779,6 +783,58 @@ fn a_repetition_holds_no_repetition() -> Result<(), SchemaError> {
 }
 
 #[test]
+fn a_field_set_goes_anywhere_but_in_another() -> Result<(), SchemaError> {
+    let mut schema = blank();
+
+    let one = schema.add_node(section("One"), first())?;
+    let two = schema.add_node(section("Two"), first_in(&one))?;
+    let three = schema.add_node(section("Three"), first_in(&two))?;
+    let repeated = schema.add_node(repetition("Repeated"), first_in(&three))?;
+    let within = schema.add_node(section("Within"), first_in(&repeated))?;
+
+    // It isn't counted among the sections, so it goes in the deepest ones too.
+    for parent in [&page(), &three, &repeated, &within] {
+        let address = schema.add_node(field_set("Address"), first_in(parent))?;
+        schema.add_node(text("City"), first_in(&address))?;
+        let advice = NodeKind::Notice {
+            level: NoticeLevel::Info,
+        };
+        schema.add_node(labelled("Advice", advice), first_in(&address))?;
+
+        for container in [section("Section"), repetition("Repetition"), field_set("Field set")] {
+            assert_eq!(
+                schema.add_node(container, first_in(&address)),
+                Err(SchemaError::ContainerInFieldSet)
+            );
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn only_fields_and_notices_move_into_a_field_set() -> Result<(), SchemaError> {
+    let mut schema = blank();
+
+    let address = schema.add_node(field_set("Address"), first())?;
+    let city = schema.add_node(text("City"), after(&address))?;
+    let other = schema.add_node(section("Other"), after(&city))?;
+
+    assert_eq!(
+        schema.move_node(&other, first_in(&address)),
+        Err(SchemaError::ContainerInFieldSet)
+    );
+    schema.move_node(&city, first_in(&address))?;
+    schema.move_node(&address, first_in(&other))?;
+    assert_eq!(outline(on_page(&schema)), "Other[Address[City]]");
+
+    schema.remove_node(&address, Children::Lift)?;
+    assert_eq!(outline(on_page(&schema)), "Other[City]");
+
+    Ok(())
+}
+
+#[test]
 fn what_a_node_for_the_reviewers_holds_is_for_them_too() -> Result<(), SchemaError> {
     let mut schema = blank();
 
@@ -1499,7 +1555,8 @@ fn a_schema_lists_what_there_is_to_fill_in() -> Result<(), SchemaError> {
     );
     let advice = schema.add_node(advice, first_in(&jobs))?;
     let employer = schema.add_node(section("Employer"), after_in(&jobs, &advice))?;
-    schema.add_node(text("City"), first_in(&employer))?;
+    let address = schema.add_node(field_set("Address"), first_in(&employer))?;
+    schema.add_node(text("City"), first_in(&address))?;
     schema.add_node(choice("Status", vec![new_option("Single")]), after(&identity))?;
 
     let fillable = schema.fillable_nodes();
@@ -1513,14 +1570,14 @@ fn a_schema_lists_what_there_is_to_fill_in() -> Result<(), SchemaError> {
         })
         .collect();
 
-    // A repetition comes ahead of what it repeats; sections and notices only show in the paths.
+    // A repetition comes ahead of what it repeats; sections, field sets and notices only show in the paths.
     assert_eq!(
         places,
         [
             "Identity/Name",
             "Identity/Age",
             "Identity/Jobs",
-            "Identity/Jobs/Employer/City",
+            "Identity/Jobs/Employer/Address/City",
             "Status"
         ]
     );

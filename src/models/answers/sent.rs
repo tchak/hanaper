@@ -180,7 +180,11 @@ impl Answer {
                     },
                 }
             }
-            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => {
+            NodeKind::Page
+            | NodeKind::Section
+            | NodeKind::Repetition
+            | NodeKind::FieldSet
+            | NodeKind::Notice { .. } => {
                 return Err(laravel::abort_with(404, lang::get!("This is not a field.")));
             }
         })

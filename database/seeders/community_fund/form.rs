@@ -287,7 +287,7 @@ fn organisation_page(schema: &mut Schema) -> Result<(), SchemaError> {
             .shown_when(json!([">=", source(&founded), 2024])),
     )?;
 
-    let address = append(schema, details, section("Registered address"))?;
+    let address = append(schema, details, field_set("Registered address"))?;
     let address = Some(&address);
     append(schema, address, field("Address line 1", TEXT).required())?;
     let line = append(schema, address, field("Address line 2", TEXT))?;
@@ -923,6 +923,10 @@ fn section(label: &str) -> NodeAttributes {
     field(label, NodeKind::Section)
 }
 
+fn field_set(label: &str) -> NodeAttributes {
+    field(label, NodeKind::FieldSet)
+}
+
 fn repetition(label: &str) -> NodeAttributes {
     field(label, NodeKind::Repetition)
 }
@@ -961,7 +965,11 @@ impl Shaped for NodeAttributes {
             | NodeKind::Boolean { required }
             | NodeKind::Choice { required, .. }
             | NodeKind::ChoiceList { required, .. } => *required = true,
-            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => {}
+            NodeKind::Page
+            | NodeKind::Section
+            | NodeKind::Repetition
+            | NodeKind::FieldSet
+            | NodeKind::Notice { .. } => {}
         }
 
         self

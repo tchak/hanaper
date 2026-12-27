@@ -229,6 +229,20 @@ describe('adding a node', () => {
     expect(add.elements()).toHaveLength(1);
   });
 
+  test('is of a field or a notice only in a field set', async () => {
+    await open([node('address', 'field_set')]);
+    const section = page.getByRole('menuitem', { name: 'Section' });
+
+    await add.click();
+    await expect.element(page.getByRole('menuitem', { name: 'Notice' })).toBeVisible();
+    await expect.element(section).not.toBeInTheDocument();
+    await expect.element(page.getByRole('menuitem', { name: 'Field set' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await button('Add an element after address').click();
+    await expect.element(section).toBeVisible();
+  });
+
   test('is offered after each node', async () => {
     const { requests } = slowServer();
     await open([node('name', 'text'), node('age', 'integer')]);
@@ -243,6 +257,19 @@ describe('adding a node', () => {
       .poll(() => requests)
       .toMatchObject([{ method: 'post', url: '/repositories/repo/nodes?parent=page&after=name' }]);
   });
+});
+
+test('a field set can leave what it holds in the form when it is removed', async () => {
+  const requests = fakeServer();
+  await open([node('address', 'field_set', { children: [node('city', 'text')] })]);
+
+  await button('Remove address').click();
+  await expect.element(page.getByRole('radio', { name: 'Keep it in the form' })).toBeChecked();
+  await button('Remove element').click();
+
+  await expect
+    .poll(() => requests)
+    .toMatchObject([{ method: 'delete', url: '/repositories/repo/nodes/address?children=lift' }]);
 });
 
 test('a change to an element leaves the others of its section as they were drawn', async () => {

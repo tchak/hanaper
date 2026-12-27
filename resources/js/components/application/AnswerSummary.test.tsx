@@ -99,6 +99,22 @@ test('puts what is for the reviewers only in cards, one for those that follow ea
   expect(cards.elements().map(termsOf)).toEqual([['Note', 'Score'], ['Verdict']]);
 });
 
+test('groups the answers of a field set under its title', async () => {
+  const address = node('address', 'field_set', {
+    label: 'Address',
+    children: [node('city', 'text', { label: 'City' })],
+  });
+  const values = { city: { type: 'text' as const, value: 'Paris' } };
+  await renderInApp(
+    <AnswerSummary
+      nodes={[node('page', 'page', { children: [address] })]}
+      answers={{ read_at: 1, sequence: 1, values, rows: {} }}
+    />,
+  );
+
+  await expect.element(page.getByRole('group', { name: 'Address' }).getByText('Paris')).toBeVisible();
+});
+
 test('numbers the sections but for those for the reviewers only', async () => {
   const audience = 'reviewers';
   const form = [

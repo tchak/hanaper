@@ -305,6 +305,7 @@ impl NodeInput {
             NodeType::Page => NodeKind::Page,
             NodeType::Section => NodeKind::Section,
             NodeType::Repetition => NodeKind::Repetition,
+            NodeType::FieldSet => NodeKind::FieldSet,
             NodeType::Notice => NodeKind::Notice {
                 level: self.level.unwrap_or_default(),
             },

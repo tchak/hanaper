@@ -147,6 +147,24 @@ fn a_schema_that_asks_for_the_same_form_has_no_changes() -> Result<(), SchemaErr
 }
 
 #[test]
+fn a_field_set_only_changes_with_its_properties() -> Result<(), SchemaError> {
+    let mut published = blank();
+    let address = published.add_node(labelled("Address", NodeKind::FieldSet), first())?;
+    published.add_node(text("City"), first_in(&address))?;
+    let mut draft = published.clone();
+
+    assert!(published.diff(&draft).is_empty());
+
+    draft.update_node(&address, labelled("Home", NodeKind::FieldSet), None)?;
+    assert_eq!(
+        properties_of(&published.diff(&draft), &address),
+        [PropertyChange::Label(values("Address".to_owned(), "Home".to_owned()))]
+    );
+
+    Ok(())
+}
+
+#[test]
 fn the_nodes_one_schema_has_and_the_other_doesnt_are_added_or_removed() -> Result<(), SchemaError> {
     let (schema, [identity, ..]) = form()?;
     let empty = blank();

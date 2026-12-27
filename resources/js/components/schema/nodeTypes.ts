@@ -5,6 +5,7 @@ import {
   CalendarClock,
   DecimalsArrowRight,
   File,
+  Group,
   Hash,
   Info,
   ListCheck,
@@ -35,6 +36,13 @@ export const nodeTypes: Record<NodeType, { icon: LucideIcon; name: MessageDescri
       comment:
         'Type of form element: a block of elements the applicant fills in as many times as needed, such as once for each child',
       message: 'Repetition',
+    }),
+  },
+  field_set: {
+    icon: Group,
+    name: msg({
+      comment: 'Type of form element: a few fields that go together, such as those of an address, in a titled box',
+      message: 'Field set',
     }),
   },
   notice: {
@@ -245,7 +253,7 @@ export const nodeTypeGroups: { title: MessageDescriptor; types: NodeType[] }[] =
       comment: 'Heading in the menu that adds an element to a form, above the elements that group others',
       message: 'Structure',
     }),
-    types: ['section', 'repetition'],
+    types: ['section', 'repetition', 'field_set'],
   },
   {
     title: msg({

@@ -232,6 +232,21 @@ test('shows the fields that the answers call for, as they are given', async () =
   await expect.poll(() => requests.at(-1)?.data).toEqual({ sequence: 3, value: true });
 });
 
+test('groups the fields of a field set under its title', async () => {
+  const requests = fakeServer();
+  const address = node('address', 'field_set', {
+    label: 'Address',
+    description: 'Where you live.',
+    children: [node('city', 'text', { label: 'City', required: true })],
+  });
+  await renderInApp(<Form nodes={[node('page', 'page', { children: [address] })]} />);
+  const group = page.getByRole('group', { name: 'Address' });
+
+  await expect.element(group).toHaveAccessibleDescription('Where you live.');
+  await group.getByRole('textbox', { name: 'City' }).fill('Paris');
+  await expect.poll(() => requests.at(-1)?.url).toBe(`/applications/${app}/answers/city`);
+});
+
 test('numbers the sections it shows, again as the answers call for more', async () => {
   fakeServer();
   const nodes = [

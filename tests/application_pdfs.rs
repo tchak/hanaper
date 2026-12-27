@@ -162,7 +162,9 @@ async fn repository_with_a_whole_form(team: &Team) -> laravel::Result<(Repositor
                 max_length: None,
             };
             let inside = schema.add_node(attributes("Street", street), within(&section))?;
-            schema.add_node(text("City"), after_in(&section, &inside))?;
+            let town = attributes("Town", NodeKind::FieldSet);
+            let town = schema.add_node(town, after_in(&section, &inside))?;
+            schema.add_node(text("City"), within(&town))?;
             let children = schema.add_node(attributes("Children", NodeKind::Repetition), after(&section))?;
             let child = schema.add_node(text("Child"), within(&children))?;
             let note = schema.add_node(for_reviewers(text("Note")), after(&children))?;
@@ -285,7 +287,9 @@ async fn the_document_writes_the_answers_out_under_their_questions(_app: Applica
             { "type": "field", "label": "Name", "answer": "Ada" },
             { "type": "section", "number": "1.", "label": "Address", "blocks": [
                 { "type": "field", "label": "Street", "answer": "1 Analytical Row\nLondon" },
-                { "type": "field", "label": "City", "answer": null },
+                { "type": "field_set", "label": "Town", "blocks": [
+                    { "type": "field", "label": "City", "answer": null },
+                ] },
             ] },
             { "type": "repetition", "label": "Children", "entries": [
                 [{ "type": "field", "label": "Child", "answer": "Byron" }],

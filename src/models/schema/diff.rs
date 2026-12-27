@@ -436,7 +436,7 @@ fn sources(condition: &Condition, nodes: &HashMap<&NodeId, &Placed>) -> Vec<Cond
 }
 
 fn kind_changes(before: &NodeKind, after: &NodeKind, options: Option<&Vec<PropertyChange>>) -> Vec<PropertyChange> {
-    use NodeKind::{Boolean, Notice, Page, Repetition, Section};
+    use NodeKind::{Boolean, FieldSet, Notice, Page, Repetition, Section};
 
     let mut changes = Vec::new();
     let required = |was: &bool, is: &bool| values(was, is).map(PropertyChange::Required);
@@ -483,7 +483,7 @@ fn kind_changes(before: &NodeKind, after: &NodeKind, options: Option<&Vec<Proper
     }
 
     match (before, after) {
-        (Page, Page) | (Section, Section) | (Repetition, Repetition) => {}
+        (Page, Page) | (Section, Section) | (Repetition, Repetition) | (FieldSet, FieldSet) => {}
         (Notice { level: was }, Notice { level }) => changes.extend(values(was, level).map(PropertyChange::Level)),
         (Boolean { required: was_required }, Boolean { required: is_required }) => {
             changes.extend(required(was_required, is_required));

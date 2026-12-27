@@ -36,6 +36,8 @@ function FormNode({ node, row, depth }: { node: SchemaNode; row: string | null; 
       );
     case 'repetition':
       return <Repetition repetition={node} depth={depth} />;
+    case 'field_set':
+      return <FieldSet node={node} row={row} depth={depth} />;
     case 'notice':
       return (
         <div
@@ -73,6 +75,26 @@ function Heading({ node, row, depth }: { node: SchemaNode; row: string | null; d
       </Tag>
       {node.description && <p className={`${muted} whitespace-pre-line`}>{node.description}</p>}
     </header>
+  );
+}
+
+/** A few fields that go together. Its title is told ahead of them, rather than being a heading of the page. */
+function FieldSet({ node, row, depth }: { node: SchemaNode; row: string | null; depth: number }) {
+  const description = useId();
+
+  return (
+    <fieldset
+      aria-describedby={node.description ? description : undefined}
+      className="flex min-w-0 flex-col gap-6 rounded-control border border-line px-4 pt-2 pb-4"
+    >
+      <legend className="-ml-1 px-1 font-medium text-fg">{node.label}</legend>
+      {node.description && (
+        <p id={description} className={`${muted} whitespace-pre-line`}>
+          {node.description}
+        </p>
+      )}
+      <FormNodes nodes={node.children} row={row} depth={depth} />
+    </fieldset>
   );
 }
 

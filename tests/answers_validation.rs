@@ -93,7 +93,9 @@ fn answer(node_type: NodeType, written: &Json) -> Option<Value> {
         NodeType::ChoiceList => Value::Choices(serde_json::from_value(written.clone()).ok()?),
         NodeType::Date => Value::Date(written.as_str()?.parse().ok()?),
         NodeType::DateTime => Value::DateTime(written.as_str()?.parse().ok()?),
-        NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::Notice => return None,
+        NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::FieldSet | NodeType::Notice => {
+            return None;
+        }
     })
 }
 

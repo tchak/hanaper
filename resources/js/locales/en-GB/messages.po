@@ -1906,6 +1906,11 @@ msgstr "Export"
 msgid "Field"
 msgstr "Field"
 
+#. Type of form element: a few fields that go together, such as those of an address, in a titled box
+#: resources/js/components/schema/nodeTypes.ts
+msgid "Field set"
+msgstr "Field set"
+
 #. Heading in the menu that adds an element to a form, above the elements applicants fill in
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Fields"

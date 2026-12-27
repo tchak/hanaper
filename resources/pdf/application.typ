@@ -107,6 +107,20 @@
         },
       )
     }
+  } else if item.type == "field_set" {
+    block(
+      breakable: true,
+      width: 100%,
+      stroke: 0.75pt + line,
+      radius: 4pt,
+      inset: 10pt,
+      above: 1.2em,
+      below: 1.2em,
+      {
+        block(sticky: true, text(weight: "medium", item.label))
+        blocks(item.blocks, depth)
+      },
+    )
   } else if item.type == "reviewers" {
     // The fields that the applicant never sees, set apart from what they were asked.
     block(

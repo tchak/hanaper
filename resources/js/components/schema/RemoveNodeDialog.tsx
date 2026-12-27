@@ -16,8 +16,8 @@ interface Props {
 }
 
 /**
- * The button that removes a node, once confirmed. What a section holds can stay in its place, and what a page holds
- * can go to another; what a repetition holds goes with it, as it can't leave the repetition.
+ * The button that removes a node, once confirmed. What a section or a field set holds can stay in its place, and what a
+ * page holds can go to another; what a repetition holds goes with it, as it can't leave the repetition.
  */
 export function RemoveNodeDialog({ node, neighbour = null }: Props) {
   const { t } = useLingui();
@@ -27,7 +27,7 @@ export function RemoveNodeDialog({ node, neighbour = null }: Props) {
   const { label } = node;
   const held = count(node.children);
   const isPage = node.type === 'page';
-  const canKeep = held > 0 && (node.type === 'section' || neighbour !== null);
+  const canKeep = held > 0 && (node.type === 'section' || node.type === 'field_set' || neighbour !== null);
   const fate = held === 0 ? 'restrict' : canKeep ? children : 'remove';
 
   // What goes with it is what the dialog tells of: the server refuses once it holds something else.

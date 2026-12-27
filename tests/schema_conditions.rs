@@ -86,7 +86,9 @@ fn answer(node_type: NodeType, written: &Json) -> Option<Value> {
         NodeType::ChoiceList => Value::Choices(serde_json::from_value(written.clone()).ok()?),
         NodeType::Date => Value::Date(written.as_str()?.parse().ok()?),
         NodeType::DateTime => Value::DateTime(written.as_str()?.parse().ok()?),
-        NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::Notice => return None,
+        NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::FieldSet | NodeType::Notice => {
+            return None;
+        }
     })
 }
 
@@ -147,6 +149,7 @@ fn of_type(node_type: NodeType) -> NodeKind {
         NodeType::Page => NodeKind::Page,
         NodeType::Section => NodeKind::Section,
         NodeType::Repetition => NodeKind::Repetition,
+        NodeType::FieldSet => NodeKind::FieldSet,
         NodeType::Notice => NodeKind::Notice {
             level: Default::default(),
         },
@@ -523,7 +526,12 @@ fn a_type_takes_the_operators_it_offers_and_no_other() -> Result<(), SchemaError
 
 #[test]
 fn only_a_field_has_answers_for_a_condition() {
-    let none = [NodeType::Section, NodeType::Repetition, NodeType::Notice];
+    let none = [
+        NodeType::Section,
+        NodeType::Repetition,
+        NodeType::FieldSet,
+        NodeType::Notice,
+    ];
 
     assert!(none.iter().all(|node_type| node_type.value_type().is_none()));
 }

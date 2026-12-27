@@ -122,6 +122,7 @@ impl NodeType {
             NodeType::Page
             | NodeType::Section
             | NodeType::Repetition
+            | NodeType::FieldSet
             | NodeType::Notice
             | NodeType::Choice
             | NodeType::ChoiceList => None,

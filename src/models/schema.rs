@@ -38,8 +38,8 @@ pub use unit::{Dimension, Unit};
 pub use visibility::{Answered, Hidden, Layout};
 
 /// The form a revision of a repository asks for: pages, which hold a tree of sections, repetitions,
-/// notices and fields. A schema is only changed through its mutations, each of which either leaves it valid
-/// or leaves it as it was.
+/// field sets, notices and fields. A schema is only changed through its mutations, each of which
+/// either leaves it valid or leaves it as it was.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, db::Json)]
 pub struct Schema {
     /// How many ids were handed out. It follows the schema from revision to revision and into a
@@ -62,7 +62,7 @@ pub struct Node {
     pub first_unit: Option<Unit>,
     #[serde(flatten)]
     pub attributes: NodeAttributes,
-    /// Only a page, a section or a repetition has any.
+    /// Only a page, a section, a repetition or a field set has any.
     #[serde(default)]
     pub children: Vec<Node>,
 }
@@ -106,6 +106,9 @@ pub enum NodeKind {
     Section,
     /// A block the applicant fills in as many times as needed.
     Repetition,
+    /// A few fields that go together, with the notices that explain them. It goes anywhere on a
+    /// page but in another one, and isn't counted among the sections, however deep it is.
+    FieldSet,
     /// An explanation or a warning, which its description words.
     Notice {
         level: NoticeLevel,
@@ -175,6 +178,7 @@ pub enum NodeType {
     Page,
     Section,
     Repetition,
+    FieldSet,
     Notice,
     Text,
     TextLong,
@@ -307,7 +311,7 @@ pub struct Position {
     pub after: Option<NodeId>,
 }
 
-/// What becomes of the nodes a page, a section or a repetition holds when it is removed.
+/// What becomes of the nodes a page, a section, a repetition or a field set holds when it is removed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Children {
@@ -332,7 +336,7 @@ pub enum SchemaError {
     #[error("{}", lang::get!("The node `:id`, where the node is going, is no longer in the schema.", id = .0))]
     #[status(409)]
     ParentNotFound(NodeId),
-    #[error("{}", lang::get!("Only a page, a section or a repetition can hold other nodes."))]
+    #[error("{}", lang::get!("Only a page, a section, a repetition or a field set can hold other nodes."))]
     #[status(409)]
     NotAContainer,
     #[error("{}", lang::get!("The node to come after is not where the node is going."))]
@@ -347,6 +351,9 @@ pub enum SchemaError {
     #[error("{}", lang::get!("A repetition can't hold another repetition."))]
     #[status(409)]
     NestedRepetition,
+    #[error("{}", lang::get!("A field set can only hold fields and notices."))]
+    #[status(409)]
+    ContainerInFieldSet,
     #[error("{}", lang::get!("A page can't be inside another node."))]
     #[status(409)]
     NestedPage,
@@ -478,7 +485,7 @@ pub enum SchemaError {
 pub enum SchemaIssue {
     /// The schema has no field to fill in.
     NoFields,
-    /// A page, a section or a repetition holds nothing.
+    /// A page, a section, a repetition or a field set holds nothing.
     EmptyContainer { id: NodeId, label: String },
     /// The condition of a node lacks something: a source, an operator or a value.
     IncompleteCondition { id: NodeId, label: String },
@@ -1216,7 +1223,11 @@ impl NodeKind {
             | NodeKind::Boolean { required }
             | NodeKind::Choice { required, .. }
             | NodeKind::ChoiceList { required, .. } => *required,
-            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::Notice { .. } => false,
+            NodeKind::Page
+            | NodeKind::Section
+            | NodeKind::Repetition
+            | NodeKind::FieldSet
+            | NodeKind::Notice { .. } => false,
         }
     }
 
@@ -1235,7 +1246,10 @@ impl NodeKind {
     }
 
     pub fn is_container(&self) -> bool {
-        matches!(self, NodeKind::Page | NodeKind::Section | NodeKind::Repetition)
+        matches!(
+            self,
+            NodeKind::Page | NodeKind::Section | NodeKind::Repetition | NodeKind::FieldSet
+        )
     }
 
     /// Whether it is something to fill in, rather than what holds or explains the fields.
@@ -1254,6 +1268,7 @@ impl NodeKind {
             NodeKind::Page => NodeType::Page,
             NodeKind::Section => NodeType::Section,
             NodeKind::Repetition => NodeType::Repetition,
+            NodeKind::FieldSet => NodeType::FieldSet,
             NodeKind::Notice { .. } => NodeType::Notice,
             NodeKind::Text { .. } => NodeType::Text,
             NodeKind::TextLong { .. } => NodeType::TextLong,
@@ -1307,10 +1322,11 @@ impl NodeKind {
 }
 
 impl NodeType {
-    pub const ALL: [NodeType; 13] = [
+    pub const ALL: [NodeType; 14] = [
         NodeType::Page,
         NodeType::Section,
         NodeType::Repetition,
+        NodeType::FieldSet,
         NodeType::Notice,
         NodeType::Text,
         NodeType::TextLong,
@@ -1326,7 +1342,7 @@ impl NodeType {
     pub fn is_field(self) -> bool {
         !matches!(
             self,
-            NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::Notice
+            NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::FieldSet | NodeType::Notice
         )
     }
 
@@ -1337,12 +1353,12 @@ impl NodeType {
     /// type it was given in to the latest at once.
     fn can_become(self, other: NodeType) -> bool {
         use NodeType::{
-            Boolean, Choice, ChoiceList, Date, DateTime, Float, Integer, Notice, Page, Repetition, Section, Text,
-            TextLong,
+            Boolean, Choice, ChoiceList, Date, DateTime, FieldSet, Float, Integer, Notice, Page, Repetition, Section,
+            Text, TextLong,
         };
 
         match self {
-            Page | Section | Repetition | Notice => other == self,
+            Page | Section | Repetition | FieldSet | Notice => other == self,
             Text | TextLong => matches!(other, Text | TextLong),
             Integer | Float => matches!(other, Integer | Float | Text | TextLong),
             Date | DateTime => matches!(other, Date | DateTime | Text | TextLong),
@@ -1516,6 +1532,13 @@ fn check_held(nodes: &[Node], sections: usize, repeated: bool) -> Result<(), Sch
                 }
 
                 check_held(&node.children, 0, true)?;
+            }
+            NodeKind::FieldSet => {
+                if node.children.iter().any(|held| held.attributes.kind.is_container()) {
+                    return Err(SchemaError::ContainerInFieldSet);
+                }
+
+                check_held(&node.children, sections, repeated)?;
             }
             _ => {}
         }

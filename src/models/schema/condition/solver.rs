@@ -49,8 +49,8 @@ pub struct Contradiction {
 /// shown.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OtherRule {
-    /// The node whose condition it is a rule of: a page, a section or a repetition that holds the
-    /// node that is looked at, a field that one of its rules needs an answer to, or what one of
+    /// The node whose condition it is a rule of: a page, a section, a repetition or a field set
+    /// that holds the node that is looked at, a field that one of its rules needs an answer to, or what one of
     /// these needs to be shown in turn.
     pub node: NodeId,
     /// Its place in that condition.

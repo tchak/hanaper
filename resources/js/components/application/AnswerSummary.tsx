@@ -261,6 +261,7 @@ function Answer({ field, row, shown }: { field: SchemaNode; row: string | null; 
 }
 
 function Container({ node, row, depth, shown }: { node: SchemaNode; row: string | null; depth: number; shown: Shown }) {
+  const label = useId();
   const Heading = depth === 0 ? 'h3' : 'h4';
   const heading = (
     <Heading className="font-medium text-fg">
@@ -268,6 +269,17 @@ function Container({ node, row, depth, shown }: { node: SchemaNode; row: string 
       {node.label}
     </Heading>
   );
+
+  if (node.type === 'field_set') {
+    return (
+      <div role="group" aria-labelledby={label} className="flex flex-col gap-3 rounded-control border border-line p-4">
+        <p id={label} className="text-sm font-medium text-fg">
+          {node.label}
+        </p>
+        <Nodes holder={node} row={row} depth={depth} shown={shown} />
+      </div>
+    );
+  }
 
   if (node.type !== 'repetition') {
     return (

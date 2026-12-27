@@ -4,6 +4,7 @@ export type NodeType =
   | 'page'
   | 'section'
   | 'repetition'
+  | 'field_set'
   | 'notice'
   | 'text'
   | 'text_long'
@@ -71,7 +72,7 @@ export interface SchemaNode {
   read_only?: boolean;
   /** Left out for a node that is always shown. */
   condition?: Condition;
-  /** Only a page, a section or a repetition has any. */
+  /** Only a page, a section, a repetition or a field set has any. */
   children: SchemaNode[];
   required?: boolean;
   max_length?: number | null;
@@ -151,12 +152,14 @@ export interface Place {
   /** How many sections it is in, counted from the repetition it is in when there is one. */
   sections: number;
   isRepeated: boolean;
+  /** Whether it is in a field set, which holds no node that holds others. */
+  isInFieldSet: boolean;
   /** Whether it is in a node for the reviewers only, whose nodes are for them too. */
   isForReviewers: boolean;
 }
 
 /** Directly on a page. */
-export const onPage: Place = { sections: 0, isRepeated: false, isForReviewers: false };
+export const onPage: Place = { sections: 0, isRepeated: false, isInFieldSet: false, isForReviewers: false };
 
 /**
  * Why a node is for the reviewers only and stays so, when it has to: the node that holds it is, or it was published
@@ -164,20 +167,22 @@ export const onPage: Place = { sections: 0, isRepeated: false, isForReviewers: f
  */
 export type AudienceLock = 'parent' | 'published';
 
-/** Where the nodes a page, a section or a repetition holds are, given where it is itself. */
+/** Where the nodes a page, a section, a repetition or a field set holds are, given where it is itself. */
 export function within(node: Pick<SchemaNode, 'type' | 'audience'>, place: Place): Place {
   if (node.type === 'page') return onPage;
 
   const isForReviewers = node.audience === 'reviewers';
 
-  return node.type === 'repetition'
-    ? { sections: 0, isRepeated: true, isForReviewers }
-    : { sections: place.sections + 1, isRepeated: place.isRepeated, isForReviewers };
+  if (node.type === 'repetition') return { sections: 0, isRepeated: true, isInFieldSet: false, isForReviewers };
+  if (node.type === 'field_set') return { ...place, isInFieldSet: true, isForReviewers };
+
+  return { ...place, sections: place.sections + 1, isForReviewers };
 }
 
 /** Whether a node of the type fits there: the server would refuse one that doesn't. A page only goes among others. */
 export function fits(type: NodeType, place: Place, limits: SchemaLimits): boolean {
   if (type === 'page') return false;
+  if (place.isInFieldSet && containers.has(type)) return false;
   if (type === 'repetition') return !place.isRepeated;
   if (type === 'section') {
     return place.sections < (place.isRepeated ? limits.repeated_section_depth : limits.section_depth);
@@ -196,8 +201,10 @@ export function hasOptions(type: NodeType): boolean {
   return type === 'choice' || type === 'choice_list';
 }
 
+const containers = new Set<NodeType>(['page', 'section', 'repetition', 'field_set']);
+
 export function holdsNodes(node: SchemaNode): boolean {
-  return node.type === 'page' || node.type === 'section' || node.type === 'repetition';
+  return containers.has(node.type);
 }
 
 /** How many nodes there are in the list and in what they hold. */

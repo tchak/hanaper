@@ -5,6 +5,7 @@ import { limits, node } from './testFixtures';
 import type { SchemaNode } from './types';
 
 const section = (id: string, ...children: SchemaNode[]) => node(id, 'section', { children });
+const fieldSet = (id: string, ...children: SchemaNode[]) => node(id, 'field_set', { children });
 const repetition = (id: string, ...children: SchemaNode[]) => node(id, 'repetition', { children });
 
 /** Where the node can go on a page made of the nodes, each written as `in <parent>` or `after <node>`. */
@@ -83,6 +84,17 @@ describe('where a node can be moved', () => {
       'in work',
       'in review',
     ]);
+  });
+
+  test('is in a field set for what holds nothing only', () => {
+    const address = fieldSet('address', age);
+    const nodes = [section('one', section('two', section('three'))), address, name, section('empty')];
+
+    expect(places(nodes, name)).toContain('in address');
+    expect(places(nodes, nodes[3]!)).not.toContain('in address');
+    expect(places([...nodes, fieldSet('bank')], fieldSet('bank'))).not.toContain('in address');
+    // It isn't one of the sections, whose depth it leaves alone.
+    expect(places(nodes, address)).toContain('in three');
   });
 
   test('counts the depth anew in a repetition', () => {

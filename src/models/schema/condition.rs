@@ -240,7 +240,7 @@ impl NodeType {
     /// answered.
     pub fn value_type(self) -> Option<ValueType> {
         match self {
-            NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::Notice => None,
+            NodeType::Page | NodeType::Section | NodeType::Repetition | NodeType::FieldSet | NodeType::Notice => None,
             NodeType::Text | NodeType::TextLong => Some(ValueType::Text),
             NodeType::Integer | NodeType::Float => Some(ValueType::Number),
             NodeType::Boolean => Some(ValueType::Boolean),
