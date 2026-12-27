@@ -192,3 +192,77 @@ async fn an_invitation_to_an_unconfirmed_address_is_not_theirs_yet(app: Applicat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_invitation_that_no_longer_waits_cannot_be_answered(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let application = application_of(&User::factory().create().await?).await?;
+    let elsewhere = application_of(&User::factory().create().await?).await?;
+    let mut expired = invite(&application, "taylor@example.com", None).await?;
+    update!(expired {
+        expires_at: laravel::now().minus(1.day())
+    })
+    .await?;
+    let mut declined = invite(&elsewhere, "taylor@example.com", None).await?;
+    update!(declined {
+        declined_at: laravel::now()
+    })
+    .await?;
+
+    for (application, invitation) in [(&application, &expired), (&elsewhere, &declined)] {
+        for answer in ["acceptance", "rejection"] {
+            app.post(format!("{}/{answer}", path(application, invitation)))
+                .acting_as(&taylor)
+                .await
+                .assert_forbidden();
+        }
+    }
+
+    assert_eq!(models::Application::with_owner(&taylor).count().await?, 0);
+    assert!(!expired.fresh().await?.expect("the invitation is kept").is_declined());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_is_only_answered_through_its_application(app: Application) -> laravel::Result<()> {
+    let taylor = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let application = application_of(&User::factory().create().await?).await?;
+    let invitation = invite(&application, "taylor@example.com", None).await?;
+    // Not even through an application of their own.
+    let theirs = models::Application::start(&application.repository().await?, &taylor).await?;
+
+    for answer in ["acceptance", "rejection"] {
+        app.post(format!("{}/{answer}", path(&theirs, &invitation)))
+            .acting_as(&taylor)
+            .await
+            .assert_not_found();
+    }
+
+    assert!(!application.is_owned_by(&taylor).await?);
+    assert!(invitation.fresh().await?.expect("the invitation is kept").is_waiting());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_declined_invitation_cannot_be_cancelled_until_it_expires(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let application = application_of(&owner).await?;
+    let mut invitation = invite(&application, "taylor@example.com", None).await?;
+    update!(invitation {
+        declined_at: laravel::now()
+    })
+    .await?;
+    let cancel = || app.delete(path(&application, &invitation)).acting_as(&owner);
+
+    // It is what keeps the person from being invited again.
+    cancel().await.assert_conflict();
+    app.assert_model_exists(&invitation).await;
+
+    app.travel(8.days());
+    cancel().await.assert_redirect();
+    app.assert_model_missing(&invitation).await;
+
+    Ok(())
+}
