@@ -11,7 +11,9 @@ process.chdir(path.join(import.meta.dirname, '..'));
 
 const SOURCE = 'lang/en-GB.json';
 
-const STRING = String.raw`"((?:[^"\\]|\\.)*)"`;
+// An escape is matched over a line break too, for `unescaped` to refuse a text that goes on after one.
+const STRING = String.raw`"((?:[^"\\]|\\[\s\S])*)"`;
+const RAW_STRING = String.raw`r#*"`;
 
 /** Where the texts are, each followed by what comes before it. The plural stands for both its forms. */
 const TEXTS = {
@@ -108,7 +110,11 @@ function find(places) {
       const source = withoutComments(readFileSync(file, 'utf8'));
 
       for (const call of calls) {
-        for (const match of source.matchAll(new RegExp(call + STRING, 'g'))) found.add(unescaped(match.at(-1)));
+        if (new RegExp(call + RAW_STRING).test(source)) fail(`${file} has a text in a raw string, which isn't read.`);
+
+        for (const match of source.matchAll(new RegExp(call + STRING, 'g'))) {
+          found.add(unescaped(match.at(-1), file));
+        }
       }
     }
   }
@@ -137,8 +143,15 @@ function withoutComments(source) {
   return source.replaceAll(/^\s*\/\/.*$/gm, '');
 }
 
-function unescaped(string) {
-  return string.replaceAll(/\\(.)/g, '$1');
+/** A text as Rust reads it. Only the escapes of a quote and of a backslash are known here. */
+function unescaped(string, file) {
+  return string.replaceAll(/\\([\s\S])/g, (escape, escaped) => {
+    if (escaped !== '"' && escaped !== '\\') {
+      fail(`${file} has a text with ${JSON.stringify(escape)}, which isn't read: "${string}".`);
+    }
+
+    return escaped;
+  });
 }
 
 /** The order of `laravel lang:publish`, so that neither undoes what the other wrote. */
