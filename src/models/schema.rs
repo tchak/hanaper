@@ -579,7 +579,14 @@ impl Schema {
     }
 
     pub fn node(&self, id: &NodeId) -> Option<&Node> {
-        self.lineage(id).ok()?.pop()
+        fn find<'a>(nodes: &'a [Node], id: &NodeId) -> Option<&'a Node> {
+            nodes.iter().find_map(|node| match node.id == *id {
+                true => Some(node),
+                false => find(&node.children, id),
+            })
+        }
+
+        find(&self.nodes, id)
     }
 
     /// What there is to fill in, in the order of the schema and whatever holds it: the fields,
