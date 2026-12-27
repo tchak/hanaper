@@ -37,6 +37,8 @@ pub async fn show(
     };
 
     let mut file = tokio::fs::File::from_std(file);
+    // It is whole, so the browser is told how much there is to come.
+    let length = file.metadata().await?.len();
     let chunks = try_stream! {
         file.rewind().await?;
 
@@ -51,5 +53,9 @@ pub async fn show(
         }
     };
 
-    Ok(Download::try_stream::<_, Vec<u8>, std::io::Error>(export.file_name(format), chunks).into_response())
+    Ok(
+        Download::try_stream::<_, Vec<u8>, std::io::Error>(export.file_name(format), chunks)
+            .with_header("content-length", length.to_string())
+            .into_response(),
+    )
 }

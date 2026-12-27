@@ -179,11 +179,13 @@ async fn reviewers_export_a_view_as_a_spreadsheet(app: Application) -> laravel::
         ),
         ("ods", "application/vnd.oasis.opendocument.spreadsheet"),
     ] {
-        app.get(export(&view, format))
-            .acting_as(&reviewer)
-            .await
+        let response = app.get(export(&view, format)).acting_as(&reviewer).await;
+
+        response
             .assert_ok()
             .assert_header("content-type", content_type)
+            // It is whole before it is sent, and says how long it is.
+            .assert_header("content-length", &response.bytes().len().to_string())
             // The day is that of the time zone, and the name one that every system takes.
             .assert_download(&format!("Grants- 2026 Answers 2026-12-20.{format}"));
     }
