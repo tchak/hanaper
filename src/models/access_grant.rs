@@ -1,11 +1,11 @@
+use laravel::auth::PersonalAccessToken;
 use laravel::db::{self, Condition, col};
 use laravel::lang;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, join_row, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::models::{Application, Organization, Repository, Team, TeamMembership, User};
 
@@ -68,14 +68,15 @@ impl Granted {
     }
 }
 
-/// What a user let the tokens of a grant do on their behalf. It only narrows what the user can
+/// What a user let a token do on their behalf. It only narrows what the user can
 /// do themselves: their memberships still decide, and a token is refused whatever the grant
 /// doesn't permit as well.
 #[model]
 pub struct AccessGrant {
     pub id: Uuid,
     pub user_id: Uuid,
-    pub name: String,
+    /// None only until the token is issued.
+    pub personal_access_token_id: Option<i64>,
     pub organization_permission: Option<Permission>,
     #[default]
     pub organization_reach: Reach,
@@ -90,8 +91,8 @@ pub struct AccessGrant {
 
     #[belongs_to]
     pub user: BelongsTo<User>,
-    #[has_many]
-    pub tokens: HasMany<AccessToken>,
+    #[belongs_to(foreign_key = "personal_access_token_id")]
+    pub token: BelongsTo<Option<AccessToken>>,
     #[belongs_to_many]
     pub organizations: BelongsToMany<Organization>,
     #[belongs_to_many]
@@ -116,7 +117,7 @@ pub struct AccessGrantRepository {
 }
 
 impl AccessGrant {
-    /// Where the guard leaves the id of the grant a request was authenticated with.
+    /// Where `carry_access_grant` leaves the id of the grant a request was authenticated with.
     pub const CONTEXT_KEY: &str = "access_grant";
 
     pub const MAX_PER_USER: u64 = 50;
@@ -143,10 +144,37 @@ impl AccessGrant {
         laravel::context::get_hidden(Self::CONTEXT_KEY)
     }
 
-    /// The grant as the request first read it, or none once it is revoked. The guard that
-    /// authenticates with it and the policies that ask what it permits go by the same one.
+    /// The grant as the request first read it, or none once it is revoked. The policies that ask
+    /// what it permits all go by the same one.
     pub async fn remembered(id: Uuid) -> laravel::Result<Option<AccessGrant>> {
         remembered_grant(id).await
+    }
+
+    /// What the grant permits, as the scopes of its token: `teams:read`, `teams:write`. They say
+    /// nothing of what it reaches, which only `permits` tells.
+    pub fn scopes(&self) -> Vec<String> {
+        [
+            ("organizations", self.organization_permission),
+            ("teams", self.team_permission),
+            ("applications", self.application_permission),
+        ]
+        .into_iter()
+        .flat_map(|(kind, given)| {
+            [("read", Permission::Read), ("write", Permission::Write)]
+                .into_iter()
+                .filter(move |(_, permission)| given.is_some_and(|given| given >= *permission))
+                .map(move |(name, _)| format!("{kind}:{name}"))
+        })
+        .collect()
+    }
+
+    /// Revokes the token, and the grant with it: whatever uses it is refused from now on.
+    pub async fn revoke(&self) -> laravel::Result<()> {
+        if let Some(token) = self.token().first().await? {
+            token.delete().await?;
+        }
+
+        Ok(())
     }
 
     /// Whether the grant lets its tokens do what is `needed` with the resource.
@@ -284,52 +312,38 @@ async fn remembered_grant(id: Uuid) -> laravel::Result<Option<AccessGrant>> {
     AccessGrant::find(id).await
 }
 
-/// A bearer token that carries a grant until it expires.
-#[model]
+/// A bearer token of a user: a row of the `personal_access_tokens` table. The framework makes the
+/// tokens, authenticates requests with them and deletes them once they expire. The application only
+/// reads them, and deletes those that are revoked.
+#[model(table = "personal_access_tokens")]
 pub struct AccessToken {
-    pub id: Uuid,
-    pub access_grant_id: Uuid,
-    /// See `hash_of`: the token itself is never stored.
-    #[serde(skip)]
-    pub token_hash: String,
-    pub expires_at: Timestamp,
+    pub id: i64,
+    pub name: String,
+    pub expires_at: Option<Timestamp>,
     pub last_used_at: Option<Timestamp>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub access_grant: BelongsTo<AccessGrant>,
 }
 
 impl AccessToken {
     /// What every token starts with, which tells it apart from any other secret it is found with.
     pub const PREFIX: &str = "dn_";
 
-    /// Creates a token for the grant, and returns it: this is the only time it can be read.
-    pub async fn issue(grant: &AccessGrant, expires_at: Timestamp) -> laravel::Result<String> {
-        let token = format!("{}{}", Self::PREFIX, laravel::str::random(40));
+    /// Creates the token the grant narrows, and returns it: this is the only time it can be read.
+    pub async fn issue(grant: &mut AccessGrant, name: &str, expires_at: Timestamp) -> laravel::Result<String> {
+        db::transaction(async |_| {
+            let user = grant.user().first_or_fail().await?;
+            let token = PersonalAccessToken::create(&user, name)
+                .scopes(grant.scopes())
+                .expires_in(expires_at.duration_since(laravel::now().timestamp()))
+                .await?;
 
-        create!(AccessToken {
-            access_grant: grant,
-            token_hash: Self::hash_of(&token),
-            expires_at,
+            update!(grant {
+                personal_access_token_id: token.token().id,
+            })
+            .await?;
+
+            Ok(token.plain_text().to_owned())
         })
-        .await?;
-
-        Ok(token)
-    }
-
-    /// What is stored of a token. A token is random enough that a plain digest can't be reversed.
-    pub fn hash_of(token: &str) -> String {
-        Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
-    }
-
-    pub fn is_live() -> Condition {
-        AccessToken::expires_at.gt(laravel::now().timestamp())
-    }
-
-    pub fn is_expired() -> Condition {
-        AccessToken::expires_at.le(laravel::now().timestamp())
+        .await
     }
 }
 
@@ -337,11 +351,8 @@ impl AccessToken {
 pub struct AccessGrantFactory;
 
 impl AccessGrantFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<AccessGrant> {
-        create!(AccessGrant {
-            user: User::factory(),
-            name: fake.sentence(),
-        })
+    fn definition(_: &mut Faker) -> impl IntoCreate<AccessGrant> {
+        create!(AccessGrant { user: User::factory() })
     }
 
     /// Lets the tokens do this much with the organizations the grant selects.

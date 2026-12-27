@@ -1,6 +1,4 @@
-use app::console::{
-    forget_abandoned_imports, forget_expired_access_tokens, forget_idle_guests, forget_stale_invitations,
-};
+use app::console::{forget_abandoned_imports, forget_idle_guests, forget_stale_invitations};
 use app::models::schema::Cells;
 use app::models::{
     self, AccessGrant, AccessToken, ApplicationInvitation, ImportedOption, OptionSet, OrganizationInvitation,
@@ -95,21 +93,19 @@ async fn invitations_are_forgotten_a_month_after_they_expire(app: Application) -
 }
 
 #[laravel::test]
-async fn expired_access_tokens_are_forgotten_with_the_grants_they_leave_empty(app: Application) -> laravel::Result<()> {
-    let tomorrow = || laravel::now().plus(1.day()).timestamp();
-    let expired = AccessGrant::factory().create().await?;
-    AccessToken::issue(&expired, tomorrow()).await?;
-    let renewed = AccessGrant::factory().create().await?;
-    AccessToken::issue(&renewed, tomorrow()).await?;
+async fn expired_access_tokens_are_forgotten_with_what_they_were_granted(app: Application) -> laravel::Result<()> {
+    let in_days = |days: i64| laravel::now().plus(days.days()).timestamp();
+    let mut expired = AccessGrant::factory().create().await?;
+    AccessToken::issue(&mut expired, "Expired", in_days(1)).await?;
+    let mut live = AccessGrant::factory().create().await?;
+    AccessToken::issue(&mut live, "Live", in_days(7)).await?;
 
-    app.travel(2.days());
+    app.travel(3.days());
 
-    AccessToken::issue(&renewed, tomorrow()).await?;
-    forget_expired_access_tokens().await?;
+    app.command("auth:prune-tokens").await.assert_successful();
 
     app.assert_model_missing(&expired).await;
-    app.assert_model_exists(&renewed).await;
-    assert_eq!(renewed.tokens().count().await?, 1);
+    app.assert_model_exists(&live).await;
 
     Ok(())
 }

@@ -60,16 +60,16 @@ async fn users_create_a_token_for_the_organizations_they_pick(app: Application) 
 
     let grant = AccessGrant::query().first_or_fail().await?;
     assert_eq!(grant.user_id, user.id);
-    assert_eq!(grant.name, "Back office export");
     assert_eq!(grant.organization_permission, Some(Permission::Read));
     assert_eq!(grant.organization_reach, Reach::Picked);
     assert_eq!(grant.team_permission, None);
     assert!(grant.permits(managing(picked.id), Permission::Read).await?);
     assert!(!grant.permits(managing(other.id), Permission::Read).await?);
 
-    let stored = grant.tokens().first_or_fail().await?;
+    let stored = grant.token().first_or_fail().await?;
+    assert_eq!(stored.name, "Back office export");
     assert_eq!(
-        stored.expires_at.as_second() / 86_400,
+        stored.expires_at.expect("the token expires").as_second() / 86_400,
         laravel::now().plus(30.days()).timestamp().as_second() / 86_400,
     );
 
@@ -77,8 +77,6 @@ async fn users_create_a_token_for_the_organizations_they_pick(app: Application) 
         queued.has_to(&user.email) && queued.html().is_some_and(|html| html.contains("Back office export"))
     });
 
-    // The token is only ever shown here: the server keeps its hash.
-    assert_ne!(stored.token_hash, token);
     app.get("/api/user").token(&token).await.assert_ok();
 
     Ok(())
@@ -337,13 +335,13 @@ async fn an_account_holds_so_many_tokens(app: Application) -> laravel::Result<()
 async fn users_see_their_own_tokens(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let organization = Organization::factory().with_member(&user).create().await?;
-    let grant = AccessGrant::factory()
+    let mut grant = AccessGrant::factory()
         .for_(AccessGrant::user, &user)
         .organizations(Permission::Read)
         .has(AccessGrant::organizations, &organization)
         .create()
         .await?;
-    AccessToken::issue(&grant, laravel::now().plus(7.days()).timestamp()).await?;
+    AccessToken::issue(&mut grant, "Export", laravel::now().plus(7.days()).timestamp()).await?;
     AccessGrant::factory().create().await?;
 
     app.get("/profile/tokens")
@@ -354,6 +352,7 @@ async fn users_see_their_own_tokens(app: Application) -> laravel::Result<()> {
         .component("Profile/Tokens/Index")
         .has_count("tokens", 1)
         .equals("tokens.0.id", grant.id)
+        .equals("tokens.0.name", "Export")
         .equals("tokens.0.organizations.permission", "read")
         .equals("tokens.0.organizations.picked.0", organization.name.as_str())
         .equals("tokens.0.teams.permission", Value::Null)
@@ -366,12 +365,13 @@ async fn users_see_their_own_tokens(app: Application) -> laravel::Result<()> {
 async fn users_see_the_repositories_their_tokens_reach(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let repository = Repository::factory().create().await?;
-    AccessGrant::factory()
+    let mut grant = AccessGrant::factory()
         .for_(AccessGrant::user, &user)
         .managed_repositories(Permission::Write)
         .has(AccessGrant::managed_repositories, &repository)
         .create()
         .await?;
+    AccessToken::issue(&mut grant, "Export", laravel::now().plus(7.days()).timestamp()).await?;
 
     app.get("/profile/tokens")
         .acting_as(&user)
@@ -441,8 +441,8 @@ async fn the_form_lists_the_repositories_the_user_reaches_each_way(app: Applicat
 #[laravel::test]
 async fn users_revoke_their_tokens_and_no_one_elses(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let grant = AccessGrant::factory().for_(AccessGrant::user, &user).create().await?;
-    let token = AccessToken::issue(&grant, laravel::now().plus(7.days()).timestamp()).await?;
+    let mut grant = AccessGrant::factory().for_(AccessGrant::user, &user).create().await?;
+    let token = AccessToken::issue(&mut grant, "Export", laravel::now().plus(7.days()).timestamp()).await?;
     let someone_elses = AccessGrant::factory().create().await?;
 
     app.delete(format!("/profile/tokens/{}", someone_elses.id))
@@ -492,7 +492,7 @@ async fn a_token_that_cannot_be_told_of_is_not_kept(app: Application) -> laravel
 
     // Nobody was shown the token, so nothing is left of it.
     app.assert_database_count("access_grants", 0).await;
-    app.assert_database_count("access_tokens", 0).await;
+    app.assert_database_count("personal_access_tokens", 0).await;
 
     Ok(())
 }

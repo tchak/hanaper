@@ -1,8 +1,8 @@
 use laravel::schedule::{self, Schedule};
 
 use crate::models::{
-    AccessGrant, AccessToken, ApplicationInvitation, OptionSet, OrganizationInvitation, Repository, TeamInvitation,
-    UserSession, closing, retention,
+    ApplicationInvitation, OptionSet, OrganizationInvitation, Repository, TeamInvitation, UserSession, closing,
+    retention,
 };
 
 /// What went wrong in a task that goes through things one at a time, and goes on with the others
@@ -47,10 +47,8 @@ fn schedule(schedule: &mut Schedule) {
         .name("forget-stale-invitations")
         .daily();
 
-    schedule
-        .call(forget_expired_access_tokens)
-        .name("forget-expired-access-tokens")
-        .daily();
+    // What a token was granted goes with it.
+    schedule.command("auth:prune-tokens").daily();
 
     schedule.call(forget_what_was_left).name("forget-what-was-left").daily();
 
@@ -98,15 +96,6 @@ pub async fn forget_stale_invitations() -> laravel::Result<()> {
         .filter(ApplicationInvitation::is_stale())
         .delete()
         .await?;
-
-    Ok(())
-}
-
-/// Deletes the tokens that expired, and the grants they leave without any: nothing can use those
-/// any more.
-pub async fn forget_expired_access_tokens() -> laravel::Result<()> {
-    AccessToken::query().filter(AccessToken::is_expired()).delete().await?;
-    AccessGrant::query().doesnt_have(AccessGrant::tokens).delete().await?;
 
     Ok(())
 }

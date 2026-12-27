@@ -1,11 +1,33 @@
 use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    // The framework's own table, which is the only one to write to it, for users whose ids are UUIDs.
+    tx.schema()
+        .create("personal_access_tokens", |table| {
+            table.id();
+            table.foreign_uuid("user_id").constrained().cascade_on_delete();
+            table.string("name");
+            table.string("token").length(64);
+            table.text("scopes");
+            table.timestamp("last_used_at").nullable();
+            table.timestamp("expires_at").nullable();
+            table.timestamp("created_at");
+
+            table.index(["user_id"]);
+            table.index(["expires_at"]);
+        })
+        .await?;
+
     tx.schema()
         .create("access_grants", |table| {
             table.uuid("id").primary();
             table.foreign_uuid("user_id").constrained().cascade_on_delete();
-            table.string("name");
+            // The token the grant narrows. However the token is deleted, the grant goes with it.
+            table
+                .foreign_id("personal_access_token_id")
+                .nullable()
+                .constrained()
+                .cascade_on_delete();
             // For each kind of resource, what the grant lets its tokens do (`read` or `write`, none
             // when null), and to which: all of the user's (`all`), those it selects (`picked`), or
             // only what is on the repositories it selects for that kind (`repositories`).
@@ -18,6 +40,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamps();
 
             table.index(["user_id"]);
+            table.unique(["personal_access_token_id"]);
         })
         .await?;
 
@@ -58,21 +81,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .unique(["access_grant_id", "repository_id", "kind"])
                 .name("access_grant_repository_unique");
             table.index(["repository_id"]);
-        })
-        .await?;
-
-    tx.schema()
-        .create("access_tokens", |table| {
-            table.uuid("id").primary();
-            table.foreign_uuid("access_grant_id").constrained().cascade_on_delete();
-            // The SHA-256 of the token: the token itself is only ever shown to whoever asked for it.
-            table.string("token_hash").unique();
-            table.timestamp("expires_at");
-            table.timestamp("last_used_at").nullable();
-            table.timestamps();
-
-            table.index(["access_grant_id"]);
-            table.index(["expires_at"]);
         })
         .await
 }

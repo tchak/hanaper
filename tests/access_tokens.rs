@@ -3,6 +3,7 @@ use app::models::{
     AccessGrant, AccessToken, Application as Submission, Granted, Organization, Permission, Repository, Team, User,
 };
 use app::policies::granted;
+use laravel::auth::PersonalAccessToken;
 use laravel::model::create;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
@@ -21,9 +22,9 @@ fn managing(organization: Uuid) -> Granted {
 }
 
 async fn token_for(user: &User) -> laravel::Result<String> {
-    let grant = AccessGrant::factory().for_(AccessGrant::user, user).create().await?;
+    let mut grant = AccessGrant::factory().for_(AccessGrant::user, user).create().await?;
 
-    AccessToken::issue(&grant, in_a_month()).await
+    AccessToken::issue(&mut grant, "Script", in_a_month()).await
 }
 
 #[laravel::test]
@@ -82,25 +83,62 @@ async fn an_expired_token_is_refused(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn the_tokens_of_a_revoked_grant_are_refused(app: Application) -> laravel::Result<()> {
-    let grant = AccessGrant::factory().create().await?;
-    let token = AccessToken::issue(&grant, in_a_month()).await?;
+async fn a_revoked_token_is_refused(app: Application) -> laravel::Result<()> {
+    let mut grant = AccessGrant::factory().create().await?;
+    let token = AccessToken::issue(&mut grant, "Script", in_a_month()).await?;
 
-    grant.delete().await?;
+    grant.revoke().await?;
 
     app.get("/api/user").token(&token).await.assert_unauthorized();
+    app.assert_model_missing(&grant).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_without_a_grant_is_refused(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let token = PersonalAccessToken::create(&user, "Made without a grant").await?;
+
+    app.get("/api/user")
+        .token(token.plain_text())
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_has_the_scopes_its_grant_permits(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut grant = AccessGrant::factory()
+        .for_(AccessGrant::user, &user)
+        .organizations(Permission::Write)
+        .applications(Permission::Read)
+        .create()
+        .await?;
+    AccessToken::issue(&mut grant, "Script", in_a_month()).await?;
+
+    let tokens = PersonalAccessToken::of(&user).await?;
+
+    assert_eq!(
+        tokens[0].scopes,
+        ["organizations:read", "organizations:write", "applications:read"]
+            .into_iter()
+            .collect(),
+    );
 
     Ok(())
 }
 
 #[laravel::test]
 async fn using_a_token_tells_when_it_was_last_used(app: Application) -> laravel::Result<()> {
-    let grant = AccessGrant::factory().create().await?;
-    let token = AccessToken::issue(&grant, in_a_month()).await?;
+    let mut grant = AccessGrant::factory().create().await?;
+    let token = AccessToken::issue(&mut grant, "Script", in_a_month()).await?;
 
     app.get("/api/user").token(&token).await.assert_ok();
 
-    let stored = grant.tokens().first_or_fail().await?;
+    let stored = grant.token().first_or_fail().await?;
     assert!(stored.last_used_at.is_some());
 
     Ok(())

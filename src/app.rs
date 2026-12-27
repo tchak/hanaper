@@ -4,8 +4,10 @@ use laravel::{Application, inertia, lang, model};
 
 use crate::config::appearance::Appearance;
 use crate::config::proxies::Proxies;
-use crate::http::middleware::{HandleInertiaRequests, localize, localize_for_user, strip_null_characters};
-use crate::models::User;
+use crate::http::middleware::{
+    HandleInertiaRequests, carry_access_grant, localize, localize_for_user, strip_null_characters,
+};
+use crate::models::{AccessToken, User};
 use crate::routes;
 
 /// The largest request there is, in bytes: the application's forms are short texts, and it takes no
@@ -21,6 +23,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+            auth.tokens().prefix(AccessToken::PREFIX);
         })
         .with_routing(|routing, _| {
             routing.web(routes::web::routes).api(routes::api::routes).health("/up");
@@ -43,6 +46,9 @@ pub fn configure() -> ApplicationBuilder {
                 .prepend(localize)
                 .append(LimitBody::bytes(MAX_BODY))
                 .append(LimitUploads::bytes(MAX_BODY));
+            middleware.api(|api| {
+                api.append(carry_access_grant);
+            });
             middleware.web(|web| {
                 // Ahead of Inertia, whose version tells the language.
                 web.append(localize_for_user);

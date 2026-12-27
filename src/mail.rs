@@ -198,9 +198,9 @@ pub struct AccessTokenCreated {
 }
 
 impl AccessTokenCreated {
-    pub fn new(grant: &AccessGrant, expires_at: Timestamp) -> laravel::Result<Self> {
+    pub fn new(name: String, grant: &AccessGrant, expires_at: Timestamp) -> laravel::Result<Self> {
         Ok(Self {
-            name: grant.name.clone(),
+            name,
             created_at: Moment(grant.created_at),
             expires_on: Day(expires_at),
             url: route!(profile::tokens::index)?,

@@ -1,9 +1,11 @@
+mod access_grant;
 mod handle_inertia_requests;
 mod locale;
 mod null_characters;
 mod saved_at;
 mod throttle_form;
 
+pub use access_grant::carry_access_grant;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::{localize, localize_for_user};
 pub use null_characters::strip_null_characters;

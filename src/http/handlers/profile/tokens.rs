@@ -92,7 +92,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let grants = AccessGrant::query()
         .filter(AccessGrant::of(&user))
         .with((
-            AccessGrant::tokens,
+            AccessGrant::token,
             AccessGrant::organizations,
             AccessGrant::teams,
             AccessGrant::applications.with(Application::repository),
@@ -107,16 +107,15 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     let tokens: Vec<_> = grants
         .iter()
-        .map(|grant| {
-            // A personal grant has a single token, which says when it expires and when it was used.
-            let token = grant.tokens.iter().max_by_key(|token| token.expires_at);
+        .filter_map(|grant| {
+            let token = grant.token.as_ref()?;
 
-            json!({
+            Some(json!({
                 "id": grant.id,
-                "name": grant.name,
+                "name": token.name,
                 "created_at": grant.created_at,
-                "expires_at": token.map(|token| token.expires_at),
-                "last_used_at": token.and_then(|token| token.last_used_at),
+                "expires_at": token.expires_at,
+                "last_used_at": token.last_used_at,
                 "organizations": scope(
                     grant.organization_permission,
                     grant.organization_reach,
@@ -135,7 +134,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                     grant.applications.iter().map(|application| application.repository.name.clone()),
                     grant.applied_repositories.iter().map(|repository| repository.name.clone()),
                 ),
-            })
+            }))
         })
         .collect();
 
@@ -265,9 +264,8 @@ pub async fn store(
         user.locked().await?;
         AccessGrant::check_room_for_one_more(&user).await?;
 
-        let grant = create!(AccessGrant {
+        let mut grant = create!(AccessGrant {
             user: &user,
-            name: &input.name,
             organization_permission: input.organizations.permission,
             organization_reach: input.organizations.reach,
             team_permission: input.teams.permission,
@@ -294,7 +292,7 @@ pub async fn store(
         // picked since the first check must not keep the pick for when they come back.
         check(&user, &input).await?;
 
-        let token = AccessToken::issue(&grant, expires_at).await?;
+        let token = AccessToken::issue(&mut grant, &input.name, expires_at).await?;
 
         Ok((grant, token))
     })
@@ -302,7 +300,7 @@ pub async fn store(
 
     let told = async {
         mail::to(&user)
-            .queue(AccessTokenCreated::new(&grant, expires_at)?)
+            .queue(AccessTokenCreated::new(input.name, &grant, expires_at)?)
             .await?;
 
         Notice::AccessTokenCreated.flash()
@@ -310,7 +308,7 @@ pub async fn store(
 
     // The token is only read in this answer: one that isn't given leaves nothing to revoke.
     if let Err(error) = told.await {
-        grant.delete().await?;
+        grant.revoke().await?;
 
         return Err(error);
     }
@@ -417,7 +415,7 @@ async fn all_among<M: Model<Key = Uuid>>(picked: &[Uuid], theirs: db::Builder<M>
 pub async fn destroy(Authenticated(user): Authenticated<User>, grant: AccessGrant) -> laravel::Result<Redirect> {
     user.authorize(AccessGrantPolicy::delete, &grant).await?;
 
-    grant.delete().await?;
+    grant.revoke().await?;
 
     Notice::AccessTokenRevoked.flash()?;
 
