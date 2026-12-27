@@ -1,11 +1,13 @@
+use std::iter;
+
 use app::http::Notice;
 use app::models::schema::{Audience, Condition, NodeAttributes, NodeId, NodeKind, Position, Unit};
 use app::models::{
     self, Answer, Answers, ApplicationAtom, ApplicationChangeset, ApplicationDocument, ApplicationOwnership, AtomData,
-    AtomKind, ChangesetKind, FieldKey, Form, Reader, Repository, RowId, RowMarker, RowRef, TeamMembership, User,
+    AtomKind, ChangesetKind, FieldKey, Form, Merge, Reader, Repository, RowId, RowMarker, RowRef, TeamMembership, User,
     UserAgent,
 };
-use laravel::model::create;
+use laravel::model::{create, row};
 use laravel::str;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -581,6 +583,97 @@ async fn a_correction_clears_what_it_hides_and_that_only(app: Application) -> la
     // It doesn't come back with its field.
     fixture.corrected(&app, owner, member.as_str(), json!(true)).await?;
     assert_eq!(fixture.answer(number, None).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_correction_clears_as_many_answers_as_a_repetition_holds(_app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let mut repository = Repository::factory().with_reviewers().with_form().create().await?;
+    let (name, member, stays, shown_to_members) = repository
+        .edit_schema(|schema| {
+            let name = labelled(schema, "Name");
+            let member = schema.add_node(
+                field("Already a member", NodeKind::Boolean { required: false }),
+                support::after(&name),
+            )?;
+            let for_members = Condition::parse(&json!(["=", format!("node:{member}"), true])).ok();
+            let stays = schema.add_node(field("Stays", NodeKind::Repetition), support::after(&member))?;
+            let mut shown_to_members: Vec<NodeId> = Vec::new();
+
+            for index in 0..60 {
+                let position = Position {
+                    parent: Some(stays.clone()),
+                    after: shown_to_members.last().cloned(),
+                };
+                let attributes = NodeAttributes {
+                    condition: for_members.clone(),
+                    ..field(&format!("Stay {index}"), text())
+                };
+
+                shown_to_members.push(schema.add_node(attributes, position)?);
+            }
+
+            Ok((name, member, stays, shown_to_members))
+        })
+        .await?;
+    repository.publish(&User::factory().create().await?, &browser()).await?;
+
+    let mut application = models::Application::start(&repository, &owner).await?;
+    let draft = ApplicationChangeset::draft_of(&application).await?;
+    draft
+        .write_answer(&owner, &key(&name, None), Some(json!("Ada")), 0)
+        .await?;
+    draft
+        .write_answer(&owner, &key(&member, None), Some(json!(true)), 0)
+        .await?;
+
+    // Written straight to the draft: so many answers would take long to write one at a time.
+    let rows: Vec<RowId> = (0..100).filter_map(RowId::nth).collect();
+    let written = |node: &NodeId, row: &RowId, data: AtomData| {
+        row!(ApplicationAtom {
+            application_id: application.id,
+            changeset_id: draft.id,
+            node_id: node.clone(),
+            row_id: row.clone(),
+            kind: data.kind(),
+            data,
+        })
+    };
+    for row in &rows {
+        let marker = AtomData::Row(RowMarker {
+            position: "a0".to_owned(),
+            deleted: false,
+        });
+        let answers = shown_to_members.iter().map(|field| {
+            let here = Answer::Text {
+                value: Some("Here".to_owned()),
+            };
+
+            written(field, row, AtomData::Value(here))
+        });
+
+        ApplicationAtom::insert(iter::once(written(&stays, row, marker)).chain(answers)).await?;
+    }
+    application.submit(&owner, &browser()).await?;
+
+    let main = async |application: &models::Application| -> laravel::Result<Form> {
+        Ok(Answers::main(application).await?.on(&application.schema().await?))
+    };
+    let (first, last) = (&shown_to_members[0], &shown_to_members[59]);
+    assert!(main(&application).await?.value(last, rows.last()).is_some());
+
+    let correction = ApplicationChangeset::open(&application, ChangesetKind::OwnerCorrection, &owner).await?;
+    correction
+        .write_answer(&owner, &key(&member, None), Some(json!(false)), 1)
+        .await?;
+    let merged = ApplicationChangeset::merge(&application, ChangesetKind::OwnerCorrection, &owner, &browser()).await?;
+    assert_eq!(merged, Merge::Merged);
+
+    let main = main(&application).await?;
+    assert_eq!(main.value(first, rows.first()), None);
+    assert_eq!(main.value(last, rows.last()), None);
 
     Ok(())
 }

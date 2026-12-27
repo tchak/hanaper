@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db;
 use laravel::lang;
-use laravel::model::{row, update};
+use laravel::model::{IntoRow, row, update};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
@@ -590,9 +590,7 @@ impl ApplicationChangeset {
             })
             .collect();
 
-        if !filling.is_empty() {
-            ApplicationAtom::insert(filling).await?;
-        }
+        insert_atoms(filling).await?;
 
         let cleared = overlay.cleared(&form).await?;
         replaced.extend(cleared.iter().map(|(on_main, _)| on_main.id));
@@ -613,9 +611,7 @@ impl ApplicationChangeset {
             })
             .collect();
 
-        if !clearing.is_empty() {
-            ApplicationAtom::insert(clearing).await?;
-        }
+        insert_atoms(clearing).await?;
 
         // In this order: main has one live atom per key at every statement.
         ApplicationAtom::query()
@@ -633,6 +629,20 @@ impl ApplicationChangeset {
         })
         .await
     }
+}
+
+/// Inserts the atoms a merge adds, so many at a time: a statement only binds so many values, and a
+/// merge may clear more answers than one takes.
+async fn insert_atoms<R: IntoRow<ApplicationAtom>>(mut rows: Vec<R>) -> laravel::Result<()> {
+    const AT_A_TIME: usize = 1_000;
+
+    while !rows.is_empty() {
+        let next = rows.len().min(AT_A_TIME);
+
+        ApplicationAtom::insert(rows.drain(..next)).await?;
+    }
+
+    Ok(())
 }
 
 /// Refuses a repetition that holds too many rows, which adding one doesn't always tell: each of two
