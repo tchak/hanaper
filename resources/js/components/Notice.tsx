@@ -8,26 +8,28 @@ export interface Flashed {
   is_refusal: boolean;
 }
 
-/** How long, in milliseconds, the region of a new page is left empty: long enough for a browser to tell of it. */
+/** How long, in milliseconds, the region is left empty ahead of a notice: long enough for a browser to tell of it. */
 const DELAY = 100;
 
 /**
  * The confirmation of what the previous request did, if it left one. Screen readers only announce what changes in a
- * region they know of, and each page comes with a new one: it is there first, and says it a moment later.
+ * region they know of, and each page comes with a new one: it is there first, and says it a moment later. So it is
+ * for each notice of a page that stays, as the same words twice would change nothing.
  */
 export function Notice() {
   const notice = usePage().flash.notice as Flashed | undefined;
-  const [isReady, setReady] = useState(false);
+  // The notice that the region has been left empty for. Each answer of the server comes with its own.
+  const [announced, setAnnounced] = useState<Flashed>();
 
   useEffect(() => {
-    const timer = setTimeout(() => setReady(true), DELAY);
+    const timer = setTimeout(() => setAnnounced(notice), DELAY);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [notice]);
 
   return (
     <div role="status">
-      {isReady && notice && (
+      {notice && notice === announced && (
         <p
           className={`rounded-box border px-4 py-3 text-sm ${
             notice.is_refusal

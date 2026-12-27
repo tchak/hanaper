@@ -35,7 +35,7 @@ function Test() {
   return shown;
 }
 
-function pageWith(errors: Errors): Page {
+function pageWith(errors: Errors, flash: Page['flash'] = {}): Page {
   return {
     component: 'Test',
     props: {
@@ -52,7 +52,7 @@ function pageWith(errors: Errors): Page {
     },
     url: location.pathname + location.search,
     version: null,
-    flash: {},
+    flash,
     rescuedProps: [],
     rememberedState: {},
   };
@@ -80,6 +80,11 @@ export function renderInApp(children: ReactNode, { errors = {} }: { errors?: Err
  */
 export function fakeServer(...refusals: Errors[]): Request[] {
   return serve(Promise.resolve(), refusals);
+}
+
+/** Stands for a server that accepts every request, and says so each time with the notice, until the test ends. */
+export function noticingServer(notice: { message: string; is_refusal: boolean }): Request[] {
+  return serve(Promise.resolve(), [], { notice });
 }
 
 /** Stands for a server that takes its time: it does as `fakeServer`, but only answers once it is told to. */
@@ -175,7 +180,7 @@ export function fakeChecks(
   return checked;
 }
 
-function serve(ready: Promise<void>, refusals: Errors[]): Request[] {
+function serve(ready: Promise<void>, refusals: Errors[], flash: Page['flash'] = {}): Request[] {
   const requests: Request[] = [];
   const client = http.getClient();
 
@@ -187,7 +192,7 @@ function serve(ready: Promise<void>, refusals: Errors[]): Request[] {
 
       await ready;
 
-      return { status: 200, data: JSON.stringify(pageWith(errors)), headers: { 'x-inertia': 'true' } };
+      return { status: 200, data: JSON.stringify(pageWith(errors, flash)), headers: { 'x-inertia': 'true' } };
     },
   });
   onTestFinished(() => http.setClient(client));
