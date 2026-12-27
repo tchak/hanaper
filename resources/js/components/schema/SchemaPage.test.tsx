@@ -137,6 +137,19 @@ describe('moving a node', () => {
     await expect.element(button('Fold address')).toBeVisible();
   });
 
+  test('leaves the focus where the user took it while it was on its way', async () => {
+    fakeServer();
+    const { change } = await open([name, age, notes]);
+
+    button('Move age up').element().focus();
+    await userEvent.keyboard('{Enter}');
+    button('Properties of notes').element().focus();
+    change([age, name, notes]);
+
+    await expect.element(button('Move age up')).toBeDisabled();
+    await expect.element(button('Properties of notes')).toHaveFocus();
+  });
+
   test('leaves the focus alone once it failed, and can be tried again', async () => {
     const requests = failingServer(409);
     const { change } = await open([name, age, notes]);

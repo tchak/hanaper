@@ -16,6 +16,12 @@ export function useMoveFocus(previous: string | number | null, next: string | nu
     if (!wasMoved.current) return;
 
     wasMoved.current = false;
+    // A move can be a while on its way to the server: the focus stays wherever else the user took it meanwhile.
+    const focused = document.activeElement;
+    const isElsewhere =
+      focused !== null && focused !== document.body && focused !== back.current && focused !== forth.current;
+    if (isElsewhere) return;
+
     if (isFirst) forth.current?.focus();
     else if (isLast) back.current?.focus();
   }, [previous, isFirst, isLast]);
