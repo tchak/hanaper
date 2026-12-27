@@ -25,7 +25,7 @@ interface Question {
 /** The questions on their way, by their URL. All that ask the same, as the entries of a repetition do, ask it once. */
 const questions = new Map<string, Question>();
 
-function ask(url: string): { answer: Promise<unknown>; giveUp: () => void } {
+export function ask(url: string): { answer: Promise<unknown>; giveUp: () => void } {
   const question = questions.get(url) ?? send(url);
   question.waiting += 1;
 
