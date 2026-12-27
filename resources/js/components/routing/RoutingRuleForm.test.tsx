@@ -2,6 +2,7 @@ import { describe, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 
 import { fakeServer, renderInApp } from '../../testing/app';
+import type { ConditionCatalogue } from '../schema/conditions';
 import { catalogue, node } from '../schema/testFixtures';
 import type { SchemaNode } from '../schema/types';
 import { RoutingRuleForm, type RoutingRuleFormProps } from './RoutingRuleForm';
@@ -13,6 +14,7 @@ const nodes = [
     children: [
       node('name', 'text'),
       node('age', 'integer'),
+      node('arrival', 'date'),
       node('country', 'choice', {
         options: { source: 'option_set', option_set_id: 'countries', version: 2 } as SchemaNode['options'],
       }),
@@ -118,4 +120,29 @@ test('keeps a condition on a field that is gone at hand', async () => {
   await expect
     .element(page.getByText("Applications can't be sent to a team by the answer to this field."))
     .toBeVisible();
+});
+
+describe('a date that its field no longer takes', () => {
+  const conditions: ConditionCatalogue = {
+    ...catalogue,
+    fields: [...catalogue.fields, { type: 'date', value_type: 'date', operators: ['=', '<', '>'] }],
+  };
+  const day = page.getByRole('spinbutton', { name: /^day/ });
+
+  test.each(['paris', '2024-05-10T14:30'])('leaves the date to be picked again in place of %s', async (kept) => {
+    await open({
+      condition: ['=', 'node:arrival', kept],
+      sources: ['arrival'],
+      conditions,
+      issue: { issue: 'broken' },
+    });
+
+    await expect.element(day).toHaveTextContent('dd');
+  });
+
+  test('shows the date that it does take', async () => {
+    await open({ condition: ['=', 'node:arrival', '2024-05-10'], sources: ['arrival'], conditions });
+
+    await expect.element(day).toHaveTextContent('10');
+  });
 });

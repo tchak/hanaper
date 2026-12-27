@@ -1,5 +1,4 @@
-import { parseDate, parseDateTime } from '@internationalized/date';
-
+import { isWrittenDate } from './dates';
 import type { ChoiceOption, NodeType } from './types';
 
 /**
@@ -15,9 +14,9 @@ export function canShow(type: NodeType, cell: string, decimals: number): boolean
     case 'float':
       return /^-?\d+(\.\d+)?$/.test(cell) && (cell.split('.')[1] ?? '').length <= decimals;
     case 'date':
-      return parses(parseDate, cell);
+      return isWrittenDate(cell, false);
     case 'datetime':
-      return parses(parseDateTime, cell);
+      return isWrittenDate(cell, true);
     case 'boolean':
       return cell === 'true' || cell === 'false';
     default:
@@ -47,14 +46,4 @@ export function withCell(cells: Record<string, string>, field: string, cell: str
   const { [field]: _former, ...others } = cells;
 
   return cell === '' ? others : { ...others, [field]: cell };
-}
-
-function parses(parse: (written: string) => unknown, cell: string): boolean {
-  try {
-    parse(cell);
-
-    return true;
-  } catch {
-    return false;
-  }
 }

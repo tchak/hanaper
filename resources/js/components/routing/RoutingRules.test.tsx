@@ -48,3 +48,13 @@ test('tells of the teams that come first for some of the same applications', asy
     )
     .toBeVisible();
 });
+
+test('leaves out a value that the field of a condition no longer takes', async () => {
+  const kept = rule('Juniors', {
+    condition: { condition: ['=', 'node:arrival', 'paris'], sources: [node('arrival', 'date')] },
+    issue: { issue: 'broken' },
+  });
+  await renderInApp(<RoutingRules repositoryId="repo" rules={[kept]} hasUncheckedOverlaps={false} setOptions={{}} />);
+
+  await expect.element(page.getByText('arrival is …')).toBeVisible();
+});

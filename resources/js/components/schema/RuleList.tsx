@@ -22,6 +22,7 @@ import {
   withSource,
 } from './conditions';
 import { useConditionWording } from './conditionWording';
+import { isWrittenDate } from './dates';
 import { nextKey } from './nodeForm';
 import { nodeTypes } from './nodeTypes';
 import { OptionPicker } from './OptionPicker';
@@ -321,7 +322,8 @@ function Rule({
                 comment: 'Label of the field for the date a rule compares the answer to a date field of a form to',
                 message: 'Date',
               })}
-              value={typeof value === 'string' ? value : null}
+              // What the rule kept from before its field took dates, or took them without a time, is picked again.
+              value={typeof value === 'string' && isWrittenDate(value, field.value_type === 'datetime') ? value : null}
               // A rule tells a time to the minute, which is all of it that is picked.
               onChange={(date) => setValues(date === null ? [] : [date.slice(0, 16)])}
               withTime={field.value_type === 'datetime'}

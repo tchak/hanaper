@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createContext, type ReactNode, useContext } from 'react';
 
 import { rulesOf, sourceOf } from './conditions';
-import { dateAsWritten } from './dates';
+import { dateIfWritten } from './dates';
 import {
   type Condition,
   type ConditionRule,
@@ -169,7 +169,7 @@ export function useConditionWording() {
   function written(value: ConditionValue, source: ReturnType<SourceLookup>): string {
     if (typeof value === 'number') return quantity(i18n, value, source?.unit ?? null);
     if (typeof value === 'boolean') return String(value);
-    if (isDate(source?.type)) return dateAsWritten(i18n, value);
+    if (isDate(source?.type)) return dateIfWritten(i18n, value) ?? hole;
 
     if (source?.options?.source === 'inline') {
       return source.options.items.find((option) => option.id === value)?.label ?? hole;
