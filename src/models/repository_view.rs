@@ -200,7 +200,9 @@ impl ViewColumns {
             .collect::<Result<HashSet<_>, _>>()
             .ok()?;
 
-        if asked.iter().any(|column| !available.contains(column)) {
+        let table: HashSet<&ViewColumn> = available.iter().collect();
+
+        if asked.iter().any(|column| !table.contains(column)) {
             return None;
         }
 
@@ -217,7 +219,9 @@ impl ViewColumns {
     /// published loses the columns of the nodes it removes, which the views that showed them
     /// still hold.
     pub fn shown<'a>(&self, available: &'a [ViewColumn]) -> Vec<&'a ViewColumn> {
-        available.iter().filter(|column| self.0.contains(column)).collect()
+        let held: HashSet<&ViewColumn> = self.0.iter().collect();
+
+        available.iter().filter(|column| held.contains(column)).collect()
     }
 }
 

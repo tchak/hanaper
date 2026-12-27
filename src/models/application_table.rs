@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::str::Uuid;
 use serde::Serialize;
@@ -47,10 +47,17 @@ struct TableNode<'a> {
 impl<'a> ApplicationTable<'a> {
     /// The table of the columns, the nodes of which are those of the aggregate.
     pub fn new(schema: &'a AggregateSchema, columns: &[&ViewColumn]) -> Self {
+        let shown: HashSet<&NodeId> = columns
+            .iter()
+            .filter_map(|column| match column {
+                ViewColumn::Node(id) => Some(id),
+                _ => None,
+            })
+            .collect();
         let columns = schema
             .placed()
             .into_iter()
-            .filter(|place| columns.contains(&&ViewColumn::Node(place.node.id.clone())))
+            .filter(|place| shown.contains(&place.node.id))
             .map(|place| TableNode {
                 id: &place.node.id,
                 repetition: place.repetition,
