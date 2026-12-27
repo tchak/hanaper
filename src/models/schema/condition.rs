@@ -198,16 +198,6 @@ impl FromStr for Column {
 }
 
 impl ValueType {
-    pub const ALL: [ValueType; 7] = [
-        ValueType::Text,
-        ValueType::Number,
-        ValueType::Boolean,
-        ValueType::Choice,
-        ValueType::Choices,
-        ValueType::Date,
-        ValueType::DateTime,
-    ];
-
     /// The operators a rule takes on a source of the type. Any answer is there or not; a text
     /// is nothing more to a condition.
     pub fn operators(self) -> &'static [Operator] {
@@ -223,9 +213,7 @@ impl ValueType {
             ValueType::Date | ValueType::DateTime => &[Eq, Lt, LtEq, Gt, GtEq, Blank, Present],
         }
     }
-}
 
-impl ValueType {
     /// Whether a rule can hold an answer of the type against something, rather than only tell
     /// whether there is one.
     pub fn is_compared(self) -> bool {
