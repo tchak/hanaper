@@ -94,6 +94,22 @@ test('keeps the answers the server refused over those it sends, but for those in
   expect(form.current().saving.refused).toEqual({ name: 'Too long.' });
 });
 
+test('keeps an answer the server refused in a row it added, which the server sends by its id', async () => {
+  const send = async ({ url }: Request): Promise<Outcome> =>
+    url.endsWith('/rows') ? { status: 'saved', id: 'rbbb' } : { status: 'refused', error: 'Too long.' };
+  const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada', 100), send);
+
+  form.addRow({ id: 'children' }, 'lid-1');
+  form.answer({ id: 'child' }, 'lid-1', { type: 'text', value: 'George Gordon' });
+  await form.settled();
+  form.receive({ ...sent(0, 'Ada', 200), rows: { children: [{ id: 'rbbb', position: 'a0' }] } });
+
+  expect(form.current().answers.rows.children).toEqual([{ key: 'rbbb', position: 'a0' }]);
+  expect(form.current().answers.values['child:rbbb']).toEqual({ type: 'text', value: 'George Gordon' });
+  expect(form.current().saving.refused).toEqual({ 'child:rbbb': 'Too long.' });
+  expect(form.hasUnsaved()).toBe(true);
+});
+
 test('gives up the row it added to a repetition that left the form, and what was written in it', async () => {
   const requests: string[] = [];
   const form = formOf('ada', `/applications/${crypto.randomUUID()}`, sent(0, 'Ada'), async ({ url }) => {

@@ -68,9 +68,9 @@ export function outcomeOf({ status, data, headers }: Response): Outcome {
   if (status < 400) {
     const at = Number(headers?.['x-saved-at']);
 
-    const { filled } = bodyOf<{ filled?: FilledFields }>(data);
+    const { filled, id } = bodyOf<{ filled?: FilledFields; id?: string }>(data);
 
-    return { status: 'saved', ...(!Number.isNaN(at) && { at }), ...(filled && { filled }) };
+    return { status: 'saved', ...(!Number.isNaN(at) && { at }), ...(filled && { filled }), ...(id && { id }) };
   }
 
   switch (status) {

@@ -19,6 +19,10 @@ test('a choice that is saved comes with what it filled in', () => {
   expect(outcomeOf(answered(200, { filled }))).toEqual({ status: 'saved', filled });
 });
 
+test('a row that is saved comes with the id the server knows it by', () => {
+  expect(outcomeOf(answered(200, { id: 'rbbb' }))).toEqual({ status: 'saved', id: 'rbbb' });
+});
+
 test('a write to what is no longer in the form is told apart from one the form can no longer make', () => {
   expect(outcomeOf(answered(410, { message: 'The form has no such field.' }))).toEqual({ status: 'gone' });
 });

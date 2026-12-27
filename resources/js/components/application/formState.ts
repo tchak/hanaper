@@ -4,6 +4,7 @@ import {
   answerKey,
   answersOf,
   type FilledFields,
+  fieldOfKey,
   type Row,
   rowOfKey,
   type SentAnswers,
@@ -36,6 +37,8 @@ export class FormState {
   private readAt: number;
   private readonly autosave: Autosave;
   private edits = 0;
+  /** The ids the server knows the rows that were added here by, by their lids: it sends them by these. */
+  private readonly ids = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -57,6 +60,7 @@ export class FormState {
       onChange: (saving) => this.update({ ...this.view, saving }),
       onRefused: (write) => this.refused(write),
       onFilled: (write, filled) => this.filled(write, filled),
+      onAdded: (lid, id) => this.ids.set(lid, id),
     });
   }
 
@@ -76,10 +80,13 @@ export class FormState {
 
     this.sequence = sent.sequence;
     this.readAt = sent.read_at;
-    this.autosave.keepRefused(Object.keys(refused));
+    this.autosave.keepRefused(new Map(refused.map(({ refusedAs, key }) => [refusedAs, key])));
     this.update({
       ...this.view,
-      answers: { ...answers, values: { ...answers.values, ...refused } },
+      answers: {
+        ...answers,
+        values: { ...answers.values, ...Object.fromEntries(refused.map(({ key, shown }) => [key, shown])) },
+      },
       correction: correctionOf(correction),
     });
 
@@ -262,21 +269,27 @@ export class FormState {
     return saving.state !== 'stopped' && (isRefused || this.autosave.hasPending());
   }
 
-  /** The answers that the server refused, by their keys, but for those in a row that the answers it sent don't have. */
-  private refusedAnswers({ rows }: Answers): Answers['values'] {
+  /**
+   * The answers that the server refused, but for those in a row that the answers it sent don't have. Each comes with
+   * the key it has in these: a row that was added here goes by its lid until then, and by its id in what is sent.
+   */
+  private refusedAnswers({ rows }: Answers): { refusedAs: string; key: string; shown: Shown }[] {
     const live = new Set(
       Object.values(rows)
         .flat()
         .map((row) => row.key),
     );
 
-    return Object.fromEntries(
-      Object.entries(this.view.answers.values).filter(([key]) => {
-        const row = rowOfKey(key);
+    return Object.entries(this.view.answers.values).flatMap(([refusedAs, shown]) => {
+      if (!(refusedAs in this.view.saving.refused)) return [];
 
-        return key in this.view.saving.refused && (row === null || live.has(row));
-      }),
-    );
+      const row = rowOfKey(refusedAs);
+      if (row === null) return [{ refusedAs, key: refusedAs, shown }];
+
+      const id = this.ids.get(row) ?? row;
+
+      return live.has(id) ? [{ refusedAs, key: answerKey(fieldOfKey(refusedAs), id), shown }] : [];
+    });
   }
 
   /** Takes a row the server refused away, with what was written to it since: there is nowhere for that to go. */
