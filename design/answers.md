@@ -445,7 +445,8 @@ Filling in a form may one day have to survive a lost connection. Nothing done so
 way, and what comes next is to keep it so:
 
 - A write is replayable: a row is made by the client's lid, which makes a retry harmless, an answer
-  is written whole, and the sequence it was made from goes with it.
+  is written whole, and the sequence it was made from goes with it. So is what takes a change
+  back: a row or an answer that is gone already has nothing left to take back.
 - The writes are kept in a queue, sent one at a time, which an offline layer would save, in
   IndexedDB, and send again when the page is next opened.
 - The answers are kept apart from the page (`formState.ts`), where they would be loaded from what was

@@ -599,6 +599,37 @@ async fn rows_are_added_once_and_named_by_their_lid_until_their_id_is_known(app:
 }
 
 #[laravel::test]
+async fn a_row_is_taken_back_again_once_it_is_gone(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let child = &fixture.fields.child;
+    let lid = str::uuid();
+    let take_back = async |path: String| {
+        app.delete(path)
+            .acting_as(&fixture.owner)
+            .header("accept", "application/json")
+            .await
+    };
+
+    add_row(&app, &fixture, lid, "a1").await.assert_ok();
+    write(&app, &fixture, &format!("{child}:{lid}"), json!("Ada"))
+        .await
+        .assert_no_content();
+
+    // A request whose answer was lost is sent again: it has nothing left to take back.
+    for _ in 0..2 {
+        take_back(format!("{}/{lid}", rows(&fixture.application)))
+            .await
+            .assert_no_content();
+        assert!(!ApplicationAtom::query().exists().await?);
+    }
+    take_back(answer(&fixture.application, &format!("{child}:{lid}")))
+        .await
+        .assert_no_content();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_repetition_holds_so_many_rows(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let children = &fixture.fields.children;

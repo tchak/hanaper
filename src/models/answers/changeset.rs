@@ -420,7 +420,11 @@ impl ApplicationChangeset {
             self.ensure_open().await?;
 
             let row = match &field.row {
-                Some(row) => self.marker_of(row).await?.row_id,
+                Some(row) => match self.marker(row).await? {
+                    Some(marker) => marker.row_id,
+                    // Sent again once its row was taken back, there is nothing left of it.
+                    None => return Ok(FilledFields::default()),
+                },
                 None => None,
             };
 
@@ -444,13 +448,17 @@ impl ApplicationChangeset {
     }
 
     /// Takes back what the buffer changed of the row: its place, its deletion, and what was
-    /// written in it. A row the buffer added goes altogether.
+    /// written in it. A row the buffer added goes altogether: taken back again, as by a request
+    /// that is sent twice, it has nothing left to take back.
     pub async fn revert_row(&self, row: &RowRef) -> laravel::Result<()> {
         db::transaction(async |_| {
             self.locked_application().await?;
             self.ensure_open().await?;
 
-            let row = self.marker_of(row).await?.row_id.expect("a marker names its row");
+            let Some(marker) = self.marker(row).await? else {
+                return Ok(());
+            };
+            let row = marker.row_id.expect("a marker names its row");
 
             self.atoms().filter(ApplicationAtom::row_id.eq(row)).delete().await?;
 
@@ -567,16 +575,23 @@ impl ApplicationChangeset {
         Ok(marker.row_id.expect("a marker names its row"))
     }
 
-    /// The marker of a row as the changeset sees it.
+    /// The marker of a row as the changeset sees it, which a write to the row is refused without.
     async fn marker_of(&self, row: &RowRef) -> laravel::Result<ApplicationAtom> {
+        let marker = self.marker(row).await?;
+
+        marker.ok_or_else(|| laravel::abort_with(410, lang::get!("There is no such row.")))
+    }
+
+    /// The marker of a row as the changeset sees it, if it sees the row at all.
+    async fn marker(&self, row: &RowRef) -> laravel::Result<Option<ApplicationAtom>> {
         let rows = ApplicationAtom::query()
             .filter(ApplicationAtom::application_id.eq(self.application_id))
             .filter(ApplicationAtom::kind.eq(AtomKind::Row));
-        let marker = match row {
+        match row {
             RowRef::Lid(lid) => {
                 rows.filter(ApplicationAtom::changeset_id.eq(self.id) & ApplicationAtom::lid.eq(*lid))
                     .first()
-                    .await?
+                    .await
             }
             RowRef::Id(id) => {
                 // The buffer's own marker comes first, its null `since` sorting ahead of the others.
@@ -584,11 +599,9 @@ impl ApplicationChangeset {
                     .filter(ApplicationAtom::changeset_id.eq(self.id) | is_live())
                     .order_by(ApplicationAtom::since.desc())
                     .first()
-                    .await?
+                    .await
             }
-        };
-
-        marker.ok_or_else(|| laravel::abort_with(410, lang::get!("There is no such row.")))
+        }
     }
 
     /// What was ever written of the key.
