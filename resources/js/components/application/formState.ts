@@ -35,6 +35,7 @@ export class FormState {
   /** When the answers that were last taken from the server were read. */
   private readAt: number;
   private readonly autosave: Autosave;
+  private edits = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -98,7 +99,7 @@ export class FormState {
 
     this.settle((conflict) => conflict.type === 'answer' && conflict.field === field.id && conflict.row === row);
     this.setAnswers(withAnswer(this.view.answers, key, shown));
-    this.autosave.write({ kind: 'answer', key, value: sentValue(shown) }, this.sequence, { isTyped });
+    this.write({ kind: 'answer', key, value: sentValue(shown) }, { isTyped });
   }
 
   /** Gives up what the correction changed of the answer, for that of the latest version. */
@@ -109,7 +110,7 @@ export class FormState {
     const main = this.view.correction?.main;
     const answers = withAnswer(this.view.answers, key, main?.values[key] ?? null);
     this.setAnswers(withFilled(answers, key, main?.filled?.[key] ?? null));
-    this.autosave.write({ kind: 'revert_answer', key }, this.sequence);
+    this.write({ kind: 'revert_answer', key });
   }
 
   /** Gives up what the correction changed of the row and of what it holds, for what the latest version has of it. */
@@ -136,7 +137,7 @@ export class FormState {
       (write) =>
         (write.kind === 'answer' && rowOfKey(write.key) === key) || (write.kind === 'change_row' && write.row === key),
     );
-    this.autosave.write({ kind: 'revert_row', repetition: repetition.id, row: key }, this.sequence);
+    this.write({ kind: 'revert_row', repetition: repetition.id, row: key });
   }
 
   /** Puts back a row that the latest version no longer has, with what the correction changed in it. */
@@ -156,17 +157,14 @@ export class FormState {
       repetition,
       inOrder(this.rowsOf(repetition).map((row) => (row.key === key ? { ...row, position } : row))),
     );
-    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, position }, this.sequence);
+    this.write({ kind: 'change_row', repetition: repetition.id, row: key, position });
   }
 
   addRow(repetition: Pick<SchemaNode, 'id'>, lid: string): void {
     const row = addedRow(this.rowsOf(repetition), lid);
 
     this.setRows(repetition, [...this.rowsOf(repetition), row]);
-    this.autosave.write(
-      { kind: 'add_row', repetition: repetition.id, lid: row.key, position: row.position },
-      this.sequence,
-    );
+    this.write({ kind: 'add_row', repetition: repetition.id, lid: row.key, position: row.position });
   }
 
   /** Moves the row at the index by one, and the rows that have to make room for it, when it goes between two tied. */
@@ -178,7 +176,7 @@ export class FormState {
     this.setRows(repetition, inOrder(rows.map((row) => ({ ...row, position: placed.get(row.key) ?? row.position }))));
     this.settle((conflict) => conflict.type === 'row_moved' && placed.has(conflict.row));
     for (const [key, position] of placed) {
-      this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, position }, this.sequence);
+      this.write({ kind: 'change_row', repetition: repetition.id, row: key, position });
     }
   }
 
@@ -188,13 +186,13 @@ export class FormState {
       repetition,
       this.rowsOf(repetition).filter((row) => row.key !== key),
     );
-    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: key, deleted: true }, this.sequence);
+    this.write({ kind: 'change_row', repetition: repetition.id, row: key, deleted: true });
   }
 
   /** Puts back a row that was removed, with what it held: the server keeps the answers of a deleted row. */
   restoreRow(repetition: Pick<SchemaNode, 'id'>, row: Row): void {
     this.setRows(repetition, inOrder([...this.rowsOf(repetition), row]));
-    this.autosave.write({ kind: 'change_row', repetition: repetition.id, row: row.key, deleted: false }, this.sequence);
+    this.write({ kind: 'change_row', repetition: repetition.id, row: row.key, deleted: false });
   }
 
   /** Saves what is still being typed, as when a field or the page is left. */
@@ -235,6 +233,14 @@ export class FormState {
         resolve(this.view.saving);
       });
     });
+  }
+
+  /**
+   * How many changes the user made of the answers so far. What the server filled in or sent since is none of theirs,
+   * though the answers are no longer the same.
+   */
+  edited(): number {
+    return this.edits;
   }
 
   /**
@@ -320,6 +326,12 @@ export class FormState {
     }
 
     this.setAnswers(answers);
+  }
+
+  /** Saves a change that the user made of the answers. */
+  private write(write: Write, options?: { isTyped?: boolean }): void {
+    this.edits += 1;
+    this.autosave.write(write, this.sequence, options);
   }
 
   /** Takes off the conflicts that a write settles: it says it was made from what the latest version has. */

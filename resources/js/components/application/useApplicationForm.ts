@@ -107,7 +107,7 @@ export function useApplicationForm({
   async function submitTo(action: string) {
     setIsSubmitting(true);
     state.flush();
-    const [from, submitted] = [step.current, state.current().answers];
+    const [from, edits] = [step.current, state.edited()];
     const wasOutdated = state.current().saving.isOutdated;
     const settled = await state.settled();
     const { answers } = state.current();
@@ -121,7 +121,8 @@ export function useApplicationForm({
     }
 
     // That can take as long as the connection is lost: whoever left the step or went on answering no longer submits.
-    const isGivenUp = step.current !== from || answers !== submitted;
+    // What a choice that was on its way filled in is no answer of theirs.
+    const isGivenUp = step.current !== from || state.edited() !== edits;
     const hidden = hiddenBy(nodes, withReadOnly(nodes, answers));
     const kept = refusedIn(visiblePages(nodes, hidden), answers, hidden, settled.refused, audience);
 

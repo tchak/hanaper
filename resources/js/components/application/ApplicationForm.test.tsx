@@ -623,6 +623,27 @@ test('no longer submits, once its answers are saved, a form that its applicant w
   expect(requests).toEqual([]);
 });
 
+test('submits once a choice is saved, which filled in another field meanwhile', async () => {
+  const requests = fakeServer();
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const story = { type: 'text', value: 'As red' };
+  fakeEndpoint(`/applications/${app}/answers/colour`, async () => {
+    await held;
+
+    return { data: { filled: { story: { value: story, filled: story, in_conflict: false } } } };
+  });
+  const colour = node('colour', 'choice', { label: 'Colour', options: { source: 'inline', items: options('Red') } });
+  const nodes = [node('about', 'page', { children: [colour, node('story', 'text_long', { label: 'Story' })] })];
+  await renderInApp(<Form nodes={nodes} />);
+
+  await page.getByRole('radio', { name: 'Red' }).click({ force: true });
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  release();
+
+  await expect.poll(() => requests.map(({ url }) => url)).toEqual([`/applications/${app}/submission`]);
+});
+
 test('submits nothing on the click that goes to the review step, which brings the button that submits', async () => {
   const requests = fakeServer();
   await renderInApp(<Form nodes={short} answers={{ ...empty, values: { name: { type: 'text', value: 'Ada' } } }} />);
