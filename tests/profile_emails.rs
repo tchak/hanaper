@@ -1,7 +1,10 @@
 use app::http::Notice;
 use app::http::handlers::profile;
 use app::mail::{ConfirmEmailAddress, InvitedToOrganization, PrimaryEmailChanged};
-use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User, UserEmail};
+use app::models::{
+    Application as Submission, ApplicationInvitation, Organization, OrganizationInvitation, Repository, Team,
+    TeamInvitation, User, UserEmail,
+};
 use app::seeders;
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
 use laravel::db;
@@ -672,6 +675,41 @@ async fn the_database_keeps_a_user_with_their_primary_address(_app: Application)
         User::find_or_fail(user.id).await?.primary_email().await?.email,
         "taylor@example.com"
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_only_keeps_addresses_in_lowercase(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let repository = Repository::factory().with_form().create().await?;
+    let application = Submission::start(&repository, &user).await?;
+    let expires_at = laravel::now().timestamp();
+    let email = "Taylor@example.com";
+
+    // Each attempt in a transaction of its own, which is all that the refusal undoes.
+    let refused = [
+        db::transaction(async |_| create!(User::factory() { email }).await.map(|_| ())).await,
+        db::transaction(async |_| address(&user, email, true).await.map(|_| ())).await,
+        db::transaction(async |_| create!(OrganizationInvitation::factory() { email }).await.map(|_| ())).await,
+        db::transaction(async |_| create!(TeamInvitation::factory() { email }).await.map(|_| ())).await,
+        db::transaction(async |_| {
+            create!(ApplicationInvitation {
+                application: &application,
+                email,
+                expires_at
+            })
+            .await
+            .map(|_| ())
+        })
+        .await,
+    ];
+
+    for refused in refused {
+        let refusal = format!("{:?}", refused.expect_err("an address with a capital"));
+
+        assert!(refusal.contains("email_in_lowercase"), "{refusal}");
+    }
 
     Ok(())
 }

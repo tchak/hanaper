@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{self, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -51,6 +51,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["email"]);
             table.index(["invited_by_id"]);
             table.index(["expires_at"]);
+            table.check(
+                "organization_invitations_email_in_lowercase",
+                db::raw!("email = lower(email)"),
+            );
         })
         .await
 }

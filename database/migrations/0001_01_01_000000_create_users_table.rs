@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{self, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -10,6 +10,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.remember_token();
             table.string("locale");
             table.timestamps();
+
+            // Addresses are compared as they are written, so each is only ever written in lowercase.
+            table.check("users_email_in_lowercase", db::raw!("email = lower(email)"));
         })
         .await?;
 
@@ -24,6 +27,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             // What the link below points to. It also finds a user's addresses.
             table.unique(["user_id", "email"]);
+            table.check("user_emails_email_in_lowercase", db::raw!("email = lower(email)"));
         })
         .await?;
 
