@@ -105,6 +105,15 @@ async fn a_path_is_a_slug_nobody_else_has(app: Application) -> laravel::Result<(
             .assert_invalid(&["path"]);
     }
 
+    // It is told how long a path can be.
+    let long = "a".repeat(RepositoryPath::MAX_LENGTH + 1);
+    let at_most = format!("at most {} characters", RepositoryPath::MAX_LENGTH);
+    app.post(&repositories)
+        .acting_as(&manager)
+        .form([("name", "Research grant"), ("path", long.as_str())])
+        .await
+        .assert_invalid_messages(&[("path", at_most.as_str())]);
+
     app.post(&repositories)
         .acting_as(&manager)
         .form([("name", "Research grant"), ("path", "research-grant")])

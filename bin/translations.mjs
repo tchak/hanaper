@@ -21,6 +21,7 @@ const TEXTS = {
     String.raw`lang::get!\(\s*`,
     String.raw`\.text\(\s*`,
     String.raw`\.(?:message|reject)\(\s*`,
+    String.raw`\bMessage::new\(\s*`,
     String.raw`\blabel = `,
     String.raw`\bsubject = `,
   ],

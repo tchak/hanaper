@@ -6,7 +6,7 @@ use laravel::model::{BelongsTo, create, model, update};
 use laravel::prelude::*;
 use laravel::str::{Str, Uuid};
 use laravel::time::Timestamp;
-use laravel::validation::{Field, RuleError, ValidationRule};
+use laravel::validation::{Field, Message, RuleError, ValidationRule};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Organization, Repository};
@@ -201,7 +201,10 @@ impl ValidationRule for Slug {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         match field.value.and_then(|value| value.as_str()) {
             Some(value) if !RepositoryPath::is_slug(value) => Err(field.reject(
-                "The :attribute may only contain lowercase letters and digits, in words separated by single hyphens, and at most 100 characters.",
+                Message::new(
+                    "The :attribute may only contain lowercase letters and digits, in words separated by single hyphens, and at most :max characters.",
+                )
+                .with("max", RepositoryPath::MAX_LENGTH.to_string()),
             )),
             _ => Ok(()),
         }
