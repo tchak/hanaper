@@ -490,6 +490,21 @@ async fn a_long_answer_runs_over_several_pages(_app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn a_word_longer_than_a_line_still_makes_an_accessible_pdf(_app: Application) -> laravel::Result<()> {
+    let address = format!("https://example.org/{}", "a-long-path/".repeat(30));
+
+    // Neither has a space to break the line at: the template breaks them itself.
+    for word in ["a".repeat(400), address] {
+        let pdf = pdf_answering(&word).await?;
+
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(is_accessible(&pdf), "{word}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_answer_the_fonts_cannot_show_still_makes_a_pdf(_app: Application) -> laravel::Result<()> {
     assert!(is_accessible(&pdf_answering("Zoë").await?));
 
