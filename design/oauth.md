@@ -353,8 +353,9 @@ doesn't, which decides the answer:
   left out of lists and tool results for MCP). The user deliberately narrowed the token, so asking
   for more on each call would undo that.
 
-`permits()` becomes `check()`, returning `Granted::Yes`, `Granted::NotPicked` or
-`Granted::NeedsScope(scope)`. `granted()` gives policies what they need to answer accordingly.
+`permits()` becomes `verdict()`, returning `Verdict::Permitted`, `Verdict::NotPicked` or
+`Verdict::NeedsScope(scope)`: `Granted` stays the resource that is asked about, and `check` what
+validates the form of a token. `granted()` gives policies what they need to answer accordingly.
 
 ## Data model
 
