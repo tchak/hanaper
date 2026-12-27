@@ -296,7 +296,8 @@ fn shown(shown: &Shown) -> Cell {
     }
 }
 
-/// Written the same in every language, for the list to be split again.
+/// Written the same in every language, rather than as a sentence of the reader's. A name that has a
+/// comma of its own can't be told from two.
 fn listed<'a>(items: impl Iterator<Item = &'a str>) -> Cell {
     let items: Vec<&str> = items.collect();
 
