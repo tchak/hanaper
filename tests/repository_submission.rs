@@ -361,3 +361,49 @@ async fn owners_hear_of_the_reviewers_when_they_approve_it_again(_app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_review_nobody_started_is_cancelled_as_it_is_by_then(_app: Application) -> laravel::Result<()> {
+    let (_, mut application, applicant) = draft_to(OnSubmission::StartReview).await?;
+    let (reviewer, another) = (User::factory().create().await?, User::factory().create().await?);
+    application.submit(&applicant, &browser()).await?;
+
+    // Read before somebody else cancels the review, and starts one of their own.
+    let mut read = fresh(&application).await?;
+    application.cancel_review(&another, &browser()).await?;
+    application.start_review(&another, &browser()).await?;
+
+    read.cancel_review(&reviewer, &browser()).await?;
+
+    let cancelled = fresh(&application).await?;
+    assert_eq!(cancelled.state, ApplicationState::Submitted);
+    assert_eq!(cancelled.review_started_at, None);
+    assert_eq!(cancelled.review_started_by_id, None);
+    assert_eq!(read.review_started_by_id, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_decision_nobody_made_is_taken_back_as_it_is_by_then(_app: Application) -> laravel::Result<()> {
+    let (_, mut application, applicant) = draft_to(OnSubmission::Approve).await?;
+    let (reviewer, another) = (User::factory().create().await?, User::factory().create().await?);
+    application.submit(&applicant, &browser()).await?;
+
+    // Read before somebody else takes the approval back, and makes a decision of their own.
+    let mut read = fresh(&application).await?;
+    application.reopen_review("Too soon.", &another, &browser()).await?;
+    application
+        .decide(Decision::Rejected, Some("Too late."), &another, &browser())
+        .await?;
+
+    read.reopen_review("It arrived on time.", &reviewer, &browser()).await?;
+
+    let reopened = fresh(&application).await?;
+    assert_eq!(reopened.state, ApplicationState::UnderReview);
+    assert_eq!(reopened.decided_at, None);
+    assert_eq!(reopened.decided_by_id, None);
+    assert_eq!(read.decided_by_id, None);
+
+    Ok(())
+}

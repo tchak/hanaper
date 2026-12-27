@@ -695,15 +695,18 @@ impl Application {
                 ));
             }
 
+            // What is written is compared with the application as it is, not as it was read.
+            let from_state = current.state;
+            *self = current;
+
             update!(self {
                 state: ApplicationState::Submitted,
                 review_started_at: None::<Timestamp>,
                 review_started_by_id: None::<Uuid>,
-                repository_revision_id: current.repository_revision_id,
             })
             .await?;
 
-            self.record_transition(current.state, None, Some(user), user_agent, laravel::now().into())
+            self.record_transition(from_state, None, Some(user), user_agent, laravel::now().into())
                 .await
         })
         .await
@@ -824,6 +827,10 @@ impl Application {
                 ));
             }
 
+            // What is written is compared with the application as it is, not as it was read.
+            let from_state = current.state;
+            *self = current;
+
             update!(self {
                 state: ApplicationState::UnderReview,
                 decided_at: None::<Timestamp>,
@@ -832,14 +839,8 @@ impl Application {
             })
             .await?;
 
-            self.record_transition(
-                current.state,
-                Some(reason),
-                Some(user),
-                user_agent,
-                laravel::now().into(),
-            )
-            .await
+            self.record_transition(from_state, Some(reason), Some(user), user_agent, laravel::now().into())
+                .await
         })
         .await
     }
