@@ -76,6 +76,12 @@ impl RepositoryPath {
             .await
     }
 
+    /// The repository that holds the path, as `find_held` read it, after the path: it is gone when
+    /// it was deleted in between, and the path leads nowhere then, as one that is released.
+    pub fn holder(&self) -> laravel::Result<&Repository> {
+        self.repository.as_ref().or_abort(404)
+    }
+
     /// Whether a repository of the organization can take the slug: no path has it yet, or the
     /// organization released the one that does. So can `holder`, whose draft path has it already.
     pub async fn is_available(slug: &str, organization_id: Uuid, holder: Option<&Repository>) -> laravel::Result<bool> {

@@ -374,7 +374,7 @@ pub async fn create(
 ) -> laravel::Result<Response> {
     let link = LinkAnswers::from(link.answers);
     let path = RepositoryPath::find_held(&slug).await?;
-    let repository = path.repository.as_ref().expect("a path that is held has a repository");
+    let repository = path.holder()?;
 
     user.authorize(RepositoryPolicy::apply, repository).await?;
 
@@ -410,7 +410,7 @@ pub async fn store(
     Query(link): Query<StartLink>,
 ) -> laravel::Result<Redirect> {
     let path = RepositoryPath::find_held(&slug).await?;
-    let repository = path.repository.as_ref().expect("a path that is held has a repository");
+    let repository = path.holder()?;
 
     user.authorize(RepositoryPolicy::apply, repository).await?;
 
