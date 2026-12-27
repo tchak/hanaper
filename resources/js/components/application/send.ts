@@ -10,10 +10,25 @@ interface Response {
   headers?: Record<string, unknown>;
 }
 
-/** Sends a write with the client Inertia sends its own requests with, which signs them as the session's. */
+/**
+ * How long a request is waited for. Nothing else gives up on one that neither gets an answer nor fails, as on a
+ * connection that stalls without dropping, and the writes that follow wait for it.
+ */
+const PATIENCE = 30_000;
+
+/**
+ * Sends a write with the client Inertia sends its own requests with, which signs them as the session's. One that gets
+ * no answer didn't reach the server, as far as can be told: the server takes it again just the same if it did.
+ */
 export async function send({ method, url, data }: Request): Promise<Outcome> {
   try {
-    const response = await http.getClient().request({ method, url, data, headers: { Accept: 'application/json' } });
+    const response = await http.getClient().request({
+      method,
+      url,
+      data,
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(PATIENCE),
+    });
 
     return outcomeOf(response);
   } catch (error) {
@@ -28,9 +43,12 @@ export async function send({ method, url, data }: Request): Promise<Outcome> {
  */
 export async function isShown(path: string): Promise<boolean> {
   try {
-    const { status } = await http
-      .getClient()
-      .request({ method: 'get', url: path, headers: { Accept: 'application/json' } });
+    const { status } = await http.getClient().request({
+      method: 'get',
+      url: path,
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(PATIENCE),
+    });
 
     return status < 400;
   } catch {

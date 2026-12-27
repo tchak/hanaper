@@ -1,6 +1,7 @@
-import { expect, test } from 'vite-plus/test';
+import { http } from '@inertiajs/react';
+import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 
-import { outcomeOf } from './send';
+import { isShown, outcomeOf, send } from './send';
 
 const answered = (status: number, data: unknown = '') => ({
   status,
@@ -61,4 +62,40 @@ test('stops when the page shows what the application never was', () => {
   const data = JSON.stringify({ message: 'Invalid.', errors: { sequence: ['This page is out of date.'] } });
 
   expect(outcomeOf({ status: 422, data })).toEqual({ status: 'stopped', error: 'This page is out of date.' });
+});
+
+/** Stands for a server that never answers: a request to it only ends once it is given up on. */
+function silentServer() {
+  const client = http.getClient();
+  const patience = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
+  http.setClient({
+    request: ({ signal }) =>
+      new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('Request was cancelled')))),
+  });
+  onTestFinished(() => {
+    http.setClient(client);
+    timeout.mockRestore();
+  });
+
+  return { timeout, runOut: () => patience.abort() };
+}
+
+test('a write that gets no answer is given up on, and sent again', async () => {
+  const { timeout, runOut } = silentServer();
+  const outcome = send({ method: 'put', url: '/applications/1/answers/name', data: { value: 'Ada' } });
+
+  expect(timeout).toHaveBeenCalledWith(30_000);
+  runOut();
+
+  await expect(outcome).resolves.toEqual({ status: 'unreachable' });
+});
+
+test('a page that gets no answer is not shown, rather than waited for', async () => {
+  const { runOut } = silentServer();
+  const shown = isShown('/applications/1');
+
+  runOut();
+
+  await expect(shown).resolves.toBe(false);
 });
