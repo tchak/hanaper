@@ -106,8 +106,8 @@ impl AggregateSchema {
         let mut recounted = Vec::new();
 
         for (index, Placed { node, .. }) in placed.iter().enumerate() {
-            if let Some(mut condition) = node.attributes.condition.clone()
-                && self.removed.contains(&node.id)
+            if self.removed.contains(&node.id)
+                && let Some(mut condition) = node.attributes.condition.clone()
                 && condition.recount(&Scope::at(&placed, index), &units)
             {
                 recounted.push((node.id.clone(), condition));
