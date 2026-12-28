@@ -14,9 +14,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.boolean("accepts_drafts_once_closed").default(false);
             table.string("on_submission").default("wait");
             table.uuid("default_team_id").nullable();
+            // A repository can be deleted whatever was duplicated from it.
+            table
+                .foreign_uuid("original_id")
+                .nullable()
+                .references("repositories")
+                .null_on_delete();
             table.timestamps();
 
             table.index(["organization_id"]);
+            table.index(["original_id"]);
             table.index(["default_team_id"]);
             // What its teams point to: see below.
             table.unique(["id", "organization_id"]);

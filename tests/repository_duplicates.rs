@@ -120,6 +120,7 @@ async fn a_repository_in_any_state_is_duplicated_into_a_draft(app: Application) 
 
         assert_ne!(copy.id, repository.id);
         assert_eq!(copy.organization_id, organization.id);
+        assert_eq!(copy.original_id, Some(repository.id));
         assert_eq!(copy.name, "Copy of Grants");
         assert_eq!(copy.description.as_deref(), Some("For next year."));
         assert_eq!(copy.state, RepositoryState::Draft);
@@ -422,6 +423,25 @@ async fn a_duplicate_needs_a_name_and_a_path_that_is_free(app: Application) -> l
     }
 
     app.assert_database_count("repositories", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_duplicate_outlives_its_original(app: Application) -> laravel::Result<()> {
+    let (organization, manager) = organization_and_manager().await?;
+    let original = create!(Repository::factory().with_form() { organization: &organization }).await?;
+    let copy = original.duplicate(named("copy", EVERYTHING)).await?;
+
+    assert_eq!(copy.original().first().await?.map(|found| found.id), Some(original.id));
+
+    app.delete(format!("/repositories/{}", original.id))
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
+
+    app.assert_model_missing(&original).await;
+    assert_eq!(copy.locked().await?.original_id, None);
 
     Ok(())
 }

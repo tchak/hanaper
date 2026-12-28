@@ -85,6 +85,8 @@ pub struct Repository {
     /// assigned, until another is made the default. A repository has none until a team is assigned
     /// to it.
     pub default_team_id: Option<Uuid>,
+    /// The repository it was duplicated from, until that one is deleted.
+    pub original_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -94,6 +96,8 @@ pub struct Repository {
     pub teams: BelongsToMany<Team, TeamAssignment>,
     #[belongs_to]
     pub default_team: BelongsTo<Option<Team>>,
+    #[belongs_to]
+    pub original: BelongsTo<Option<Repository>>,
     #[has_many]
     pub revisions: HasMany<RepositoryRevision>,
     /// The revision being prepared, which the next publication makes the active one.

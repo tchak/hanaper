@@ -54,6 +54,7 @@ impl Repository {
 
             let mut repository = create!(Repository {
                 organization_id: source.organization_id,
+                original_id: source.id,
                 name,
                 description,
                 on_submission,
