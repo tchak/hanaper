@@ -308,6 +308,33 @@ impl OptionSet {
         .await
     }
 
+    /// Gives the repository a set of its own with the options of the version, for the form it takes
+    /// from another. They keep their ids, and what they fill in other fields with.
+    pub(super) async fn copy(set: SetVersion, repository: &Repository) -> laravel::Result<SetVersion> {
+        let SetVersion { option_set_id, version } = set;
+        let taken_at: Timestamp = laravel::now().into();
+        let copy = create!(OptionSet {
+            repository_id: repository.id,
+            taken_at,
+            version: 1,
+            published_version: 0,
+            fills: Fills::default(),
+        })
+        .await?;
+
+        db::query!(
+            "INSERT INTO option_set_options (option_set_id, position, id, label, value, search, cells, from_version) \
+             SELECT {copy.id}::uuid, position, id, label, value, search, cells, {copy.version}::integer \
+             FROM option_set_options \
+             WHERE option_set_id = {option_set_id} \
+               AND from_version <= {version} AND (until_version IS NULL OR until_version > {version})"
+        )
+        .insert()
+        .await?;
+
+        Ok(copy.named())
+    }
+
     /// The imports no choice took in time, which none will.
     pub fn is_abandoned() -> Condition {
         let imported_before = laravel::now().minus(Self::IMPORT_HOURS.hours()).timestamp();

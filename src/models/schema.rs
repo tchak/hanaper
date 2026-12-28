@@ -875,6 +875,26 @@ impl Schema {
         record(&mut self.nodes);
     }
 
+    /// Has the schema be that of a duplicate of its repository: its choices go by the sets of the
+    /// duplicate, given by those they stand for, and none of its numbers was published yet.
+    pub(super) fn become_duplicate(&mut self, sets: &HashMap<SetVersion, SetVersion>) {
+        fn settle(nodes: &mut [Node], sets: &HashMap<SetVersion, SetVersion>) {
+            for node in nodes {
+                node.first_unit = None;
+
+                if let Some(options) = node.attributes.kind.options_mut()
+                    && let Some(copy) = options.set().and_then(|set| sets.get(&set))
+                {
+                    *options = copy.filling(options.fills().to_vec());
+                }
+
+                settle(&mut node.children, sets);
+            }
+        }
+
+        settle(&mut self.nodes, sets);
+    }
+
     /// Whether the first page was shown under a condition `before`, which it lost on becoming the
     /// first: see `open_first_page`.
     pub fn opened_first_page(&self, before: &Schema) -> bool {

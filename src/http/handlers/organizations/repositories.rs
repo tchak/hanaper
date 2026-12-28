@@ -54,11 +54,7 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewRepository
 
     // The repository, its draft revision and its path are created together or not at all.
     let repository = db::transaction(async |_| {
-        organization.locked().await?;
-
-        if organization.repositories().count().await? >= Repository::MAX_PER_ORGANIZATION {
-            invalid!(name => lang::get!("An organisation can't have more than :max repositories.", max = Repository::MAX_PER_ORGANIZATION));
-        }
+        make_room(&organization).await?;
 
         let repository = create!(Repository {
             organization: &organization,
@@ -74,4 +70,16 @@ pub async fn store(organization: Organization, Valid(input): Valid<NewRepository
     .await?;
 
     Ok(redirect!(repositories::show, &repository))
+}
+
+/// Has whoever else is adding a repository to the organization wait until the transaction ends, and
+/// refuses one more than it can have.
+pub async fn make_room(organization: &Organization) -> laravel::Result<()> {
+    organization.locked().await?;
+
+    if organization.repositories().count().await? >= Repository::MAX_PER_ORGANIZATION {
+        invalid!(name => lang::get!("An organisation can't have more than :max repositories.", max = Repository::MAX_PER_ORGANIZATION));
+    }
+
+    Ok(())
 }

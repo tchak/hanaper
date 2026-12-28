@@ -1375,7 +1375,9 @@ msgid "closes on {closesOn}"
 msgstr "closes on {closesOn}"
 
 #. Breadcrumb of the page where how a repository closes is set; a noun
+#. Label of a switch, under 'What to copy': how the repository closes; a noun
 #. Title of a card on the page where a repository is managed; leads to the form that sets how the repository closes; a noun
+#: resources/js/components/DuplicateForm.tsx
 #: resources/js/pages/Repositories/Closing.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Closing"
@@ -1787,6 +1789,19 @@ msgstr "drafts can still be submitted"
 msgid "Drafts can still be submitted once the repository is closed"
 msgstr "Drafts can still be submitted once the repository is closed"
 
+#. Breadcrumb of the page where a repository is duplicated; a verb
+#. On a repository's page: leads to the page where it is duplicated; a verb
+#: resources/js/pages/Repositories/Duplicate.tsx
+#: resources/js/pages/Repositories/Show.tsx
+msgid "Duplicate"
+msgstr "Duplicate"
+
+#. Button that submits the form that duplicates a repository; a verb
+#: resources/js/components/DuplicateForm.tsx
+msgctxt "button"
+msgid "Duplicate"
+msgstr "Duplicate"
+
 #. Heading above the units of time from minutes to weeks, in the list of units of a number field
 #: resources/js/components/schema/units.ts
 msgid "Duration"
@@ -1999,8 +2014,10 @@ msgstr "Forgot your password?"
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Breadcrumb of the page where the form applicants fill in for a repository is built
 #. Heading, in the list of the columns of the applications table, of the columns for what the form applicants fill in asks
+#. Label of a switch, under 'What to copy': the form of the repository, which applicants fill in
 #. Title of a card on the page where a repository is managed; leads to the page where the form applicants fill in is built
 #. Title of the page where the form applicants fill in for a repository is built
+#: resources/js/components/DuplicateForm.tsx
 #: resources/js/components/views/ViewToolbar.tsx
 #: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
@@ -2374,9 +2391,11 @@ msgstr "Label: {before} → {after}"
 #. Button on the page of an application a reviewer reads, that opens the list of the labels to mark it with
 #. Column of the applications table holding the labels reviewers marked each application with
 #. Label next to the labels reviewers marked an application with
+#. Label of a switch, under 'What to copy': the labels reviewers mark the applications with
 #. Title of a card on the page where a repository is managed; leads to the labels reviewers mark its applications with
 #. Title of the page listing the labels reviewers mark a repository's applications with
 #: resources/js/components/ApplicationLabelsMenu.tsx
+#: resources/js/components/DuplicateForm.tsx
 #: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 #: resources/js/pages/Repositories/Labels.tsx
@@ -4187,7 +4206,9 @@ msgstr "Structure"
 
 #. Breadcrumb of the page that confirms an application was sent
 #. Breadcrumb of the page where what becomes of the applications sent to a repository is set; a noun
+#. Label of a switch, under 'What to copy': what becomes of the applications once they are sent; a noun
 #. Title of a card on the page where a repository is managed; leads to the form that sets what becomes of the applications once they are sent; a noun
+#: resources/js/components/DuplicateForm.tsx
 #: resources/js/pages/Applications/Submission.tsx
 #: resources/js/pages/Repositories/Show.tsx
 #: resources/js/pages/Repositories/Submission.tsx
@@ -4285,10 +4306,12 @@ msgstr "Team"
 #. Heading above the list of an organisation's teams
 #. Heading of the part of the new token form about teams
 #. Item of the header menu leading to the teams the user belongs to
+#. Label of a switch, under 'What to copy': the teams assigned to the repository
 #. Tab on an organisation's pages that leads to its teams
 #. Title of a card on the page where a repository is managed; leads to the teams assigned to the repository
 #. Title of the page listing the teams assigned to a repository
 #: resources/js/components/Breadcrumbs.tsx
+#: resources/js/components/DuplicateForm.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/layouts/OrganizationLayout.tsx
@@ -4438,6 +4461,11 @@ msgstr "The browsers you are signed in from. A session ends by itself once it is
 msgid "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 msgstr "The changes made here are kept as a draft: applicants to {name} still fill in the form that was published."
 
+#. Under the switch that has the closing time of a repository copied to its duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "The closing time has passed, so it isn't copied."
+msgstr "The closing time has passed, so it isn't copied."
+
 #. Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The condition of {label} is not complete: complete it, or remove it. <0>Edit the form</0>"
@@ -4447,6 +4475,17 @@ msgstr "The condition of {label} is not complete: complete it, or remove it. <0>
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "The condition that sends applications to the {name} team doesn't fit this form: change it, or remove it. <0>Edit the condition</0>"
 msgstr "The condition that sends applications to the {name} team doesn't fit this form: change it, or remove it. <0>Edit the condition</0>"
+
+#. Under the switch that has the teams of a repository assigned to its duplicate too, while its form isn't copied
+#: resources/js/components/DuplicateForm.tsx
+msgid "The conditions that send applications to a team aren't copied without the form."
+msgstr "The conditions that send applications to a team aren't copied without the form."
+
+#. {0} is the organisation's name
+#. placeholder {0}: organization.name
+#: resources/js/pages/Repositories/Duplicate.tsx
+msgid "The copy will be a draft that belongs to {0}. The applications are never copied."
+msgstr "The copy will be a draft that belongs to {0}. The applications are never copied."
 
 #. Switch in the properties of a date field of a form: applicants can only give a date that has already passed, such as a date of birth
 #: resources/js/components/schema/AnswerRules.tsx
@@ -4579,6 +4618,11 @@ msgstr "The passkey wasn't added: the request was cancelled or timed out."
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
 msgstr "The path of a repository that has been published can't be edited. Add another path and make it the canonical one instead."
+
+#. Under the switch that has the form of a repository copied to its duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "The published form is copied, without the changes made to it since."
+msgstr "The published form is copied, without the changes made to it since."
 
 #. {name} is the organisation's name
 #: resources/js/pages/Organizations/Repositories/Create.tsx
@@ -4983,10 +5027,20 @@ msgstr "weeks"
 msgid "Weeks"
 msgstr "Weeks"
 
+#. Under the switch that has the form of a repository copied to its duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "What applicants and reviewers fill in. Otherwise, the form starts empty."
+msgstr "What applicants and reviewers fill in. Otherwise, the form starts empty."
+
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "What applicants to {name} are asked to fill in, once it is published."
 msgstr "What applicants to {name} are asked to fill in, once it is published."
+
+#. Under the switch that has a setting of a repository copied to its duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "What becomes of the applications once they are submitted. Otherwise, they wait for a reviewer."
+msgstr "What becomes of the applications once they are submitted. Otherwise, they wait for a reviewer."
 
 #. {name} is the repository's name
 #: resources/js/pages/Repositories/Revisions.tsx
@@ -5002,6 +5056,16 @@ msgstr "What it holds"
 #: resources/js/components/schema/RemoveNodeDialog.tsx
 msgid "What it holds will no longer depend on its condition."
 msgstr "What it holds will no longer depend on its condition."
+
+#. Under the switch that has the labels of a repository copied to its duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "What reviewers mark the applications with. Otherwise, there are none."
+msgstr "What reviewers mark the applications with. Otherwise, there are none."
+
+#. Heading of a group of switches, on the form that duplicates a repository: each is a part of the repository that is copied
+#: resources/js/components/DuplicateForm.tsx
+msgid "What to copy"
+msgstr "What to copy"
 
 #. Label of the choice of what a choice field that has options does with a list of options that was imported for it
 #: resources/js/components/schema/ChoiceOptions.tsx
@@ -5042,6 +5106,11 @@ msgstr "Whatever uses the token {name} will be refused from now on. This can't b
 msgid "When"
 msgstr "When"
 
+#. Under the switch that has a setting of a repository copied to its duplicate; 'it' is the duplicate
+#: resources/js/components/DuplicateForm.tsx
+msgid "When the repository closes, and whether its drafts can still be submitted then. Otherwise, it stays open until somebody closes it, and they can't."
+msgstr "When the repository closes, and whether its drafts can still be submitted then. Otherwise, it stays open until somebody closes it, and they can't."
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Which applications"
 msgstr "Which applications"
@@ -5053,6 +5122,11 @@ msgstr "Which organisations"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Which teams"
 msgstr "Which teams"
+
+#. Under the switch that has the teams of a repository assigned to its duplicate too
+#: resources/js/components/DuplicateForm.tsx
+msgid "Who reviews the applications, and which team they go to. Otherwise, no team is assigned."
+msgstr "Who reviews the applications, and which team they go to. Otherwise, no team is assigned."
 
 #. Type of form element: a field that takes a number without decimals
 #: resources/js/components/schema/nodeTypes.ts

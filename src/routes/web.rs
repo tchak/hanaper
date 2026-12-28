@@ -184,6 +184,9 @@ pub fn routes(route: &mut Router) {
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
                 resource!(organizations::repositories::{create, store})
                     .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                resource!(repositories::duplicate::{create, store})
+                    .single()
+                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
                 // Tells whether a path is taken, and takes it for a draft.
                 resource!(repositories::{index, show, edit, update, destroy}).middleware_for(
                     [Action::Update],

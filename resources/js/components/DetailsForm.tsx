@@ -7,7 +7,7 @@ import { Form, type FormProps } from './Form';
 import { Link } from './Link';
 import { TextField } from './TextField';
 
-interface Props extends Pick<FormProps, 'action' | 'method'> {
+interface Props extends Pick<FormProps, 'action' | 'method' | 'transform'> {
   /** The current name and description, when editing. */
   defaults?: { name: string; description: string | null };
   submitLabel: ReactNode;
@@ -20,12 +20,21 @@ interface Props extends Pick<FormProps, 'action' | 'method'> {
 }
 
 /** The form that names and describes an organization, a team or a repository, to add or to edit it. */
-export function DetailsForm({ action, method, defaults, submitLabel, cancelHref, onNameChange, children }: Props) {
+export function DetailsForm({
+  action,
+  method,
+  transform,
+  defaults,
+  submitLabel,
+  cancelHref,
+  onNameChange,
+  children,
+}: Props) {
   const { t } = useLingui();
 
   return (
     <Card className="max-w-2xl">
-      <Form action={action} method={method} className="flex flex-col gap-4">
+      <Form action={action} method={method} transform={transform} className="flex flex-col gap-4">
         {({ processing }) => (
           <>
             <TextField

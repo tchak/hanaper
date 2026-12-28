@@ -136,6 +136,9 @@ export default function Show({ repository, organization, has_reviewers, has_chan
               )}
             </ConfirmDialog>
           )}
+          <Link href={`${path}/duplicate/create`} variant="secondary">
+            <Trans comment="On a repository's page: leads to the page where it is duplicated; a verb">Duplicate</Trans>
+          </Link>
         </div>
       </div>
 

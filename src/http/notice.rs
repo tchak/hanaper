@@ -14,6 +14,7 @@ pub enum Notice {
     TeamUpdated,
     TeamDeleted,
     RepositoryUpdated,
+    RepositoryDuplicated,
     RepositoryPublished,
     FormPublished,
     RepositoryReopened,
@@ -171,6 +172,9 @@ impl Notice {
             Self::TeamUpdated => lang::get!("The team has been updated."),
             Self::TeamDeleted => lang::get!("The team has been deleted."),
             Self::RepositoryUpdated => lang::get!("The repository has been updated."),
+            Self::RepositoryDuplicated => {
+                lang::get!("The repository has been duplicated. This is its copy, which is a draft.")
+            }
             Self::RepositoryPublished => lang::get!("The repository has been published."),
             Self::FormPublished => lang::get!("The changes to the form have been published."),
             Self::RepositoryReopened => lang::get!("The repository has been reopened."),
