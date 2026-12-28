@@ -957,6 +957,11 @@ msgstr "Réponse"
 msgid "Answered by a reviewer"
 msgstr "Réponse d’un instructeur"
 
+#. Label of the choice, on the form that duplicates an application, of what the new one starts with
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "Answers"
+msgstr "Réponses"
+
 #. In the history of an application: one of its owners sent corrections to it, once it was submitted
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "Answers corrected"
@@ -1001,12 +1006,14 @@ msgstr "Dossier de {email}"
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
+#. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Heading of the part of the new token form about applications
 #. Link in the page header to what the user has applied for, such as jobs or grants; not software
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Applications/Changeset.tsx
 #: resources/js/pages/Applications/Correction.tsx
+#: resources/js/pages/Applications/Duplicate.tsx
 #: resources/js/pages/Applications/Owners.tsx
 #: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Applications/Submission.tsx
@@ -1201,10 +1208,12 @@ msgstr "la réponse ne peut pas être négative"
 #. Link that leaves a form without saving
 #. Link that leaves a form without saving
 #. Link that leaves a form without saving
+#. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #. Link that leaves the page where the condition that sends applications to a team is edited, without saving it
 #: resources/js/components/application/DecisionDialog.tsx
+#: resources/js/components/application/DuplicateApplicationForm.tsx
 #: resources/js/components/ClosingForm.tsx
 #: resources/js/components/ConfirmDialog.tsx
 #: resources/js/components/ConfirmIdentity.tsx
@@ -1484,6 +1493,11 @@ msgstr "Copié"
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Copy"
 msgstr "Copier"
+
+#. Under 'Answers', on the form that duplicates an application
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "Copy the answers"
+msgstr "Copier les réponses"
 
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Copy your token now: you won't be able to see it again."
@@ -1790,13 +1804,19 @@ msgid "Drafts can still be submitted once the repository is closed"
 msgstr "Les brouillons peuvent encore être déposés une fois la démarche fermée"
 
 #. Breadcrumb of the page where a repository is duplicated; a verb
+#. Breadcrumb of the page where an application is duplicated; a verb
+#. Link at the top of an application's page to where another is started from it; a verb
 #. On a repository's page: leads to the page where it is duplicated; a verb
+#: resources/js/pages/Applications/Duplicate.tsx
+#: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Duplicate.tsx
 #: resources/js/pages/Repositories/Show.tsx
 msgid "Duplicate"
 msgstr "Dupliquer"
 
 #. Button that submits the form that duplicates a repository; a verb
+#. Button that submits the form that duplicates an application; a verb
+#: resources/js/components/application/DuplicateApplicationForm.tsx
 #: resources/js/components/DuplicateForm.tsx
 msgctxt "button"
 msgid "Duplicate"
@@ -3286,6 +3306,11 @@ msgstr "Sinon, elle reste ouverte jusqu’à ce que quelqu’un la ferme."
 msgid "Owners"
 msgstr "Titulaires"
 
+#. Label of the list of the other owners of an application, on the form that duplicates it: those ticked are to own the new one too
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "Owners to keep"
+msgstr "Titulaires à garder"
+
 #. Type of form element: one of the pages a form is filled in over
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Page"
@@ -4170,6 +4195,11 @@ msgstr "Commencer l’instruction"
 msgid "Start the review without your corrections?"
 msgstr "Commencer l’instruction sans vos corrections ?"
 
+#. Under 'Answers', on the form that duplicates an application
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "Start with an empty form"
+msgstr "Commencer avec un formulaire vide"
+
 #. Label next to the day the user started an application
 #: resources/js/pages/Applications/Show.tsx
 msgid "Started on"
@@ -4515,6 +4545,10 @@ msgstr "L’entrée n’a pas pu être ajoutée."
 msgid "The first row names the columns"
 msgstr "La première ligne donne le nom des colonnes"
 
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "The form has changed since this application. The answers it no longer asks for aren't copied, and it may ask for others."
+msgstr "Le formulaire a changé depuis ce dossier. Les réponses qu’il ne demande plus ne sont pas copiées, et il peut en demander d’autres."
+
 #: resources/js/components/SubmissionForm.tsx
 msgid "The form has fields for reviewers only that have to be answered before a decision. An application that still needs one answered once it is submitted stays under review until its reviewers decide on it."
 msgstr "Le formulaire comporte des champs réservés aux instructeurs qui doivent être remplis avant toute décision. Un dossier auquel il en manque encore un après son dépôt reste en instruction jusqu’à la décision de ses instructeurs."
@@ -4688,6 +4722,10 @@ msgstr "La personne reçoit une invitation par e-mail, et devient membre quand e
 #: resources/js/pages/Applications/Owners.tsx
 msgid "They get an invitation by email, and own the application with you once they accept it."
 msgstr "La personne reçoit une invitation par e-mail, et devient titulaire du dossier avec vous quand elle l’accepte."
+
+#: resources/js/components/application/DuplicateApplicationForm.tsx
+msgid "They get an invitation by email, and own the new application with you once they accept it."
+msgstr "Ces personnes reçoivent une invitation par e-mail, et deviennent titulaires du nouveau dossier avec vous quand elles l’acceptent."
 
 #. Under a field of an application form, when the server refused its answer without saying why
 #: resources/js/components/application/AnswerField.tsx
@@ -5351,6 +5389,10 @@ msgstr "Votre dernière modification de ces entrées n’a pas pu être enregist
 #: resources/js/components/application/SaveStatus.tsx
 msgid "Your latest answers couldn't be saved."
 msgstr "Vos dernières réponses n’ont pas pu être enregistrées."
+
+#: resources/js/pages/Applications/Duplicate.tsx
+msgid "Your new application will be a draft. This one stays as it is."
+msgstr "Votre nouveau dossier sera un brouillon. Celui-ci reste tel quel."
 
 #: resources/js/components/ConfirmIdentity.tsx
 msgid "Your password couldn't be checked. Try again."

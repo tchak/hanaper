@@ -12,6 +12,7 @@ mod application_answers;
 mod application_assessments;
 mod application_corrections;
 mod application_decisions;
+mod application_duplicates;
 mod application_exports;
 mod application_fills;
 mod application_handovers;

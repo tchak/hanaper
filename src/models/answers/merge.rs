@@ -622,9 +622,9 @@ impl ApplicationChangeset {
     }
 }
 
-/// Inserts the atoms a merge adds, so many at a time: a statement only binds so many values, and a
-/// merge may clear more answers than one takes.
-async fn insert_atoms<R: IntoRow<ApplicationAtom>>(mut rows: Vec<R>) -> laravel::Result<()> {
+/// Inserts the atoms a merge adds or a copy brings, so many at a time: a statement only binds so many
+/// values, and either may have more answers than one takes.
+pub(super) async fn insert_atoms<R: IntoRow<ApplicationAtom>>(mut rows: Vec<R>) -> laravel::Result<()> {
     const AT_A_TIME: usize = 1_000;
 
     while !rows.is_empty() {

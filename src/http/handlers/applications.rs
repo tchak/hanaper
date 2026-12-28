@@ -1,6 +1,7 @@
 pub mod answers;
 pub mod changesets;
 pub mod correction;
+pub mod duplicate;
 pub mod fields;
 pub mod invitations;
 pub mod owners;
@@ -117,6 +118,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
             .await?
             .is_some();
     let reason = application.decision_reason().await?;
+    let can_duplicate = user.can(ApplicationPolicy::duplicate, &application).await?;
 
     Ok(render_application_page(
         "Applications/Show",
@@ -167,6 +169,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
                 "submit": can_submit,
                 "write": can_write,
                 "correct": application.can_be_corrected(),
+                "duplicate": can_duplicate,
             }),
         },
     ))

@@ -75,6 +75,8 @@ interface Props {
     write: boolean;
     /** Whether an owner can correct the application: once it is submitted, until its review starts. */
     correct: boolean;
+    /** Whether the user can start another application from this one: once its repository is closed, nobody can. */
+    duplicate: boolean;
   };
 }
 
@@ -133,6 +135,13 @@ export default function Show({
               <Link variant="secondary" href={`${path}/pdf`} download>
                 <Trans comment="Link at the top of a submitted application's page to a PDF of it, which the browser saves">
                   Download PDF
+                </Trans>
+              </Link>
+            )}
+            {can.duplicate && (
+              <Link variant="secondary" href={`${path}/duplicate/create`}>
+                <Trans comment="Link at the top of an application's page to where another is started from it; a verb">
+                  Duplicate
                 </Trans>
               </Link>
             )}

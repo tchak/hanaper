@@ -495,6 +495,22 @@ A start link can have answers to fill in the draft with, by the ids of their fie
   repetition, which has no row to go in, and one for reviewers only, and a read-only one.
 - The link is a source of its own: an option picked later overwrites what it filled in.
 
+### Duplicates
+
+An application can be duplicated in any state into a draft, on the form as it is published by then, with
+a copy of the answers of the original (`ApplicationChangeset::copy_from`).
+
+- What is copied is what the owners are shown of the original: its draft until it is submitted, and main
+  from then on. The corrections that are still open aren't.
+- An atom is copied as it was written, with its `filled` and `filled_from`, and is cast when it is read,
+  as one is once another revision is published.
+- Left out are the answers to the fields for reviewers only, on either form, and those of a `review`, as the
+  form of a draft repository can open their field to everyone since; those that the
+  form of the original hides; those that the form of the duplicate has no field for, or can't show; and the
+  rows that were deleted. The read-only fields are worked out again.
+- The rows keep their ids. The `next_id` of the duplicate starts from that of the original, so that no row
+  added to it takes the id of one that was copied.
+
 ### Across audiences
 
 A fill goes from a wider audience to a narrower one, never the other way. The schema already

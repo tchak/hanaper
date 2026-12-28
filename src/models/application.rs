@@ -171,6 +171,24 @@ impl Application {
     /// Starts an application as `start` does, from a link whose answers fill in its draft.
     pub async fn start_from(link: &LinkAnswers, repository: &Repository, user: &User) -> laravel::Result<Application> {
         db::transaction(async |_| {
+            let (application, draft) = Application::open(repository, user).await?;
+
+            if !link.is_empty() {
+                draft.fill_in_from(link, user, &application.schema().await?).await?;
+            }
+
+            Ok(application)
+        })
+        .await
+    }
+
+    /// Adds an application to the repository's active revision, owned by the user, with a draft that
+    /// has nothing in it yet.
+    pub(super) async fn open(
+        repository: &Repository,
+        user: &User,
+    ) -> laravel::Result<(Application, ApplicationChangeset)> {
+        db::transaction(async |_| {
             // A publication waits here, and is waited for: it moves the pending applications to
             // the revision it publishes, and would miss one started meanwhile on the one before.
             // So does a closure, which the repository as it was read may not know of.
@@ -200,11 +218,7 @@ impl Application {
             .await?;
             let draft = ApplicationChangeset::open_draft(&application).await?;
 
-            if !link.is_empty() {
-                draft.fill_in_from(link, user, &application.schema().await?).await?;
-            }
-
-            Ok(application)
+            Ok((application, draft))
         })
         .await
     }
@@ -837,7 +851,7 @@ impl Application {
     /// The application as it is now, locked until the transaction ends. What changes its state
     /// waits here for whatever else is changing it, a publication that moves it to another
     /// revision included.
-    async fn locked(&self) -> laravel::Result<Application> {
+    pub(super) async fn locked(&self) -> laravel::Result<Application> {
         Application::query()
             .filter(Application::id.eq(self.id))
             .lock_for_update()

@@ -23,6 +23,9 @@ pub enum Notice {
     SubmissionUpdated,
     RepositoryDeleted,
     ApplicationStarted,
+    ApplicationDuplicated,
+    /// The same, once the owners who were kept have been invited.
+    ApplicationDuplicatedWithOwners,
     /// A write to a draft that was submitted meanwhile, from another tab or by another owner, was refused.
     SubmittedMeanwhile,
     /// A write to an application was refused: a publication took the field, or the repetition, off its form.
@@ -185,6 +188,12 @@ impl Notice {
             }
             Self::RepositoryDeleted => lang::get!("The repository has been deleted."),
             Self::ApplicationStarted => lang::get!("Your application has been started."),
+            Self::ApplicationDuplicated => {
+                lang::get!("The application has been duplicated. This is your new one, which is a draft.")
+            }
+            Self::ApplicationDuplicatedWithOwners => lang::get!(
+                "The application has been duplicated. This is your new one, which is a draft. The owners you kept will own it with you once they accept their invitation."
+            ),
             Self::SubmittedMeanwhile => {
                 lang::get!("This application was submitted meanwhile, so your last changes weren't saved.")
             }

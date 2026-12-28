@@ -2,6 +2,7 @@ use laravel::auth::{Access, policy};
 use laravel::lang;
 
 use crate::models::{Application, ApplicationHandover, HandoverCause, User};
+use crate::policies::RepositoryPolicy;
 
 pub struct ApplicationPolicy;
 
@@ -57,6 +58,26 @@ impl ApplicationPolicy {
             true => Ok(access),
             false => Self::review(user, application).await,
         }
+    }
+
+    /// An owner starts another application from this one, whatever state it is in, as long as they
+    /// can start one to its repository.
+    pub async fn duplicate(user: &User, application: &Application) -> laravel::Result<Access> {
+        let access = Self::view(user, application).await?;
+
+        if !access.allowed() {
+            return Ok(access);
+        }
+
+        let repository = application.repository().first_or_fail().await?;
+
+        if !repository.accepts_applications() {
+            return Ok(Access::deny(lang::get!(
+                "This repository is closed and no longer accepts applications."
+            )));
+        }
+
+        RepositoryPolicy::apply(user, &repository).await
     }
 
     /// An owner submits a draft, as long as its repository still accepts it.

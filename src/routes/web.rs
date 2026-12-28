@@ -133,11 +133,12 @@ pub fn routes(route: &mut Router) {
         // Applicants fill in a draft before they confirm their email address, which they have to do to
         // submit it: the reviewers get to know who applied.
         route.get("/start/{path}", applications::create);
-        route.post("/start/{path}", applications::store).middleware(
-            Throttle::per_minute(6)
-                .and(Limit::per_day(100))
-                .bucket("application-start"),
-        );
+        route
+            .post("/start/{path}", applications::store)
+            .middleware(throttle_starts());
+        resource!(applications::duplicate::{create, store})
+            .single()
+            .middleware_for([Action::Store], throttle_starts());
         resource!(applications::{index, show});
         resource!(applications::submission::{show, store})
             .single()
@@ -390,6 +391,14 @@ pub fn routes(route: &mut Router) {
 /// teams and applications share the limit.
 fn throttle_invitations() -> Throttle {
     Throttle::per_minute(10).and(Limit::per_day(100)).bucket("invitations")
+}
+
+/// Starting an application from the link of its repository and from another application share the
+/// limit.
+fn throttle_starts() -> Throttle {
+    Throttle::per_minute(6)
+        .and(Limit::per_day(100))
+        .bucket("application-start")
 }
 
 /// Asking to confirm an address writes to it, and it may be somebody else's.

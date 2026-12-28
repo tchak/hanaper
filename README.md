@@ -13,6 +13,7 @@ It is at an early stage. Building and publishing forms, applying, and reviewing 
 - Each publication is a **revision**. Redpoll shows what a publication changes before it is confirmed, and keeps the history of the form.
 - Applicants start from a link, `/start/{path}`. A repository has a canonical path and can have alternative ones that redirect to it.
 - An **application** is filled in as a draft, then submitted to one of the repository's teams.
+- Its owners can **duplicate** an application in any state for as long as its repository is open. The new one is a draft, with a copy of their answers or empty, but never with what the reviewers answered. The other owners they keep are invited to it.
 - **Reviewers** browse the applications of a repository in a table, with columns for what the form asks, and each keeps their own saved views of it. They start the review of an application, correct it, fill in the fields kept for them, and approve, reject or dismiss it.
 
 Accounts sign in with a password or a passkey, and can hold several email addresses.

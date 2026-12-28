@@ -12,6 +12,7 @@ use crate::models::{Application, ItemId, RowId};
 
 mod atom;
 mod changeset;
+mod copy;
 mod fill;
 mod link;
 mod merge;

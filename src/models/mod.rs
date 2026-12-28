@@ -2,6 +2,7 @@ mod access_grant;
 mod answers;
 mod application;
 mod application_document;
+mod application_duplicate;
 mod application_export;
 mod application_handover;
 mod application_history;

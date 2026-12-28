@@ -91,6 +91,9 @@ async fn reviewers_are_told_who_an_application_is_from(app: Application) -> lara
     let url = format!("/repositories/{}/applications/{}", repository.id, application.id);
 
     assert_title(&app, &reviewer, url, "Application from ada@example.com").await;
+    let url = format!("/applications/{}/duplicate/create", application.id);
+    let title = format!("Duplicate the application to {}", repository.name);
+    assert_title(&app, &applicant, url, &title).await;
 
     Ok(())
 }
