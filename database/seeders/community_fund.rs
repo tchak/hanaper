@@ -32,7 +32,7 @@ pub async fn community_fund() -> laravel::Result<()> {
         manager: users::named(MANAGER).await?,
         reviewer: users::named(REVIEWER).await?,
         applicant: users::named(APPLICANT).await?,
-        agent: UserAgent::new("redpoll (seeder)"),
+        agent: UserAgent::new("hanaper (seeder)"),
     };
 
     let mut repository = repository(&people).await?;

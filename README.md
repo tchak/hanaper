@@ -1,6 +1,6 @@
-# Redpoll
+# Hanaper
 
-Redpoll is a place for organisations to take applications in and review them: for a grant, a job, a permit, or anything else that starts with a form.
+Hanaper is a place for organisations to take applications in and review them: for a grant, a job, a permit, or anything else that starts with a form.
 
 It is at an early stage. Building and publishing forms, applying, and reviewing and deciding on applications work.
 
@@ -10,7 +10,7 @@ It is at an early stage. Building and publishing forms, applying, and reviewing 
 - A **repository** holds one form and the applications made to it. It starts as a draft, is published to open it to applicants, and is closed when it no longer takes applications. The applications made to a draft are tests, which are deleted once it is published, or along with it.
 - A repository can be **duplicated** in any state, into a draft that has as much of it as its manager picks: its form as it was last published, its teams, its settings and its labels, but never its applications.
 - The **form** is built in an editor a page at a time, from sections, repeatable blocks, notices and fields (text, numbers, dates, yes/no, choices). Parts of it can be kept for the reviewers only.
-- Each publication is a **revision**. Redpoll shows what a publication changes before it is confirmed, and keeps the history of the form.
+- Each publication is a **revision**. Hanaper shows what a publication changes before it is confirmed, and keeps the history of the form.
 - Applicants start from a link, `/start/{path}`. A repository has a canonical path and can have alternative ones that redirect to it.
 - An **application** is filled in as a draft, then submitted to one of the repository's teams.
 - Its owners can **duplicate** an application in any state for as long as its repository is open. The new one is a draft, with a copy of their answers or empty, but never with what the reviewers answered. The other owners they keep are invited to it.
@@ -51,9 +51,9 @@ In development, emails are not sent: they are written to `storage/logs/laravel.<
 - `TRUSTED_PROXIES`, when a proxy terminates TLS in front of the app;
 - `INERTIA_SSR=false`, unless you build with `npm run build:ssr` and keep `node bootstrap/ssr/app.js` running.
 
-On each deploy, run `./redpoll migrate --force`.
+On each deploy, run `./hanaper migrate --force`.
 
-Emails are sent by a queue worker. Keep `./redpoll queue:work` running under a process manager, and restart it on each deploy.
+Emails are sent by a queue worker. Keep `./hanaper queue:work` running under a process manager, and restart it on each deploy.
 
 The app has scheduled tasks, such as deleting the sessions guests have left. They also delete:
 
@@ -64,7 +64,7 @@ The app has scheduled tasks, such as deleting the sessions guests have left. The
 Have cron run them every minute:
 
 ```cron
-* * * * * cd /path/to/redpoll && ./redpoll schedule:run >> /dev/null 2>&1
+* * * * * cd /path/to/hanaper && ./hanaper schedule:run >> /dev/null 2>&1
 ```
 
 ## Development
@@ -85,11 +85,11 @@ The conventions the code follows are in [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-Redpoll is licensed under either of
+Hanaper is licensed under either of
 
 - the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - the MIT licence ([LICENSE-MIT](LICENSE-MIT))
 
 at your option.
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Redpoll by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Hanaper by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.

@@ -1,12 +1,12 @@
 # Signing in from the CLI, from MCP clients and from web apps
 
 How a command-line tool, an MCP client (Claude, or any other) and a web app with a server of its
-own get a token to use Redpoll on a user's behalf. The user opens a page, signs in if needed,
+own get a token to use Hanaper on a user's behalf. The user opens a page, signs in if needed,
 approves, and the tool or app works from then on. Today a token has to be made by hand on the
 profile page and pasted.
 
-Redpoll doesn't build an OAuth server: Laravel for Rust is getting one. This says what the framework
-does, what is left to Redpoll, and what is given up compared to a server of our own.
+Hanaper doesn't build an OAuth server: Laravel for Rust is getting one. This says what the framework
+does, what is left to Hanaper, and what is given up compared to a server of our own.
 
 ## Where the framework stands
 
@@ -18,7 +18,7 @@ As of 2026-12-27, none of it is released:
 | [#1530](https://github.com/laravel/rust-framework/pull/1530) | `approving`: saving what the user chose on the approval page, in the transaction of the approval | Draft, on top of #1502 |
 | [#1142](https://github.com/laravel/rust-framework/pull/1142) | MCP servers | Open, comes after #1502 |
 
-Redpoll needs the first two before anything here is built: without `approving`, what the user picks
+Hanaper needs the first two before anything here is built: without `approving`, what the user picks
 can't be saved along with the approval. Their names and signatures below may still change.
 
 Personal access tokens are the framework's already, since 0.7.
@@ -27,10 +27,10 @@ Personal access tokens are the framework's already, since 0.7.
 
 - **The framework** does the protocol: metadata, clients, codes, PKCE, tokens and their rotation,
   revocation, audiences, and the `401` that tells a client where to sign in.
-- **Redpoll** does what a token reaches. The framework's scopes say what a client may do, and
+- **Hanaper** does what a token reaches. The framework's scopes say what a client may do, and
   can't say with which organisations, teams, applications or repositories. An `AccessGrant` does,
   for an app as for a personal token, and policies ask `granted()`.
-- **The consent page** is Redpoll's, with the fieldsets of the token form.
+- **The consent page** is Hanaper's, with the fieldsets of the token form.
 - **The first release** serves the CLI and any client that describes itself with a metadata
   document. MCP, web apps registered by an organisation and the device flow come after.
 
@@ -52,13 +52,13 @@ Personal access tokens are the framework's already, since 0.7.
 `Authenticate` accepts its tokens and the personal ones on the same routes, and `RequireScopes`
 checks the scopes of both.
 
-## What Redpoll adds
+## What Hanaper adds
 
 ### Setting it up
 
 - The `oauth` feature, `laravel::oauth::tables!()` in a migration, and `app.oauth()` in `src/app.rs`
   with a description for each scope.
-- `OAUTH_REGISTRATION=documents`: a client describes itself with a metadata document, or Redpoll
+- `OAUTH_REGISTRATION=documents`: a client describes itself with a metadata document, or Hanaper
   creates it. Registering at `/oauth/register` stays off, as the MCP specification deprecated it.
 - `oauth:prune`, daily, next to `auth:prune-tokens`.
 
@@ -119,14 +119,14 @@ call it).
 2. checks what was picked, and that no permission is above the scopes of the grant;
 3. locks what is picked and the user, as `profile::tokens::store` does;
 4. replaces the `AccessGrant` of this `oauth_grant_id`, if the user had approved the client before;
-5. queues the email ("Redpoll CLI was authorised to use your account").
+5. queues the email ("Hanaper CLI was authorised to use your account").
 
-The page is skipped for some clients that Redpoll creates and the user approved before. `approving`
+The page is skipped for some clients that Hanaper creates and the user approved before. `approving`
 doesn't run then, and what they picked stays.
 
 ### How long it lasts
 
-The framework ends a login that isn't used for 30 days, and never one that is. Redpoll keeps its own
+The framework ends a login that isn't used for 30 days, and never one that is. Hanaper keeps its own
 limit, as for personal tokens: 30 days for a grant that reaches all of a kind, and a year for one that
 picks. `approving` sets `expires_at`, `carry_access_grant` refuses the grant from then on, and a daily
 task revokes the framework's `Grant`, so that the app asks the user again.
@@ -141,25 +141,25 @@ button to disconnect it (`Grant::revoke`).
 
 ### The CLI
 
-Redpoll creates it, as a public client with a loopback redirect:
+Hanaper creates it, as a public client with a loopback redirect:
 
 ```sh
-laravel oauth:client "Redpoll CLI" --redirect http://127.0.0.1/callback --public
+laravel oauth:client "Hanaper CLI" --redirect http://127.0.0.1/callback --public
 ```
 
 The port of a loopback address is ignored, so the CLI listens on whichever is free. The page is shown
 at each login, as another program can pose as the CLI.
 
-`redpoll login [--host https://…]`:
+`hanaper login [--host https://…]`:
 1. reads `{host}/.well-known/oauth-authorization-server`, and checks that `issuer` is the host;
 2. listens on `127.0.0.1:0`, and opens `/oauth/authorize` with a PKCE challenge and a `state`. It
    prints the URL too, for a browser it couldn't open;
 3. checks `state` and `iss` on the callback, exchanges the code, and keeps the tokens in the
    keychain of the system, by host.
 
-A `401` refreshes once and tries again. `redpoll logout` revokes the refresh token.
-`redpoll login --with-token` reads a personal token, for CI. The client's id is generated, so each host
-has its own: the CLI has to be told it, by a route of Redpoll's or a well-known id if the framework
+A `401` refreshes once and tries again. `hanaper logout` revokes the refresh token.
+`hanaper login --with-token` reads a personal token, for CI. The client's id is generated, so each host
+has its own: the CLI has to be told it, by a route of Hanaper's or a well-known id if the framework
 lets one be chosen.
 
 ### MCP clients
@@ -169,7 +169,7 @@ released:
 - the server is mounted at `/mcp` with `RequireScopes::any` of the read scopes and
   `carry_access_grant`. It has no `Authenticate`, which would answer first, without naming scopes;
 - tools call the same policies as handlers;
-- a client is added with its URL: `claude mcp add --transport http redpoll https://{host}/mcp`.
+- a client is added with its URL: `claude mcp add --transport http hanaper https://{host}/mcp`.
 
 A personal token works there too, for a user who would rather paste one.
 
@@ -177,7 +177,7 @@ A personal token works there too, for a user who would rather paste one.
 
 A service with a server of its own, such as a council's portal that files applications. An
 organisation registers it on pages of its own (`organizations::apps`), over the framework's `Client`:
-`Client::create`, `client.update()`, `client.rotate_secret()` and `client.revoke()`. Redpoll adds a
+`Client::create`, `client.update()`, `client.rotate_secret()` and `client.revoke()`. Hanaper adds a
 table that ties a client to its organisation, with the homepage and the description that the consent
 page shows. Making a secret goes through the confirmation step, and the members are told by email.
 
@@ -203,7 +203,7 @@ takes a token, with or without OAuth.
 | Two secrets at a time for a web app | One: rotating it ends the old one at once |
 | The `scope` of the answer says what the user gave | It says what the client asked for, even when the user gave less |
 | Prefixes that tell each kind of secret (`dnp_`, `dno_`, `dnr_`, `dns_`) | `dn_` for personal tokens. Those of OAuth have none, so secret scanners can't find them |
-| The CLI described by a document that Redpoll serves | A client created on each host |
+| The CLI described by a document that Hanaper serves | A client created on each host |
 
 None is worth a server of our own. The `scope` of the answer and the prefixes are worth asking for
 upstream.
@@ -223,7 +223,7 @@ Each comes with feature tests, through `oauth::fake`, `oauth::authorize` and `oa
 ## Open questions
 
 - **Where the CLI lives:** a binary in this workspace, or a repository of its own.
-- **Who may use a registered app:** any user, or only the members of its organisation until Redpoll
+- **Who may use a registered app:** any user, or only the members of its organisation until Hanaper
   has reviewed it?
 - **How long a web app's grant lasts:** a portal that reads every application of an organisation
   reaches all, so it would be connected again every month. Should it have to pick instead?

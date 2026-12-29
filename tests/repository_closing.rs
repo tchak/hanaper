@@ -309,7 +309,7 @@ async fn repositories_are_closed_once_their_time_has_passed(app: Application) ->
     assert_eq!(closures.len(), 1);
     assert_eq!(closures[0].from_state, RepositoryState::Published);
     assert_eq!(closures[0].user_id, None);
-    assert_eq!(closures[0].user_agent, "redpoll (schedule)");
+    assert_eq!(closures[0].user_agent, "hanaper (schedule)");
     assert_eq!(Some(closures[0].created_at), due.closes_at);
 
     Ok(())

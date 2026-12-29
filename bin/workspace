@@ -31,7 +31,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 
 # Beside the repository, not in it: Cargo would merge the two .cargo/config.toml.
 path=$(dirname "$root")/$(basename "$root")-workspaces/$name
-database=dn-rust-ws-$name
+database=hanaper-ws-$name
 
 database_url() {
   sed -n 's/^DATABASE_URL=//p' "$root/.env" | tail -n 1 | tr -d "\"'"

@@ -47,7 +47,7 @@ This repository uses [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) with a Git b
 
 ## Parallel Workspaces
 
-When several agents change code at the same time, give each its own [jj workspace](https://docs.jj-vcs.dev/latest/working-copy/#workspaces) with `bin/workspace`. It creates the workspace in `../dn-rust-workspaces/<name>`, with a copy of `.env`, a test database name of its own and its npm packages.
+When several agents change code at the same time, give each its own [jj workspace](https://docs.jj-vcs.dev/latest/working-copy/#workspaces) with `bin/workspace`. It creates the workspace in `../<directory>-workspaces/<name>`, after the directory of the main one, with a copy of `.env`, a test database name of its own and its npm packages.
 
 - Use one for each agent that edits files alongside another. Work in the main workspace when you are alone, and for agents that only read. Don't use `git worktree`, nor an agent tool's own worktree isolation, which relies on it.
 - Run four at most, or five when most of them work on the frontend: each compiles the whole application into its own `target/`. Split the work so that each agent has a different area, and avoid having two of them add migrations.

@@ -587,7 +587,7 @@ impl Application {
             return Ok(());
         }
 
-        let user_agent = UserAgent::new("redpoll (submission)");
+        let user_agent = UserAgent::new("hanaper (submission)");
 
         self.mark_under_review(None, &user_agent, submitted_at).await?;
 

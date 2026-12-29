@@ -1,5 +1,5 @@
 [package]
-name = "redpoll"
+name = "hanaper"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -16,7 +16,7 @@ test = false
 doctest = false
 
 [[bin]]
-name = "redpoll"
+name = "hanaper"
 path = "src/main.rs"
 test = false
 
@@ -56,7 +56,7 @@ debug = false
 
 # The tests that check the form's conditions against every answer take seconds unoptimized,
 # and decide how long the whole suite takes. Debug assertions and overflow checks stay on.
-[profile.test.package.redpoll]
+[profile.test.package.hanaper]
 opt-level = 3
 
 [[test]]

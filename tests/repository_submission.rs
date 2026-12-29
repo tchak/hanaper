@@ -186,7 +186,7 @@ async fn an_application_is_approved_as_it_is_submitted(_app: Application) -> lar
         .filter(ApplicationTransition::to_state.eq(ApplicationState::Approved))
         .first_or_fail()
         .await?;
-    assert_eq!(approval.user_agent, "redpoll (submission)");
+    assert_eq!(approval.user_agent, "hanaper (submission)");
 
     // The three were made at once, and are told in their order.
     let document = ApplicationDocument::of(&application, Reader::Applicant).await?;

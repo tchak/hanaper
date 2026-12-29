@@ -2016,6 +2016,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "hanaper"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "calamine",
+ "csv",
+ "encoding_rs",
+ "icu_calendar",
+ "icu_datetime",
+ "icu_decimal",
+ "icu_list",
+ "icu_locale_core",
+ "laravel-rust",
+ "mimalloc",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "typst",
+ "typst-layout",
+ "typst-pdf",
+ "webauthn-authenticator-rs",
+ "webauthn-rs",
+ "woothee",
+ "zip",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4879,38 +4911,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags 2.13.2",
-]
-
-[[package]]
-name = "redpoll"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "calamine",
- "csv",
- "encoding_rs",
- "icu_calendar",
- "icu_datetime",
- "icu_decimal",
- "icu_list",
- "icu_locale_core",
- "laravel-rust",
- "mimalloc",
- "quick-xml 0.42.0",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "typst",
- "typst-layout",
- "typst-pdf",
- "webauthn-authenticator-rs",
- "webauthn-rs",
- "woothee",
- "zip",
 ]
 
 [[package]]

@@ -743,7 +743,7 @@ impl Repository {
 
                 // Closed as of its closing time, from which it took no applications, however late this is.
                 repository
-                    .mark_closed(closes_at, None, &UserAgent::new("redpoll (schedule)"))
+                    .mark_closed(closes_at, None, &UserAgent::new("hanaper (schedule)"))
                     .await
             })
             .await;
@@ -1218,7 +1218,7 @@ impl RepositoryFactory {
                     from_state,
                     to_state,
                     repository_revision_id: published,
-                    user_agent: "redpoll (factory)",
+                    user_agent: "hanaper (factory)",
                     created_at,
                 })
                 .await?;
