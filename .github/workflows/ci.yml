@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master, 0.x]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -19,7 +19,8 @@ env:
 jobs:
   rust-lint:
     name: Rust lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -41,9 +42,39 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
+  # The oldest toolchain the application says it builds with, the `rust-version` of `Cargo.toml`.
+  msrv:
+    name: Minimum Rust version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: msrv
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [[ -z $version ]]; then
+            echo "::error::Cargo.toml has no rust-version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Check
+        run: cargo check --all-targets
+
   rust:
     name: Rust tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18-alpine
@@ -101,7 +132,8 @@ jobs:
 
   frontend:
     name: Frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
