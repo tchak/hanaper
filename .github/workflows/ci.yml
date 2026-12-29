@@ -12,35 +12,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
 jobs:
-  rust:
-    name: Rust
+  rust-lint:
+    name: Rust lint
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: laravel
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy, llvm-tools
-
-      - uses: taiki-e/install-action@cargo-llvm-cov
+          components: rustfmt, clippy
 
       - name: Check formatting
         run: cargo fmt --check
@@ -56,6 +41,37 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
+  rust:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+
+      - uses: taiki-e/install-action@cargo-llvm-cov
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
       # The tests write the PDFs it checks to `/tmp`, and it writes its log there.
       - name: Install veraPDF
         env:
@@ -66,13 +82,16 @@ jobs:
           verapdf --version
 
       # The tests run once, instrumented, so that coverage costs no second build.
+      # Unoptimized, they need more of the stack than the 2 MB a thread has.
       - name: Test
-        run: cargo coverage --no-report
+        env:
+          RUST_MIN_STACK: 8388608
+        run: cargo coverage --profile ci --no-report
 
       - name: Report coverage
         run: |
-          cargo coverage report --html
-          cargo coverage report --json --summary-only --output-path target/llvm-cov/summary.json
+          cargo coverage report --profile ci --html
+          cargo coverage report --profile ci --json --summary-only --output-path target/llvm-cov/summary.json
           jq -r '.data[0].totals | "## Rust coverage\n\n| Lines | Functions | Regions |\n|---|---|---|\n| \(.lines.percent * 100 | round / 100)% | \(.functions.percent * 100 | round / 100)% | \(.regions.percent * 100 | round / 100)% |"' target/llvm-cov/summary.json >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
