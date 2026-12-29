@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master, 0.x]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,35 +12,21 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
 jobs:
-  rust:
-    name: Rust
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: laravel
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+  rust-lint:
+    name: Rust lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy, llvm-tools
-
-      - uses: taiki-e/install-action@cargo-llvm-cov
+          components: rustfmt, clippy
 
       - name: Check formatting
         run: cargo fmt --check
@@ -56,6 +42,67 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
+  # The oldest toolchain the application says it builds with, the `rust-version` of `Cargo.toml`.
+  msrv:
+    name: Minimum Rust version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: msrv
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [[ -z $version ]]; then
+            echo "::error::Cargo.toml has no rust-version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Check
+        run: cargo check --all-targets
+
+  rust:
+    name: Rust tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+
+      - uses: taiki-e/install-action@cargo-llvm-cov
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
       # The tests write the PDFs it checks to `/tmp`, and it writes its log there.
       - name: Install veraPDF
         env:
@@ -66,13 +113,16 @@ jobs:
           verapdf --version
 
       # The tests run once, instrumented, so that coverage costs no second build.
+      # Unoptimized, they need more of the stack than the 2 MB a thread has.
       - name: Test
-        run: cargo coverage --no-report
+        env:
+          RUST_MIN_STACK: 8388608
+        run: cargo coverage --profile ci --no-report
 
       - name: Report coverage
         run: |
-          cargo coverage report --html
-          cargo coverage report --json --summary-only --output-path target/llvm-cov/summary.json
+          cargo coverage report --profile ci --html
+          cargo coverage report --profile ci --json --summary-only --output-path target/llvm-cov/summary.json
           jq -r '.data[0].totals | "## Rust coverage\n\n| Lines | Functions | Regions |\n|---|---|---|\n| \(.lines.percent * 100 | round / 100)% | \(.functions.percent * 100 | round / 100)% | \(.regions.percent * 100 | round / 100)% |"' target/llvm-cov/summary.json >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -82,7 +132,8 @@ jobs:
 
   frontend:
     name: Frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
