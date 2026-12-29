@@ -43,7 +43,7 @@
     "@lingui/format-po": "^6.13.0",
     "@lingui/vite-plugin": "^6.13.0",
     "@react-aria/optimize-locales-plugin": "^2.1.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@vitest/browser-playwright": "5.1.2",
     "concurrently": "^10.1.0",
     "laravel-vite-plugin": "^3.2.1",
