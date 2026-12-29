@@ -325,7 +325,7 @@ pub struct AccessToken {
 
 impl AccessToken {
     /// What every token starts with, which tells it apart from any other secret it is found with.
-    pub const PREFIX: &str = "dn_";
+    pub const PREFIX: &str = "hnp_";
 
     /// Creates the token the grant narrows, and returns it: this is the only time it can be read.
     pub async fn issue(grant: &mut AccessGrant, name: &str, expires_at: Timestamp) -> laravel::Result<String> {

@@ -202,7 +202,7 @@ takes a token, with or without OAuth.
 | A refresh token that doesn't rotate, for web apps | It rotates for all: an app has to refresh from one place at a time |
 | Two secrets at a time for a web app | One: rotating it ends the old one at once |
 | The `scope` of the answer says what the user gave | It says what the client asked for, even when the user gave less |
-| Prefixes that tell each kind of secret (`dnp_`, `dno_`, `dnr_`, `dns_`) | `dn_` for personal tokens. Those of OAuth have none, so secret scanners can't find them |
+| Prefixes that tell each kind of secret (`hnp_`, `hno_`, `hnr_`, `hns_`) | `hnp_` for personal tokens. Those of OAuth have none, so secret scanners can't find them |
 | The CLI described by a document that Hanaper serves | A client created on each host |
 
 None is worth a server of our own. The `scope` of the answer and the prefixes are worth asking for

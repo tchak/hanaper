@@ -36,7 +36,7 @@ const create = () => page.getByRole('button', { name: 'Create token' }).click();
 test('gives a kind in part, with only what is picked, or all of it', async () => {
   fakeServer();
   alreadyConfirmed();
-  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await expect.element(group('Which organisations')).not.toBeInTheDocument();
@@ -63,7 +63,7 @@ test('gives a kind in part, with only what is picked, or all of it', async () =>
 test('gives all of a kind the user has none of yet, those that come later', async () => {
   fakeServer();
   alreadyConfirmed();
-  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await fillIn();
@@ -80,7 +80,7 @@ test('gives all of a kind the user has none of yet, those that come later', asyn
 test('keeps a token that reaches all of a kind to 30 days at most', async () => {
   fakeServer();
   alreadyConfirmed();
-  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await fillIn();
@@ -130,7 +130,7 @@ test('narrows a kind to the repositories picked, when it has some', async () => 
 test('shows the token once it is created, in place of the form', async () => {
   fakeServer();
   alreadyConfirmed();
-  fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await fillIn();
@@ -138,7 +138,7 @@ test('shows the token once it is created, in place of the form', async () => {
   await choose('Which organisations', 'All my organisations, including those I join later');
   await create();
 
-  await expect.element(page.getByText('dn_secret')).toBeVisible();
+  await expect.element(page.getByText('hnp_secret')).toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Create token' })).not.toBeInTheDocument();
   await expect.element(page.getByRole('link', { name: 'Done' })).toHaveAttribute('href', '/profile/tokens');
 });
@@ -146,7 +146,7 @@ test('shows the token once it is created, in place of the form', async () => {
 test('says so when the browser refuses to copy the token', async () => {
   fakeServer();
   alreadyConfirmed();
-  fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   const refused = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('', 'NotAllowedError'));
   onTestFinished(() => refused.mockRestore());
   await renderInApp(<NewAccessTokenForm choices={choices} />);
@@ -190,7 +190,7 @@ test('puts what the server refuses under its field', async () => {
 test('creates nothing unless the user confirms it is them', async () => {
   fakeServer();
   fakeEndpoint('/profile/confirmation', () => ({ data: { confirmed: false, has_passkeys: false } }));
-  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await fillIn();
@@ -214,7 +214,7 @@ test('creates one token, however many times it is submitted while the server is 
 
     return { data: { confirmed: true, has_passkeys: false } };
   });
-  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'dn_secret' } }));
+  const requests = fakeEndpoint('/profile/tokens', () => ({ data: { token: 'hnp_secret' } }));
   await renderInApp(<NewAccessTokenForm choices={choices} />);
 
   await fillIn();
@@ -223,7 +223,7 @@ test('creates one token, however many times it is submitted while the server is 
   await expect.poll(() => confirmations).toHaveLength(1);
   resolve();
 
-  await expect.element(page.getByText('dn_secret')).toBeVisible();
+  await expect.element(page.getByText('hnp_secret')).toBeVisible();
   expect(confirmations).toHaveLength(1);
   expect(requests).toHaveLength(1);
 });

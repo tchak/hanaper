@@ -57,7 +57,7 @@ async fn a_token_that_is_not_one_is_refused(app: Application) -> laravel::Result
     let token = token_for(&user).await?;
 
     for token in [
-        "dn_unknown".to_owned(),
+        "hnp_unknown".to_owned(),
         token.trim_start_matches(AccessToken::PREFIX).to_owned(),
     ] {
         app.get("/api/user")
