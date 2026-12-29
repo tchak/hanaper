@@ -577,8 +577,9 @@ async fn both_pdfs_are_accessible(_app: Application) -> laravel::Result<()> {
         pdfs.push((reader, pdf));
     }
 
-    // ... and veraPDF checks what it exported, where it is installed.
-    if process::run(["verapdf", "--version"]).await.is_err() {
+    // ... and veraPDF checks what it exported, where it is installed, as it has to be on CI.
+    if let Err(error) = process::run(["verapdf", "--version"]).await {
+        assert!(std::env::var_os("CI").is_none(), "veraPDF does not run on CI: {error}");
         eprintln!("veraPDF is not installed: the PDFs were not checked against PDF/UA-1.");
 
         return Ok(());
