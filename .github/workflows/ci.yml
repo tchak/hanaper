@@ -56,6 +56,15 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
+      # The tests write the PDFs it checks to `/tmp`, and it writes its log there.
+      - name: Install veraPDF
+        env:
+          IMAGE: verapdf/cli:v1.30.4@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88
+        run: |
+          printf '#!/bin/sh\nexec docker run --rm --network none --volume /tmp:/tmp %s "$@"\n' "$IMAGE" | sudo tee /usr/local/bin/verapdf
+          sudo chmod +x /usr/local/bin/verapdf
+          verapdf --version
+
       # The tests run once, instrumented, so that coverage costs no second build.
       - name: Test
         run: cargo coverage --no-report
