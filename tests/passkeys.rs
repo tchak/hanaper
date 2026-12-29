@@ -254,7 +254,7 @@ async fn users_sign_in_with_a_passkey(app: Application) -> laravel::Result<()> {
         .assert_json_path("options.userVerification", "required")
         .assert_json_count_at("options.allowCredentials", 0);
 
-    app.travel(1.hour());
+    app.travel(1.hour()).freeze_second();
 
     let response = sign_in_with_passkey(&app, &mut authenticator, &credential, &user).await;
 

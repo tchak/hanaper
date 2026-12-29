@@ -149,7 +149,12 @@ test('searches the options again once the connection is back', async () => {
 
 test('looks up the options of a choice once for all the entries that ask for it', async () => {
   fakeServer();
-  const spy = vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json({ options: options('Lyon') }));
+  const spy = vi.spyOn(window, 'fetch').mockImplementation(async () => {
+    // Long enough for every entry to have asked.
+    await pause(200);
+
+    return Response.json({ options: options('Lyon') });
+  });
   onTestFinished(() => spy.mockRestore());
   const town = node('town', 'choice', { label: 'Town', options: { source: 'set', id: 'towns' } as never });
   const nodes = [node('page', 'page', { children: [node('homes', 'repetition', { children: [town] })] })];

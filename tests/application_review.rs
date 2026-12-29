@@ -29,7 +29,7 @@ async fn a_submitted_application_is_put_under_review(app: Application) -> larave
     assert_eq!(application.review_started_at, None);
     assert_eq!(application.review_started_by_id, None);
 
-    app.travel(1.day());
+    app.travel(1.day()).freeze_second();
 
     application.start_review(&reviewer, &UserAgent::new("Safari")).await?;
 
@@ -74,7 +74,7 @@ async fn a_review_ends_with_a_decision(app: Application) -> laravel::Result<()> 
         let another = User::factory().create().await?;
 
         application.start_review(&reviewer, &browser()).await?;
-        app.travel(1.day());
+        app.travel(1.day()).freeze_second();
         application
             .decide(
                 decision,
