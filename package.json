@@ -47,7 +47,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "concurrently": "^10.1.0",
     "laravel-vite-plugin": "^3.2.2",
-    "nodemon": "3.1.14",
+    "nodemon": "3.1.15",
     "oxc-transform-react": "^0.164.0",
     "playwright": "^1.66.1",
     "vite-plus": "1.11.1",
