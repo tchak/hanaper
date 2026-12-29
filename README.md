@@ -1,5 +1,11 @@
 # Hanaper
 
+[![CI](https://github.com/tchak/hanaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tchak/hanaper/actions/workflows/ci.yml)
+[![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue.svg)](#licence)
+[![Rust 1.99+](https://img.shields.io/badge/rust-1.99%2B-orange.svg)](https://www.rust-lang.org)
+[![Laravel for Rust 0.7](https://img.shields.io/badge/laravel%20for%20rust-0.7-FF2D20.svg)](https://laravel.com/rust)
+![Status: early stage](https://img.shields.io/badge/status-early%20stage-lightgrey.svg)
+
 Hanaper is a place for organisations to take applications in and review them: for a grant, a job, a permit, or anything else that starts with a form.
 
 It is at an early stage. Building and publishing forms, applying, and reviewing and deciding on applications work.
