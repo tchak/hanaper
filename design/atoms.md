@@ -74,8 +74,8 @@ application_values           derived from main, see "Filtering"
 ```
 
 - `nulls not distinct` makes a key whose `row_id` or `item_id` is null unique like any other,
-  where two nulls would otherwise never be the same. It takes PostgreSQL 15 or later. CI and
-  development run 18.
+  where two nulls would otherwise never be the same. It takes PostgreSQL 15 or later. CI runs
+  19, the version of Laravel Cloud.
 - The unique indexes that have a `where` are indexes, not constraints, so they are checked at
   each statement and can't be put off to the end of the transaction. The merge writes in an
   order that never breaks them: see "Merging".

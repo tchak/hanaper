@@ -27,40 +27,51 @@ impl Failures {
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
+    // Each instance of the application runs the schedule: only one of them does each task.
     schedule
         .call(Repository::close_due)
         .name("close-due-repositories")
-        .every_minute();
+        .every_minute()
+        .on_one_runner();
 
     schedule
         .call(forget_idle_guests)
         .name("forget-idle-guests")
-        .every_fifteen_minutes();
+        .every_fifteen_minutes()
+        .on_one_runner();
 
     schedule
         .call(forget_abandoned_imports)
         .name("forget-abandoned-imports")
-        .hourly();
+        .hourly()
+        .on_one_runner();
 
     schedule
         .call(forget_stale_invitations)
         .name("forget-stale-invitations")
-        .daily();
+        .daily()
+        .on_one_runner();
 
     // What a token was granted goes with it.
-    schedule.command("auth:prune-tokens").daily();
+    schedule.command("auth:prune-tokens").daily().on_one_runner();
 
-    schedule.call(forget_what_was_left).name("forget-what-was-left").daily();
+    schedule
+        .call(forget_what_was_left)
+        .name("forget-what-was-left")
+        .daily()
+        .on_one_runner();
 
     // By day, as it writes to people.
     schedule
         .call(retention::warn_of_expiring_drafts)
         .name("warn-of-expiring-drafts")
-        .daily_at("08:00");
+        .daily_at("08:00")
+        .on_one_runner();
     schedule
         .call(closing::warn_draft_owners)
         .name("warn-of-closing-repositories")
-        .daily_at("08:00");
+        .daily_at("08:00")
+        .on_one_runner();
 }
 
 /// Deletes the sessions guests have left. Anyone can start one and leave what they typed in it, so
