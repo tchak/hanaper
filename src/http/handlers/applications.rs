@@ -391,7 +391,7 @@ pub async fn create(
 
     Ok(render_application_page(
         "Applications/Create",
-        &repository.name,
+        lang::get!("Apply to :name", name = repository.name),
         repository,
         props! {
             accepts_applications => repository.accepts_applications(),

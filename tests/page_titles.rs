@@ -97,3 +97,31 @@ async fn reviewers_are_told_who_an_application_is_from(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_pages_of_a_repository_are_told_apart(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let team = Team::factory().with_member(&user).create().await?;
+    let repository =
+        create!(Repository::factory().published() { organization_id: team.organization_id, name: "Grants" }).await?;
+    repository.assign(&team).await?;
+    repository.make_default(&team).await?;
+    let mut application = Submission::start(&repository, &user).await?;
+    let draft = format!("/applications/{}", application.id);
+    let start = format!("/start/{}", repository.path().await?.slug);
+    let review = format!("/repositories/{}/applications", repository.id);
+
+    assert_title(&app, &user, start, "Apply to Grants").await;
+    assert_title(&app, &user, draft.clone(), "Grants").await;
+    application.submit(&user, &UserAgent::new("Firefox")).await?;
+    assert_title(
+        &app,
+        &user,
+        format!("{draft}/submission"),
+        "Application to Grants submitted",
+    )
+    .await;
+    assert_title(&app, &user, review, "Applications to Grants").await;
+
+    Ok(())
+}
