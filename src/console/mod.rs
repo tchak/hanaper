@@ -28,16 +28,19 @@ impl Failures {
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     // Each instance of the application runs the schedule: only one of them does each task.
+    // None is due more than once an hour, as each time wakes the application up on Laravel Cloud.
+
+    // A repository takes no applications from its closing time on, however late this is.
     schedule
         .call(Repository::close_due)
         .name("close-due-repositories")
-        .every_minute()
+        .hourly()
         .on_one_runner();
 
     schedule
         .call(forget_idle_guests)
         .name("forget-idle-guests")
-        .every_fifteen_minutes()
+        .hourly()
         .on_one_runner();
 
     schedule
