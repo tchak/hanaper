@@ -162,3 +162,18 @@ jobs:
 
       - name: Build assets
         run: npm run build:ssr
+
+  # Laravel Cloud doesn't deploy what is pushed by itself, so that it waits for the checks. It
+  # answers once it has taken the request in: whether the deployment succeeds is told there.
+  deploy:
+    name: Deploy
+    needs: [rust-lint, msrv, rust, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Deploy to Laravel Cloud
+        env:
+          DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error -X POST "$DEPLOY_HOOK?commit_hash=$GITHUB_SHA"
