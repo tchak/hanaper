@@ -6,6 +6,7 @@ import { Breadcrumb, Breadcrumbs } from '../../components/Breadcrumbs';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   application: { id: string };
   /** The repository the application was submitted to. */
   repository: { name: string };
@@ -15,7 +16,7 @@ interface Props {
 }
 
 /** The corrections one of its owners makes to an application that is submitted, until they send or discard them. */
-export default function Correction({ application, repository, organization, form, correction }: Props) {
+export default function Correction({ title, application, repository, organization, form, correction }: Props) {
   const { name } = repository;
   const path = `/applications/${application.id}`;
 
@@ -41,11 +42,7 @@ export default function Correction({ application, repository, organization, form
     >
       <CorrectionForm
         origin={organization.name}
-        heading={
-          <Trans comment="Heading of the page where an applicant corrects the application they submitted; {name} is what they applied for">
-            Corrections to {name}
-          </Trans>
-        }
+        heading={title}
         path={`${path}/correction`}
         answersPath={path}
         form={form}

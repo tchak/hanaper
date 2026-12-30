@@ -13,6 +13,7 @@ test('starts an application with the answers of the link', async () => {
 
   await renderInApp(
     <Create
+      title="Apply to Grants"
       accepts_applications
       is_filled_in
       repository={{ name: 'Grants', description: null, closes_at: null, accepts_drafts_once_closed: false }}

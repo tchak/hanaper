@@ -8,6 +8,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
+  title: string;
   /** False once the repository is closed. */
   accepts_applications: boolean;
   /** Whether the start link has answers to fill in the form with. */
@@ -22,8 +23,8 @@ interface Props {
   };
 }
 
-export default function Create({ accepts_applications, is_filled_in, repository }: Props) {
-  const { name, description } = repository;
+export default function Create({ title, accepts_applications, is_filled_in, repository }: Props) {
+  const { description } = repository;
   // The application starts from the link as it is, with the answers it has.
   const { url } = usePage();
   const moments = useDates(toTheMinute);
@@ -32,7 +33,7 @@ export default function Create({ accepts_applications, is_filled_in, repository 
   return (
     <AppLayout>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-heading">{name}</h1>
+        <h1 className="text-2xl font-heading">{title}</h1>
         {description && <p className="text-sm max-w-prose whitespace-pre-line text-fg-muted">{description}</p>}
         {accepts_applications && closesOn && (
           <p className="text-sm text-fg-muted">

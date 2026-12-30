@@ -9,6 +9,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { useDates } from '../../useDates';
 
 interface Props {
+  title: string;
   repository: { id: string; name: string };
   organization: { name: string };
   application: {
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** The application as its owners submitted it, for the reviewers: its answers or its form can have changed since. */
-export default function ApplicationAsSubmitted({ repository, organization, application, form }: Props) {
+export default function ApplicationAsSubmitted({ title, repository, organization, application, form }: Props) {
   const email = application.submitted_by;
   const submittedAt = useDates({ dateStyle: 'long', timeStyle: 'short' }).format(new Date(application.submitted_at));
 
@@ -53,11 +54,7 @@ export default function ApplicationAsSubmitted({ repository, organization, appli
         <span className={muted}>
           {organization.name} › {repository.name}
         </span>
-        <h1 className="text-2xl font-heading">
-          <Trans comment="Heading of the page of an application a reviewer reads; {email} is the applicant's address">
-            Application from {email}
-          </Trans>
-        </h1>
+        <h1 className="text-2xl font-heading">{title}</h1>
         <p className={`${muted} max-w-prose`}>
           <Trans>The application as it was submitted on {submittedAt}, before anything changed.</Trans>
         </p>

@@ -35,6 +35,7 @@ function application(id: string, rows: { id: string; name: string }[]) {
 async function open() {
   await renderInApp(
     <Applications
+      title="Applications to Grants"
       repository={{ id: 'repo', name: 'Grants', description: null, state: 'published' }}
       organization={{ id: 'org', name: 'Council' }}
       applications={{
