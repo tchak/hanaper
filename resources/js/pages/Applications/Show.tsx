@@ -18,6 +18,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
+  title: string;
   application: {
     id: string;
     state: ApplicationState;
@@ -81,6 +82,7 @@ interface Props {
 }
 
 export default function Show({
+  title,
   application,
   repository,
   organization,
@@ -120,7 +122,7 @@ export default function Show({
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-2">
             <span className={muted}>{organization.name}</span>
-            <h1 className="text-2xl font-heading">{name}</h1>
+            <h1 className="text-2xl font-heading">{title}</h1>
             {repository.description && (
               <p className={`${muted} max-w-prose whitespace-pre-line`}>{repository.description}</p>
             )}

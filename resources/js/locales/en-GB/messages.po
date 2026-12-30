@@ -996,11 +996,6 @@ msgstr "Applicants start from an address you choose. When the form has to change
 msgid "Application"
 msgstr "Application"
 
-#. Heading of the page of an application a reviewer reads; {email} is the applicant's address
-#: resources/js/pages/Repositories/ApplicationAsSubmitted.tsx
-msgid "Application from {email}"
-msgstr "Application from {email}"
-
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
 #. Breadcrumb leading to the list of what the user has applied for, such as jobs or grants; not software
@@ -1519,16 +1514,6 @@ msgstr "Corrected by a reviewer"
 #: resources/js/pages/Repositories/ApplicationCorrection.tsx
 msgid "Corrections"
 msgstr "Corrections"
-
-#. Heading of the page where an applicant corrects the application they submitted; {name} is what they applied for
-#: resources/js/pages/Applications/Correction.tsx
-msgid "Corrections to {name}"
-msgstr "Corrections to {name}"
-
-#. Heading of the page where a reviewer corrects the application they review; {email} is the applicant's address
-#: resources/js/pages/Repositories/ApplicationCorrection.tsx
-msgid "Corrections to the application from {email}"
-msgstr "Corrections to the application from {email}"
 
 #. What is wrong with the answer to a field of an application form, which the server refused to save
 #: resources/js/components/application/ReviewStep.tsx

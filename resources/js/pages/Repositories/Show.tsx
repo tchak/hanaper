@@ -11,6 +11,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { toTheMinute, useDates } from '../../useDates';
 
 interface Props {
+  title: string;
   repository: {
     id: string;
     name: string;
@@ -38,7 +39,7 @@ interface Props {
   };
 }
 
-export default function Show({ repository, organization, has_reviewers, has_changes, can }: Props) {
+export default function Show({ title, repository, organization, has_reviewers, has_changes, can }: Props) {
   const { t } = useLingui();
   const { id, name, state } = repository;
   const path = `/repositories/${id}`;
@@ -54,7 +55,7 @@ export default function Show({ repository, organization, has_reviewers, has_chan
     <AppLayout breadcrumbs={<RepositoryBreadcrumbs organization={organization} repository={repository} />}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-heading">{name}</h1>
+          <h1 className="text-2xl font-heading">{title}</h1>
           <p className={`${muted} flex flex-wrap items-center gap-2`}>
             <RepositoryStateBadge state={state} />
             {state === 'published' && publishedOn && (

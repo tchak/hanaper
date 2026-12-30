@@ -6,6 +6,7 @@ import { Breadcrumb, Breadcrumbs, RepositoriesBreadcrumb } from '../../component
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Props {
+  title: string;
   repository: { id: string; name: string };
   organization: { name: string };
   application: {
@@ -18,7 +19,14 @@ interface Props {
 }
 
 /** The corrections a reviewer makes to an application as its owners would, until they send or discard them. */
-export default function ApplicationCorrection({ repository, organization, application, form, correction }: Props) {
+export default function ApplicationCorrection({
+  title,
+  repository,
+  organization,
+  application,
+  form,
+  correction,
+}: Props) {
   const email = application.submitted_by;
   const applications = `/repositories/${repository.id}/applications`;
   const path = `${applications}/${application.id}/correction`;
@@ -44,11 +52,7 @@ export default function ApplicationCorrection({ repository, organization, applic
     >
       <CorrectionForm
         origin={`${organization.name} › ${repository.name}`}
-        heading={
-          <Trans comment="Heading of the page where a reviewer corrects the application they review; {email} is the applicant's address">
-            Corrections to the application from {email}
-          </Trans>
-        }
+        heading={title}
         path={path}
         answersPath={path}
         form={form}

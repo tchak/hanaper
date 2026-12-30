@@ -22,6 +22,7 @@ interface Member {
 }
 
 interface Props {
+  title: string;
   team: {
     id: string;
     name: string;
@@ -39,7 +40,7 @@ interface Props {
   can: { update: boolean };
 }
 
-export default function Show({ team, organization, members, invitations, must_keep_a_member, can }: Props) {
+export default function Show({ title, team, organization, members, invitations, must_keep_a_member, can }: Props) {
   const { auth } = usePage<SharedProps>().props;
   const { t } = useLingui();
   const { id, name } = team;
@@ -64,7 +65,7 @@ export default function Show({ team, organization, members, invitations, must_ke
         <div className="flex flex-col gap-2">
           {/* Its members can't open their organisation's pages, which its managers have the trail to. */}
           {!can.update && <span className={muted}>{organization.name}</span>}
-          <h1 className="text-2xl font-heading">{name}</h1>
+          <h1 className="text-2xl font-heading">{title}</h1>
           {team.description && <p className={`${muted} max-w-prose whitespace-pre-line`}>{team.description}</p>}
         </div>
         {can.update && (

@@ -35,6 +35,7 @@ interface Application extends Lines {
 }
 
 interface Props {
+  title: string;
   repository: {
     id: string;
     name: string;
@@ -78,6 +79,7 @@ interface TableColumn extends ColumnChoice {
 }
 
 export default function Applications({
+  title,
   repository,
   organization,
   applications,
@@ -190,7 +192,7 @@ export default function Applications({
         <div className="flex flex-col gap-2">
           <span className={muted}>{organization.name}</span>
           <h1 className="flex items-center gap-3 text-2xl font-heading">
-            {name}
+            {title}
             <RepositoryStateBadge state={repository.state} />
           </h1>
           {repository.description && (

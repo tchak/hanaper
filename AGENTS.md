@@ -93,7 +93,7 @@ Frontend strings are localized with [Lingui](https://lingui.dev).
 
 - Never hardcode user-facing text in `resources/js/`. Wrap JSX text in `<Trans>` and plain strings (props, attributes) in `t` from `useLingui()`, both imported from `@lingui/react/macro`. Use `<Plural>` for anything that depends on a count, and `msg` from `@lingui/core/macro` for messages defined outside a component.
 - Leave brand names, user data and values coming from the server (such as validation errors) unwrapped.
-- Take the title of a page from its `title` prop, which the server sends, wherever the page shows it: its heading, its last breadcrumb. Never set one with Inertia's `<Head>`.
+- Take the title of a page from its `title` prop, which the server sends, wherever the page shows it whole, as in its heading, rather than writing or translating it again. A heading or a last breadcrumb may have words of its own when they say something else, or less because the breadcrumbs or the layout already say the rest: "Labels" for "Labels of Grants", "Publish this repository?" for "Publish Grants". Never set one with Inertia's `<Head>`.
 - Give short or ambiguous messages (labels, buttons) a `comment` for translators, using the object form `t({ comment, message })`. Use `context` only when the same text needs different translations, such as a heading and a button.
 - After adding or changing a message, run `npm run i18n:extract`, translate it, and commit the updated catalogs of `resources/js/locales/`. CI fails on a stale catalog (`npm run i18n:check`).
 - Catalogs are compiled by the Vite plugin when imported, so there is no compile step and no generated file to commit.

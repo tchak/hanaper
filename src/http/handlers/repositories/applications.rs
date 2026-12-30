@@ -117,7 +117,7 @@ pub async fn index(
 
     Ok(render_application_page(
         "Repositories/Applications",
-        &repository.name,
+        lang::get!("Applications to :name", name = repository.name),
         &repository,
         props! {
             repository => json!({

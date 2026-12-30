@@ -1,4 +1,5 @@
 use laravel::inertia::props;
+use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
@@ -21,7 +22,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, application: Applica
 
     Ok(render_application_page(
         "Applications/Submission",
-        &repository.name,
+        lang::get!("Application to :name submitted", name = repository.name),
         &repository,
         props! {
             application => json!({ "id": application.id, "state": application.state }),
