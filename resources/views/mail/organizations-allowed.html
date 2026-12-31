@@ -1,0 +1,9 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("You can now create organisations") }}</h1>
+    <p>{{ __("An administrator of :app has let your account create organisations.", app=app_name) }}</p>
+
+    {{ mail.button(__("Add an organisation"), url) }}
+{% endblock %}

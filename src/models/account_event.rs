@@ -13,6 +13,11 @@ pub enum AccountEventKind {
     AdministratorRemoved,
     Locked,
     Unlocked,
+    /// The user may create organizations from then on.
+    CreatorAdded,
+    CreatorRemoved,
+    /// Their request to create organizations was refused.
+    CreatorRefused,
 }
 
 /// What an administrator did to an account: what, when, and why when they had to say. The events of

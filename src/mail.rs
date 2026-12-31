@@ -7,7 +7,9 @@ use laravel::time::tz::TimeZone;
 use laravel::time::{ExactDuration, Timestamp};
 use serde::{Serialize, Serializer};
 
-use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
+use crate::http::handlers::{
+    applications, creator_request, organizations, password_reset_links, profile, registrations, teams,
+};
 use crate::language::Language;
 use crate::models::{
     AccessGrant, Application, ApplicationState, ApplicationTransition, Organization, Passkey, Repository, Team, User,
@@ -107,6 +109,39 @@ impl InvitedToApplication {
                 route!(registrations::create)?
             },
             days: invitation::DAYS_VALID,
+        })
+    }
+}
+
+/// Tells a user that an administrator let them create organizations.
+#[derive(Mailable)]
+#[mail(subject = "You can now create organisations")]
+pub struct OrganizationsAllowed {
+    pub url: String,
+}
+
+impl OrganizationsAllowed {
+    pub fn new() -> laravel::Result<Self> {
+        Ok(Self {
+            url: route!(organizations::create)?,
+        })
+    }
+}
+
+/// Tells a user that their request to create organizations was refused, and why.
+#[derive(Mailable)]
+#[mail(subject = "Your request to create organisations was refused")]
+pub struct OrganizationsRefused {
+    pub reason: String,
+    /// Where they ask again.
+    pub url: String,
+}
+
+impl OrganizationsRefused {
+    pub fn new(reason: String) -> laravel::Result<Self> {
+        Ok(Self {
+            reason,
+            url: route!(creator_request::create)?,
         })
     }
 }

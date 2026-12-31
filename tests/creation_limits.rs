@@ -3,7 +3,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 async fn fixture() -> laravel::Result<(User, Organization)> {
-    let manager = User::factory().create().await?;
+    let manager = User::factory().creator().create().await?;
     let organization = Organization::factory().with_member(&manager).create().await?;
 
     Ok((manager, organization))

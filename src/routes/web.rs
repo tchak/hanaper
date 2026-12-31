@@ -6,8 +6,8 @@ use laravel::routing::{Action, resource};
 
 use crate::http::handlers::admin::users;
 use crate::http::handlers::{
-    applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
-    repositories, sessions, teams, welcome,
+    applications, creator_request, email_verifications, organizations, password_reset_links, password_resets, profile,
+    registrations, repositories, sessions, teams, welcome,
 };
 use crate::http::middleware::{ThrottleForm, mark_saved_at, require_administrator, require_two_factor};
 use crate::models::Schema;
@@ -245,6 +245,9 @@ pub fn routes(route: &mut Router) {
                         .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
                 });
 
+                resource!(creator_request::{create, store})
+                    .single()
+                    .middleware_for([Action::Store], throttle_creations());
                 resource!(organizations::{index, create, store, show, edit, update})
                     .without_middleware_for::<require_two_factor>([Action::Index])
                     .middleware_for([Action::Store], throttle_creations());
@@ -437,6 +440,8 @@ pub fn routes(route: &mut Router) {
                 resource!(users::{index, show});
                 resource!(users::lock::{store, destroy}).single();
                 resource!(users::administrator::{store, destroy}).single();
+                resource!(users::creator::{store, destroy}).single();
+                resource!(users::creator_request::{destroy}).single();
             });
     });
 

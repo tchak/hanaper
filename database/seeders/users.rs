@@ -23,7 +23,9 @@ pub async fn users() -> laravel::Result<()> {
         ));
     }
 
-    for email in [MANAGER, REVIEWER, APPLICANT] {
+    create!(User::factory().creator().without_two_factor() { email: MANAGER }).await?;
+
+    for email in [REVIEWER, APPLICANT] {
         create!(User::factory().without_two_factor() { email }).await?;
     }
 

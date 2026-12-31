@@ -30,6 +30,7 @@ mod application_table;
 mod applications;
 mod confirmation;
 mod creation_limits;
+mod creator_requests;
 mod email_verifications;
 mod localization;
 mod null_characters;

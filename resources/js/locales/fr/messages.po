@@ -118,6 +118,11 @@ msgstr "{0, plural, one {Le formulaire est plein : il contient # élément au m
 
 #. In the history of an account; {administrator} is the address of the administrator who did it
 #: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} let this account create organisations"
+msgstr "{administrator} a autorisé ce compte à créer des organisations"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "{administrator} locked this account"
 msgstr "{administrator} a verrouillé ce compte"
 
@@ -125,6 +130,16 @@ msgstr "{administrator} a verrouillé ce compte"
 #: resources/js/pages/Admin/Users/Show.tsx
 msgid "{administrator} made this account an administrator"
 msgstr "{administrator} a donné à ce compte le rôle d’administration"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} refused the request to create organisations"
+msgstr "{administrator} a refusé la demande de création d’organisations"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} stopped this account from creating organisations"
+msgstr "{administrator} a retiré à ce compte l’autorisation de créer des organisations"
 
 #. In the history of an account; {administrator} is the address of the administrator who did it
 #: resources/js/pages/Admin/Users/Show.tsx
@@ -263,6 +278,11 @@ msgstr "{dependents, plural, one {L’affichage de # autre élément dépend de 
 
 #. {email} is the primary address of the account
 #: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will be able to create organisations, and will be told so by email."
+msgstr "{email} pourra créer des organisations, et en recevra l’annonce par e-mail."
+
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "{email} will be able to sign in again. The access tokens that were revoked stay so."
 msgstr "{email} pourra se connecter à nouveau. Les jetons d’accès révoqués le restent."
 
@@ -270,6 +290,11 @@ msgstr "{email} pourra se connecter à nouveau. Les jetons d’accès révoqués
 #: resources/js/pages/Admin/Users/Show.tsx
 msgid "{email} will be signed out everywhere, and the access tokens of the account will be revoked. Nobody can sign in to it until it is unlocked. What it has is kept."
 msgstr "Toutes les sessions de {email} seront fermées, et les jetons d’accès du compte révoqués. Personne ne pourra s’y connecter tant qu’il sera verrouillé. Ce qu’il contient est conservé."
+
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will be told why, and may ask again."
+msgstr "{email} en recevra la raison, et pourra faire une nouvelle demande."
 
 #. {email} is the member's address, {name} the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
@@ -290,6 +315,11 @@ msgstr "{email} n’administrera plus la plateforme. Rien d’autre ne change po
 #: resources/js/pages/Teams/Show.tsx
 msgid "{email} will no longer be a member of the {name} team."
 msgstr "{email} ne sera plus membre de l’équipe {name}."
+
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will no longer be able to create organisations. Those they created stay as they are, and they aren't told."
+msgstr "{email} ne pourra plus créer d’organisations. Celles déjà créées restent telles quelles, et aucun message ne l’annonce."
 
 #. {email} is the primary address of the account
 #: resources/js/pages/Admin/Users/Show.tsx
@@ -700,7 +730,9 @@ msgid "A token that reaches all of your organisations, teams or applications las
 msgstr "Un jeton qui donne accès à toutes vos organisations, vos équipes ou vos dossiers dure 30 jours au maximum."
 
 #. Button next to an invitation; makes the user a member of the organisation or team, or an owner of the application
+#. Button, in the administration, that accepts the request of a user to create organisations
 #: resources/js/components/ReceivedInvitations.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Accept"
 msgstr "Accepter"
 
@@ -979,6 +1011,16 @@ msgstr "Toutes les organisations"
 msgid "All teams"
 msgstr "Toutes les équipes"
 
+#. Button that confirms the user of an account should be let create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Allow"
+msgstr "Autoriser"
+
+#. Button on the page of an account, in the administration, that lets its user create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Allow creating organisations"
+msgstr "Autoriser la création d’organisations"
+
 #. Switch in the properties of a number field of a form: applicants can give a number with decimals, not only a whole number
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Allow decimals"
@@ -993,6 +1035,12 @@ msgstr "Autoriser plusieurs lignes"
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Allow several options"
 msgstr "Autoriser plusieurs options"
+
+#. Says that the user of an account may create organisations; {0} is a day, such as 3 March 2026
+#. placeholder {0}: days.format(new Date(user.organization_creator_since))
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Allowed since {0}"
+msgstr "Autorisée depuis le {0}"
 
 #: resources/js/pages/Registrations/Create.tsx
 msgid "Already have an account? <0>Sign in</0>"
@@ -1188,6 +1236,17 @@ msgstr "Tel que déposé"
 msgid "Ask for a time too"
 msgstr "Demander aussi une heure"
 
+#. Above what the user of an account wrote to the administrators; {0} is a day and a time
+#. placeholder {0}: moments.format(new Date(request.created_at))
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Asked to create organisations on {0}"
+msgstr "Demande de création d’organisations du {0}"
+
+#. Badge next to an account, in the administration of the platform: its user asked to create organisations, and no administrator has answered yet
+#: resources/js/components/admin/AccountBadges.tsx
+msgid "Asks to create organisations"
+msgstr "Demande à créer des organisations"
+
 #: resources/js/pages/Registrations/Create.tsx
 msgid "At least 8 characters."
 msgstr "8 caractères au minimum."
@@ -1302,6 +1361,7 @@ msgstr "la réponse ne peut pas être négative"
 #. Link that leaves a form without saving
 #. Link that leaves a form without saving
 #. Link that leaves a form without saving
+#. Link that leaves a form without saving
 #. Link that leaves the new access token form without creating one
 #. Link that leaves the page where a publication is confirmed without publishing anything
 #. Link that leaves the page where the condition that sends applications to a team is edited, without saving it
@@ -1316,6 +1376,7 @@ msgstr "la réponse ne peut pas être négative"
 #: resources/js/components/schema/NodeDrawer.tsx
 #: resources/js/components/schema/OptionImportDialog.tsx
 #: resources/js/components/SubmissionForm.tsx
+#: resources/js/pages/Organizations/CreatorRequest.tsx
 #: resources/js/pages/Repositories/Labels.tsx
 #: resources/js/pages/Repositories/Publication.tsx
 msgid "Cancel"
@@ -1656,6 +1717,15 @@ msgstr "Créé le {createdOn} · Dernière utilisation le {lastUsedOn}"
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Created on {createdOn} · Never used"
 msgstr "Créé le {createdOn} · Jamais utilisé"
+
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "Creating an organisation takes the word of an administrator of the platform. Joining one doesn't: an invitation is enough."
+msgstr "Créer une organisation demande l’accord d’un compte administrateur de la plateforme. En rejoindre une, non : une invitation suffit."
+
+#. Label, on the page of an account in the administration, of whether its user may create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Creating organisations"
+msgstr "Création d’organisations"
 
 #. Unit of volume a number field of a form can be given
 #: resources/js/components/schema/units.ts
@@ -2627,6 +2697,10 @@ msgstr "Quitter cette équipe ?"
 msgid "Length"
 msgstr "Longueur"
 
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Let this account create organisations?"
+msgstr "Autoriser ce compte à créer des organisations ?"
+
 #. Label of the field that says whether a notice of a form explains or warns
 #: resources/js/components/schema/GeneralProperties.tsx
 msgid "Level"
@@ -3197,6 +3271,11 @@ msgstr "Aucune"
 msgid "None of your teams has a repository yet."
 msgstr "Aucune de vos équipes n’a encore de démarche."
 
+#. Says that the user of an account may not create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Not allowed"
+msgstr "Non autorisée"
+
 #. In the summary of a submitted application, in place of the answer to a field left blank
 #: resources/js/components/application/AnswerSummary.tsx
 msgid "Not answered"
@@ -3735,6 +3814,7 @@ msgstr "Lecture seule"
 #. Label of the field where a reviewer explains their decision
 #. Label of the field where a reviewer explains their decision
 #. Label of the field where an administrator says why they lock an account
+#. Label of the field where an administrator says why they refuse the request of a user
 #: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/application/ReviewActions.tsx
 #: resources/js/pages/Admin/Users/Show.tsx
@@ -3756,6 +3836,20 @@ msgstr "Codes de récupération"
 #: resources/js/components/LabelBadge.tsx
 msgid "Red"
 msgstr "Rouge"
+
+#. Button, in the administration, that opens the dialog to refuse the request of a user to create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Refuse"
+msgstr "Refuser"
+
+#. Button that confirms the request of a user to create organisations should be refused
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Refuse request"
+msgstr "Refuser la demande"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Refuse this request?"
+msgstr "Refuser cette demande ?"
 
 #. Choice that rejects an application under review
 #: resources/js/components/application/DecisionDialog.tsx
@@ -4092,6 +4186,11 @@ msgstr "Démarches qu’il instruit : {names}"
 msgid "Repositories it reviews: none left of those it picked"
 msgstr "Démarches qu’il instruit : plus aucune de celles qui ont été choisies"
 
+#. Tab above the list of accounts that shows only those whose user asked to create organisations and waits for an answer; {requesting} is how many there are on the platform
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Requests ({requesting})"
+msgstr "Demandes ({requesting})"
+
 #. Marks a field of a form that applicants have to fill in
 #: resources/js/components/schema/NodeBadges.tsx
 msgid "Required"
@@ -4219,6 +4318,10 @@ msgstr "Enregistrez ces codes maintenant : ils ne seront plus affichés."
 msgid "Saving…"
 msgstr "Enregistrement…"
 
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "Say who you are and what the organisation is for."
+msgstr "Dites qui vous êtes et à quoi servira l’organisation."
+
 #. Accessible name of the field that searches a long list of options to pick from
 #. Button that searches the accounts of the platform for the email address typed next to it
 #: resources/js/components/SearchSelect.tsx
@@ -4280,10 +4383,19 @@ msgstr "Envoyer un nouveau lien"
 msgid "Send corrections"
 msgstr "Envoyer les corrections"
 
+#. Button that sends the administrators of the platform a request to create organisations
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "Send request"
+msgstr "Envoyer la demande"
+
 #. Button that emails the user a link to choose a new password
 #: resources/js/pages/PasswordResetLinks/Create.tsx
 msgid "Send reset link"
 msgstr "Envoyer le lien de réinitialisation"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Sent to the user by email, and kept in the history of the account."
+msgstr "Envoyée par e-mail à la personne, et conservée dans l’historique du compte."
 
 #. Link next to a team in a repository's list of teams, to the page that says which applications go to it, by their answers
 #: resources/js/pages/Repositories/Teams.tsx
@@ -4502,6 +4614,16 @@ msgstr "Commencé le {startedOn}"
 msgid "State"
 msgstr "État"
 
+#. Button that confirms the user of an account should no longer create organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Stop"
+msgstr "Retirer"
+
+#. Button on the page of an account, in the administration, that keeps its user from creating more organisations
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Stop creating organisations"
+msgstr "Retirer la création d’organisations"
+
 #. Tooltip of the button that stops a choice field from filling in another field
 #: resources/js/components/schema/FilledFields.tsx
 msgid "Stop filling in"
@@ -4511,6 +4633,10 @@ msgstr "Ne plus remplir"
 #: resources/js/components/schema/FilledFields.tsx
 msgid "Stop filling in {label}"
 msgstr "Ne plus remplir {label}"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Stop this account from creating organisations?"
+msgstr "Retirer à ce compte l’autorisation de créer des organisations ?"
 
 #. Heading in the menu that adds an element to a form, above the elements that group others
 #: resources/js/components/schema/nodeTypes.ts
@@ -5605,6 +5731,12 @@ msgstr "Vous n’êtes encore membre d’aucune organisation."
 msgid "You are not a member of any team yet."
 msgstr "Vous n’êtes encore membre d’aucune équipe."
 
+#. {0} is a day, such as 3 March 2026
+#. placeholder {0}: days.format(new Date(waiting.created_at))
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "You asked on {0} to create organisations. An administrator of the platform has yet to answer: you will get an email once they do."
+msgstr "Vous avez demandé le {0} à créer des organisations. La demande attend la réponse d’un compte administrateur de la plateforme : vous recevrez un e-mail dès qu’elle sera donnée."
+
 #: resources/js/components/profile/TwoFactorSetup.tsx
 msgid "You belong to an organisation or a team, which takes two-factor authentication: it can't be turned off until you have left them all."
 msgstr "Vous faites partie d’une organisation ou d’une équipe, ce qui demande l’authentification à deux facteurs : elle ne peut pas être désactivée tant que vous ne les avez pas toutes quittées."
@@ -5790,6 +5922,17 @@ msgstr "Votre mot de passe n’a pas pu être vérifié. Réessayez."
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "Your primary address is the one you sign in with, and the one we write to. An address has to be confirmed before it can become your primary one, and is removed if it isn't within a week."
 msgstr "Votre adresse principale est celle avec laquelle vous vous connectez, et à laquelle nous vous écrivons. Une adresse doit être confirmée avant de pouvoir devenir la principale, et est retirée si elle ne l’est pas dans la semaine."
+
+#. Label of the field where a user tells the administrators of the platform why they should be let create organisations
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "Your request"
+msgstr "Votre demande"
+
+#. {0} is a day, such as 3 March 2026
+#. placeholder {0}: days.format(new Date(refused.answered_at))
+#: resources/js/pages/Organizations/CreatorRequest.tsx
+msgid "Your request was refused on {0}, for this reason:"
+msgstr "Votre demande a été refusée le {0}, pour cette raison :"
 
 #. Above an application's form, when the user's session ended before their latest answers were sent
 #: resources/js/components/application/SaveStatus.tsx

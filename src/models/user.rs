@@ -10,7 +10,8 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
 use crate::models::{
-    AccountEvent, AccountEventKind, Locale, Organization, OrganizationMembership, Passkey, Team, UserEmail, UserSession,
+    AccountEvent, AccountEventKind, CreatorRequest, Locale, Organization, OrganizationMembership, Passkey, Team,
+    UserEmail, UserSession,
 };
 
 #[model]
@@ -36,6 +37,10 @@ pub struct User {
     /// Since when the account can't be used. Whatever it has is kept, for when it is unlocked.
     #[serde(skip)]
     pub locked_at: Option<Timestamp>,
+    /// Since when they may create organizations, which an administrator lets them. Joining one takes
+    /// an invitation and nothing else.
+    #[serde(skip)]
+    pub organization_creator_since: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -51,6 +56,8 @@ pub struct User {
     /// What administrators did to the account, which is its history.
     #[has_many]
     pub account_events: HasMany<AccountEvent>,
+    #[has_many]
+    pub creator_requests: HasMany<CreatorRequest>,
 }
 
 impl User {
@@ -238,6 +245,119 @@ impl User {
         .await
     }
 
+    pub fn may_create_organizations(&self) -> bool {
+        self.organization_creator_since.is_some()
+    }
+
+    /// Their request to create organizations that no administrator has answered yet: one at most.
+    pub fn waiting_creator_requests(&self) -> db::Builder<CreatorRequest> {
+        self.creator_requests().filter(CreatorRequest::answered_at.is_null())
+    }
+
+    /// Asks the administrators to be let create organizations. Returns whether the request was
+    /// made: there is nothing to ask for a user who may already, or who has one waiting.
+    pub async fn ask_to_create_organizations(&self, message: &str) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            let user = self.locked().await?;
+
+            if user.may_create_organizations() || user.waiting_creator_requests().exists().await? {
+                return Ok(false);
+            }
+
+            create!(CreatorRequest {
+                user: &user,
+                message,
+                created_at: laravel::now(),
+            })
+            .await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Lets the user create organizations, which accepts their request when they have one waiting.
+    /// Returns whether they couldn't already.
+    pub async fn allow_organizations(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if self.may_create_organizations() {
+                return Ok(false);
+            }
+
+            update!(self {
+                organization_creator_since: laravel::now(),
+            })
+            .await?;
+            self.answer_creator_request(administrator, None).await?;
+            AccountEvent::record(self, AccountEventKind::CreatorAdded, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Keeps the user from creating more organizations. Those they created stay as they are.
+    /// Returns whether they could.
+    pub async fn disallow_organizations(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.may_create_organizations() {
+                return Ok(false);
+            }
+
+            update!(self {
+                organization_creator_since: None::<Timestamp>,
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::CreatorRemoved, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Refuses the request of the user to create organizations, for a reason they are told. Returns
+    /// whether one was waiting.
+    pub async fn refuse_organizations(&mut self, administrator: &User, reason: &str) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.answer_creator_request(administrator, Some(reason)).await? {
+                return Ok(false);
+            }
+
+            AccountEvent::record(
+                self,
+                AccountEventKind::CreatorRefused,
+                Some(administrator),
+                Some(reason),
+            )
+            .await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Answers the request that waits, if any. The user is held, so no other can be made meanwhile.
+    async fn answer_creator_request(&self, administrator: &User, refusal: Option<&str>) -> laravel::Result<bool> {
+        let Some(mut request) = self.waiting_creator_requests().first().await? else {
+            return Ok(false);
+        };
+
+        update!(request {
+            answered_at: laravel::now(),
+            answered_by_id: administrator.id,
+            refusal,
+        })
+        .await?;
+
+        Ok(true)
+    }
+
     /// The account as it is now, locked until the transaction ends along with the administrator who
     /// changes it, who has to be one still: two who took the role from each other at once would
     /// leave nobody with it. The accounts are locked in the same order whoever asks, so neither
@@ -294,6 +414,11 @@ impl UserFactory {
     /// A user who administers the platform.
     pub fn administrator(self) -> Self {
         self.state(|user, _| user.administrator_since(laravel::now()))
+    }
+
+    /// A user an administrator let create organizations.
+    pub fn creator(self) -> Self {
+        self.state(|user, _| user.organization_creator_since(laravel::now()))
     }
 
     /// A user whose account was locked.

@@ -26,6 +26,8 @@ Accounts sign in with a password or a passkey, and can hold several email addres
 
 The **administrators** of the platform see every account, lock those that shouldn't be used and unlock them, and give the role to others or take it back. They see nothing of what the organisations, the teams and the applications hold. What they do to an account is kept in its history.
 
+Creating an organisation takes their word: a user asks for it, saying who they are, and an administrator accepts or refuses the request. Joining one takes an invitation and nothing else.
+
 ## Built with
 
 - [Laravel for Rust](https://laravel.com/rust) on PostgreSQL

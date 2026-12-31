@@ -13,7 +13,7 @@ import { muted } from '../../../components/styles';
 import { AppLayout } from '../../../layouts/AppLayout';
 import { useDates } from '../../../useDates';
 
-type Only = 'administrators' | 'locked';
+type Only = 'administrators' | 'locked' | 'requesting';
 
 interface Account {
   id: string;
@@ -24,6 +24,7 @@ interface Account {
   has_two_factor: boolean;
   is_administrator: boolean;
   is_locked: boolean;
+  is_requesting: boolean;
   /** How many organisations they belong to. */
   organizations: number;
 }
@@ -33,11 +34,13 @@ interface Props {
   /** Every account the filters leave, the latest first, a page at a time. */
   users: Paginated<Account>;
   filters: { search?: string | null; only?: Only | null };
+  /** How many requests to create organisations wait for an answer, on the whole platform. */
+  requesting: number;
 }
 
 const path = '/admin/users';
 
-export default function Index({ title, users, filters }: Props) {
+export default function Index({ title, users, filters, requesting }: Props) {
   const { t } = useLingui();
   const dates = useDates({ dateStyle: 'long' });
   const only = filters.only ?? null;
@@ -100,6 +103,11 @@ export default function Index({ title, users, filters }: Props) {
             Locked
           </Trans>
         </Link>
+        <Link href={listOf('requesting', searched)} variant="tab" aria-current={currentPage('requesting')}>
+          <Trans comment="Tab above the list of accounts that shows only those whose user asked to create organisations and waits for an answer; {requesting} is how many there are on the platform">
+            Requests ({requesting})
+          </Trans>
+        </Link>
       </nav>
 
       {users.total === 0 ? (
@@ -115,7 +123,11 @@ export default function Index({ title, users, filters }: Props) {
               <li key={user.id} className="flex flex-col gap-1 p-4">
                 <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`${path}/${user.id}`}>{user.email}</Link>
-                  <AccountBadges isAdministrator={user.is_administrator} isLocked={user.is_locked} />
+                  <AccountBadges
+                    isAdministrator={user.is_administrator}
+                    isLocked={user.is_locked}
+                    isRequesting={user.is_requesting}
+                  />
                   {!user.is_confirmed && (
                     <Badge tone="warning">
                       <Trans comment="Badge next to an account, in the administration of the platform: its user has yet to confirm their email address">

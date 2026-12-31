@@ -134,6 +134,10 @@ pub enum Notice {
     UserUnlocked,
     AdministratorAdded,
     AdministratorRemoved,
+    CreatorRequestSent,
+    CreatorRequestRefused,
+    CreatorAdded,
+    CreatorRemoved,
 }
 
 /// What the page is given of a notice.
@@ -368,6 +372,12 @@ impl Notice {
             Self::UserUnlocked => lang::get!("The account has been unlocked. Its user can sign in again."),
             Self::AdministratorAdded => lang::get!("This account now administers the platform."),
             Self::AdministratorRemoved => lang::get!("This account no longer administers the platform."),
+            Self::CreatorRequestSent => {
+                lang::get!("Your request has been sent. You will get an email once it is answered.")
+            }
+            Self::CreatorRequestRefused => lang::get!("The request has been refused, and its user told why."),
+            Self::CreatorAdded => lang::get!("This account can now create organisations, and its user has been told."),
+            Self::CreatorRemoved => lang::get!("This account can no longer create organisations."),
         }
     }
 

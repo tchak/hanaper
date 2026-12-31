@@ -1,0 +1,11 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Your request to create organisations was refused") }}</h1>
+    <p>{{ __("An administrator of :app has refused your request to create organisations, for this reason:", app=app_name) }}</p>
+    {% call mail.panel() %}{% for line in reason | lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
+    <p>{{ __("You can ask again, and say what has changed.") }}</p>
+
+    {{ mail.button(__("Ask again"), url) }}
+{% endblock %}

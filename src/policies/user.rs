@@ -27,6 +27,11 @@ impl UserPolicy {
         Ok(Self::administrators_only(administrator))
     }
 
+    /// Letting a user create organizations, keeping them from it, and answering their request.
+    pub async fn decide_organizations(administrator: &User, _user: &User) -> laravel::Result<Access> {
+        Ok(Self::administrators_only(administrator))
+    }
+
     /// The role only goes to an account that can be used, and whose address is known to be its user's.
     pub async fn promote(administrator: &User, user: &User) -> laravel::Result<Access> {
         let access = Self::administrators_only(administrator);

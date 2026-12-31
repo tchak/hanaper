@@ -1,4 +1,6 @@
 pub mod administrator;
+pub mod creator;
+pub mod creator_request;
 pub mod lock;
 
 use laravel::auth::MustVerifyEmail;
@@ -9,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::http::render_page;
-use crate::models::{AccountEvent, Organization, User, UserEmail};
+use crate::models::{AccountEvent, CreatorRequest, Organization, User, UserEmail};
 use crate::policies::UserPolicy;
 
 const PER_PAGE: u64 = 25;
@@ -20,6 +22,8 @@ const PER_PAGE: u64 = 25;
 pub enum Only {
     Administrators,
     Locked,
+    /// Those who wait for an answer to their request to create organizations.
+    Requesting,
 }
 
 #[laravel::query]
@@ -41,8 +45,10 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         .when_some(filters.only, |users, only| match only {
             Only::Administrators => users.filter(User::administrator_since.is_not_null()),
             Only::Locked => users.filter(User::locked_at.is_not_null()),
+            Only::Requesting => users.has_where(User::creator_requests, CreatorRequest::answered_at.is_null()),
         })
         .with_count(User::organization_memberships)
+        .with_count_where(User::creator_requests, CreatorRequest::answered_at.is_null())
         .order_by(User::created_at.desc())
         .order_by(User::id.desc())
         .paginate(PER_PAGE)
@@ -59,13 +65,19 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             "is_administrator": user.is_administrator(),
             "is_locked": user.is_locked(),
             "organizations": user.organization_memberships.count(),
+            "is_requesting": user.creator_requests.count() > 0,
         })
     });
+
+    let requesting = CreatorRequest::query()
+        .filter(CreatorRequest::answered_at.is_null())
+        .count()
+        .await?;
 
     Ok(render_page(
         "Admin/Users/Index",
         lang::get!("Accounts"),
-        props! { users, filters },
+        props! { users, filters, requesting },
     ))
 }
 
@@ -115,6 +127,12 @@ pub async fn show(Authenticated(administrator): Authenticated<User>, user: User)
         })
         .collect();
 
+    let request = user
+        .waiting_creator_requests()
+        .first()
+        .await?
+        .map(|request| json!({ "message": request.message, "created_at": request.created_at }));
+
     let can = json!({
         "lock": administrator.can(UserPolicy::lock, &user).await?,
         "promote": administrator.can(UserPolicy::promote, &user).await?,
@@ -132,7 +150,9 @@ pub async fn show(Authenticated(administrator): Authenticated<User>, user: User)
                 "has_two_factor": user.has_two_factor(),
                 "administrator_since": user.administrator_since,
                 "locked_at": user.locked_at,
+                "organization_creator_since": user.organization_creator_since,
             }),
+            request,
             emails,
             organizations,
             events,
