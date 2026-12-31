@@ -1,10 +1,19 @@
 use app::http::Notice;
+use app::http::handlers::profile::two_factor;
 use app::http::handlers::{applications, email_verifications, organizations, teams};
 use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User};
 use laravel::auth::{MustVerifyEmail, VerificationEmail};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+/// Where a user who has just confirmed their address is offered two-factor authentication, on
+/// their way to the page they start on.
+fn offer_before(start: String) -> String {
+    let path = start.strip_prefix(&laravel::config().app.url).unwrap().to_owned();
+
+    route!(two_factor::show, next = path).unwrap()
+}
 
 async fn verification_link(app: &Application, user: &User) -> String {
     let mail = mail::fake();
@@ -86,10 +95,11 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
     let user = User::factory().unverified().create().await?;
     let link = verification_link(&app, &user).await;
 
+    // They are offered two-factor authentication on their way to where they start.
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to_route(applications::index, ());
+        .assert_redirect_to(offer_before(route!(applications::index)?));
 
     assert!(user.fresh().await?.expect("the user exists").has_verified_email());
 
@@ -126,7 +136,7 @@ async fn verifying_an_email_leaves_its_invitations_to_be_answered(app: Applicati
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to_route(organizations::index, ());
+        .assert_redirect_to(offer_before(route!(organizations::index)?));
 
     app.assert_database_count("organization_memberships", 0).await;
     app.assert_database_count("organization_invitations", 1).await;
@@ -146,7 +156,7 @@ async fn a_user_invited_to_a_team_only_starts_on_their_team_invitations(app: App
     app.get(&link)
         .acting_as(&user)
         .await
-        .assert_redirect_to_route(teams::index, ());
+        .assert_redirect_to(offer_before(route!(teams::index)?));
 
     app.assert_database_count("team_memberships", 0).await;
     app.assert_database_count("team_invitations", 1).await;

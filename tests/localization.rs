@@ -196,7 +196,7 @@ async fn an_email_is_written_in_the_language_of_its_recipient(_app: Application)
 /// Whoever asks for the link isn't signed in, and may be on somebody else's browser.
 #[laravel::test]
 async fn a_reset_link_is_sent_in_the_language_of_its_user(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { locale: Locale::Fr }).await?;
+    let user = create!(User::factory().without_two_factor() { locale: Locale::Fr }).await?;
     let mail = mail::fake();
 
     app.post("/forgot-password")

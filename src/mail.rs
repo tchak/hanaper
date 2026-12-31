@@ -182,7 +182,42 @@ impl PasskeyAdded {
         Ok(Self {
             name: passkey.name.clone(),
             added_at: Moment(passkey.created_at),
-            url: route!(profile::show)?,
+            url: route!(profile::security::show)?,
+        })
+    }
+}
+
+/// Tells a user that signing in to their account now takes a code, in case it isn't their doing.
+#[derive(Mailable)]
+#[mail(subject = "Two-factor authentication was turned on")]
+pub struct TwoFactorEnabled {
+    pub enabled_at: Moment,
+    pub url: String,
+}
+
+impl TwoFactorEnabled {
+    pub fn now() -> laravel::Result<Self> {
+        Ok(Self {
+            enabled_at: Moment(laravel::now().timestamp()),
+            url: route!(profile::security::show)?,
+        })
+    }
+}
+
+/// Tells a user that signing in to their account no longer takes a code, in case it isn't their
+/// doing.
+#[derive(Mailable)]
+#[mail(subject = "Two-factor authentication was turned off")]
+pub struct TwoFactorDisabled {
+    pub disabled_at: Moment,
+    pub url: String,
+}
+
+impl TwoFactorDisabled {
+    pub fn now() -> laravel::Result<Self> {
+        Ok(Self {
+            disabled_at: Moment(laravel::now().timestamp()),
+            url: route!(profile::security::show)?,
         })
     }
 }

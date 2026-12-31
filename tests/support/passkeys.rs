@@ -60,18 +60,6 @@ impl Authenticator {
     }
 }
 
-/// Signs the user in with their password. The response carries the session's cookie.
-pub async fn sign_in(app: &Application, user: &User) -> TestResponse {
-    let response = app
-        .post("/signin")
-        .form([("email", user.email.as_str()), ("password", "password")])
-        .await;
-
-    response.assert_redirect();
-
-    response
-}
-
 /// Gives the password again, which confirms it is the user of the session for a few minutes.
 pub async fn confirm_password(app: &Application, session: &TestResponse) -> TestResponse {
     let response = app

@@ -1,6 +1,7 @@
 pub mod passkeys;
+pub mod two_factor;
 
-use laravel::auth::Auth;
+use laravel::auth::{Auth, TwoFactorRequired};
 use laravel::hash::Password;
 use laravel::inertia::{Inertia, Page, props};
 use laravel::lang;
@@ -37,6 +38,12 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> larave
 
     let user = match auth.attempt(&input.email, &input.password).await {
         Ok(user) => user,
+        // The password was the right one: the code is asked for next, and has a limit of its own.
+        Err(error) if error.is::<TwoFactorRequired>() => {
+            rate_limit::clear(&key).await?;
+
+            return Err(error);
+        }
         Err(error) => {
             // A try that was refused for coming too soon didn't check a password.
             if error.status() != StatusCode::TOO_MANY_REQUESTS {

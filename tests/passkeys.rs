@@ -7,7 +7,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::passkeys::{Authenticator, add_passkey, confirm_password, sign_in, sign_in_with_passkey};
+use crate::support::passkeys::{Authenticator, add_passkey, confirm_password, sign_in_with_passkey};
+use crate::support::sign_in;
 
 #[laravel::test]
 async fn guests_are_sent_to_sign_in(app: Application) -> laravel::Result<()> {
@@ -119,12 +120,12 @@ async fn users_add_a_passkey(app: Application) -> laravel::Result<()> {
             && queued.html().is_some_and(|html| html.contains("MacBook"))
     });
 
-    let profile = app.get("/profile").with_cookies_from(&session).await;
+    let profile = app.get("/profile/security").with_cookies_from(&session).await;
 
     profile
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("passkeys", 1)
         .equals("passkeys.0.id", passkey.id)
         .equals("passkeys.0.name", "MacBook")
@@ -264,12 +265,12 @@ async fn users_sign_in_with_a_passkey(app: Application) -> laravel::Result<()> {
         .assert_json(json!({ "redirect": route!(applications::index)? }))
         .assert_authenticated_as(&user);
 
-    app.get("/profile")
+    app.get("/profile/security")
         .with_cookies_from(&response)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .equals("passkeys.0.last_used_at", laravel::now().timestamp());
 
     // A passkey doesn't sign in as someone else.
@@ -347,7 +348,7 @@ async fn users_remove_a_passkey(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("passkeys", 0)
         .flash("notice", Notice::PasskeyRemoved);
 

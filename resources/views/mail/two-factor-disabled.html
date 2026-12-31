@@ -1,0 +1,11 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Two-factor authentication was turned off") }}</h1>
+    <p>{{ __("Two-factor authentication was turned off for your :app account on :disabled_at. Your password alone signs in to it until an authenticator app is set up again. Every other browser you were signed in from has been signed out.", app=app_name, disabled_at=disabled_at) }}</p>
+    <p>{{ __("If you turned it off, or are replacing your authenticator app, there is nothing else to do.") }}</p>
+    <p>{{ __("If you didn't, someone else may be using your account: change your password, turn two-factor authentication back on from your profile, and get in touch with the people who run :app.", app=app_name) }}</p>
+
+    {{ mail.button(__("Open your profile"), url) }}
+{% endblock %}

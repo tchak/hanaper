@@ -192,7 +192,7 @@ async fn a_link_that_is_not_good_any_more_sends_the_user_to_ask_for_another(app:
 
 #[laravel::test]
 async fn users_choose_a_new_password(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let user = create!(User::factory().without_two_factor() { email: "taylor@example.com" }).await?;
     let link = reset_link(&app, &user.email).await;
     let mail = mail::fake();
     let reset = |token: &str, email: &str, password: &str| {

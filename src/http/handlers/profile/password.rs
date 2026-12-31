@@ -32,5 +32,5 @@ pub async fn update(
 
     Notice::PasswordChanged.flash()?;
 
-    Ok(redirect!(profile::show))
+    Ok(redirect!(profile::security::show))
 }

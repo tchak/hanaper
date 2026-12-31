@@ -351,7 +351,7 @@ async fn users_ask_for_the_link_again(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn users_make_a_confirmed_address_their_primary_one(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let user = create!(User::factory() { email: "taylor@example.com" }).await?;
+    let user = create!(User::factory().without_two_factor() { email: "taylor@example.com" }).await?;
     let stranger = User::factory().create().await?;
     let pending = address(&user, "taylor@club.example", false).await?;
     let work = address(&user, "taylor@work.example", true).await?;

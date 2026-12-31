@@ -7,11 +7,54 @@ pub mod passkeys;
 use app::http::handlers::profile::confirmation;
 use app::models::schema::{Audience, Node, NodeAttributes, NodeId, NodeKind, Position};
 use app::models::{Application, ApplicationChangeset, FieldKey, Schema, User};
+use laravel::auth::TwoFactorAuthenticatable;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 /// What a session holds once its user has just confirmed it is them, as `with_session` takes it.
 pub fn confirmed() -> Value {
     json!({ confirmation::CONFIRMED_AT: laravel::now().timestamp().as_second() })
+}
+
+/// Signs the user in with `password`, and with a recovery code if their account has two-factor
+/// authentication. The response carries the session's cookie, and leads to where they start.
+pub async fn sign_in(app: &laravel::Application, user: &User) -> TestResponse {
+    let response = app
+        .post("/signin")
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await;
+
+    response.assert_redirect();
+
+    if user.has_two_factor() {
+        enter_code(app, user, &response).await
+    } else {
+        response
+    }
+}
+
+/// Finishes the sign-in that the response started by taking the password of the user, with one of
+/// their recovery codes: a code of their authenticator is taken once, and a test may sign in more
+/// than once in the same half minute.
+pub async fn enter_code(app: &laravel::Application, user: &User, challenged: &TestResponse) -> TestResponse {
+    challenged.assert_redirect_to("/signin/two-factor").assert_guest();
+
+    let user = user.fresh().await.unwrap().expect("the user exists");
+    let credentials = user
+        .two_factor
+        .as_ref()
+        .expect("the user has two-factor authentication");
+
+    let response = app
+        .post("/signin/two-factor")
+        .with_cookies_from(challenged)
+        .form([("code", credentials.recovery_codes()[0].as_str())])
+        .await;
+
+    response.assert_redirect().assert_authenticated_as(&user);
+
+    response
 }
 
 /// The id of the first page of a form, which is the first that its schema hands out.

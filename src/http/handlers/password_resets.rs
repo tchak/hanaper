@@ -50,7 +50,8 @@ pub async fn create(
     .into_response())
 }
 
-/// Saves the new password, which signs the user out everywhere, then signs them in here.
+/// Saves the new password, which signs the user out everywhere, then signs them in here, once
+/// they have given a code if their account has two-factor authentication.
 pub async fn store(
     passwords: Passwords<User>,
     auth: Auth<User>,
@@ -64,11 +65,14 @@ pub async fn store(
 
     mail::to(&user).queue(PasswordChanged::now()?).await?;
 
-    auth.login(&user).await?;
+    // The link shows that they read the mail of the account, not that they hold its authenticator.
+    let signed_in = auth.login(&user).with_two_factor().await;
 
-    // The notice is read signed in, in the language of the user rather than of the browser.
+    // The notice is read in the language of the user rather than of the browser.
     lang::set_locale(user.locale.code());
     Notice::PasswordReset.flash()?;
+
+    signed_in?;
 
     sessions::start(&user).await
 }

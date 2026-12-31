@@ -22,7 +22,7 @@ It is at an early stage. Building and publishing forms, applying, and reviewing 
 - Its owners can **duplicate** an application in any state for as long as its repository is open. The new one is a draft, with a copy of their answers or empty, but never with what the reviewers answered. The other owners they keep are invited to it.
 - **Reviewers** browse the applications of a repository in a table, with columns for what the form asks, and each keeps their own saved views of it. They start the review of an application, correct it, fill in the fields kept for them, and approve, reject or dismiss it.
 
-Accounts sign in with a password or a passkey, and can hold several email addresses.
+Accounts sign in with a password or a passkey, and can hold several email addresses. Creating or joining an organisation or a team takes two-factor authentication.
 
 ## Built with
 

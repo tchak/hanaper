@@ -82,5 +82,5 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, passkey: Passkey)
 
     Notice::PasskeyRemoved.flash()?;
 
-    Ok(redirect!(profile::show))
+    Ok(redirect!(profile::security::show))
 }
