@@ -57,6 +57,15 @@ export function AppLayout({ breadcrumbs, children }: Props) {
               <MenuItem href="/teams" textValue={teams}>
                 <WithInvitations count={navigation.invitations.teams}>{teams}</WithInvitations>
               </MenuItem>
+              {auth.user.is_administrator && (
+                <MenuItem href="/admin/users">
+                  {t({
+                    comment:
+                      'Item of the header menu, shown to the administrators of the platform only, leading to the list of all its accounts',
+                    message: 'Administration',
+                  })}
+                </MenuItem>
+              )}
               <MenuSeparator />
               <MenuSection title={auth.user.email}>
                 <MenuItem href="/profile">

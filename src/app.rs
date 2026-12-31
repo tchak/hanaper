@@ -5,7 +5,7 @@ use laravel::{Application, inertia, lang, model};
 use crate::config::appearance::Appearance;
 use crate::config::proxies::Proxies;
 use crate::http::middleware::{
-    HandleInertiaRequests, carry_access_grant, localize, localize_for_user, strip_null_characters,
+    HandleInertiaRequests, carry_access_grant, localize, localize_for_user, refuse_locked, strip_null_characters,
 };
 use crate::models::{AccessToken, User};
 use crate::routes;
@@ -47,12 +47,15 @@ pub fn configure() -> ApplicationBuilder {
                 .append(LimitBody::bytes(MAX_BODY))
                 .append(LimitUploads::bytes(MAX_BODY));
             middleware.api(|api| {
+                api.append(refuse_locked);
                 api.append(carry_access_grant);
             });
             middleware.web(|web| {
                 // Ahead of Inertia, whose version tells the language.
                 web.append(localize_for_user);
                 web.append(inertia::middleware(HandleInertiaRequests));
+                // Within Inertia, which has its browser follow where this sends it.
+                web.append(refuse_locked);
             });
         })
 }

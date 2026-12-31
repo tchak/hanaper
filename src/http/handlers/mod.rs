@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod api;
 pub mod applications;
 pub mod email_verifications;

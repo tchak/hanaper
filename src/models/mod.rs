@@ -1,4 +1,5 @@
 mod access_grant;
+mod account_event;
 mod answers;
 mod application;
 mod application_document;
@@ -31,6 +32,7 @@ mod user_session;
 pub use access_grant::{
     AccessGrant, AccessGrantFactory, AccessGrantRepository, AccessToken, GrantKind, Granted, Permission, Reach,
 };
+pub use account_event::{AccountEvent, AccountEventKind};
 pub use answers::{
     Answer, Answers, ApplicationAtom, ApplicationChangeset, AtomData, AtomKind, ChangesetKind, Conflict, FieldKey,
     FilledFields, FilledFrom, FilledIn, Filling, Form, LinkAnswers, Merge, Overlay, RowMarker, RowRef, Shown,

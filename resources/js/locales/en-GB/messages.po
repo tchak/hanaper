@@ -38,6 +38,12 @@ msgstr "(to correct)"
 msgid "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
 msgstr "{0, plural, =0 {{labelName} will be deleted.} one {{labelName} will be deleted, and taken off the application marked with it.} other {{labelName} will be deleted, and taken off the # applications marked with it.}}"
 
+#. Under an account in the list of all accounts: how many organisations its user belongs to
+#. placeholder {0}: user.organizations
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "{0, plural, =0 {No organisation} one {# organisation} other {# organisations}}"
+msgstr "{0, plural, =0 {No organisation} one {# organisation} other {# organisations}}"
+
 #. The applications an access token reaches: the first few by name, then how many others
 #. placeholder {0}: reached.more
 #: resources/js/pages/Profile/Tokens/Index.tsx
@@ -109,6 +115,26 @@ msgstr "{0, plural, one {can't be more than # character long} other {can't be mo
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
 msgstr "{0, plural, one {The form is full: it holds # element at most. Remove one to add another.} other {The form is full: it holds # elements at most. Remove one to add another.}}"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} locked this account"
+msgstr "{administrator} locked this account"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} made this account an administrator"
+msgstr "{administrator} made this account an administrator"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} took the administrator role back"
+msgstr "{administrator} took the administrator role back"
+
+#. In the history of an account; {administrator} is the address of the administrator who did it
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{administrator} unlocked this account"
+msgstr "{administrator} unlocked this account"
 
 #. {browser} is the name of a web browser, {system} of an operating system, as in "Firefox on Windows"
 #: resources/js/components/profile/Sessions.tsx
@@ -235,6 +261,16 @@ msgstr "{counted, plural, one {# character at most.} other {# characters at most
 msgid "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"
 msgstr "{dependents, plural, one {# other element is shown depending on what is removed: its condition will be left to complete.} other {# other elements are shown depending on what is removed: their conditions will be left to complete.}}"
 
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will be able to sign in again. The access tokens that were revoked stay so."
+msgstr "{email} will be able to sign in again. The access tokens that were revoked stay so."
+
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will be signed out everywhere, and the access tokens of the account will be revoked. Nobody can sign in to it until it is unlocked. What it has is kept."
+msgstr "{email} will be signed out everywhere, and the access tokens of the account will be revoked. Nobody can sign in to it until it is unlocked. What it has is kept."
+
 #. {email} is the member's address, {name} the organisation's name
 #: resources/js/pages/Organizations/Members.tsx
 msgid "{email} will lose access to {name}. They will stay in its teams."
@@ -245,10 +281,20 @@ msgstr "{email} will lose access to {name}. They will stay in its teams."
 msgid "{email} will lose access to this application."
 msgstr "{email} will lose access to this application."
 
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will no longer administer the platform. Nothing else changes for the account."
+msgstr "{email} will no longer administer the platform. Nothing else changes for the account."
+
 #. {email} is the member's address, {name} the team's name
 #: resources/js/pages/Teams/Show.tsx
 msgid "{email} will no longer be a member of the {name} team."
 msgstr "{email} will no longer be a member of the {name} team."
+
+#. {email} is the primary address of the account
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "{email} will see every account, lock and unlock them, and make other administrators or take the role back from them, yours included. It takes two-factor authentication."
+msgstr "{email} will see every account, lock and unlock them, and make other administrators or take the role back from them, yours included. It takes two-factor authentication."
 
 #. Next to 'Kept until' on a draft application; {expiresOn} is a day
 #: resources/js/pages/Applications/Show.tsx
@@ -686,6 +732,13 @@ msgstr "Access tokens"
 msgid "Account"
 msgstr "Account"
 
+#. Accessible name of the tabs that narrow the list of accounts to the administrators or the locked ones
+#. Breadcrumb leading to the list of all the accounts of the platform, which its administrators see
+#: resources/js/components/Breadcrumbs.tsx
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Accounts"
+msgstr "Accounts"
+
 #. Heading above the list of browsers the user is signed in from
 #: resources/js/components/profile/Sessions.tsx
 msgid "Active sessions"
@@ -867,6 +920,21 @@ msgstr "Added on {addedOn} · Last used on {lastUsedOn}"
 msgid "Added on {addedOn} · Never used"
 msgstr "Added on {addedOn} · Never used"
 
+#. Item of the header menu, shown to the administrators of the platform only, leading to the list of all its accounts
+#: resources/js/layouts/AppLayout.tsx
+msgid "Administration"
+msgstr "Administration"
+
+#. Badge next to an account, in the administration of the platform: its user is one of the administrators
+#: resources/js/components/admin/AccountBadges.tsx
+msgid "Administrator"
+msgstr "Administrator"
+
+#. Tab above the list of accounts that shows only those of the administrators of the platform
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Administrators"
+msgstr "Administrators"
+
 #. Label next to the answer a past correction gave to a field
 #: resources/js/components/application/AnswerChanges.tsx
 msgid "After"
@@ -876,6 +944,11 @@ msgstr "After"
 #: resources/js/components/schema/MoveNodeMenu.tsx
 msgid "After {label}"
 msgstr "After {label}"
+
+#. Tab above the list of accounts that shows every account
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "All"
+msgstr "All"
 
 #. Above an application's form, once every answer given so far is saved
 #: resources/js/components/application/SaveStatus.tsx
@@ -1564,6 +1637,16 @@ msgstr "couldn't be saved"
 msgid "Create token"
 msgstr "Create token"
 
+#. Label, on the page of an account in the administration, of the day it was created
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Created"
+msgstr "Created"
+
+#. Under an account in the list of all accounts; {createdOn} is the day it was created
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Created on {createdOn}"
+msgstr "Created on {createdOn}"
+
 #. {createdOn} and {lastUsedOn} are dates, as in '11 December 2026'
 #: resources/js/pages/Profile/Tokens/Index.tsx
 msgid "Created on {createdOn} · Last used on {lastUsedOn}"
@@ -1914,8 +1997,15 @@ msgstr "Edit the form"
 msgid "Email"
 msgstr "Email"
 
+#. Label of the field, above the list of all the accounts of the platform, that searches them by part of an email address
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Email address"
+msgstr "Email address"
+
 #. Heading above the list of a user's email addresses
+#. Label, on the page of an account in the administration, of the list of its email addresses
 #: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Email addresses"
 msgstr "Email addresses"
 
@@ -2124,10 +2214,12 @@ msgid "Hectares"
 msgstr "Hectares"
 
 #. Breadcrumb of the page listing what each publication changed of the form of a repository
+#. Heading above what the administrators did to an account, such as locking it
 #. Heading of the list of the changes of an application's state, and of the corrections made to it
 #. Link from the page where a form is built to the list of what each of its publications changed of it
 #. Title of the page listing what each publication changed of the form of a repository
 #: resources/js/components/application/ApplicationHistory.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 #: resources/js/pages/Repositories/Revisions.tsx
 #: resources/js/pages/Repositories/Schema.tsx
 msgid "History"
@@ -2407,6 +2499,10 @@ msgstr "Keep mine"
 msgid "Keep my order"
 msgstr "Keep my order"
 
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Kept in the history of the account, which only administrators read."
+msgstr "Kept in the history of the account, which only administrators read."
+
 #. Label next to the day a draft application is deleted, unless it is changed or submitted before
 #: resources/js/pages/Applications/Show.tsx
 msgid "Kept until"
@@ -2561,10 +2657,36 @@ msgstr "Loading the history…"
 msgid "Loading the options…"
 msgstr "Loading the options…"
 
+#. Button on the page of an account, in the administration, that opens the dialog to lock it
+#. Button that confirms an account should be locked
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Lock account"
+msgstr "Lock account"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Lock this account?"
+msgstr "Lock this account?"
+
+#. Badge next to an account, in the administration of the platform: an administrator locked it, so its user can't sign in
+#: resources/js/components/admin/AccountBadges.tsx
+msgid "Locked"
+msgstr "Locked"
+
+#. Tab above the list of accounts that shows only those an administrator locked
+#: resources/js/pages/Admin/Users/Index.tsx
+msgctxt "tab"
+msgid "Locked"
+msgstr "Locked"
+
 #. Type of form element: a field that takes text over several lines
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Long text"
 msgstr "Long text"
+
+#. In the history of an account, when no administrator did it: whoever runs the application did, with a command
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Made an administrator from the command line"
+msgstr "Made an administrator from the command line"
 
 #. Accessible name of the button that makes an email address the one the user signs in with; {email} is that address
 #: resources/js/components/profile/EmailAddresses.tsx
@@ -2585,6 +2707,12 @@ msgstr "Make {teamName} the default team"
 #: resources/js/components/application/DecisionDialog.tsx
 msgid "Make a decision"
 msgstr "Make a decision"
+
+#. Button on the page of an account, in the administration, that opens the dialog to make its user an administrator of the platform
+#. Button that confirms the user of an account should become an administrator of the platform
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Make administrator"
+msgstr "Make administrator"
 
 #. Button next to an alternative path of a repository; makes it the path the others redirect to
 #. Button that confirms an alternative path should become the repository's canonical path
@@ -2608,6 +2736,10 @@ msgstr "Make default"
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "Make primary"
 msgstr "Make primary"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Make this account an administrator?"
+msgstr "Make this account an administrator?"
 
 #: resources/js/pages/Repositories/Paths.tsx
 msgid "Make this path canonical?"
@@ -2895,9 +3027,17 @@ msgstr "No"
 msgid "No access"
 msgstr "No access"
 
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "No account matches."
+msgstr "No account matches."
+
 #: resources/js/pages/Sessions/Create.tsx
 msgid "No account yet? <0>Sign up</0>"
 msgstr "No account yet? <0>Sign up</0>"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "No administrator has changed this account."
+msgstr "No administrator has changed this account."
 
 #. In place of the answer a field had before it was corrected, or has since, when it has none
 #: resources/js/components/application/CorrectionNotes.tsx
@@ -3029,6 +3169,11 @@ msgstr "No option found."
 msgid "No team is assigned to this repository yet."
 msgstr "No team is assigned to this repository yet."
 
+#. Under an account in the list of all accounts, when its user signs in with a password alone
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "No two-factor authentication"
+msgstr "No two-factor authentication"
+
 #. First option of the list of units of a number field of a form: the number is counted in nothing
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "No unit"
@@ -3041,7 +3186,9 @@ msgstr "none"
 
 #. Choice of the column that has the values of imported options: the file has none
 #. In place of the labels of an application that has none
+#. Says that the user of an account belongs to no organisation
 #: resources/js/components/schema/OptionImportDialog.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 #: resources/js/pages/Repositories/Application.tsx
 msgid "None"
 msgstr "None"
@@ -3167,6 +3314,11 @@ msgstr "Number"
 msgid "off"
 msgstr "off"
 
+#. Says that an account has no two-factor authentication
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Off"
+msgstr "Off"
+
 #. Says that two-factor authentication isn't set up for the user's account
 #: resources/js/components/profile/TwoFactor.tsx
 msgid "Off."
@@ -3176,6 +3328,11 @@ msgstr "Off."
 #: resources/js/components/schema/RuleList.tsx
 msgid "on"
 msgstr "on"
+
+#. Says that an account has two-factor authentication
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "On"
+msgstr "On"
 
 #. {enabledOn} is a date, as in '11 December 2026'
 #: resources/js/components/profile/TwoFactor.tsx
@@ -3309,9 +3466,11 @@ msgstr "Organisation"
 #. Breadcrumb leading to the list of the organisations the user belongs to
 #. Heading of the part of the new token form about organisations
 #. Item of the header menu leading to the organisations the user belongs to
+#. Label, on the page of an account in the administration, of the organisations its user belongs to
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Organisations"
 msgstr "Organisations"
 
@@ -3451,7 +3610,9 @@ msgid "Previous"
 msgstr "Previous"
 
 #. Badge next to the email address a user signs in with and is written to, in the list of their addresses
+#. Badge next to the email address an account signs in with and is written to
 #: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Primary"
 msgstr "Primary"
 
@@ -3573,8 +3734,10 @@ msgstr "Read-only"
 
 #. Label of the field where a reviewer explains their decision
 #. Label of the field where a reviewer explains their decision
+#. Label of the field where an administrator says why they lock an account
 #: resources/js/components/application/DecisionDialog.tsx
 #: resources/js/components/application/ReviewActions.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Reason"
 msgstr "Reason"
 
@@ -3686,6 +3849,11 @@ msgstr "Remove {label}"
 msgid "Remove {teamName}"
 msgstr "Remove {teamName}"
 
+#. Button on the page of the account of an administrator, in the administration, that opens the dialog to take the role back
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Remove administrator role"
+msgstr "Remove administrator role"
+
 #. Button that confirms the condition that sends applications to a team should be removed
 #: resources/js/components/routing/RoutingRules.tsx
 msgid "Remove condition"
@@ -3731,6 +3899,11 @@ msgstr "Remove owner"
 msgid "Remove page"
 msgstr "Remove page"
 
+#. Button that confirms the user of an account should no longer be an administrator of the platform
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Remove role"
+msgstr "Remove role"
+
 #. Accessible name of the button that removes one of the rules that show an element of a form; {position} is its place in the list
 #: resources/js/components/schema/RuleList.tsx
 msgid "Remove rule {position}"
@@ -3740,6 +3913,10 @@ msgstr "Remove rule {position}"
 #: resources/js/pages/Repositories/Teams.tsx
 msgid "Remove team"
 msgstr "Remove team"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Remove the administrator role?"
+msgstr "Remove the administrator role?"
 
 #. Accessible name of the button that removes the condition that sends applications to a team; {teamName} is the team
 #: resources/js/components/routing/RoutingRules.tsx
@@ -4043,7 +4220,9 @@ msgid "Saving…"
 msgstr "Saving…"
 
 #. Accessible name of the field that searches a long list of options to pick from
+#. Button that searches the accounts of the platform for the email address typed next to it
 #: resources/js/components/SearchSelect.tsx
+#: resources/js/pages/Admin/Users/Index.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -5048,7 +5227,9 @@ msgid "Turn two-factor authentication off?"
 msgstr "Turn two-factor authentication off?"
 
 #. Heading of the part of the profile about two-factor authentication
+#. Label, on the page of an account in the administration, of whether it has two-factor authentication
 #: resources/js/components/profile/TwoFactor.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Two-factor authentication"
 msgstr "Two-factor authentication"
 
@@ -5067,10 +5248,17 @@ msgstr "Type"
 msgid "Type: {before} → {after}"
 msgstr "Type: {before} → {after}"
 
+#. Badge next to an email address of an account that its user has yet to confirm
 #. Badge next to an email address whose owner hasn't opened the confirmation link sent to it yet
 #: resources/js/components/profile/EmailAddresses.tsx
+#: resources/js/pages/Admin/Users/Show.tsx
 msgid "Unconfirmed"
 msgstr "Unconfirmed"
+
+#. Badge next to an account, in the administration of the platform: its user has yet to confirm their email address
+#: resources/js/pages/Admin/Users/Index.tsx
+msgid "Unconfirmed address"
+msgstr "Unconfirmed address"
 
 #. State of an application that is being examined
 #: resources/js/components/ApplicationStateBadge.tsx
@@ -5109,6 +5297,16 @@ msgstr "Unit: {before} → {after}"
 #: resources/js/components/profile/Sessions.tsx
 msgid "Unknown browser"
 msgstr "Unknown browser"
+
+#. Button on the page of a locked account, in the administration, that opens the dialog to unlock it
+#. Button that confirms an account should be unlocked
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Unlock account"
+msgstr "Unlock account"
+
+#: resources/js/pages/Admin/Users/Show.tsx
+msgid "Unlock this account?"
+msgstr "Unlock this account?"
 
 #. Tab of the dialog that imports the options of a choice field, for reading them from a file
 #: resources/js/components/schema/OptionImportDialog.tsx
@@ -5390,6 +5588,14 @@ msgstr "Yes"
 #: resources/js/pages/Teams/Show.tsx
 msgid "You"
 msgstr "You"
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "You administer the platform, which takes two-factor authentication: it can't be turned off for as long as you do."
+msgstr "You administer the platform, which takes two-factor authentication: it can't be turned off for as long as you do."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "You administer the platform, which takes two-factor authentication."
+msgstr "You administer the platform, which takes two-factor authentication."
 
 #: resources/js/pages/Organizations/Index.tsx
 msgid "You are not a member of any organisation yet."

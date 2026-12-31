@@ -8,6 +8,7 @@ mod repository;
 mod repository_view;
 mod team;
 mod team_invitation;
+mod user;
 mod user_email;
 
 pub use access_grant::AccessGrantPolicy;
@@ -20,6 +21,7 @@ pub use repository::RepositoryPolicy;
 pub use repository_view::RepositoryViewPolicy;
 pub use team::TeamPolicy;
 pub use team_invitation::TeamInvitationPolicy;
+pub use user::UserPolicy;
 pub use user_email::UserEmailPolicy;
 
 use laravel::auth::Access;

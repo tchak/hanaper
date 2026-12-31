@@ -5,6 +5,7 @@ mod support;
 
 mod access_grant_picks;
 mod access_tokens;
+mod administration;
 mod answers;
 mod answers_projection;
 mod answers_validation;

@@ -3,6 +3,8 @@ use laravel::model::create;
 
 use crate::models::User;
 
+/// Administers the platform.
+pub const ADMINISTRATOR: &str = "administrator@example.com";
 /// Manages the organisation and its repository.
 pub const MANAGER: &str = "manager@example.com";
 /// Reviews the applications, as a member of the repository's team.
@@ -12,7 +14,7 @@ pub const APPLICANT: &str = "applicant@example.com";
 
 /// One account for each side of the application, each signed in to with `password`: never in
 /// production, whatever `--force` says. None has an authenticator, which nobody would have the secret
-/// of: the manager and the reviewer set theirs up on their way in.
+/// of: the administrator, the manager and the reviewer set theirs up on their way in.
 #[seeder]
 pub async fn users() -> laravel::Result<()> {
     if laravel::config().app.env.is_production() {
@@ -24,6 +26,8 @@ pub async fn users() -> laravel::Result<()> {
     for email in [MANAGER, REVIEWER, APPLICANT] {
         create!(User::factory().without_two_factor() { email }).await?;
     }
+
+    create!(User::factory().administrator().without_two_factor() { email: ADMINISTRATOR }).await?;
 
     Ok(())
 }

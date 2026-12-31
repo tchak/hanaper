@@ -74,8 +74,8 @@ pub async fn store(two_factor: TwoFactor<User>, session: Session) -> laravel::Re
     Ok(Redirect::back())
 }
 
-/// Gives a setup up, or turns two-factor authentication off, which a member of an organization or
-/// of a team can't do. The user is told by email, in case it isn't them.
+/// Gives a setup up, or turns two-factor authentication off, which an administrator and a member
+/// of an organization or of a team can't do. The user is told by email, in case it isn't them.
 pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     two_factor: TwoFactor<User>,
@@ -92,7 +92,11 @@ pub async fn destroy(
     if user.must_keep_two_factor().await? {
         return Err(laravel::abort_with(
             409,
-            lang::get!("Members of an organisation or of a team can't turn two-factor authentication off."),
+            if user.is_administrator() {
+                lang::get!("Administrators of the platform can't turn two-factor authentication off.")
+            } else {
+                lang::get!("Members of an organisation or of a team can't turn two-factor authentication off.")
+            },
         ));
     }
 

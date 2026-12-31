@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Button } from '../Button';
@@ -8,6 +9,7 @@ import { Link } from '../Link';
 import { Section } from '../Section';
 import { muted } from '../styles';
 import { TextField } from '../TextField';
+import type { SharedProps } from '../../types';
 import { useDates } from '../../useDates';
 
 /** What an authenticator app takes to start giving the codes of the account. */
@@ -25,12 +27,17 @@ export interface TwoFactorSetupProps {
   setup: PendingSetup | null;
   /** The recovery codes, only right after they were made. */
   recoveryCodes: string[] | null;
-  /** Whether the user belongs to an organisation or a team, and so can't turn it off. */
+  /** Whether the user administers the platform, or belongs to an organisation or a team, and so can't turn it off. */
   mustKeep: boolean;
   /** Where the user was going when they were sent or offered here. */
   next: string | null;
   /** Whether they were only offered to come, and so can go on without setting it up. */
   canSkip: boolean;
+}
+
+/** Whether the user administers the platform, which is then why they can't go without it. */
+function useAdministers() {
+  return usePage<SharedProps>().props.auth.user?.is_administrator ?? false;
 }
 
 const path = '/profile/two-factor';
@@ -46,6 +53,7 @@ export function TwoFactorSetup({ enabledAt, setup, recoveryCodes, mustKeep, next
 }
 
 function Offer({ mustKeep, next, canSkip }: Pick<TwoFactorSetupProps, 'mustKeep' | 'next' | 'canSkip'>) {
+  const administers = useAdministers();
   return (
     <Card className="flex max-w-2xl flex-col gap-4">
       <p className="text-sm">
@@ -55,7 +63,9 @@ function Offer({ mustKeep, next, canSkip }: Pick<TwoFactorSetupProps, 'mustKeep'
         </Trans>
       </p>
       <p className={muted}>
-        {mustKeep ? (
+        {administers ? (
+          <Trans>You administer the platform, which takes two-factor authentication.</Trans>
+        ) : mustKeep ? (
           <Trans>You belong to an organisation or a team, which takes two-factor authentication.</Trans>
         ) : (
           <Trans>
@@ -157,6 +167,7 @@ function Pending({ setup }: { setup: PendingSetup }) {
 }
 
 function Enabled({ enabledAt, recoveryCodes, mustKeep, next }: Omit<TwoFactorSetupProps, 'setup' | 'canSkip'>) {
+  const administers = useAdministers();
   const { t } = useLingui();
   const days = useDates({ dateStyle: 'long' });
   const enabledOn = enabledAt && days.format(new Date(enabledAt));
@@ -269,7 +280,14 @@ function Enabled({ enabledAt, recoveryCodes, mustKeep, next }: Omit<TwoFactorSet
           </Trans>
         }
       >
-        {mustKeep ? (
+        {administers ? (
+          <p className={`${muted} max-w-prose`}>
+            <Trans>
+              You administer the platform, which takes two-factor authentication: it can't be turned off for as long as
+              you do.
+            </Trans>
+          </p>
+        ) : mustKeep ? (
           <p className={`${muted} max-w-prose`}>
             <Trans>
               You belong to an organisation or a team, which takes two-factor authentication: it can't be turned off

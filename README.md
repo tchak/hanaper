@@ -24,6 +24,8 @@ It is at an early stage. Building and publishing forms, applying, and reviewing 
 
 Accounts sign in with a password or a passkey, and can hold several email addresses. Creating or joining an organisation or a team takes two-factor authentication.
 
+The **administrators** of the platform see every account, lock those that shouldn't be used and unlock them, and give the role to others or take it back. They see nothing of what the organisations, the teams and the applications hold. What they do to an account is kept in its history.
+
 ## Built with
 
 - [Laravel for Rust](https://laravel.com/rust) on PostgreSQL
@@ -58,6 +60,8 @@ In development, emails are not sent: they are written to `storage/logs/laravel.<
 - `INERTIA_SSR=false`, unless you build with `npm run build:ssr` and keep `node bootstrap/ssr/app.js` running.
 
 On each deploy, run `./hanaper migrate --force`.
+
+The first administrator is made from the command line, once they have signed up and confirmed their address: `./hanaper admin:add you@example.com`. They make the others from the application, and the command is there again should none be left.
 
 Emails are sent by a queue worker. Keep `./hanaper queue:work` running under a process manager, and restart it on each deploy.
 
