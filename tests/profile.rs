@@ -142,7 +142,7 @@ async fn users_change_their_password(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .flash("notice", Notice::PasswordChanged);
 
     // The user is told by email, in case the change isn't theirs.
@@ -168,7 +168,7 @@ async fn users_change_their_password(app: Application) -> laravel::Result<()> {
 
 #[laravel::test(app = app_with_database_sessions)]
 async fn the_profile_lists_the_browsers_a_user_is_signed_in_from(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = User::factory().without_two_factor().create().await?;
     let stranger = User::factory().create().await?;
 
     session_on_iphone(&user, "iphone-session-id", 10).await?;
@@ -180,7 +180,7 @@ async fn the_profile_lists_the_browsers_a_user_is_signed_in_from(app: Applicatio
     let signed_in = sign_in(&app, &user).await;
 
     let response = app
-        .get("/profile")
+        .get("/profile/security")
         .header("user-agent", FIREFOX_ON_WINDOWS)
         .with_cookies_from(&signed_in)
         .await;
@@ -188,7 +188,7 @@ async fn the_profile_lists_the_browsers_a_user_is_signed_in_from(app: Applicatio
     response
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("sessions", 2)
         // The session being used comes first.
         .equals("sessions.0.current", true)
@@ -210,7 +210,7 @@ async fn the_profile_lists_the_browsers_a_user_is_signed_in_from(app: Applicatio
 
 #[laravel::test(app = app_with_database_sessions)]
 async fn users_sign_out_of_another_browser(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = User::factory().without_two_factor().create().await?;
     let stranger = User::factory().create().await?;
 
     session_on_iphone(&user, "iphone-session-id", 10).await?;
@@ -243,7 +243,7 @@ async fn users_sign_out_of_another_browser(app: Application) -> laravel::Result<
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("sessions", 1)
         .equals("sessions.0.current", true)
         .flash("notice", Notice::SessionEnded);
@@ -264,7 +264,7 @@ async fn users_sign_out_of_another_browser(app: Application) -> laravel::Result<
 
 #[laravel::test(app = app_with_database_sessions)]
 async fn users_sign_out_of_their_other_browsers(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = User::factory().without_two_factor().create().await?;
     let stranger = User::factory().create().await?;
 
     session_on_iphone(&user, "iphone-session-id", 10).await?;
@@ -279,7 +279,7 @@ async fn users_sign_out_of_their_other_browsers(app: Application) -> laravel::Re
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("sessions", 1)
         .equals("sessions.0.current", true)
         .flash("notice", Notice::OtherSessionsEnded);
@@ -293,7 +293,7 @@ async fn users_sign_out_of_their_other_browsers(app: Application) -> laravel::Re
 #[laravel::test(app = app_with_database_sessions)]
 async fn changing_the_password_signs_other_browsers_out(app: Application) -> laravel::Result<()> {
     let _mail = mail::fake();
-    let user = User::factory().create().await?;
+    let user = User::factory().without_two_factor().create().await?;
 
     session_on_iphone(&user, "iphone-session-id", 10).await?;
 
@@ -306,7 +306,7 @@ async fn changing_the_password_signs_other_browsers_out(app: Application) -> lar
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Profile/Show")
+        .component("Profile/Security")
         .has_count("sessions", 1)
         .equals("sessions.0.current", true);
 

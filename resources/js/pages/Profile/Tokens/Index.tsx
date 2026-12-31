@@ -1,13 +1,12 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 
-import { Breadcrumb, Breadcrumbs, ProfileBreadcrumb } from '../../../components/Breadcrumbs';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Link } from '../../../components/Link';
 import { EmptyList, List, ListItem } from '../../../components/List';
 import { type GrantedScope, type Kind, type Summary, summary } from '../../../components/profile/tokenScopes';
 import { muted } from '../../../components/styles';
-import { AppLayout } from '../../../layouts/AppLayout';
+import { ProfileLayout } from '../../../layouts/ProfileLayout';
 import { useDates } from '../../../useDates';
 
 interface Token extends Record<Kind, GrantedScope> {
@@ -20,37 +19,28 @@ interface Token extends Record<Kind, GrantedScope> {
 }
 
 interface Props {
-  title: string;
   /** The user's tokens, the latest first. */
   tokens: Token[];
 }
 
-export default function Index({ title, tokens }: Props) {
+export default function Index({ tokens }: Props) {
   const { t } = useLingui();
   const days = useDates({ dateStyle: 'long' });
 
   return (
-    <AppLayout
-      breadcrumbs={
-        <Breadcrumbs>
-          <ProfileBreadcrumb />
-          <Breadcrumb>{title}</Breadcrumb>
-        </Breadcrumbs>
-      }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-heading">{title}</h1>
+    <ProfileLayout current="tokens">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className={`${muted} max-w-prose`}>
+          <Trans>
+            An access token lets a script or another application use your account through the API, with no more access
+            than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer
+            needed.
+          </Trans>
+        </p>
         <Link href="/profile/tokens/create" variant="primary">
           <Trans comment="Link to the form that creates an access token">New token</Trans>
         </Link>
       </div>
-
-      <p className={`${muted} max-w-prose`}>
-        <Trans>
-          An access token lets a script or another application use your account through the API, with no more access
-          than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed.
-        </Trans>
-      </p>
 
       {tokens.length === 0 ? (
         <EmptyList>
@@ -127,7 +117,7 @@ export default function Index({ title, tokens }: Props) {
           })}
         </List>
       )}
-    </AppLayout>
+    </ProfileLayout>
   );
 }
 

@@ -13,5 +13,5 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, session: Session)
 
     Notice::OtherSessionsEnded.flash()?;
 
-    Ok(redirect!(profile::show))
+    Ok(redirect!(profile::security::show))
 }

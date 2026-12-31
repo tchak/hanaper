@@ -1,0 +1,11 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Wrong authentication codes were entered for your account") }}</h1>
+    <p>{{ __("Someone gave the password of your :app account, then entered one wrong authentication code after another. Nobody can sign in to it with the password until :held_until. A passkey still signs in.", app=app_name, held_until=held_until) }}</p>
+    <p>{{ __("If it was you, try again then, with the code your authenticator app shows or one of your recovery codes.") }}</p>
+    <p>{{ __("If it wasn't, someone else knows your password: choose a new one now.") }}</p>
+
+    {{ mail.button(__("Reset your password"), url) }}
+{% endblock %}

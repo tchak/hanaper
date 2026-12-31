@@ -5,6 +5,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::url::InvalidSignature;
 
+use crate::http::handlers::profile::two_factor;
 use crate::http::handlers::{organizations, sessions};
 use crate::http::{Notice, render_page};
 use crate::models::User;
@@ -59,5 +60,12 @@ pub async fn show(verification: EmailVerification<User>) -> laravel::Result<Redi
 
     Notice::EmailVerified.flash()?;
 
-    sessions::start(&user).await
+    let start = sessions::start(&user).await?;
+
+    // Offered once, on the way in: the user skips it, and finds it again on their profile.
+    if user.has_two_factor() {
+        Ok(start)
+    } else {
+        two_factor::offer_before(start)
+    }
 }

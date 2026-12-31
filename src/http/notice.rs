@@ -112,6 +112,15 @@ pub enum Notice {
     PrimaryEmailChanged,
     PasskeyAdded,
     PasskeyRemoved,
+    TwoFactorEnabled,
+    TwoFactorDisabled,
+    /// The authenticator of before no longer works, and the setup of the next one has started.
+    TwoFactorReplaced,
+    RecoveryCodesRegenerated,
+    /// A user without two-factor authentication was held on their way to an organization or a team.
+    TwoFactorRequired,
+    /// A password was given too long ago for its code to be taken.
+    SignInExpired,
     AccessTokenCreated,
     AccessTokenRevoked,
     ResetLinkSent,
@@ -316,6 +325,22 @@ impl Notice {
             }
             Self::PasskeyAdded => lang::get!("The passkey has been added. We've confirmed it by email."),
             Self::PasskeyRemoved => lang::get!("The passkey has been removed. It no longer signs in to your account."),
+            Self::TwoFactorEnabled => lang::get!(
+                "Two-factor authentication is on. We've confirmed it by email and signed you out of your other sessions."
+            ),
+            Self::TwoFactorDisabled => lang::get!(
+                "Two-factor authentication is off. We've confirmed it by email and signed you out of your other sessions."
+            ),
+            Self::TwoFactorReplaced => lang::get!(
+                "Your previous authenticator no longer works. Set the new one up below to turn two-factor authentication back on."
+            ),
+            Self::RecoveryCodesRegenerated => {
+                lang::get!("Your recovery codes have been replaced. The previous ones no longer work.")
+            }
+            Self::TwoFactorRequired => {
+                lang::get!("Set up two-factor authentication to join or manage organisations and teams.")
+            }
+            Self::SignInExpired => lang::get!("You took too long to enter your code. Sign in again."),
             Self::AccessTokenCreated => lang::get!("The access token has been created. We've confirmed it by email."),
             Self::AccessTokenRevoked => lang::get!("The access token has been revoked. It no longer works."),
             Self::ResetLinkSent => {
@@ -346,6 +371,8 @@ impl Notice {
                 | Self::MoveNoLongerUndone
                 | Self::ExportTooLarge
                 | Self::VerificationLinkInvalid
+                | Self::TwoFactorRequired
+                | Self::SignInExpired
                 | Self::ResetLinkInvalid
         )
     }

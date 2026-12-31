@@ -80,4 +80,5 @@ mod team_memberships;
 mod teams;
 mod test_applications;
 mod themes;
+mod two_factor;
 mod welcome;

@@ -581,6 +581,14 @@ msgstr "<0>{source}</0> is one of <1/>"
 msgid "1 year"
 msgstr "1 year"
 
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "1. Scan this code with your authenticator app"
+msgstr "1. Scan this code with your authenticator app"
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "2. Enter the code the app shows"
+msgstr "2. Enter the code the app shows"
+
 #. How long a new access token works
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "30 days"
@@ -611,6 +619,10 @@ msgstr "A passkey signs you in without your password, using your device's screen
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "A published repository can't be deleted. Close it first."
 msgstr "A published repository can't be deleted. Close it first."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "A recovery code signs you in when you don't have your phone. Each works once. Keep them somewhere safe that isn't your phone, such as a password manager."
+msgstr "A recovery code signs you in when you don't have your phone. Each works once. Keep them somewhere safe that isn't your phone, such as a password manager."
 
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "A repository that has applications can't be deleted."
@@ -663,11 +675,16 @@ msgstr "Access to organisations"
 msgid "Access to teams"
 msgstr "Access to teams"
 
-#. Heading of the part of the profile about access tokens
-#: resources/js/components/profile/AccessTokens.tsx
+#. Tab of the profile, and breadcrumb, that lead to the user's access tokens
+#: resources/js/layouts/ProfileLayout.tsx
 #: resources/js/pages/Profile/Tokens/Create.tsx
 msgid "Access tokens"
 msgstr "Access tokens"
+
+#. Tab of the profile that leads to the user's language and email addresses
+#: resources/js/layouts/ProfileLayout.tsx
+msgid "Account"
+msgstr "Account"
 
 #. Heading above the list of browsers the user is signed in from
 #: resources/js/components/profile/Sessions.tsx
@@ -916,10 +933,6 @@ msgstr "Alternative paths redirect to the canonical one. Any of them can take it
 msgid "An access token lets a script or another application use your account through the API, with no more access than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed."
 msgstr "An access token lets a script or another application use your account through the API, with no more access than you give it. Anyone who has it can use it, so keep it secret, and revoke it once it is no longer needed."
 
-#: resources/js/components/profile/AccessTokens.tsx
-msgid "An access token lets a script or another application use your account through the API."
-msgstr "An access token lets a script or another application use your account through the API."
-
 #: resources/js/pages/EmailVerifications/Create.tsx
 msgid "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
 msgstr "An account whose address isn't confirmed within a week is deleted, as are its applications once nobody has changed them for a week."
@@ -1119,6 +1132,18 @@ msgstr "At least 8 characters. You'll be signed in here, and signed out everywhe
 msgid "At the start of {label}"
 msgstr "At the start of {label}"
 
+#. Label of the field for the 6-digit code shown by an authenticator app
+#. Label of the field for the 6-digit code shown by an authenticator app
+#: resources/js/components/profile/TwoFactorSetup.tsx
+#: resources/js/pages/Sessions/TwoFactor.tsx
+msgid "Authentication code"
+msgstr "Authentication code"
+
+#. Heading above what replaces a user's authenticator app
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Authenticator app"
+msgstr "Authenticator app"
+
 #. After a change of an application's state that nobody made: it was put under review, or approved, as it was submitted, on {date}
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "automatically on {date}"
@@ -1232,6 +1257,11 @@ msgstr "Cancel invitation"
 #: resources/js/components/application/ReviewActions.tsx
 msgid "Cancel review"
 msgstr "Cancel review"
+
+#. Button that gives up setting two-factor authentication up
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Cancel setup"
+msgstr "Cancel setup"
 
 #. Accessible name of the Cancel button in the list of invitations; {email} is the invited address
 #: resources/js/components/Invitations.tsx
@@ -1455,6 +1485,10 @@ msgstr "Confirm your email address to submit this application. Open the link we 
 msgid "Confirm your primary email address before adding a passkey."
 msgstr "Confirm your primary email address before adding a passkey."
 
+#: resources/js/components/profile/TwoFactor.tsx
+msgid "Confirm your primary email address before setting up two-factor authentication."
+msgstr "Confirm your primary email address before setting up two-factor authentication."
+
 #. Badge next to an email address whose owner has opened the confirmation link sent to it
 #: resources/js/components/profile/EmailAddresses.tsx
 msgid "Confirmed"
@@ -1468,6 +1502,11 @@ msgstr "Confirming with a passkey didn't work. Try again, or use your password."
 #: resources/js/components/schema/nodeTypes.ts
 msgid "Content"
 msgstr "Content"
+
+#. Link that leads on to where the user was going before setting two-factor authentication up
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Continue"
+msgstr "Continue"
 
 #. Button on a card of fields for the reviewers only, which goes on with the answers the reviewer hasn't submitted
 #: resources/js/components/application/AssessmentForm.tsx
@@ -2126,6 +2165,11 @@ msgstr "How the rules are joined"
 msgid "ID"
 msgstr "ID"
 
+#. placeholder {0}: setup.key
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "If you can't scan it, enter this key in the app instead: <0>{0}</0>"
+msgstr "If you can't scan it, enter this key in the app instead: <0>{0}</0>"
+
 #. Button that reads the options of a choice field from the list or the file that was given
 #: resources/js/components/schema/OptionImportDialog.tsx
 msgid "Import"
@@ -2573,7 +2617,9 @@ msgstr "Make this path canonical?"
 msgid "Make this team the default?"
 msgstr "Make this team the default?"
 
+#. Link from the profile to the page where users replace their authenticator app or their recovery codes
 #. Link on the page listing a repository's applications, to the page where the organisation's members change the repository; a verb
+#: resources/js/components/profile/TwoFactor.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "Manage"
 msgstr "Manage"
@@ -2581,11 +2627,6 @@ msgstr "Manage"
 #: resources/js/pages/Repositories/Edit.tsx
 msgid "Manage paths"
 msgstr "Manage paths"
-
-#. Link from the profile to the list of the user's access tokens
-#: resources/js/components/profile/AccessTokens.tsx
-msgid "Manage tokens"
-msgstr "Manage tokens"
 
 #. Heading above the units of mass, in the list of units of a number field
 #: resources/js/components/schema/units.ts
@@ -3126,10 +3167,20 @@ msgstr "Number"
 msgid "off"
 msgstr "off"
 
+#. Says that two-factor authentication isn't set up for the user's account
+#: resources/js/components/profile/TwoFactor.tsx
+msgid "Off."
+msgstr "Off."
+
 #. What a rule wants a switch of a form to be
 #: resources/js/components/schema/RuleList.tsx
 msgid "on"
 msgstr "on"
+
+#. {enabledOn} is a date, as in '11 December 2026'
+#: resources/js/components/profile/TwoFactor.tsx
+msgid "On since {enabledOn}."
+msgstr "On since {enabledOn}."
 
 #. Label of the choice of what happens to an application to a repository, as for a grant, once sent
 #: resources/js/components/SubmissionForm.tsx
@@ -3404,10 +3455,13 @@ msgstr "Previous"
 msgid "Primary"
 msgstr "Primary"
 
+#. Accessible name of the tabs that lead to the pages of the user's own account
 #. Breadcrumb leading to the user's profile
+#. Heading of the pages where users manage their own account
 #. Item of the header menu leading to the page where users manage their email addresses, their password, their passkeys and their sessions
 #: resources/js/components/Breadcrumbs.tsx
 #: resources/js/layouts/AppLayout.tsx
+#: resources/js/layouts/ProfileLayout.tsx
 msgid "Profile"
 msgstr "Profile"
 
@@ -3491,6 +3545,11 @@ msgstr "Put back"
 msgid "Put it back"
 msgstr "Put it back"
 
+#. Accessible name of the QR code that an authenticator app scans to be set up
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "QR code for your authenticator app"
+msgstr "QR code for your authenticator app"
+
 #. What a new access token may do with organisations, teams or applications
 #. What an access token may do with some organisations, teams or applications
 #: resources/js/components/profile/NewAccessTokenForm.tsx
@@ -3523,6 +3582,12 @@ msgstr "Reason"
 #: resources/js/components/application/RecentlyMoved.tsx
 msgid "Recently moved"
 msgstr "Recently moved"
+
+#. Accessible name of the list of a user's recovery codes
+#. Heading above a user's recovery codes
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Recovery codes"
+msgstr "Recovery codes"
 
 #. Colour of a label
 #: resources/js/components/LabelBadge.tsx
@@ -3768,10 +3833,34 @@ msgstr "Reopened on {on}"
 msgid "Repetition"
 msgstr "Repetition"
 
+#. Button that confirms a user's authenticator app should be replaced
+#. Button that starts setting another authenticator app up in place of the user's
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Replace authenticator"
+msgstr "Replace authenticator"
+
+#. Button that confirms a user's recovery codes should be replaced
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Replace codes"
+msgstr "Replace codes"
+
+#. Button that replaces a user's recovery codes with new ones
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Replace recovery codes"
+msgstr "Replace recovery codes"
+
 #. What a choice field does with an imported list of options: its options become those of the list
 #: resources/js/components/schema/ChoiceOptions.tsx
 msgid "Replace the options"
 msgstr "Replace the options"
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Replace your authenticator?"
+msgstr "Replace your authenticator?"
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Replace your recovery codes?"
+msgstr "Replace your recovery codes?"
 
 #. Breadcrumb leading to the list of the repositories assigned to the user's teams
 #. Heading above the list of an organisation's repositories
@@ -3942,6 +4031,10 @@ msgstr "Save"
 msgid "Save condition"
 msgstr "Save condition"
 
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Save these codes now: they won't be shown again."
+msgstr "Save these codes now: they won't be shown again."
+
 #. Above an application's form, while the answers just given are sent
 #. Shown next to the buttons of the properties of an element of a form while they are being saved
 #: resources/js/components/application/SaveStatus.tsx
@@ -3985,6 +4078,13 @@ msgstr "Search…"
 msgid "Section"
 msgstr "Section"
 
+#. Breadcrumb leading to the page of the profile about the user's password, passkeys and sessions
+#. Tab of the profile, and breadcrumb, that lead to the user's password, two-factor authentication, passkeys and sessions
+#: resources/js/layouts/ProfileLayout.tsx
+#: resources/js/pages/Profile/TwoFactor.tsx
+msgid "Security"
+msgstr "Security"
+
 #. Link next to a correction in the history of an application, to the answers it changed
 #: resources/js/components/application/ApplicationHistory.tsx
 msgid "See what changed"
@@ -4016,6 +4116,13 @@ msgstr "Set a condition"
 msgid "Set the condition of {teamName}"
 msgstr "Set the condition of {teamName}"
 
+#. Button that starts setting two-factor authentication up
+#. Link from the profile to the page where users turn two-factor authentication on
+#: resources/js/components/profile/TwoFactor.tsx
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Set up"
+msgstr "Set up"
+
 #. Button after the beginning of a long answer, which shows all of it
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "Show it all"
@@ -4032,9 +4139,11 @@ msgid "Shown when"
 msgstr "Shown when"
 
 #. Button that submits the sign-in form
+#. Button that submits the sign-in form
 #. Link in the page header, shown to visitors who are not signed in, leading to the sign-in page
 #: resources/js/layouts/AppLayout.tsx
 #: resources/js/pages/Sessions/Create.tsx
+#: resources/js/pages/Sessions/TwoFactor.tsx
 msgctxt "button"
 msgid "Sign in"
 msgstr "Sign in"
@@ -4048,6 +4157,11 @@ msgstr "Sign in to see this page."
 #: resources/js/components/PasskeySignIn.tsx
 msgid "Sign in with a passkey"
 msgstr "Sign in with a passkey"
+
+#. Link on the page that asks for an authentication code, back to the sign-in form
+#: resources/js/pages/Sessions/TwoFactor.tsx
+msgid "Sign in with another account"
+msgstr "Sign in with another account"
 
 #. Button next to another of the user's active sessions; signs that browser out
 #. Item of the header menu that ends the user's session
@@ -4088,6 +4202,11 @@ msgstr "since {closedOn}"
 #: resources/js/pages/Repositories/Show.tsx
 msgid "since {publishedOn}"
 msgstr "since {publishedOn}"
+
+#. Link that leaves the page offering to set two-factor authentication up, without doing it
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Skip for now"
+msgstr "Skip for now"
 
 #. Heading of the list of what is wrong with the answers of an application, which a reviewer can decide on all the same
 #: resources/js/components/application/DecisionDialog.tsx
@@ -4377,6 +4496,10 @@ msgstr "The {name} team will be deleted, along with its pending invitations. Thi
 msgid "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 msgstr "The {teamName} team will no longer be assigned to {name}. Its members lose access unless they belong to another assigned team."
 
+#: resources/js/pages/Sessions/TwoFactor.tsx
+msgid "The 6-digit code your authenticator app shows, or one of your recovery codes."
+msgstr "The 6-digit code your authenticator app shows, or one of your recovery codes."
+
 #. Under the switch that turns a field of a form that was already published, such as a number or a date, into a text field
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "The answers already given are kept as text. Once this is published, it stays a text field."
@@ -4480,6 +4603,10 @@ msgstr "The changes made here are kept as a draft: applicants to {name} still fi
 #: resources/js/components/DuplicateForm.tsx
 msgid "The closing time has passed, so it isn't copied."
 msgstr "The closing time has passed, so it isn't copied."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "The codes you have now will stop working. The new ones are shown once."
+msgstr "The codes you have now will stop working. The new ones are shown once."
 
 #. Why a form can't be published; {label} is one of its elements, which is only shown when a condition holds
 #: resources/js/pages/Repositories/Publication.tsx
@@ -4865,6 +4992,10 @@ msgstr "to"
 msgid "To complete"
 msgstr "To complete"
 
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "To use another phone or another app, replace your authenticator. The one you have now stops working at once, and your password alone signs in until the new one is set up."
+msgstr "To use another phone or another app, replace your authenticator. The one you have now stops working at once, and your password alone signs in until the new one is set up."
+
 #. Label of the field where users name an access token, to tell it from their others
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Token name"
@@ -4890,6 +5021,41 @@ msgstr "Too many requests. Wait a minute and try again."
 #: resources/js/components/schema/AnswerSettings.tsx
 msgid "Turn it into a text field"
 msgstr "Turn it into a text field"
+
+#. Button that confirms two-factor authentication should be turned off
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Turn off"
+msgstr "Turn off"
+
+#. Heading above what turns two-factor authentication off
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgctxt "heading"
+msgid "Turn off"
+msgstr "Turn off"
+
+#. Button that turns two-factor authentication off for the user's account
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Turn off two-factor authentication"
+msgstr "Turn off two-factor authentication"
+
+#. Button that turns two-factor authentication on, once the code of the authenticator app is typed
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Turn on"
+msgstr "Turn on"
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Turn two-factor authentication off?"
+msgstr "Turn two-factor authentication off?"
+
+#. Heading of the part of the profile about two-factor authentication
+#: resources/js/components/profile/TwoFactor.tsx
+msgid "Two-factor authentication"
+msgstr "Two-factor authentication"
+
+#. {enabledOn} is a date, as in '11 December 2026'
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Two-factor authentication has been on since {enabledOn}. Signing in with your password takes a code from your authenticator app."
+msgstr "Two-factor authentication has been on since {enabledOn}. Signing in with your password takes a code from your authenticator app."
 
 #. Label of the field for the type of an element of a form
 #: resources/js/components/schema/AnswerSettings.tsx
@@ -5177,10 +5343,22 @@ msgstr "Why the decision is taken back. The applicant will read it."
 msgid "With this form, the condition that sends applications to the {name} team can't be met, or not by all of its rules: change it, or remove it. <0>Edit the condition</0>"
 msgstr "With this form, the condition that sends applications to the {name} team can't be met, or not by all of its rules: change it, or remove it. <0>Edit the condition</0>"
 
+#: resources/js/components/profile/TwoFactor.tsx
+msgid "With two-factor authentication, signing in with your password also takes a code from an authenticator app on your phone. Members of an organisation or of a team have to use it."
+msgstr "With two-factor authentication, signing in with your password also takes a code from an authenticator app on your phone. Members of an organisation or of a team have to use it."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "With two-factor authentication, signing in with your password also takes a code from an authenticator app on your phone. Someone who learns your password can't sign in without it."
+msgstr "With two-factor authentication, signing in with your password also takes a code from an authenticator app on your phone. Someone who learns your password can't sign in without it."
+
 #. Under the switch that gives an element of a form a condition
 #: resources/js/components/schema/ConditionEditor.tsx
 msgid "Without one, it is always shown."
 msgstr "Without one, it is always shown."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Without two-factor authentication, your password alone signs in to your account, and you can't create or join an organisation or a team."
+msgstr "Without two-factor authentication, your password alone signs in to your account, and you can't create or join an organisation or a team."
 
 #. Unit of time, after the field for a number counted in it
 #: resources/js/components/schema/units.ts
@@ -5220,6 +5398,14 @@ msgstr "You are not a member of any organisation yet."
 #: resources/js/pages/Teams/Index.tsx
 msgid "You are not a member of any team yet."
 msgstr "You are not a member of any team yet."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "You belong to an organisation or a team, which takes two-factor authentication: it can't be turned off until you have left them all."
+msgstr "You belong to an organisation or a team, which takes two-factor authentication: it can't be turned off until you have left them all."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "You belong to an organisation or a team, which takes two-factor authentication."
+msgstr "You belong to an organisation or a team, which takes two-factor authentication."
 
 #. Under an application the user moved to another team; {time} is a time of the day
 #: resources/js/components/application/RecentlyMoved.tsx
@@ -5285,6 +5471,10 @@ msgstr "You have not started any application yet."
 msgid "You haven't changed anything yet."
 msgstr "You haven't changed anything yet."
 
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "You need it to create or join an organisation or a team. You can also set it up later, from your profile."
+msgstr "You need it to create or join an organisation or a team. You can also set it up later, from your profile."
+
 #. In a repeated group of fields the user corrects, above what an entry they removed held
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "You removed this entry:"
@@ -5348,6 +5538,10 @@ msgstr "Your application was dismissed on {date}"
 msgid "Your application was rejected on {date}"
 msgstr "Your application was rejected on {date}"
 
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Your authenticator and recovery codes will stop working, and you will be signed out of your other sessions."
+msgstr "Your authenticator and recovery codes will stop working, and you will be signed out of your other sessions."
+
 #: resources/js/components/profile/NewAccessTokenForm.tsx
 msgid "Your browser didn't let the token be copied. Select it and copy it yourself."
 msgstr "Your browser didn't let the token be copied. Select it and copy it yourself."
@@ -5364,6 +5558,10 @@ msgstr "Your corrections are saved as you make them, but nobody else sees them u
 #: resources/js/pages/Applications/Correction.tsx
 msgid "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
 msgstr "Your corrections are saved as you make them, but nobody else sees them until you send them. They are discarded if the review of your application starts first."
+
+#: resources/js/components/profile/TwoFactorSetup.tsx
+msgid "Your current authenticator and recovery codes will stop working, and you will be signed out of your other sessions. Have the new app at hand: you set it up right after."
+msgstr "Your current authenticator and recovery codes will stop working, and you will be signed out of your other sessions. Have the new app at hand: you set it up right after."
 
 #. Under a repeated group of fields, when the server refused to remove, move or put back one of its entries; it may follow why
 #: resources/js/components/application/FormNodes.tsx

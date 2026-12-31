@@ -2,7 +2,8 @@ use app::models::User;
 use laravel::mail;
 use laravel::testing::prelude::*;
 
-use crate::support::passkeys::{Authenticator, add_passkey, confirm_password, sign_in};
+use crate::support::passkeys::{Authenticator, add_passkey, confirm_password};
+use crate::support::sign_in;
 
 #[laravel::test]
 async fn users_confirm_it_is_them_with_their_password(app: Application) -> laravel::Result<()> {

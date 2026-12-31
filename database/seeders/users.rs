@@ -11,7 +11,8 @@ pub const REVIEWER: &str = "reviewer@example.com";
 pub const APPLICANT: &str = "applicant@example.com";
 
 /// One account for each side of the application, each signed in to with `password`: never in
-/// production, whatever `--force` says.
+/// production, whatever `--force` says. None has an authenticator, which nobody would have the secret
+/// of: the manager and the reviewer set theirs up on their way in.
 #[seeder]
 pub async fn users() -> laravel::Result<()> {
     if laravel::config().app.env.is_production() {
@@ -21,7 +22,7 @@ pub async fn users() -> laravel::Result<()> {
     }
 
     for email in [MANAGER, REVIEWER, APPLICANT] {
-        create!(User::factory() { email }).await?;
+        create!(User::factory().without_two_factor() { email }).await?;
     }
 
     Ok(())

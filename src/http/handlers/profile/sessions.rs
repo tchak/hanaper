@@ -30,5 +30,5 @@ pub async fn destroy(
 
     Notice::SessionEnded.flash()?;
 
-    Ok(redirect!(profile::show))
+    Ok(redirect!(profile::security::show))
 }

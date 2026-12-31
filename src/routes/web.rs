@@ -8,7 +8,7 @@ use crate::http::handlers::{
     applications, email_verifications, organizations, password_reset_links, password_resets, profile, registrations,
     repositories, sessions, teams, welcome,
 };
-use crate::http::middleware::{ThrottleForm, mark_saved_at};
+use crate::http::middleware::{ThrottleForm, mark_saved_at, require_two_factor};
 use crate::models::Schema;
 
 /// The largest answer there is, in bytes: the 100,000 characters of `NodeKind::MAX_TEXT_LENGTH`, of
@@ -36,6 +36,12 @@ pub fn routes(route: &mut Router) {
         route
             .post("/signin/passkey", sessions::passkeys::store)
             .middleware(Throttle::per_minute(12).bucket("passkey-signin"));
+        route.get("/signin/two-factor", sessions::two_factor::create);
+        // Whatever the accounts tried: `sessions::two_factor::store` limits the wrong codes of each
+        // one itself.
+        route
+            .post("/signin/two-factor", sessions::two_factor::store)
+            .middleware(Throttle::per_minute(30).bucket("signin-two-factor"));
     });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -64,6 +70,7 @@ pub fn routes(route: &mut Router) {
 
         // Open to users who haven't confirmed their email address: it is their account all the same.
         route.get("/profile", profile::show);
+        route.get("/profile/security", profile::security::show);
         route.put("/profile/locale", profile::locale::update);
         // Each change tells the address of the account, which nobody may have confirmed.
         route
@@ -114,12 +121,35 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(12).bucket("confirmation-passkey"));
         route.delete("/profile/passkeys/{passkey}", profile::passkeys::destroy);
 
-        // A passkey outlives a password reset, so it isn't for an account whose address anyone
-        // could have signed up with: resetting the password has to give that address's owner the
-        // account to themselves.
+        // A passkey outlives a password reset, and so does an authenticator, so neither is for an
+        // account whose address anyone could have signed up with: resetting the password has to
+        // give that address's owner the account to themselves.
         route.middleware(RequireVerifiedEmail).group(|route| {
             route.get("/profile/passkeys/options", profile::passkeys::options::show);
             route.post("/profile/passkeys", profile::passkeys::store);
+
+            route.get("/profile/two-factor", profile::two_factor::show);
+            route.post("/profile/two-factor", profile::two_factor::store);
+            // Turning it on, turning it off and replacing an authenticator each send an email.
+            route
+                .delete("/profile/two-factor", profile::two_factor::destroy)
+                .middleware(Throttle::per_minute(6).bucket("two-factor-turn-off"));
+            route
+                .post(
+                    "/profile/two-factor/confirmation",
+                    profile::two_factor::confirmation::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("two-factor-confirmation"));
+            route.post(
+                "/profile/two-factor/recovery-codes",
+                profile::two_factor::recovery_codes::store,
+            );
+            route
+                .post(
+                    "/profile/two-factor/replacement",
+                    profile::two_factor::replacement::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("two-factor-replacement"));
 
             route.get("/profile/tokens", profile::tokens::index);
             route.get("/profile/tokens/create", profile::tokens::create);
@@ -168,220 +198,233 @@ pub fn routes(route: &mut Router) {
         resource!(applications::answers::versions::{index});
         resource!(applications::changesets::{show}).parameters([("changesets", "application_changeset")]);
 
-        route.middleware(RequireVerifiedEmail).group(|route| {
-            // Their forms are checked as they are typed in.
-            route.precognitive().group(|route| {
-                resource!(organizations::memberships::{store, destroy})
-                    .parameters([("memberships", "organization_membership")])
-                    .scope_bindings()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
-                resource!(teams::memberships::{store, destroy})
-                    .parameters([("memberships", "team_membership")])
-                    .scope_bindings()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
-                resource!(applications::ownerships::{store, destroy})
-                    .parameters([("ownerships", "application_ownership")])
-                    .scope_bindings()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
-                resource!(organizations::repositories::{create, store})
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
-                resource!(repositories::duplicate::{create, store})
+        // What the members of organizations and teams do takes two-factor authentication. The lists
+        // where an invitation waits don't, nor declining it, nor what the owners of an application
+        // do among themselves.
+        route
+            .middleware(RequireVerifiedEmail)
+            .middleware(require_two_factor)
+            .group(|route| {
+                // Their forms are checked as they are typed in.
+                route.precognitive().group(|route| {
+                    resource!(organizations::memberships::{store, destroy})
+                        .parameters([("memberships", "organization_membership")])
+                        .scope_bindings()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
+                    resource!(teams::memberships::{store, destroy})
+                        .parameters([("memberships", "team_membership")])
+                        .scope_bindings()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
+                    resource!(applications::ownerships::{store, destroy})
+                        .parameters([("ownerships", "application_ownership")])
+                        .scope_bindings()
+                        .without_middleware::<require_two_factor>()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_invitations()));
+                    resource!(organizations::repositories::{create, store})
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                    resource!(repositories::duplicate::{create, store})
+                        .single()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                    // Tells whether a path is taken, and takes it for a draft.
+                    resource!(repositories::{index, show, edit, update, destroy}).middleware_for(
+                        [Action::Update],
+                        ThrottleForm::new(
+                            Throttle::per_minute(30)
+                                .and(Limit::per_day(1000))
+                                .bucket("repository-updates"),
+                        ),
+                    );
+                    resource!(repositories::paths::{index, store, destroy})
+                        .parameters([("paths", "repository_path")])
+                        .scope_bindings()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                    resource!(repositories::labels::{index, store, update, destroy})
+                        .parameters([("labels", "repository_label")])
+                        .scope_bindings()
+                        .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                });
+
+                resource!(organizations::{index, create, store, show, edit, update})
+                    .without_middleware_for::<require_two_factor>([Action::Index])
+                    .middleware_for([Action::Store], throttle_creations());
+                resource!(organizations::members::{index});
+                resource!(organizations::invitations::{destroy})
+                    .parameters([("invitations", "organization_invitation")])
+                    .scope_bindings();
+                // Answered by the person each was sent to, who isn't a member yet.
+                resource!(organizations::invitations::acceptance::{store})
+                    .parameters([("invitations", "organization_invitation")])
                     .single()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
-                // Tells whether a path is taken, and takes it for a draft.
-                resource!(repositories::{index, show, edit, update, destroy}).middleware_for(
-                    [Action::Update],
-                    ThrottleForm::new(
-                        Throttle::per_minute(30)
-                            .and(Limit::per_day(1000))
-                            .bucket("repository-updates"),
-                    ),
+                    .scope_bindings();
+                resource!(organizations::invitations::rejection::{store})
+                    .parameters([("invitations", "organization_invitation")])
+                    .single()
+                    .scope_bindings()
+                    .without_middleware::<require_two_factor>();
+                resource!(organizations::teams::{index, create, store})
+                    .middleware_for([Action::Store], throttle_creations());
+                // Asked as the name of a repository is typed, like the checks of a form.
+                resource!(organizations::path_suggestion::{show}).single().middleware(
+                    Throttle::per_minute(60)
+                        .and(Limit::per_hour(1000))
+                        .bucket("path-suggestions"),
                 );
-                resource!(repositories::paths::{index, store, destroy})
+
+                resource!(teams::{index, show, edit, update, destroy})
+                    .without_middleware_for::<require_two_factor>([Action::Index]);
+                resource!(teams::invitations::{destroy})
+                    .parameters([("invitations", "team_invitation")])
+                    .scope_bindings();
+                resource!(teams::invitations::acceptance::{store})
+                    .parameters([("invitations", "team_invitation")])
+                    .single()
+                    .scope_bindings();
+                resource!(teams::invitations::rejection::{store})
+                    .parameters([("invitations", "team_invitation")])
+                    .single()
+                    .scope_bindings()
+                    .without_middleware::<require_two_factor>();
+
+                route.without_middleware::<require_two_factor>().group(|route| {
+                    resource!(applications::owners::{index});
+                    resource!(applications::invitations::{destroy})
+                        .parameters([("invitations", "application_invitation")])
+                        .scope_bindings();
+                    resource!(applications::invitations::acceptance::{store})
+                        .parameters([("invitations", "application_invitation")])
+                        .single()
+                        .scope_bindings();
+                    resource!(applications::invitations::rejection::{store})
+                        .parameters([("invitations", "application_invitation")])
+                        .single()
+                        .scope_bindings();
+                });
+
+                resource!(repositories::publication::{create, store})
+                    .single()
+                    .middleware_for([Action::Store], throttle_publications());
+                resource!(repositories::closing::{edit, update}).single();
+                resource!(repositories::submission::{edit, update}).single();
+                resource!(repositories::closure::{store})
+                    .single()
+                    .middleware_for([Action::Store], throttle_publications());
+                resource!(repositories::applications::{index, show});
+                resource!(repositories::applications::review::{store, destroy})
+                    .single()
+                    .middleware(throttle_reviews());
+                resource!(repositories::applications::decision::{store, destroy})
+                    .single()
+                    .middleware(throttle_reviews());
+                resource!(repositories::applications::handover::{store, destroy})
+                    .single()
+                    .middleware(throttle_reviews());
+                resource!(repositories::applications::automatic_routing::{store})
+                    .single()
+                    .middleware(throttle_reviews());
+                resource!(repositories::applications::as_submitted::{show}).single();
+                resource!(repositories::applications::answers::versions::{index});
+                resource!(repositories::applications::changesets::{show})
+                    .parameters([("changesets", "application_changeset")]);
+                resource!(repositories::applications::correction::{show, store, destroy})
+                    .single()
+                    .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
+                route
+                    .prefix("/repositories/{repository}/applications/{application}/correction")
+                    .group(|route| {
+                        use repositories::applications::correction::{answers, fields, merge, outcome, rows};
+
+                        route.get("/outcome", outcome::show);
+                        route.post("/merge", merge::store).middleware(throttle_corrections());
+                        route.get("/fields/{field}/options", fields::options::index);
+                        route
+                            .middleware(throttle_writes())
+                            .middleware(LimitBody::bytes(MAX_ANSWER))
+                            .middleware(mark_saved_at)
+                            .group(|route| {
+                                route.put("/answers/{answer}", answers::update);
+                                route.delete("/answers/{answer}", answers::destroy);
+                                route.post("/rows", rows::store);
+                                route.put("/rows/{row}", rows::update);
+                                route.delete("/rows/{row}", rows::destroy);
+                            });
+                    });
+                resource!(repositories::applications::assessment::{show, store, destroy})
+                    .single()
+                    .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
+                route
+                    .prefix("/repositories/{repository}/applications/{application}/assessment")
+                    .group(|route| {
+                        use repositories::applications::assessment::{answers, fields, merge, rows};
+
+                        route.post("/merge", merge::store).middleware(throttle_corrections());
+                        route.get("/fields/{field}/options", fields::options::index);
+                        route
+                            .middleware(throttle_writes())
+                            .middleware(LimitBody::bytes(MAX_ANSWER))
+                            .middleware(mark_saved_at)
+                            .group(|route| {
+                                route.put("/answers/{answer}", answers::update);
+                                route.delete("/answers/{answer}", answers::destroy);
+                                route.post("/rows", rows::store);
+                                route.put("/rows/{row}", rows::update);
+                                route.delete("/rows/{row}", rows::destroy);
+                            });
+                    });
+                resource!(repositories::applications::pdf::{show})
+                    .single()
+                    .middleware(throttle_pdfs());
+                // One label at a time, so that a reviewer never takes off one they didn't see put on.
+                resource!(repositories::applications::labels::{store, destroy})
+                    .parameters([("labels", "repository_label")]);
+                resource!(repositories::views::{store, update, destroy})
+                    .parameters([("views", "repository_view")])
+                    .scope_bindings();
+                resource!(repositories::views::export::{show})
+                    .parameters([("views", "repository_view")])
+                    .single()
+                    .scope_bindings()
+                    .middleware(throttle_exports());
+                resource!(repositories::teams::{index, store, destroy}).scope_bindings();
+                // A condition with all its values.
+                resource!(repositories::teams::routing_rule::{edit, update, destroy})
+                    .single()
+                    .scope_bindings()
+                    .middleware(LimitBody::bytes(256 * 1024));
+                route
+                    .put(
+                        "/repositories/{repository}/teams/{team}/routing-rule/position",
+                        repositories::teams::routing_rule::position::update,
+                    )
+                    .scope_bindings();
+                resource!(repositories::default_team::{update}).single();
+                resource!(repositories::paths::promotion::{store})
                     .parameters([("paths", "repository_path")])
-                    .scope_bindings()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
-                resource!(repositories::labels::{index, store, update, destroy})
-                    .parameters([("labels", "repository_label")])
-                    .scope_bindings()
-                    .middleware_for([Action::Store], ThrottleForm::new(throttle_creations()));
+                    .single()
+                    .scope_bindings();
+                resource!(repositories::schema::{show}).single();
+                resource!(repositories::revisions::{index});
+                // A choice comes with all its options and what each fills in, and a condition with all
+                // its values: as much as a form holds in all.
+                resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(Schema::MAX_SIZE));
+                resource!(repositories::nodes::position::{update}).single();
+                resource!(repositories::nodes::options::{index});
+                // A file is read to be shown, then read again to be imported, by whoever looks for
+                // the right columns.
+                resource!(repositories::option_import_preview::{store})
+                    .single()
+                    .middleware(LimitUploads::megabytes(6))
+                    .middleware(Throttle::per_minute(30).bucket("option-import-preview"));
+                // Each import keeps as many rows as a choice has options, for a day when no choice
+                // takes it. A list that is pasted comes as text, however long it is.
+                resource!(repositories::option_imports::{store})
+                    .middleware(LimitBody::megabytes(8))
+                    .middleware(LimitUploads::megabytes(6))
+                    .middleware(
+                        Throttle::per_minute(10)
+                            .and(Limit::per_day(200))
+                            .bucket("option-imports"),
+                    );
             });
-
-            resource!(organizations::{index, create, store, show, edit, update})
-                .middleware_for([Action::Store], throttle_creations());
-            resource!(organizations::members::{index});
-            resource!(organizations::invitations::{destroy})
-                .parameters([("invitations", "organization_invitation")])
-                .scope_bindings();
-            // Answered by the person each was sent to, who isn't a member yet.
-            resource!(organizations::invitations::acceptance::{store})
-                .parameters([("invitations", "organization_invitation")])
-                .single()
-                .scope_bindings();
-            resource!(organizations::invitations::rejection::{store})
-                .parameters([("invitations", "organization_invitation")])
-                .single()
-                .scope_bindings();
-            resource!(organizations::teams::{index, create, store})
-                .middleware_for([Action::Store], throttle_creations());
-            // Asked as the name of a repository is typed, like the checks of a form.
-            resource!(organizations::path_suggestion::{show}).single().middleware(
-                Throttle::per_minute(60)
-                    .and(Limit::per_hour(1000))
-                    .bucket("path-suggestions"),
-            );
-
-            resource!(teams::{index, show, edit, update, destroy});
-            resource!(teams::invitations::{destroy})
-                .parameters([("invitations", "team_invitation")])
-                .scope_bindings();
-            resource!(teams::invitations::acceptance::{store})
-                .parameters([("invitations", "team_invitation")])
-                .single()
-                .scope_bindings();
-            resource!(teams::invitations::rejection::{store})
-                .parameters([("invitations", "team_invitation")])
-                .single()
-                .scope_bindings();
-
-            resource!(applications::owners::{index});
-            resource!(applications::invitations::{destroy})
-                .parameters([("invitations", "application_invitation")])
-                .scope_bindings();
-            resource!(applications::invitations::acceptance::{store})
-                .parameters([("invitations", "application_invitation")])
-                .single()
-                .scope_bindings();
-            resource!(applications::invitations::rejection::{store})
-                .parameters([("invitations", "application_invitation")])
-                .single()
-                .scope_bindings();
-
-            resource!(repositories::publication::{create, store})
-                .single()
-                .middleware_for([Action::Store], throttle_publications());
-            resource!(repositories::closing::{edit, update}).single();
-            resource!(repositories::submission::{edit, update}).single();
-            resource!(repositories::closure::{store})
-                .single()
-                .middleware_for([Action::Store], throttle_publications());
-            resource!(repositories::applications::{index, show});
-            resource!(repositories::applications::review::{store, destroy})
-                .single()
-                .middleware(throttle_reviews());
-            resource!(repositories::applications::decision::{store, destroy})
-                .single()
-                .middleware(throttle_reviews());
-            resource!(repositories::applications::handover::{store, destroy})
-                .single()
-                .middleware(throttle_reviews());
-            resource!(repositories::applications::automatic_routing::{store})
-                .single()
-                .middleware(throttle_reviews());
-            resource!(repositories::applications::as_submitted::{show}).single();
-            resource!(repositories::applications::answers::versions::{index});
-            resource!(repositories::applications::changesets::{show})
-                .parameters([("changesets", "application_changeset")]);
-            resource!(repositories::applications::correction::{show, store, destroy})
-                .single()
-                .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
-            route
-                .prefix("/repositories/{repository}/applications/{application}/correction")
-                .group(|route| {
-                    use repositories::applications::correction::{answers, fields, merge, outcome, rows};
-
-                    route.get("/outcome", outcome::show);
-                    route.post("/merge", merge::store).middleware(throttle_corrections());
-                    route.get("/fields/{field}/options", fields::options::index);
-                    route
-                        .middleware(throttle_writes())
-                        .middleware(LimitBody::bytes(MAX_ANSWER))
-                        .middleware(mark_saved_at)
-                        .group(|route| {
-                            route.put("/answers/{answer}", answers::update);
-                            route.delete("/answers/{answer}", answers::destroy);
-                            route.post("/rows", rows::store);
-                            route.put("/rows/{row}", rows::update);
-                            route.delete("/rows/{row}", rows::destroy);
-                        });
-                });
-            resource!(repositories::applications::assessment::{show, store, destroy})
-                .single()
-                .middleware_for([Action::Store, Action::Destroy], throttle_corrections());
-            route
-                .prefix("/repositories/{repository}/applications/{application}/assessment")
-                .group(|route| {
-                    use repositories::applications::assessment::{answers, fields, merge, rows};
-
-                    route.post("/merge", merge::store).middleware(throttle_corrections());
-                    route.get("/fields/{field}/options", fields::options::index);
-                    route
-                        .middleware(throttle_writes())
-                        .middleware(LimitBody::bytes(MAX_ANSWER))
-                        .middleware(mark_saved_at)
-                        .group(|route| {
-                            route.put("/answers/{answer}", answers::update);
-                            route.delete("/answers/{answer}", answers::destroy);
-                            route.post("/rows", rows::store);
-                            route.put("/rows/{row}", rows::update);
-                            route.delete("/rows/{row}", rows::destroy);
-                        });
-                });
-            resource!(repositories::applications::pdf::{show})
-                .single()
-                .middleware(throttle_pdfs());
-            // One label at a time, so that a reviewer never takes off one they didn't see put on.
-            resource!(repositories::applications::labels::{store, destroy})
-                .parameters([("labels", "repository_label")]);
-            resource!(repositories::views::{store, update, destroy})
-                .parameters([("views", "repository_view")])
-                .scope_bindings();
-            resource!(repositories::views::export::{show})
-                .parameters([("views", "repository_view")])
-                .single()
-                .scope_bindings()
-                .middleware(throttle_exports());
-            resource!(repositories::teams::{index, store, destroy}).scope_bindings();
-            // A condition with all its values.
-            resource!(repositories::teams::routing_rule::{edit, update, destroy})
-                .single()
-                .scope_bindings()
-                .middleware(LimitBody::bytes(256 * 1024));
-            route
-                .put(
-                    "/repositories/{repository}/teams/{team}/routing-rule/position",
-                    repositories::teams::routing_rule::position::update,
-                )
-                .scope_bindings();
-            resource!(repositories::default_team::{update}).single();
-            resource!(repositories::paths::promotion::{store})
-                .parameters([("paths", "repository_path")])
-                .single()
-                .scope_bindings();
-            resource!(repositories::schema::{show}).single();
-            resource!(repositories::revisions::{index});
-            // A choice comes with all its options and what each fills in, and a condition with all
-            // its values: as much as a form holds in all.
-            resource!(repositories::nodes::{store, update, destroy}).middleware(LimitBody::bytes(Schema::MAX_SIZE));
-            resource!(repositories::nodes::position::{update}).single();
-            resource!(repositories::nodes::options::{index});
-            // A file is read to be shown, then read again to be imported, by whoever looks for
-            // the right columns.
-            resource!(repositories::option_import_preview::{store})
-                .single()
-                .middleware(LimitUploads::megabytes(6))
-                .middleware(Throttle::per_minute(30).bucket("option-import-preview"));
-            // Each import keeps as many rows as a choice has options, for a day when no choice
-            // takes it. A list that is pasted comes as text, however long it is.
-            resource!(repositories::option_imports::{store})
-                .middleware(LimitBody::megabytes(8))
-                .middleware(LimitUploads::megabytes(6))
-                .middleware(
-                    Throttle::per_minute(10)
-                        .and(Limit::per_day(200))
-                        .bucket("option-imports"),
-                );
-        });
     });
 
     route.fallback(async || laravel::abort(404));

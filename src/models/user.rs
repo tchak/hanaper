@@ -1,4 +1,5 @@
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, TwoFactorCredentials};
+use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::lang;
@@ -7,7 +8,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model, update}
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{Locale, OrganizationMembership, Passkey, UserEmail};
+use crate::models::{Locale, Organization, OrganizationMembership, Passkey, Team, UserEmail};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -19,6 +20,10 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// What their authenticator and their recovery codes are checked against, once they have set
+    /// two-factor authentication up. A member of an organization or of a team has to have it.
+    #[serde(skip)]
+    pub two_factor: Option<Encrypted<TwoFactorCredentials>>,
     /// The language they read the application in, and are written to in.
     pub locale: Locale,
     pub created_at: Timestamp,
@@ -117,6 +122,12 @@ impl User {
             .await
     }
 
+    /// Whether the user belongs to an organization or to a team, which they can't without two-factor
+    /// authentication: they replace their authenticator, but don't go without one.
+    pub async fn must_keep_two_factor(&self) -> laravel::Result<bool> {
+        Ok(Organization::with_member(self).exists().await? || Team::with_member(self).exists().await?)
+    }
+
     /// The addresses of the account that the user confirmed: another may be somebody else's.
     pub async fn confirmed_addresses(&self) -> laravel::Result<Vec<String>> {
         self.emails()
@@ -141,11 +152,19 @@ impl UserFactory {
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
+            two_factor: TwoFactorCredentials::generate().expect("the system gives random bytes"),
             locale: Locale::default(),
         })
     }
 
+    /// A user who signs in with their password alone, and so can't belong to an organization or a team.
+    pub fn without_two_factor(self) -> Self {
+        self.state(|user, _| user.two_factor(None::<TwoFactorCredentials>))
+    }
+
+    /// A user who has yet to confirm their address, and so to set two-factor authentication up.
     pub fn unverified(self) -> Self {
-        self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+        self.without_two_factor()
+            .state(|user, _| user.email_verified_at(None::<Timestamp>))
     }
 }

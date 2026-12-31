@@ -5,6 +5,8 @@ use app::models::{Organization, Repository, Team, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
+use crate::support::enter_code;
+
 #[laravel::test]
 async fn the_signin_page_renders(app: Application) {
     app.get("/signin")
@@ -16,7 +18,8 @@ async fn the_signin_page_renders(app: Application) {
 
 #[laravel::test]
 async fn users_can_sign_in(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "taylor@example.com", password: "correct horse" }).await?;
+    let user = create!(User::factory().without_two_factor() { email: "taylor@example.com", password: "correct horse" })
+        .await?;
 
     app.post("/signin")
         .form([("email", "Taylor@Example.com"), ("password", "correct horse")])
@@ -62,7 +65,7 @@ async fn repeated_failed_signins_are_throttled(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn failed_signins_add_up_across_an_ipv6_network(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { password: "correct horse" }).await?;
+    let user = create!(User::factory().without_two_factor() { password: "correct horse" }).await?;
     let from = |host: u16| Ipv6Addr::new(0x2001, 0xdb8, 0, 1, 0, 0, 0, host);
 
     for host in 1..=5 {
@@ -112,8 +115,12 @@ async fn members_of_an_organization_start_on_their_organizations(app: Applicatio
     let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
     repository.assign(&team).await?;
 
-    app.post("/signin")
+    let challenged = app
+        .post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await;
+
+    enter_code(&app, &user, &challenged)
         .await
         .assert_redirect_to_route(organizations::index, ());
 
@@ -129,8 +136,12 @@ async fn users_with_a_repository_and_no_organization_start_on_their_repositories
     let repository = create!(Repository::factory() { organization_id: team.organization_id }).await?;
     repository.assign(&team).await?;
 
-    app.post("/signin")
+    let challenged = app
+        .post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await;
+
+    enter_code(&app, &user, &challenged)
         .await
         .assert_redirect_to_route(repositories::index, ());
 
@@ -143,8 +154,12 @@ async fn users_with_neither_start_on_their_applications(app: Application) -> lar
     // A team with no repository assigned doesn't count.
     Team::factory().with_member(&user).create().await?;
 
-    app.post("/signin")
+    let challenged = app
+        .post("/signin")
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
+        .await;
+
+    enter_code(&app, &user, &challenged)
         .await
         .assert_redirect_to_route(applications::index, ());
 
@@ -160,18 +175,20 @@ async fn the_page_a_user_was_after_wins_over_their_teams(app: Application) -> la
     let guest = app.get(&page).await;
     guest.assert_redirect_to_route(sessions::create, ());
 
-    app.post("/signin")
+    let challenged = app
+        .post("/signin")
         .with_cookies_from(&guest)
         .form([("email", "taylor@example.com"), ("password", "correct horse")])
-        .await
-        .assert_redirect_to(&page);
+        .await;
+
+    enter_code(&app, &user, &challenged).await.assert_redirect_to(&page);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn failed_signins_add_up_over_an_hour(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { password: "correct horse" }).await?;
+    let user = create!(User::factory().without_two_factor() { password: "correct horse" }).await?;
     let sign_in = |password: &'static str| {
         app.post("/signin")
             .form([("email", user.email.as_str()), ("password", password)])
