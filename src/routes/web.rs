@@ -37,7 +37,8 @@ pub fn routes(route: &mut Router) {
             .post("/signin/passkey", sessions::passkeys::store)
             .middleware(Throttle::per_minute(12).bucket("passkey-signin"));
         route.get("/signin/two-factor", sessions::two_factor::create);
-        // Whatever the accounts tried: the framework limits the wrong codes of each one itself.
+        // Whatever the accounts tried: `sessions::two_factor::store` limits the wrong codes of each
+        // one itself.
         route
             .post("/signin/two-factor", sessions::two_factor::store)
             .middleware(Throttle::per_minute(30).bucket("signin-two-factor"));
@@ -129,17 +130,20 @@ pub fn routes(route: &mut Router) {
 
             route.get("/profile/two-factor", profile::two_factor::show);
             route.post("/profile/two-factor", profile::two_factor::store);
-            route.delete("/profile/two-factor", profile::two_factor::destroy);
-            // The framework limits the wrong codes of each account itself.
-            route.post(
-                "/profile/two-factor/confirmation",
-                profile::two_factor::confirmation::store,
-            );
+            // Turning it on, turning it off and replacing an authenticator each send an email.
+            route
+                .delete("/profile/two-factor", profile::two_factor::destroy)
+                .middleware(Throttle::per_minute(6).bucket("two-factor-turn-off"));
+            route
+                .post(
+                    "/profile/two-factor/confirmation",
+                    profile::two_factor::confirmation::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("two-factor-confirmation"));
             route.post(
                 "/profile/two-factor/recovery-codes",
                 profile::two_factor::recovery_codes::store,
             );
-            // Each one sends an email.
             route
                 .post(
                     "/profile/two-factor/replacement",

@@ -12,7 +12,6 @@ use crate::models::User;
 #[middleware]
 pub async fn require_two_factor(
     Authenticated(user): Authenticated<User>,
-    session: Session,
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
@@ -27,13 +26,14 @@ pub async fn require_two_factor(
         ));
     }
 
-    // A form that was sent isn't sent again: the user goes back to the page it was on.
-    let after = match request.method() {
-        &Method::GET => Some(request.full_url()),
-        _ => session.previous_url(),
-    };
-
     Notice::TwoFactorRequired.flash()?;
 
-    Ok(two_factor::setup_before(after.as_deref())?.into_response())
+    let setup = match request.method() {
+        &Method::GET => two_factor::setup_before(Some(&request.full_url()))?,
+        // A form that was sent isn't sent again: the user goes back to the page it was on, which
+        // the browser names. The session only knows the last page it loaded whole.
+        _ => two_factor::setup_before_redirect(Redirect::back())?,
+    };
+
+    Ok(setup.into_response())
 }

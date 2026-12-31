@@ -11,9 +11,10 @@ interface Props {
   recovery_codes: string[] | null;
   must_keep: boolean;
   next: string | null;
+  can_skip: boolean;
 }
 
-export default function TwoFactor({ title, enabled_at, setup, recovery_codes, must_keep, next }: Props) {
+export default function TwoFactor({ title, enabled_at, setup, recovery_codes, must_keep, next, can_skip }: Props) {
   return (
     <AppLayout
       breadcrumbs={
@@ -36,6 +37,7 @@ export default function TwoFactor({ title, enabled_at, setup, recovery_codes, mu
         recoveryCodes={recovery_codes}
         mustKeep={must_keep}
         next={next}
+        canSkip={can_skip}
       />
     </AppLayout>
   );

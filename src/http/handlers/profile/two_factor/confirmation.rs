@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use crate::http::Notice;
 use crate::http::handlers::profile::confirmation as identity;
 use crate::http::handlers::profile::two_factor::reveal_codes;
+use crate::http::handlers::sessions::two_factor::as_typed;
 use crate::mail::TwoFactorEnabled;
 use crate::models::User;
 
@@ -26,7 +27,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     identity::require(&session)?;
 
-    two_factor.confirm(&input.code).await?;
+    two_factor.confirm(&as_typed(&input.code)).await?;
 
     reveal_codes(&session);
 

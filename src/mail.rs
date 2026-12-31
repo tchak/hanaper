@@ -3,8 +3,8 @@ use std::fmt;
 use laravel::lang;
 use laravel::mail::Mailable;
 use laravel::prelude::*;
-use laravel::time::Timestamp;
 use laravel::time::tz::TimeZone;
+use laravel::time::{ExactDuration, Timestamp};
 use serde::{Serialize, Serializer};
 
 use crate::http::handlers::{applications, organizations, password_reset_links, profile, registrations, teams};
@@ -218,6 +218,26 @@ impl TwoFactorDisabled {
         Ok(Self {
             disabled_at: Moment(laravel::now().timestamp()),
             url: route!(profile::security::show)?,
+        })
+    }
+}
+
+/// Tells a user that someone gave their password, then one wrong code after another: if it isn't
+/// them, their password is known to someone else.
+#[derive(Mailable)]
+#[mail(subject = "Wrong authentication codes were entered for your account")]
+pub struct WrongCodesEntered {
+    /// When signing in with the password takes codes again.
+    pub held_until: Moment,
+    /// Where someone who didn't enter them chooses another password.
+    pub url: String,
+}
+
+impl WrongCodesEntered {
+    pub fn held_for(duration: ExactDuration) -> laravel::Result<Self> {
+        Ok(Self {
+            held_until: Moment(laravel::now().timestamp() + std::time::Duration::from(duration)),
+            url: route!(password_reset_links::create)?,
         })
     }
 }

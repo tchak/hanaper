@@ -66,6 +66,6 @@ pub async fn show(verification: EmailVerification<User>) -> laravel::Result<Redi
     if user.has_two_factor() {
         Ok(start)
     } else {
-        two_factor::setup_before_redirect(start)
+        two_factor::offer_before(start)
     }
 }

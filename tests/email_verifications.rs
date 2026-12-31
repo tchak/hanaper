@@ -12,7 +12,7 @@ use laravel::testing::prelude::*;
 fn offer_before(start: String) -> String {
     let path = start.strip_prefix(&laravel::config().app.url).unwrap().to_owned();
 
-    route!(two_factor::show, next = path).unwrap()
+    route!(two_factor::show, next = path, optional = "true").unwrap()
 }
 
 async fn verification_link(app: &Application, user: &User) -> String {

@@ -23,6 +23,9 @@ const CODES_REVEALED: &str = "two_factor.codes_revealed";
 pub struct Asked {
     /// Where the user was going when they were sent here, or offered to come.
     next: Option<String>,
+    /// Whether they were offered to come, and so may go on without it.
+    #[default]
+    optional: bool,
 }
 
 /// Where users set two-factor authentication up, right after they confirmed their address or later
@@ -38,6 +41,7 @@ pub async fn show(
         None => None,
     };
 
+    let must_keep = user.must_keep_two_factor().await?;
     let revealed = session.get::<bool>(CODES_REVEALED).unwrap_or(false);
     let recovery_codes = user
         .two_factor
@@ -52,8 +56,10 @@ pub async fn show(
             enabled_at => user.two_factor.as_ref().map(|credentials| credentials.enabled_at()),
             setup,
             recovery_codes,
-            must_keep => user.must_keep_two_factor().await?,
+            must_keep,
             next => asked.next.filter(|next| is_local(next)),
+            // Whoever was held on their way to a page would only be sent back here.
+            can_skip => asked.optional && !must_keep,
         },
     ))
 }
@@ -110,13 +116,21 @@ pub fn setup_before(after: Option<&str>) -> laravel::Result<Redirect> {
 
 /// As `setup_before`, for where a redirect leads.
 pub fn setup_before_redirect(redirect: Redirect) -> laravel::Result<Redirect> {
-    let response = redirect.into_response();
-    let after = response
-        .headers()
-        .get(LOCATION)
-        .and_then(|location| location.to_str().ok());
+    setup_before(destination(&redirect.into_response()))
+}
 
-    setup_before(after)
+/// Offers the setup to a user on their way somewhere, who may skip it and go on.
+pub fn offer_before(redirect: Redirect) -> laravel::Result<Redirect> {
+    Ok(Redirect::to(
+        match destination(&redirect.into_response()).and_then(path_of) {
+            Some(next) => route!(show, next = next, optional = "true")?,
+            None => route!(show, optional = "true")?,
+        },
+    ))
+}
+
+fn destination(response: &Response) -> Option<&str> {
+    response.headers().get(LOCATION)?.to_str().ok()
 }
 
 /// Has the next page show the recovery codes, which have just been made.
@@ -135,7 +149,8 @@ fn path_of(url: &str) -> Option<&str> {
 }
 
 /// Whether a link leads to a page of the application. What a browser takes for another site's
-/// doesn't: the page links to whatever its address asks for.
+/// doesn't, and it reads an address without its tabs and line breaks: the page links to whatever
+/// its address asks for.
 fn is_local(path: &str) -> bool {
-    path.starts_with('/') && !path[1..].starts_with(['/', '\\'])
+    path.starts_with('/') && !path[1..].starts_with(['/', '\\']) && !path.contains(char::is_control)
 }

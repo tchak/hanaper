@@ -29,21 +29,23 @@ export interface TwoFactorSetupProps {
   mustKeep: boolean;
   /** Where the user was going when they were sent or offered here. */
   next: string | null;
+  /** Whether they were only offered to come, and so can go on without setting it up. */
+  canSkip: boolean;
 }
 
 const path = '/profile/two-factor';
 const stay = { preserveScroll: true };
 
 /** Turns two-factor authentication on in two steps, and then replaces what it goes by, or turns it off. */
-export function TwoFactorSetup({ enabledAt, setup, recoveryCodes, mustKeep, next }: TwoFactorSetupProps) {
+export function TwoFactorSetup({ enabledAt, setup, recoveryCodes, mustKeep, next, canSkip }: TwoFactorSetupProps) {
   if (enabledAt) {
     return <Enabled enabledAt={enabledAt} recoveryCodes={recoveryCodes} mustKeep={mustKeep} next={next} />;
   }
 
-  return setup ? <Pending setup={setup} /> : <Offer mustKeep={mustKeep} next={next} />;
+  return setup ? <Pending setup={setup} /> : <Offer mustKeep={mustKeep} next={next} canSkip={canSkip} />;
 }
 
-function Offer({ mustKeep, next }: Pick<TwoFactorSetupProps, 'mustKeep' | 'next'>) {
+function Offer({ mustKeep, next, canSkip }: Pick<TwoFactorSetupProps, 'mustKeep' | 'next' | 'canSkip'>) {
   return (
     <Card className="flex max-w-2xl flex-col gap-4">
       <p className="text-sm">
@@ -69,8 +71,8 @@ function Offer({ mustKeep, next }: Pick<TwoFactorSetupProps, 'mustKeep' | 'next'
             </Button>
           )}
         </Form>
-        {/* A member would only be sent back here. */}
-        {next && !mustKeep && (
+        {/* Whoever was held on their way to a page would only be sent back here. */}
+        {next && canSkip && (
           <Link href={next} variant="secondary">
             <Trans comment="Link that leaves the page offering to set two-factor authentication up, without doing it">
               Skip for now
@@ -154,7 +156,7 @@ function Pending({ setup }: { setup: PendingSetup }) {
   );
 }
 
-function Enabled({ enabledAt, recoveryCodes, mustKeep, next }: Omit<TwoFactorSetupProps, 'setup'>) {
+function Enabled({ enabledAt, recoveryCodes, mustKeep, next }: Omit<TwoFactorSetupProps, 'setup' | 'canSkip'>) {
   const { t } = useLingui();
   const days = useDates({ dateStyle: 'long' });
   const enabledOn = enabledAt && days.format(new Date(enabledAt));

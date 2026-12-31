@@ -1,8 +1,8 @@
 use app::http::Notice;
 use app::http::handlers::profile::two_factor;
 use app::http::handlers::{applications, organizations, sessions};
-use app::mail::{TwoFactorDisabled, TwoFactorEnabled};
-use app::models::{Organization, OrganizationInvitation, Team, TeamInvitation, User};
+use app::mail::{TwoFactorDisabled, TwoFactorEnabled, WrongCodesEntered};
+use app::models::{Locale, Organization, OrganizationInvitation, Team, TeamInvitation, User};
 use laravel::auth::{ResetPasswordEmail, TwoFactorAuthenticatable};
 use laravel::mail;
 use laravel::model::create;
@@ -34,11 +34,16 @@ async fn set_up(app: &Application, session: &TestResponse) -> TestResponse {
         .post("/profile/two-factor/confirmation")
         .with_cookies_from(&started)
         .from(SETUP)
-        .form([("code", started.two_factor_code())])
+        .form([("code", spaced(&started.two_factor_code()))])
         .await;
     turned_on.assert_redirect_to(SETUP).assert_valid(&["code"]);
 
     turned_on
+}
+
+/// A code as an authenticator shows it, in two halves.
+fn spaced(code: &str) -> String {
+    format!("{} {}", &code[..3], &code[3..])
 }
 
 fn recovery_codes(user: &User) -> Vec<String> {
@@ -90,9 +95,10 @@ async fn signing_in_takes_a_code_of_the_authenticator(app: Application) -> larav
         .assert_invalid(&["code"])
         .assert_guest();
 
+    // The code is taken as the authenticator shows it, in two halves.
     app.post("/signin/two-factor")
         .with_cookies_from(&challenged)
-        .form([("code", code.as_str())])
+        .form([("code", spaced(&code))])
         .await
         .assert_redirect_to_route(applications::index, ())
         .assert_authenticated_as(&user);
@@ -150,7 +156,81 @@ async fn a_code_is_only_asked_of_whoever_gave_the_password(app: Application) -> 
     app.post("/signin/two-factor")
         .form([("code", "123456")])
         .await
+        .assert_redirect_to("/signin")
         .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_code_that_comes_too_late_sends_back_to_sign_in_and_says_why(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let challenged = app
+        .post("/signin")
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await;
+
+    app.travel(11.minutes());
+
+    let late = app
+        .post("/signin/two-factor")
+        .with_cookies_from(&challenged)
+        .form([("code", recovery_codes(&user).remove(0))])
+        .await;
+    late.assert_redirect_to("/signin").assert_guest();
+
+    app.get("/signin")
+        .with_cookies_from(&late)
+        .await
+        .assert_inertia()
+        .flash("notice", Notice::SignInExpired);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_is_only_allowed_so_many_wrong_codes_a_day(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mail = mail::fake();
+    let code = recovery_codes(&user).remove(0);
+    let enter = async |code: &str| {
+        let challenged = app
+            .post("/signin")
+            .form([("email", user.email.as_str()), ("password", "password")])
+            .await;
+
+        app.post("/signin/two-factor")
+            .with_cookies_from(&challenged)
+            .form([("code", code)])
+            .await
+    };
+
+    // Waiting out the minute gives five more tries, but only so many times.
+    for minute in 0..4 {
+        assert!(mail.queued::<WrongCodesEntered>().is_empty());
+
+        for _ in 0..5 {
+            enter("not-a-code").await.assert_invalid(&["code"]);
+        }
+
+        // Refused for coming too soon, it doesn't count towards the day.
+        if minute == 0 {
+            enter("not-a-code").await.assert_invalid(&["code"]);
+        }
+
+        app.travel(1.minute());
+    }
+
+    // Not even the right one is taken, and the owner of the account is told, once.
+    enter(&code).await.assert_too_many_requests().assert_guest();
+    enter(&code).await.assert_too_many_requests().assert_guest();
+
+    mail.assert_queued_to::<WrongCodesEntered>(&user.email);
+    assert_eq!(mail.queued::<WrongCodesEntered>().len(), 1);
+
+    app.travel(1.day());
+
+    enter(&code).await.assert_redirect().assert_authenticated_as(&user);
 
     Ok(())
 }
@@ -193,6 +273,41 @@ async fn a_password_reset_takes_a_code_too(app: Application) -> laravel::Result<
         .await
         .assert_redirect_to("/signin/two-factor")
         .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_password_reset_that_takes_a_code_is_told_in_the_language_of_the_next_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = create!(User::factory() { locale: Locale::Fr }).await?;
+    let mail = mail::fake();
+
+    app.post("/forgot-password")
+        .form([("email", &user.email)])
+        .await
+        .assert_redirect();
+
+    let link = mail.queued::<ResetPasswordEmail>()[0].mailable().clone();
+    let reset = app
+        .post("/reset-password")
+        .header("accept-language", "en-GB")
+        .form([
+            ("token", link.token.as_str()),
+            ("email", user.email.as_str()),
+            ("password", "correct horse battery"),
+        ])
+        .await;
+
+    // The page that asks for the code is a guest's, in the language of the browser.
+    app.get("/signin/two-factor")
+        .with_cookies_from(&reset)
+        .header("accept-language", "en-GB")
+        .await
+        .assert_inertia()
+        .equals("locale", "en-GB")
+        .flash("notice", Notice::PasswordReset);
 
     Ok(())
 }
@@ -323,10 +438,43 @@ async fn the_setup_only_leads_on_to_a_page_of_the_application(app: Application) 
         "https://example.com",
         "//example.com",
         "/\\example.com",
+        // A browser reads an address without its tabs and line breaks.
+        "/\t/example.com",
+        "/\n/example.com",
         "javascript:alert(1)",
     ] {
         next(elsewhere).await.assert_inertia().equals("next", json!(null));
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_user_who_was_offered_the_setup_can_skip_it(app: Application) -> laravel::Result<()> {
+    let user = User::factory().without_two_factor().create().await?;
+    let member = User::factory().without_two_factor().create().await?;
+    Organization::factory().with_member(&member).create().await?;
+
+    let offered = route!(two_factor::show, next = "/applications", optional = "true")?;
+
+    app.get(&offered)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("can_skip", true);
+
+    app.get(setup_before("/applications"))
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("can_skip", false);
+
+    // A member has to set it up, wherever they come from.
+    app.get(&offered)
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .equals("can_skip", false);
 
     Ok(())
 }
@@ -346,14 +494,18 @@ async fn creating_an_organization_takes_two_factor_authentication(app: Applicati
         .assert_inertia()
         .component("Profile/TwoFactor")
         .equals("next", "/organizations/create")
+        // Skipping it would only lead back here.
+        .equals("can_skip", false)
         .flash("notice", Notice::TwoFactorRequired);
 
-    // A form that was sent leads back to the page it was on.
-    let page = app.get("/organizations").acting_as(&user).await;
+    // A form that was sent leads back to the page it was on, which the browser names: the session
+    // only knows the last page it loaded whole.
+    let loaded = app.get("/applications").acting_as(&user).await;
 
     app.post("/organizations")
         .acting_as(&user)
-        .with_cookies_from(&page)
+        .with_cookies_from(&loaded)
+        .from("/organizations")
         .form([("name", "Acme")])
         .await
         .assert_redirect_to(setup_before("/organizations"));
@@ -377,12 +529,14 @@ async fn joining_an_organization_or_a_team_takes_two_factor_authentication(app: 
 
     app.post(format!("{acme_invitation}/acceptance"))
         .acting_as(&user)
+        .from("/organizations")
         .await
-        .assert_redirect_to(SETUP);
+        .assert_redirect_to(setup_before("/organizations"));
     app.post(format!("{rockets_invitation}/acceptance"))
         .acting_as(&user)
+        .from("/teams")
         .await
-        .assert_redirect_to(SETUP);
+        .assert_redirect_to(setup_before("/teams"));
 
     app.assert_database_count("organization_memberships", 0).await;
     app.assert_database_count("team_memberships", 0).await;

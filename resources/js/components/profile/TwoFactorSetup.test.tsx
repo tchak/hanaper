@@ -4,7 +4,14 @@ import { page } from 'vite-plus/test/browser/context';
 import { fakeEndpoint, fakeServer, renderInApp } from '../../testing/app';
 import { TwoFactorSetup, type TwoFactorSetupProps } from './TwoFactorSetup';
 
-const off: TwoFactorSetupProps = { enabledAt: null, setup: null, recoveryCodes: null, mustKeep: false, next: null };
+const off: TwoFactorSetupProps = {
+  enabledAt: null,
+  setup: null,
+  recoveryCodes: null,
+  mustKeep: false,
+  next: null,
+  canSkip: false,
+};
 const pending = { ...off, setup: { qr_code: '<svg viewBox="0 0 1 1"></svg>', key: 'JBSWY3DPEHPK3PXP' } };
 const on = { ...off, enabledAt: '2026-12-11T10:00:00Z' };
 
@@ -23,16 +30,16 @@ test('offers no way around the setup to a user who came for it', async () => {
   await expect.element(page.getByRole('link', { name: 'Skip for now' })).not.toBeInTheDocument();
 });
 
-test('lets a user on their way to another page skip the setup', async () => {
+test('lets a user who was offered the setup on their way to a page skip it', async () => {
   fakeServer();
-  await renderInApp(<TwoFactorSetup {...off} next="/applications" />);
+  await renderInApp(<TwoFactorSetup {...off} next="/applications" canSkip />);
 
   await expect.element(page.getByRole('link', { name: 'Skip for now' })).toHaveAttribute('href', '/applications');
 });
 
-test('holds a member at the setup, whatever page they were on their way to', async () => {
+test('holds at the setup a user who was sent there from a page that takes it', async () => {
   fakeServer();
-  await renderInApp(<TwoFactorSetup {...off} mustKeep next="/organizations/1" />);
+  await renderInApp(<TwoFactorSetup {...off} next="/organizations/create" />);
 
   await expect.element(page.getByRole('button', { name: 'Set up' })).toBeVisible();
   await expect.element(page.getByRole('link', { name: 'Skip for now' })).not.toBeInTheDocument();

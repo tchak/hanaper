@@ -675,7 +675,7 @@ msgstr "Access to organisations"
 msgid "Access to teams"
 msgstr "Access to teams"
 
-#. Tab of the profile that leads to the user's access tokens
+#. Tab of the profile, and breadcrumb, that lead to the user's access tokens
 #: resources/js/layouts/ProfileLayout.tsx
 #: resources/js/pages/Profile/Tokens/Create.tsx
 msgid "Access tokens"
@@ -4079,7 +4079,7 @@ msgid "Section"
 msgstr "Section"
 
 #. Breadcrumb leading to the page of the profile about the user's password, passkeys and sessions
-#. Tab of the profile that leads to the user's password, two-factor authentication, passkeys and sessions
+#. Tab of the profile, and breadcrumb, that lead to the user's password, two-factor authentication, passkeys and sessions
 #: resources/js/layouts/ProfileLayout.tsx
 #: resources/js/pages/Profile/TwoFactor.tsx
 msgid "Security"

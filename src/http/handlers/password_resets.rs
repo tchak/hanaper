@@ -68,8 +68,11 @@ pub async fn store(
     // The link shows that they read the mail of the account, not that they hold its authenticator.
     let signed_in = auth.login(&user).with_two_factor().await;
 
-    // The notice is read in the language of the user rather than of the browser.
-    lang::set_locale(user.locale.code());
+    // The notice is read in the language of the user rather than of the browser, unless a code is
+    // asked for next: that page is a guest's, in the language of the browser.
+    if signed_in.is_ok() {
+        lang::set_locale(user.locale.code());
+    }
     Notice::PasswordReset.flash()?;
 
     signed_in?;
