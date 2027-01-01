@@ -10,7 +10,7 @@ use support::{PAGE, on_page};
 
 #[laravel::test]
 async fn a_text_is_stored_without_its_null_characters(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = User::factory().creator().create().await?;
 
     app.post("/organizations")
         .acting_as(&user)

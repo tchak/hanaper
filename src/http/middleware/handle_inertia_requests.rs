@@ -36,7 +36,13 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(props! {
             name => laravel::config().app.name.clone(),
             locale => lang::locale(),
-            auth => json!({ "user": user.map(|user| json!({ "id": user.id, "email": user.email })) }),
+            auth => json!({
+                "user": user.map(|user| json!({
+                    "id": user.id,
+                    "email": user.email,
+                    "is_administrator": user.is_administrator(),
+                })),
+            }),
             // The header only links to the lists that have something in them for this user, and
             // counts the invitations waiting for them. Lazy, so that only a response that shows the
             // header asks: a redirect or a JSON answer doesn't.

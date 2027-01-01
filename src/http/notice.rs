@@ -119,6 +119,8 @@ pub enum Notice {
     RecoveryCodesRegenerated,
     /// A user without two-factor authentication was held on their way to an organization or a team.
     TwoFactorRequired,
+    /// The same, for an administrator of the platform.
+    TwoFactorRequiredToAdminister,
     /// A password was given too long ago for its code to be taken.
     SignInExpired,
     AccessTokenCreated,
@@ -126,6 +128,16 @@ pub enum Notice {
     ResetLinkSent,
     ResetLinkInvalid,
     PasswordReset,
+    /// A user whose account is locked was signed out, on their way to any page.
+    AccountLocked,
+    UserLocked,
+    UserUnlocked,
+    AdministratorAdded,
+    AdministratorRemoved,
+    CreatorRequestSent,
+    CreatorRequestRefused,
+    CreatorAdded,
+    CreatorRemoved,
 }
 
 /// What the page is given of a notice.
@@ -340,6 +352,9 @@ impl Notice {
             Self::TwoFactorRequired => {
                 lang::get!("Set up two-factor authentication to join or manage organisations and teams.")
             }
+            Self::TwoFactorRequiredToAdminister => {
+                lang::get!("Set up two-factor authentication to administer the platform.")
+            }
             Self::SignInExpired => lang::get!("You took too long to enter your code. Sign in again."),
             Self::AccessTokenCreated => lang::get!("The access token has been created. We've confirmed it by email."),
             Self::AccessTokenRevoked => lang::get!("The access token has been revoked. It no longer works."),
@@ -350,6 +365,19 @@ impl Notice {
             Self::PasswordReset => lang::get!(
                 "Your password has been reset. We've confirmed it by email and signed you out everywhere else."
             ),
+            Self::AccountLocked => lang::get!("This account is locked, so you have been signed out."),
+            Self::UserLocked => {
+                lang::get!("The account has been locked. Its sessions have ended and its access tokens are revoked.")
+            }
+            Self::UserUnlocked => lang::get!("The account has been unlocked. Its user can sign in again."),
+            Self::AdministratorAdded => lang::get!("This account now administers the platform."),
+            Self::AdministratorRemoved => lang::get!("This account no longer administers the platform."),
+            Self::CreatorRequestSent => {
+                lang::get!("Your request has been sent. You will get an email once it is answered.")
+            }
+            Self::CreatorRequestRefused => lang::get!("The request has been refused, and its user told why."),
+            Self::CreatorAdded => lang::get!("This account can now create organisations, and its user has been told."),
+            Self::CreatorRemoved => lang::get!("This account can no longer create organisations."),
         }
     }
 
@@ -372,8 +400,10 @@ impl Notice {
                 | Self::ExportTooLarge
                 | Self::VerificationLinkInvalid
                 | Self::TwoFactorRequired
+                | Self::TwoFactorRequiredToAdminister
                 | Self::SignInExpired
                 | Self::ResetLinkInvalid
+                | Self::AccountLocked
         )
     }
 }

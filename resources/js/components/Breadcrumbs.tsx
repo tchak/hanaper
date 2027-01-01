@@ -96,6 +96,17 @@ export function OrganizationsBreadcrumb() {
   );
 }
 
+/** The first crumb of the trails that lead to what the administrators of the platform do. */
+export function AccountsBreadcrumb() {
+  return (
+    <Breadcrumb href="/admin/users">
+      <Trans comment="Breadcrumb leading to the list of all the accounts of the platform, which its administrators see">
+        Accounts
+      </Trans>
+    </Breadcrumb>
+  );
+}
+
 /** The first crumb of the trails of the user's own account. */
 export function ProfileBreadcrumb() {
   return (

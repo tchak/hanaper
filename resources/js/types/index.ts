@@ -1,6 +1,8 @@
 export interface AuthUser {
   id: string;
   email: string;
+  /** Whether they administer the platform, which the header then leads to. */
+  is_administrator: boolean;
 }
 
 export interface SharedProps {

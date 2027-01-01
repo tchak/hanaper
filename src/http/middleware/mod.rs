@@ -1,4 +1,5 @@
 mod access_grant;
+mod administration;
 mod handle_inertia_requests;
 mod locale;
 mod null_characters;
@@ -7,6 +8,7 @@ mod throttle_form;
 mod two_factor;
 
 pub use access_grant::carry_access_grant;
+pub use administration::{refuse_locked, require_administrator};
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::{localize, localize_for_user};
 pub use null_characters::strip_null_characters;

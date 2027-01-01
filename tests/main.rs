@@ -5,6 +5,7 @@ mod support;
 
 mod access_grant_picks;
 mod access_tokens;
+mod administration;
 mod answers;
 mod answers_projection;
 mod answers_validation;
@@ -29,6 +30,7 @@ mod application_table;
 mod applications;
 mod confirmation;
 mod creation_limits;
+mod creator_requests;
 mod email_verifications;
 mod localization;
 mod null_characters;

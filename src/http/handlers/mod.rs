@@ -1,5 +1,7 @@
+pub mod admin;
 pub mod api;
 pub mod applications;
+pub mod creator_request;
 pub mod email_verifications;
 pub mod organizations;
 pub mod password_reset_links;

@@ -29,14 +29,16 @@ async fn token_for(user: &User) -> laravel::Result<String> {
 
 #[laravel::test]
 async fn a_token_acts_for_the_user_who_gave_it(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = User::factory().administrator().create().await?;
     let token = token_for(&user).await?;
 
     app.get("/api/user")
         .token(&token)
         .await
         .assert_ok()
-        .assert_json_path("id", user.id.to_string());
+        .assert_json_path("id", user.id.to_string())
+        // Nor does it tell whoever got hold of it which accounts are worth more than others.
+        .assert_json_missing_path("administrator_since");
 
     Ok(())
 }

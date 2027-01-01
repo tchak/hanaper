@@ -23,9 +23,11 @@ pub struct Credentials {
     password: Password,
 }
 
+/// Whoever is led here may have had a session that ended elsewhere, as when their account was locked
+/// or their password changed: the Back button shows nothing of what it had open.
 #[laravel::auth::page(login)]
 pub async fn create() -> Page {
-    render_page("Sessions/Create", lang::get!("Sign in"), props! {})
+    render_page("Sessions/Create", lang::get!("Sign in"), props! {}).clear_history()
 }
 
 pub async fn store(auth: Auth<User>, input: ValidRequest<Credentials>) -> laravel::Result<Redirect> {

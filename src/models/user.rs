@@ -1,4 +1,5 @@
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, TwoFactorCredentials};
+use laravel::OrAbort;
+use laravel::auth::{Authenticatable, MustVerifyEmail, PersonalAccessToken, RememberToken, TwoFactorCredentials};
 use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::hash::PasswordHash;
@@ -8,7 +9,10 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model, update}
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::{Locale, Organization, OrganizationMembership, Passkey, Team, UserEmail};
+use crate::models::{
+    AccountEvent, AccountEventKind, CreatorRequest, Locale, Organization, OrganizationMembership, Passkey, Team,
+    UserEmail, UserSession,
+};
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -21,11 +25,22 @@ pub struct User {
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     /// What their authenticator and their recovery codes are checked against, once they have set
-    /// two-factor authentication up. A member of an organization or of a team has to have it.
+    /// two-factor authentication up. A member of an organization or of a team has to have it, and so
+    /// does an administrator.
     #[serde(skip)]
     pub two_factor: Option<Encrypted<TwoFactorCredentials>>,
     /// The language they read the application in, and are written to in.
     pub locale: Locale,
+    /// Since when they administer the platform: its accounts, and nothing of what the accounts hold.
+    #[serde(skip)]
+    pub administrator_since: Option<Timestamp>,
+    /// Since when the account can't be used. Whatever it has is kept, for when it is unlocked.
+    #[serde(skip)]
+    pub locked_at: Option<Timestamp>,
+    /// Since when they may create organizations, which an administrator lets them. Joining one takes
+    /// an invitation and nothing else.
+    #[serde(skip)]
+    pub organization_creator_since: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -38,6 +53,11 @@ pub struct User {
     pub emails: HasMany<UserEmail>,
     #[has_many]
     pub passkeys: HasMany<Passkey>,
+    /// What administrators did to the account, which is its history.
+    #[has_many]
+    pub account_events: HasMany<AccountEvent>,
+    #[has_many]
+    pub creator_requests: HasMany<CreatorRequest>,
 }
 
 impl User {
@@ -122,10 +142,244 @@ impl User {
             .await
     }
 
-    /// Whether the user belongs to an organization or to a team, which they can't without two-factor
-    /// authentication: they replace their authenticator, but don't go without one.
+    /// Whether the user administers the platform, or belongs to an organization or to a team, which
+    /// they can't without two-factor authentication: they replace their authenticator, but don't go
+    /// without one.
     pub async fn must_keep_two_factor(&self) -> laravel::Result<bool> {
-        Ok(Organization::with_member(self).exists().await? || Team::with_member(self).exists().await?)
+        Ok(self.is_administrator()
+            || Organization::with_member(self).exists().await?
+            || Team::with_member(self).exists().await?)
+    }
+
+    pub fn is_administrator(&self) -> bool {
+        self.administrator_since.is_some()
+    }
+
+    pub fn is_locked(&self) -> bool {
+        self.locked_at.is_some()
+    }
+
+    /// Makes the user an administrator, on the word of another, or of whoever runs the commands of
+    /// the application when there is none. Returns whether they weren't one already.
+    pub async fn make_administrator(&mut self, administrator: Option<&User>) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(administrator).await?;
+
+            if self.is_administrator() {
+                return Ok(false);
+            }
+
+            update!(self {
+                administrator_since: laravel::now(),
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::AdministratorAdded, administrator, None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Takes the role back. Returns whether they had it.
+    pub async fn remove_administrator(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.is_administrator() {
+                return Ok(false);
+            }
+
+            update!(self {
+                administrator_since: None::<Timestamp>,
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::AdministratorRemoved, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Locks the account, and ends what it was used through: its sessions and its access tokens.
+    /// `refuse_locked` turns away whatever comes in its name from then on. Returns whether it
+    /// wasn't locked already.
+    pub async fn lock(&mut self, administrator: &User, reason: &str) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if self.is_locked() {
+                return Ok(false);
+            }
+
+            update!(self {
+                locked_at: laravel::now(),
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::Locked, Some(administrator), Some(reason)).await?;
+
+            UserSession::query().filter(UserSession::of(self)).delete().await?;
+            PersonalAccessToken::revoke_all(self).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Gives the account back to its user, who signs in again. Returns whether it was locked.
+    pub async fn unlock(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.is_locked() {
+                return Ok(false);
+            }
+
+            update!(self {
+                locked_at: None::<Timestamp>,
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::Unlocked, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    pub fn may_create_organizations(&self) -> bool {
+        self.organization_creator_since.is_some()
+    }
+
+    /// Their request to create organizations that no administrator has answered yet: one at most.
+    pub fn waiting_creator_requests(&self) -> db::Builder<CreatorRequest> {
+        self.creator_requests().filter(CreatorRequest::answered_at.is_null())
+    }
+
+    /// Asks the administrators to be let create organizations. Returns whether the request was
+    /// made: there is nothing to ask for a user who may already, or who has one waiting.
+    pub async fn ask_to_create_organizations(&self, message: &str) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            let user = self.locked().await?;
+
+            if user.may_create_organizations() || user.waiting_creator_requests().exists().await? {
+                return Ok(false);
+            }
+
+            create!(CreatorRequest {
+                user: &user,
+                message,
+                created_at: laravel::now(),
+            })
+            .await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Lets the user create organizations, which accepts their request when they have one waiting.
+    /// Returns whether they couldn't already.
+    pub async fn allow_organizations(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if self.may_create_organizations() {
+                return Ok(false);
+            }
+
+            update!(self {
+                organization_creator_since: laravel::now(),
+            })
+            .await?;
+            self.answer_creator_request(administrator, None).await?;
+            AccountEvent::record(self, AccountEventKind::CreatorAdded, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Keeps the user from creating more organizations. Those they created stay as they are.
+    /// Returns whether they could.
+    pub async fn disallow_organizations(&mut self, administrator: &User) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.may_create_organizations() {
+                return Ok(false);
+            }
+
+            update!(self {
+                organization_creator_since: None::<Timestamp>,
+            })
+            .await?;
+            AccountEvent::record(self, AccountEventKind::CreatorRemoved, Some(administrator), None).await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Refuses the request of the user to create organizations, for a reason they are told. Returns
+    /// whether one was waiting.
+    pub async fn refuse_organizations(&mut self, administrator: &User, reason: &str) -> laravel::Result<bool> {
+        db::transaction(async |_| {
+            *self = self.held_by(Some(administrator)).await?;
+
+            if !self.answer_creator_request(administrator, Some(reason)).await? {
+                return Ok(false);
+            }
+
+            AccountEvent::record(
+                self,
+                AccountEventKind::CreatorRefused,
+                Some(administrator),
+                Some(reason),
+            )
+            .await?;
+
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Answers the request that waits, if any. The user is held, so no other can be made meanwhile.
+    async fn answer_creator_request(&self, administrator: &User, refusal: Option<&str>) -> laravel::Result<bool> {
+        let Some(mut request) = self.waiting_creator_requests().first().await? else {
+            return Ok(false);
+        };
+
+        update!(request {
+            answered_at: laravel::now(),
+            answered_by_id: administrator.id,
+            refusal,
+        })
+        .await?;
+
+        Ok(true)
+    }
+
+    /// The account as it is now, locked until the transaction ends along with the administrator who
+    /// changes it, who has to be one still: two who took the role from each other at once would
+    /// leave nobody with it. The accounts are locked in the same order whoever asks, so neither
+    /// waits for the other forever.
+    async fn held_by(&self, administrator: Option<&User>) -> laravel::Result<User> {
+        let ids: Vec<Uuid> = administrator.map(|user| user.id).into_iter().chain([self.id]).collect();
+        let held = User::query()
+            .filter(User::id.is_in(ids))
+            .order_by(User::id)
+            .lock_for_update()
+            .get()
+            .await?;
+
+        let acts = |user: &&User| user.is_administrator() && !user.is_locked();
+
+        if let Some(administrator) = administrator
+            && !held.iter().filter(acts).any(|user| user.id == administrator.id)
+        {
+            return Err(laravel::abort(404));
+        }
+
+        held.into_iter().find(|user| user.id == self.id).or_abort(404)
     }
 
     /// The addresses of the account that the user confirmed: another may be somebody else's.
@@ -155,6 +409,21 @@ impl UserFactory {
             two_factor: TwoFactorCredentials::generate().expect("the system gives random bytes"),
             locale: Locale::default(),
         })
+    }
+
+    /// A user who administers the platform.
+    pub fn administrator(self) -> Self {
+        self.state(|user, _| user.administrator_since(laravel::now()))
+    }
+
+    /// A user an administrator let create organizations.
+    pub fn creator(self) -> Self {
+        self.state(|user, _| user.organization_creator_since(laravel::now()))
+    }
+
+    /// A user whose account was locked.
+    pub fn locked(self) -> Self {
+        self.state(|user, _| user.locked_at(laravel::now()))
     }
 
     /// A user who signs in with their password alone, and so can't belong to an organization or a team.

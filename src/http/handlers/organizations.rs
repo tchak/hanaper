@@ -13,12 +13,13 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::json;
 
+use crate::http::handlers::creator_request;
 use crate::http::{NoAddress, Notice, SingleLine, render_page};
 use crate::models::{Organization, OrganizationInvitation, OrganizationMembership, Repository, User};
 use crate::policies::OrganizationPolicy;
 
 #[laravel::input(fills = Organization)]
-#[validate(authenticated)]
+#[validate(authorize(OrganizationPolicy::create))]
 pub struct NewOrganization {
     #[validate(required, max_length(255), SingleLine, NoAddress)]
     pub name: String,
@@ -67,8 +68,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     ))
 }
 
-pub async fn create() -> Page {
-    render_page("Organizations/Create", lang::get!("Add organisation"), props! {})
+/// The form of a new organization, or the way to ask for it for a user no administrator has let
+/// create one yet.
+pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+    if !user.may_create_organizations() {
+        return Ok(redirect!(creator_request::create).into_response());
+    }
+
+    Ok(render_page("Organizations/Create", lang::get!("Add organisation"), props! {}).into_response())
 }
 
 pub async fn store(
@@ -76,7 +83,8 @@ pub async fn store(
     Valid(input): Valid<NewOrganization>,
 ) -> laravel::Result<Redirect> {
     db::transaction(async |_| {
-        user.locked().await?;
+        // An administrator may have stopped them since the request loaded them.
+        user.locked().await?.authorize(OrganizationPolicy::create, ()).await?;
 
         let created = Organization::query()
             .filter(Organization::created_by_id.eq(user.id))

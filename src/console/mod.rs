@@ -1,3 +1,5 @@
+pub mod administrators;
+
 use laravel::schedule::{self, Schedule};
 
 use crate::models::{
