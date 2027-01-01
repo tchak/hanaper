@@ -1,0 +1,25 @@
+# The app in an orb, from the assets `npm run build:ssr` built: a browser can't reach Vite's dev
+# server through a portal. After changing the frontend, run `npm run build:ssr` and restart `ssr`.
+# The Rust services rebuild what changed when they restart.
+services:
+  web:
+    command: APP_URL="$PUBLIC_URL" SERVER_PORT="$PORT" exec cargo run --quiet
+    env:
+      SERVER_HOST: 127.0.0.1
+      # The portal's proxy, on the same machine, says the request came over HTTPS.
+      TRUSTED_PROXIES: 127.0.0.1
+    health: /up
+    portal:
+      title: Hanaper
+      description: Emails, such as the link that confirms a new account, are written to storage/logs.
+  ssr:
+    command: exec node bootstrap/ssr/app.js
+    port: 13714
+  queue:
+    command: exec cargo run --quiet -- queue:work
+    env:
+      APP_URL: ${services.web.publicURL}
+  schedule:
+    command: exec cargo run --quiet -- schedule:work
+    env:
+      APP_URL: ${services.web.publicURL}

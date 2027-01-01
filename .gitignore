@@ -1,5 +1,6 @@
 *.log
 .DS_Store
+/.amp/portals/
 .env
 .env.backup
 .env.production

@@ -36,6 +36,8 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 
 This repository uses [Jujutsu](https://jj-vcs.github.io/jj/) (`jj`) with a Git backend. Always use `jj` instead of `git`, for reading history as well as for changing it. Never run `git` commands that modify the repository (`git add`, `git commit`, `git checkout`, `git stash`, `git rebase`, `git reset`, `git push`…): they bypass jj's operation log and can leave the two out of sync.
 
+In an Amp orb (`AMP_ORB=1`), jj isn't installed: use `git` there, as Amp tracks and ships the changes with it, and leave out `bin/workspace`, which needs jj.
+
 - Inspect: `jj status`, `jj diff`, `jj log`, `jj show <rev>`
 - There is no staging area: the working copy is itself a commit (`@`) and is snapshotted automatically by every `jj` command.
 - Describe the current change: `jj describe -m "message"`; finish it and start a new one: `jj commit -m "message"` or `jj new`

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb to run and test the application. Safe to run again: each step skips what is
+# already there. See https://ampcode.com/docs/orbs/customizing.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+POSTGRES_VERSION=19
+DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel
+
+step() {
+  printf '\n==> %s (%ss)\n' "$1" "$SECONDS"
+}
+
+apt_updated=
+apt_install() {
+  local missing=()
+  for package in "$@"; do
+    dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
+  done
+  ((${#missing[@]})) || return 0
+  if [[ -z $apt_updated ]]; then
+    sudo apt-get update -qq
+    apt_updated=1
+  fi
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+}
+
+step "PostgreSQL $POSTGRES_VERSION"
+if [[ ! -f /etc/apt/sources.list.d/pgdg.sources ]]; then
+  codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  sudo install -d /usr/share/postgresql-common/pgdg
+  curl -fsSL --compressed -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+  sudo install -m 644 /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+  sudo tee /etc/apt/sources.list.d/pgdg.sources >/dev/null <<EOF
+Types: deb
+URIs: https://apt.postgresql.org/pub/repos/apt
+Suites: $codename-pgdg
+Components: main
+Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+EOF
+  apt_updated=
+fi
+apt_install "postgresql-$POSTGRES_VERSION" "postgresql-client-$POSTGRES_VERSION"
+
+# An orb is thrown away: speed over durability. The tests copy a database for each of them.
+sudo tee "/etc/postgresql/$POSTGRES_VERSION/main/conf.d/orb.conf" >/dev/null <<'EOF'
+fsync = off
+synchronous_commit = off
+full_page_writes = off
+max_connections = 300
+EOF
+sudo systemctl enable --quiet "postgresql@$POSTGRES_VERSION-main"
+sudo systemctl restart "postgresql@$POSTGRES_VERSION-main"
+sudo -u postgres psql -Xqc "ALTER USER postgres PASSWORD 'password'"
+sudo -u postgres psql -XAtc "SELECT 1 FROM pg_database WHERE datname = 'laravel'" | grep -q 1 ||
+  sudo -u postgres createdb laravel
+
+step "Rust"
+if [[ ! -x $HOME/.cargo/bin/rustup ]]; then
+  curl -fsSL --compressed https://sh.rustup.rs |
+    sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable -c rustfmt,clippy
+fi
+export PATH=$HOME/.cargo/bin:$PATH
+# Keeps ~/.cargo/bin on the PATH of the agent and the services in every orb.
+# Login shells read ~/.bash_profile, which Amp writes, and then skip ~/.profile.
+grep -qs '.cargo/bin' "$HOME/.bash_profile" || echo 'export PATH="$HOME/.cargo/bin:$PATH"' >>"$HOME/.bash_profile"
+rustup update stable --no-self-update 2>&1 | tail -n 1
+rustup component add rustfmt clippy 2>&1 | tail -n 1
+
+step "npm packages"
+# npm ci starts from nothing each time: skip it when the packages came from this lockfile.
+lock_hash="$(node --version) $(sha256sum package-lock.json)"
+if [[ $(cat node_modules/.orb-lock 2>/dev/null) != "$lock_hash" ]]; then
+  npm ci --no-audit --no-fund
+  echo "$lock_hash" >node_modules/.orb-lock
+fi
+
+step "Chromium for the frontend tests"
+playwright_version=$(node -p 'require("playwright/package.json").version')
+marker=$HOME/.cache/ms-playwright/.orb-$playwright_version
+if [[ ! -f $marker ]]; then
+  npx playwright install --with-deps --only-shell chromium
+  touch "$marker"
+fi
+
+step ".env"
+if [[ ! -f .env ]]; then
+  sed -e "s|^DATABASE_URL=.*|DATABASE_URL=$DATABASE_URL|" .env.example >.env
+fi
+
+step "Build the application"
+cargo build --locked
+grep -q '^APP_KEY=.' .env || target/debug/hanaper key:generate
+target/debug/hanaper migrate
+
+step "Build the tests"
+cargo test --locked --no-run
+
+step "Build the assets"
+npm run build:ssr
+
+step "Done"
