@@ -56,6 +56,10 @@ async fn every_owner_hears_of_the_submission(_app: Application) -> laravel::Resu
                 && email.to_state == ApplicationState::Submitted
                 && email.submitted_by.as_deref() == Some("abigail@example.com")
                 && email.url == route!(applications::show, &application).unwrap()
+                && queued
+                    .html()
+                    .unwrap_or_default()
+                    .contains(application.short_id.as_str())
         });
     }
 

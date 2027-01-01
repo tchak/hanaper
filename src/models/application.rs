@@ -955,6 +955,7 @@ impl Invites for Application {
 
         mail::to(invitation::recipient(email, invitee))
             .queue(InvitedToApplication::new(
+                self,
                 &repository,
                 &organization,
                 inviter,

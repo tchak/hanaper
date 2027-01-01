@@ -225,7 +225,7 @@ impl ApplicationExport {
         };
 
         match column {
-            ViewColumn::Id => Cell::Text(application.id.to_string()),
+            ViewColumn::Id => Cell::Text(application.short_id.to_string()),
             ViewColumn::Node(id) => line.values.get(id).map_or(Cell::Empty, shown),
             _ if line.row.is_some() => Cell::Empty,
             ViewColumn::State => Cell::Text(application.state.name()),

@@ -6,11 +6,14 @@ import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type Paginated, Pagination } from '../../components/Pagination';
 import { type ReceivedInvitation, ReceivedInvitations } from '../../components/ReceivedInvitations';
+import { ShortId } from '../../components/ShortId';
 import { AppLayout } from '../../layouts/AppLayout';
 import { useDates } from '../../useDates';
 
 interface Application {
   id: string;
+  /** What people name it by. */
+  short_id: string;
   state: ApplicationState;
   created_at: string;
   /** Whether it was made to a draft repository, which deletes it once it is published. */
@@ -64,6 +67,7 @@ export default function Index({ title, applications, invitations }: Props) {
                 <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`/applications/${application.id}`}>{application.repository}</Link>
                   <span className="text-sm text-fg-muted">{application.organization}</span>
+                  <ShortId id={application.short_id} />
                   <ApplicationStateBadge state={application.state} />
                   {application.is_test && (
                     <Badge tone="warning">

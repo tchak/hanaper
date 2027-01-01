@@ -4,10 +4,13 @@ import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import { Section } from '../../components/Section';
+import { ShortId } from '../../components/ShortId';
 import { type Organization, OrganizationLayout } from '../../layouts/OrganizationLayout';
 
 interface Repository {
   id: string;
+  /** What people name it by. */
+  short_id: string;
   name: string;
   description: string | null;
   state: RepositoryState;
@@ -44,6 +47,7 @@ export default function Show({ organization, repositories }: Props) {
               <li key={repository.id} className="flex flex-col gap-1 px-4 py-3">
                 <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <Link href={`/repositories/${repository.id}`}>{repository.name}</Link>
+                  <ShortId id={repository.short_id} />
                   <RepositoryStateBadge state={repository.state} />
                 </span>
                 {repository.description && (

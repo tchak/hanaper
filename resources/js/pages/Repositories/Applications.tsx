@@ -13,6 +13,7 @@ import { type Paginated, Pagination } from '../../components/Pagination';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
 import type { AggregateFillable } from '../../components/schema/types';
 import { Section } from '../../components/Section';
+import { ShortId } from '../../components/ShortId';
 import { muted } from '../../components/styles';
 import { Cell, Collection, Column, Row, Table, TableBody, TableHeader } from '../../components/Table';
 import { cellText, type Lines, type TableItem, tableItems } from '../../components/views/lines';
@@ -24,6 +25,8 @@ import { useDates } from '../../useDates';
 
 /** An application, with its lines: its own, which holds the fields outside any repetition, and those of its rows. */
 interface Application extends Lines {
+  /** What people name it by. */
+  short_id: string;
   state: ApplicationState;
   submitted_at: string;
   /** The email address of the owner who submitted the application. */
@@ -38,6 +41,8 @@ interface Props {
   title: string;
   repository: {
     id: string;
+    /** What people name it by. */
+    short_id: string;
     name: string;
     description: string | null;
     state: RepositoryState;
@@ -109,11 +114,11 @@ export default function Applications({
       // It names the rows, to assistive technology too.
       isAlwaysShown: true,
       isRowHeader: true,
-      minWidth: 300,
+      minWidth: 200,
       cell: ({ application, row }) =>
         row === null ? (
-          <Link href={`/repositories/${id}/applications/${application.id}`} className="font-mono text-xs">
-            {application.id}
+          <Link href={`/repositories/${id}/applications/${application.id}`} className="font-mono">
+            {application.short_id}
           </Link>
         ) : (
           <RowName label={labels.get(row.repetition) ?? ''} id={row.id} />
@@ -190,7 +195,10 @@ export default function Applications({
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <span className={muted}>{organization.name}</span>
+          <span className={`${muted} flex flex-wrap items-baseline gap-x-2`}>
+            {organization.name}
+            <ShortId id={repository.short_id} />
+          </span>
           <h1 className="flex items-center gap-3 text-2xl font-heading">
             {title}
             <RepositoryStateBadge state={repository.state} />

@@ -6,6 +6,8 @@
     <p>{{ __("You started an application to :repository of :organization on :app, and nobody has changed it for a while. It hasn't been submitted, so the reviewers haven't received it.", repository=repository, organization=organization, app=app_name) }}</p>
     <p>{{ __("It will be deleted with its answers after :expires_on. To keep it, change one of its answers or submit it before then.", expires_on=expires_on) }}</p>
 
+    <p>{{ __("Application ID: :id", id=application) }}</p>
+
     {{ mail.button(__("See your application"), url) }}
 
     <p>{{ __("If you no longer need it, you have nothing to do.") }}</p>

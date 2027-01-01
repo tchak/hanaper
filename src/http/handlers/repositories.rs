@@ -73,6 +73,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .map(|repository| {
             json!({
                 "id": repository.id,
+                "short_id": repository.short_id,
                 "name": repository.name,
                 "description": repository.description,
                 "state": repository.state,

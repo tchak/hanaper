@@ -21,6 +21,8 @@ interface Props {
   title: string;
   application: {
     id: string;
+    /** What people name it by. */
+    short_id: string;
     state: ApplicationState;
     created_at: string;
     /** Null until the application is submitted. */
@@ -183,6 +185,10 @@ export default function Show({
 
         <Card>
           <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-3 text-sm">
+            <dt className={muted}>
+              <Trans comment="Label next to the identifier of an application">ID</Trans>
+            </dt>
+            <dd className="font-mono select-all">{application.short_id}</dd>
             <dt className={muted}>
               <Trans comment="Label next to the state of an application, such as Draft or Submitted">State</Trans>
             </dt>

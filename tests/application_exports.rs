@@ -123,7 +123,7 @@ async fn reviewers_export_a_view_as_a_spreadsheet(app: Application) -> laravel::
     add_row(&application, &applicant, &children, "a1", &[(&child, json!("Bob"))]).await?;
     add_row(&application, &applicant, &children, "a0", &[(&child, json!("Alice"))]).await?;
     application.submit(&applicant, &browser()).await?;
-    let id = application.id.to_string();
+    let id = application.short_id.to_string();
 
     let columns = [
         "state".to_owned(),
@@ -254,7 +254,7 @@ async fn an_export_has_what_the_view_shows_of_the_reviewers_teams(app: Applicati
         [
             // Without a column in a repetition, none tells the rows apart.
             vec!["ID", "Team", "Labels", "Page › Nickname (removed)"],
-            vec![&ours.id.to_string(), &team.name, "Urgent, To call", ""],
+            vec![ours.short_id.as_str(), &team.name, "Urgent, To call", ""],
         ]
     );
 
@@ -293,7 +293,7 @@ async fn an_export_has_every_application_once(app: Application) -> laravel::Resu
         .applications()
         .order_by(Submission::submitted_at.desc())
         .order_by(Submission::id.desc())
-        .pluck(Submission::id)
+        .pluck(Submission::short_id)
         .await?;
     assert_eq!(in_order.len(), 450);
     assert_eq!(ids, in_order.iter().map(ToString::to_string).collect::<Vec<_>>());
