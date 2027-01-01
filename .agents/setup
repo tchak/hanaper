@@ -89,6 +89,9 @@ if [[ ! -f .env ]]; then
   sed -e "s|^DATABASE_URL=.*|DATABASE_URL=$DATABASE_URL|" .env.example >.env
 fi
 
+# An orb may have kept a .env from before the variable.
+grep -q '^SHORT_ID_KEY=.' .env || echo 'SHORT_ID_KEY=development' >>.env
+
 step "Build the application"
 cargo build --locked
 grep -q '^APP_KEY=.' .env || target/debug/hanaper key:generate

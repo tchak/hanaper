@@ -57,6 +57,7 @@ In development, emails are not sent: they are written to `storage/logs/laravel.<
 
 - `APP_ENV=production` and `APP_DEBUG=false`: an error shows its causes to anyone otherwise;
 - `APP_URL`, with `https://`;
+- `SHORT_ID_KEY`, a secret such as what `openssl rand -hex 32` prints: without it, the app doesn't start. It keeps the ids of repositories and applications from telling how many there are;
 - `MAIL_MAILER` and `MAIL_FROM_ADDRESS`, as `log` only writes emails to the log;
 - `TRUSTED_PROXIES`, when a proxy terminates TLS in front of the app;
 - `INERTIA_SSR=false`, unless you build with `npm run build:ssr` and keep `node bootstrap/ssr/app.js` running.

@@ -76,6 +76,7 @@ mod schema_possible_answers;
 mod schema_routing;
 mod seeders;
 mod sessions;
+mod short_ids;
 mod spreadsheet;
 mod team_invitations;
 mod team_memberships;
