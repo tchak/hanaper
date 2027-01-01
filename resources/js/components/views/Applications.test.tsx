@@ -18,6 +18,7 @@ const columns = [
 function application(id: string, rows: { id: string; name: string }[]) {
   return {
     id,
+    short_id: id,
     state: 'submitted' as const,
     submitted_at: '2026-12-19T10:00:00Z',
     submitted_by: 'ada@example.com',
@@ -36,7 +37,7 @@ async function open() {
   await renderInApp(
     <Applications
       title="Applications to Grants"
-      repository={{ id: 'repo', name: 'Grants', description: null, state: 'published' }}
+      repository={{ id: 'repo', short_id: 'td41', name: 'Grants', description: null, state: 'published' }}
       organization={{ id: 'org', name: 'Council' }}
       applications={{
         data: [

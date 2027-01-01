@@ -1,7 +1,7 @@
 use laravel::db::{self, Condition};
 use laravel::lang;
 use laravel::mail;
-use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, create, model, update};
+use laravel::model::{BelongsTo, BelongsToMany, Draft, HasMany, HasOne, Hooks, create, model, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::mail::InvitedToApplication;
 use crate::models::{
     Answers, ApplicationChangeset, ApplicationHandover, ApplicationLabel, ChangesetKind, HandoverCause, Invitation,
-    Invites, LinkAnswers, OnSubmission, Organization, Repository, RepositoryLabel, RepositoryRevision, Routed, Schema,
-    Team, TeamMembership, User, UserAgent, UserEmail, invitation, validation,
+    Invites, LinkAnswers, Numbered, OnSubmission, Organization, Repository, RepositoryLabel, RepositoryRevision,
+    Routed, Schema, ShortId, Team, TeamMembership, User, UserAgent, UserEmail, invitation, validation,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -82,9 +82,11 @@ impl Decision {
 
 /// What a user sends in answer to a repository, such as an application for a job or a grant. Not
 /// to be confused with `laravel::Application`, the framework's own.
-#[model]
+#[model(hooks)]
 pub struct Application {
     pub id: Uuid,
+    /// What people name it by.
+    pub short_id: ShortId,
     pub repository_id: Uuid,
     pub repository_revision_id: Uuid,
     #[default]
@@ -159,6 +161,14 @@ pub struct Application {
     /// What its reviewers marked it with, among its repository's labels. Its owners don't see them.
     #[belongs_to_many]
     pub labels: BelongsToMany<RepositoryLabel, ApplicationLabel>,
+}
+
+impl Hooks for Application {
+    async fn creating(application: &mut Draft<Self>) -> laravel::Result<()> {
+        application.set(Application::short_id, ShortId::next(Numbered::Applications).await?);
+
+        Ok(())
+    }
 }
 
 impl Application {
@@ -945,6 +955,7 @@ impl Invites for Application {
 
         mail::to(invitation::recipient(email, invitee))
             .queue(InvitedToApplication::new(
+                self,
                 &repository,
                 &organization,
                 inviter,

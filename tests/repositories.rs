@@ -234,12 +234,14 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .assert_inertia()
         .component("Repositories/Applications")
         .equals("repository.name", "grant")
+        .equals("repository.short_id", repository.short_id.as_str())
         .equals("repository.state", "published")
         .equals("organization.name", "Acme")
         .equals("can.update", false)
         // The latest submission comes first.
         .has_count("applications.data", 2)
         .equals("applications.data.0.id", second.id)
+        .equals("applications.data.0.short_id", second.short_id.as_str())
         .equals("applications.data.0.state", "submitted")
         .equals("applications.data.0.submitted_by", "jordan@example.com")
         .equals("applications.data.0.team", "Rockets")
@@ -252,6 +254,7 @@ async fn team_members_review_the_submitted_applications(app: Application) -> lar
         .await
         .assert_inertia()
         .has_count("repositories", 1)
+        .equals("repositories.0.short_id", repository.short_id.as_str())
         .equals("repositories.0.applications_count", 2);
 
     Ok(())
@@ -313,6 +316,7 @@ async fn team_members_read_an_application_submitted_to_them(app: Application) ->
         .equals("repository.name", "grant")
         .equals("organization.name", "Acme")
         .equals("application.id", application.id)
+        .equals("application.short_id", application.short_id.as_str())
         .equals("application.state", "submitted")
         .equals("application.submitted_by", "taylor@example.com")
         .equals("application.team", "Rockets")

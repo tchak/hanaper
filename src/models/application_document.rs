@@ -1,6 +1,5 @@
 use laravel::lang;
 use laravel::prelude::*;
-use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -11,7 +10,7 @@ use crate::language::Language;
 use crate::models::schema::{Audience, Node, NodeKind};
 use crate::models::{
     Answers, Application, ApplicationState, Form, HistoryEntry, HistoryEvent, Repository, RepositoryLabel, RowId,
-    Schema,
+    Schema, ShortId,
 };
 use crate::pdf::{self, Template};
 use crate::text::file_safe;
@@ -51,7 +50,7 @@ pub struct ApplicationDocument {
     wording: Value,
     /// The family of the theme's font.
     font: &'static str,
-    id: Uuid,
+    id: ShortId,
     repository: String,
     organization: String,
     state: ApplicationState,
@@ -196,7 +195,7 @@ impl ApplicationDocument {
             },
             wording: wording(),
             font: font_of(config.section::<Appearance>().theme),
-            id: application.id,
+            id: application.short_id.clone(),
             repository: repository.name.clone(),
             organization: repository.organization.name.clone(),
             state: application.state,
@@ -222,11 +221,9 @@ impl ApplicationDocument {
         pdf::render(Template::APPLICATION, self).await
     }
 
-    /// What the PDF is saved as: the name of the repository and the start of the application's id.
+    /// What the PDF is saved as: the name of the repository and the application's id.
     pub fn file_name(&self) -> String {
-        let id = self.id.to_string();
-
-        format!("{} {}.pdf", file_safe(&self.repository), &id[..8])
+        format!("{} {}.pdf", file_safe(&self.repository), self.id)
     }
 }
 

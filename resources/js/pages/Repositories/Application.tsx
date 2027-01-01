@@ -28,6 +28,8 @@ interface Props {
   organization: { id: string; name: string };
   application: {
     id: string;
+    /** What people name it by. */
+    short_id: string;
     state: ApplicationState;
     submitted_at: string;
     /** The email address of the owner who submitted the application. */
@@ -176,7 +178,7 @@ export default function Application({
           <dt className={muted}>
             <Trans comment="Label next to the identifier of an application">ID</Trans>
           </dt>
-          <dd className="font-mono text-xs">{application.id}</dd>
+          <dd className="font-mono select-all">{application.short_id}</dd>
           <dt className={muted}>
             <Trans comment="Label next to the date and time an application was submitted">Submitted at</Trans>
           </dt>

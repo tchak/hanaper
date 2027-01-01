@@ -29,5 +29,7 @@
         {% call mail.panel() %}{% for line in reason | lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
     {% endif %}
 
+    <p>{{ __("Application ID: :id", id=application) }}</p>
+
     {{ mail.button(__("See your application"), url) }}
 {% endblock %}

@@ -41,7 +41,7 @@ fn reviewers_pdf(repository: &Repository, application: &Submission) -> String {
 }
 
 fn file_name(repository: &Repository, application: &Submission) -> String {
-    format!("{} {}.pdf", repository.name, &application.id.to_string()[..8])
+    format!("{} {}.pdf", repository.name, application.short_id)
 }
 
 #[laravel::test]

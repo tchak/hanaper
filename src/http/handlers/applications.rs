@@ -47,6 +47,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
         json!({
                 "id": application.id,
+                "short_id": application.short_id,
                 "state": application.state,
                 "created_at": application.created_at,
                 "is_test": repository.takes_tests(),
@@ -127,6 +128,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut application: App
         props! {
             application => json!({
                 "id": application.id,
+                "short_id": application.short_id,
                 "state": application.state,
                 "created_at": application.created_at,
                 "submitted_at": application.submitted_at,

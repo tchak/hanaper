@@ -4,7 +4,8 @@ use laravel::db::{self, Condition};
 use laravel::errors::Status;
 use laravel::lang;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Faker, HasMany, HasOne, IntoCreate, create, factory, join_row, joined, model, update,
+    BelongsTo, BelongsToMany, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, join_row, joined,
+    model, update,
 };
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -19,9 +20,9 @@ use crate::models::schema::{
     RouteIssue, SchemaDiff, SchemaError, SchemaIssue,
 };
 use crate::models::{
-    AccessGrant, Application, ApplicationOwnership, ApplicationState, FormOptions, OptionSet, Organization,
+    AccessGrant, Application, ApplicationOwnership, ApplicationState, FormOptions, Numbered, OptionSet, Organization,
     OrganizationMembership, RepositoryLabel, RepositoryPath, RepositoryPathState, RepositoryView, RoutingRule, Schema,
-    Team, TeamMembership, User, UserAgent,
+    ShortId, Team, TeamMembership, User, UserAgent,
 };
 
 /// A repository starts as a draft, is published, and then goes back and forth between closed and
@@ -60,9 +61,11 @@ pub enum OnSubmission {
     Approve,
 }
 
-#[model]
+#[model(hooks)]
 pub struct Repository {
     pub id: Uuid,
+    /// What people name it by.
+    pub short_id: ShortId,
     pub organization_id: Uuid,
     pub name: String,
     pub description: Option<String>,
@@ -137,6 +140,14 @@ pub struct TeamAssignment {
     pub routing_position: Option<i32>,
     /// What sends applications to the team: see `RoutingRule`.
     pub routing_condition: Option<schema::Condition>,
+}
+
+impl Hooks for Repository {
+    async fn creating(repository: &mut Draft<Self>) -> laravel::Result<()> {
+        repository.set(Repository::short_id, ShortId::next(Numbered::Repositories).await?);
+
+        Ok(())
+    }
 }
 
 impl Repository {

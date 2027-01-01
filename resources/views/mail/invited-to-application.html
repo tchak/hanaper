@@ -4,6 +4,7 @@
 {% block content %}
     <h1>{{ __("Work on an application to :repository", repository=repository) }}</h1>
     <p>{{ __(":inviter invited you to own their application to :repository of :organization on :app with them. Its owners fill it in and follow its review together.", inviter=inviter, repository=repository, organization=organization, app=app_name) }}</p>
+    <p>{{ __("Application ID: :id", id=application) }}</p>
 
     {% if registered %}
         <p>{{ __("Sign in to accept or decline the invitation. If you haven't confirmed this address on your account yet, confirm it from your profile first.") }}</p>

@@ -87,12 +87,15 @@ pub struct InvitedToApplication {
     /// The address of whoever sent the invitation.
     pub inviter: String,
     pub registered: bool,
+    /// The short id of the application.
+    pub application: String,
     pub url: String,
     pub days: i64,
 }
 
 impl InvitedToApplication {
     pub fn new(
+        application: &Application,
         repository: &Repository,
         organization: &Organization,
         inviter: &User,
@@ -103,6 +106,7 @@ impl InvitedToApplication {
             organization: organization.name.clone(),
             inviter: inviter.email.clone(),
             registered,
+            application: application.short_id.to_string(),
             url: if registered {
                 route!(applications::index)?
             } else {
@@ -316,6 +320,8 @@ pub struct ApplicationTransitioned {
     /// Whether the application went on by itself, rather than by its reviewers.
     pub automatic: bool,
     pub reason: Option<String>,
+    /// The short id of the application.
+    pub application: String,
     pub url: String,
 }
 
@@ -344,6 +350,7 @@ impl ApplicationTransitioned {
             can_be_corrected,
             automatic: transition.is_automatic(),
             reason: transition.reason.clone(),
+            application: application.short_id.to_string(),
             url: route!(applications::show, application)?,
         })
     }
@@ -394,6 +401,8 @@ pub struct DraftExpiring {
     pub repository: String,
     pub organization: String,
     pub expires_on: Day,
+    /// The short id of the application.
+    pub application: String,
     pub url: String,
 }
 
@@ -408,6 +417,7 @@ impl DraftExpiring {
             repository: repository.name.clone(),
             organization: organization.name.clone(),
             expires_on: Day(expires_at),
+            application: application.short_id.to_string(),
             url: route!(applications::show, application)?,
         })
     }
@@ -421,6 +431,8 @@ pub struct RepositoryClosing {
     pub repository: String,
     pub organization: String,
     pub closes_at: Moment,
+    /// The short id of the application.
+    pub application: String,
     pub url: String,
 }
 
@@ -435,6 +447,7 @@ impl RepositoryClosing {
             repository: repository.name.clone(),
             organization: organization.name.clone(),
             closes_at: Moment(closes_at),
+            application: application.short_id.to_string(),
             url: route!(applications::show, application)?,
         })
     }

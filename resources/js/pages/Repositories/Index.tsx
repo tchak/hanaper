@@ -4,10 +4,13 @@ import { ApplicationsCount } from '../../components/ApplicationsCount';
 import { Link } from '../../components/Link';
 import { EmptyList, List } from '../../components/List';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
+import { ShortId } from '../../components/ShortId';
 import { AppLayout } from '../../layouts/AppLayout';
 
 interface Repository {
   id: string;
+  /** What people name it by. */
+  short_id: string;
   name: string;
   description: string | null;
   state: RepositoryState;
@@ -37,6 +40,7 @@ export default function Index({ title, repositories }: Props) {
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <Link href={`/repositories/${repository.id}/applications`}>{repository.name}</Link>
                 <span className="text-sm text-fg-muted">{repository.organization}</span>
+                <ShortId id={repository.short_id} />
                 <RepositoryStateBadge state={repository.state} />
                 <span className="ml-auto">
                   <ApplicationsCount count={repository.applications_count} />

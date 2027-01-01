@@ -2477,6 +2477,7 @@ dependencies = [
  "calamine",
  "csv",
  "encoding_rs",
+ "hmac",
  "icu_calendar",
  "icu_datetime",
  "icu_decimal",

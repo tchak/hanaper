@@ -48,7 +48,7 @@ pub use application_handover::{ApplicationHandover, HandoverCause, Routed};
 pub use application_history::{AnswerVersion, HistoryEntry, HistoryEvent, MergedChanges};
 pub use application_table::{ApplicationTable, Line, LineRow};
 pub use creator_request::CreatorRequest;
-pub use ids::{ItemId, RowId};
+pub use ids::{ItemId, Numbered, RowId, ShortId};
 pub use invitation::{Invitable, Invitation, Invites, Refusal};
 pub use locale::Locale;
 pub use option_set::{

@@ -9,6 +9,7 @@ fn in_production() -> Application {
         .with_envs([
             ("APP_ENV", "production"),
             ("DATABASE_URL", "postgres://127.0.0.1:1/nowhere"),
+            ("SHORT_ID_KEY", "testing"),
         ])
         .create()
 }

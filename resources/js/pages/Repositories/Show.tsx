@@ -6,6 +6,7 @@ import { CardLink } from '../../components/CardLink';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Link } from '../../components/Link';
 import { type RepositoryState, RepositoryStateBadge } from '../../components/RepositoryStateBadge';
+import { ShortId } from '../../components/ShortId';
 import { muted } from '../../components/styles';
 import { AppLayout } from '../../layouts/AppLayout';
 import { toTheMinute, useDates } from '../../useDates';
@@ -14,6 +15,8 @@ interface Props {
   title: string;
   repository: {
     id: string;
+    /** What people name it by. */
+    short_id: string;
     name: string;
     description: string | null;
     state: RepositoryState;
@@ -57,6 +60,7 @@ export default function Show({ title, repository, organization, has_reviewers, h
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-heading">{title}</h1>
           <p className={`${muted} flex flex-wrap items-center gap-2`}>
+            <ShortId id={repository.short_id} />
             <RepositoryStateBadge state={state} />
             {state === 'published' && publishedOn && (
               <Trans comment="Next to the state of a published repository; {publishedOn} is the day it was last published or reopened">

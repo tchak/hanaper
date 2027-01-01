@@ -82,6 +82,7 @@ pub async fn index(
 
         json!({
             "id": application.id,
+            "short_id": application.short_id,
             "state": application.state,
             "submitted_at": application.submitted_at,
             "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),
@@ -122,6 +123,7 @@ pub async fn index(
         props! {
             repository => json!({
                 "id": repository.id,
+                "short_id": repository.short_id,
                 "name": repository.name,
                 "description": repository.description,
                 "state": repository.state,
@@ -217,6 +219,7 @@ async fn page(
             organization => json!({ "id": organization.id, "name": organization.name }),
             application => json!({
                 "id": application.id,
+                "short_id": application.short_id,
                 "state": application.state,
                 "submitted_at": application.submitted_at,
                 "submitted_by": application.submitted_by.as_ref().map(|user| &user.email),

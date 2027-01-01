@@ -2322,6 +2322,10 @@ msgstr "Lien entre les règles"
 
 #. Column of the applications table holding the identifier of each application
 #. Label next to the identifier of an application
+#. Label next to the identifier of an application
+#. Read out before the identifier of a repository or an application, which is shown on its own
+#: resources/js/components/ShortId.tsx
+#: resources/js/pages/Applications/Show.tsx
 #: resources/js/pages/Repositories/Application.tsx
 #: resources/js/pages/Repositories/Applications.tsx
 msgid "ID"
