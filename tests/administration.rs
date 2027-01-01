@@ -311,10 +311,19 @@ async fn locking_an_account_ends_its_sessions_and_revokes_its_tokens(app: Applic
     assert!(grant.fresh().await?.is_none());
 
     app.get("/api/user").token(&token).await.assert_unauthorized();
-    app.get("/profile")
+    let page = app
+        .get("/profile")
         .with_cookies_from(&session)
+        .follow_redirects()
         .await
-        .assert_redirect_to("/signin");
+        .assert_ok()
+        .assert_inertia();
+
+    page.component("Sessions/Create");
+    assert!(
+        page.page().clear_history,
+        "the Back button shows nothing of what the session had open"
+    );
 
     Ok(())
 }
