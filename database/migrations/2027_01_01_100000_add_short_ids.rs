@@ -45,5 +45,13 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         }
     }
 
+    for table in ["repositories", "applications"] {
+        tx.schema()
+            .alter(table, |table| {
+                table.string("short_id").change();
+            })
+            .await?;
+    }
+
     Ok(())
 }

@@ -9,11 +9,12 @@ use std::fmt;
 use std::ops::RangeInclusive;
 
 use hmac::{Hmac, KeyInit, Mac};
-use laravel::Newtype;
+use laravel::{Newtype, db};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use crate::config::short_ids::ShortIds;
+use crate::models::{Application, Repository};
 
 /// Names a node within its repository: the same node keeps its id from revision to revision and
 /// in a duplicate of the repository.
@@ -133,6 +134,43 @@ impl fmt::Display for ItemId {
 }
 
 impl ShortId {
+    /// The id for what is about to be created. Numbers are never given back, and those whose id is
+    /// taken are passed over: that only happens once the key of `ShortIds` has changed.
+    pub(super) async fn next(numbered: Numbered) -> laravel::Result<ShortId> {
+        loop {
+            let sequence = match numbered {
+                Numbered::Repositories => db::query!("SELECT nextval('repository_short_ids')"),
+                Numbered::Applications => db::query!("SELECT nextval('application_short_ids')"),
+            };
+            let sequence: i64 = sequence
+                .use_write_connection()
+                .scalar()
+                .await?
+                .ok_or_else(|| laravel::Error::msg("the sequence gave no number"))?;
+            let id = ShortId::nth(numbered, sequence.try_into()?)
+                .ok_or_else(|| laravel::Error::msg("there are no short ids left"))?;
+
+            let is_taken = match numbered {
+                Numbered::Repositories => {
+                    Repository::query()
+                        .filter(Repository::short_id.eq(&id))
+                        .exists()
+                        .await?
+                }
+                Numbered::Applications => {
+                    Application::query()
+                        .filter(Application::short_id.eq(&id))
+                        .exists()
+                        .await?
+                }
+            };
+
+            if !is_taken {
+                return Ok(id);
+            }
+        }
+    }
+
     /// The id for the nth one numbered. Who doesn't have the key of `ShortIds` can't tell the number
     /// from it, only how many characters it took.
     pub fn nth(numbered: Numbered, sequence: u64) -> Option<ShortId> {

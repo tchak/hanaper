@@ -273,6 +273,7 @@ async fn an_export_has_every_application_once(app: Application) -> laravel::Resu
         "INSERT INTO applications
          SELECT (jsonb_populate_record(application, jsonb_build_object(
              'id', gen_random_uuid(),
+             'short_id', 'copy-' || n,
              'submitted_at', submitted_at - CASE WHEN n < 100 THEN 0 WHEN n < 400 THEN 1 ELSE 2 END * interval '1 hour'
          ))).*
          FROM applications AS application, generate_series(1, 449) AS n"
