@@ -4423,6 +4423,11 @@ msgstr "Définir la condition de {teamName}"
 msgid "Set up"
 msgstr "Configurer"
 
+#. Under a chart, pressed to show the values it is drawn from in a table
+#: resources/js/components/charts/BarChart.tsx
+msgid "Show as a table"
+msgstr "Afficher sous forme de tableau"
+
 #. Button after the beginning of a long answer, which shows all of it
 #: resources/js/components/application/CorrectionNotes.tsx
 msgid "Show it all"

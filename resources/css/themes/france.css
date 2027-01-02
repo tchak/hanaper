@@ -55,6 +55,11 @@
   --color-danger-soft-fg: #ce0500;
   --color-danger-line: #ce0500;
 
+  --color-chart-primary: #000091;
+  --color-chart-neutral: #929292;
+  --color-chart-success: #18753c;
+  --color-chart-danger: #ce0500;
+
   --radius-box: 0;
   --radius-control: 0;
   --radius-field: 0.25rem 0.25rem 0 0;
@@ -116,5 +121,10 @@
     --color-danger-soft: #391c1c;
     --color-danger-soft-fg: #ff5655;
     --color-danger-line: #ff5655;
+
+    --color-chart-primary: #8585f6;
+    --color-chart-neutral: #666666;
+    --color-chart-success: #27a658;
+    --color-chart-danger: #ff5655;
   }
 }

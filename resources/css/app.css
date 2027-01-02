@@ -95,6 +95,12 @@
   --color-label-pink: var(--color-pink-100);
   --color-label-pink-fg: var(--color-pink-800);
 
+  /* Charts: what they are about, what it is compared with, and how something ended. See `components/charts/`. */
+  --color-chart-primary: var(--color-sky-700);
+  --color-chart-neutral: var(--color-zinc-500);
+  --color-chart-success: var(--color-emerald-600);
+  --color-chart-danger: var(--color-red-600);
+
   /* Corners of boxes (cards, lists, tables, dialogs), of controls (buttons, menus), of fields, of the items in a menu
    * or a list box, and of badges. */
   --radius-box: var(--radius-lg);
@@ -174,5 +180,10 @@
     --color-label-purple-fg: var(--color-purple-200);
     --color-label-pink: var(--color-pink-950);
     --color-label-pink-fg: var(--color-pink-200);
+
+    --color-chart-primary: var(--color-sky-400);
+    --color-chart-neutral: var(--color-zinc-500);
+    --color-chart-success: var(--color-emerald-500);
+    --color-chart-danger: var(--color-red-500);
   }
 }
