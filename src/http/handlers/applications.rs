@@ -12,12 +12,13 @@ pub mod submission;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use laravel::auth::MustVerifyEmail;
+use laravel::auth::{Auth, MustVerifyEmail};
 use laravel::inertia::{Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::sessions;
 use crate::http::{Notice, render_application_page, render_page};
 use crate::models::schema::{Audience, ChoiceOption, NodeId, NodeKind};
 use crate::models::{
@@ -370,23 +371,51 @@ pub struct StartLink {
     answers: BTreeMap<String, Value>,
 }
 
+/// Has `Redirect::intended` lead a guest to the page once they have signed in or up, as it does from
+/// a page that takes it.
+fn lead_back_to(request: &Request) -> laravel::Result<()> {
+    request.session()?.put("url.intended", request.full_url());
+
+    Ok(())
+}
+
+/// The path, if the user may apply to the repository that holds it.
+async fn path_open_to(auth: &Auth<User>, slug: &str) -> laravel::Result<RepositoryPath> {
+    let path = RepositoryPath::find_held(slug).await?;
+    auth.authorize(RepositoryPolicy::apply, path.holder()?).await?;
+
+    Ok(path)
+}
+
 /// The page a repository's start link leads to, from which a user starts an application. An
 /// alternative path leads to the canonical one, and not for good: it may be released later.
 pub async fn create(
-    user: Authenticated<User>,
+    auth: Auth<User>,
     Params(slug): Params<String>,
     Query(link): Query<StartLink>,
+    request: Request,
 ) -> laravel::Result<Response> {
     let link = LinkAnswers::from(link.answers);
-    let path = RepositoryPath::find_held(&slug).await?;
+    let is_guest = !auth.check().await?;
+    let path = match path_open_to(&auth, &slug).await {
+        // They may be one of a draft's own people. They are asked to sign in where there is nothing
+        // too, so that it doesn't tell that there is a draft.
+        Err(error) if is_guest && error.status() == 404 => {
+            lead_back_to(&request)?;
+            return Ok(redirect!(sessions::create).into_response());
+        }
+        path => path?,
+    };
     let repository = path.holder()?;
-
-    user.authorize(RepositoryPolicy::apply, repository).await?;
 
     if path.is_alternative() {
         return Ok(redirect!(create, repository.path().await?.slug)
             .with_query(link.to_query())
             .into_response());
+    }
+
+    if is_guest && repository.accepts_applications() {
+        lead_back_to(&request)?;
     }
 
     let is_filled_in = !link.is_empty() && !link.on(&repository.active_schema().await?).await?.is_empty();

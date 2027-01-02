@@ -7,6 +7,7 @@ import { render } from 'vitest-browser-react';
 
 import { loadLocale } from '../i18n';
 import { sourceLocale } from '../i18n/locales';
+import type { AuthUser } from '../types';
 
 const i18n = await loadLocale(sourceLocale);
 
@@ -35,7 +36,7 @@ function Test() {
   return shown;
 }
 
-function pageWith(errors: Errors, flash: Page['flash'] = {}): Page {
+function pageWith(errors: Errors, flash: Page['flash'] = {}, user: AuthUser | null = null): Page {
   return {
     component: 'Test',
     props: {
@@ -43,7 +44,7 @@ function pageWith(errors: Errors, flash: Page['flash'] = {}): Page {
       name: 'Test',
       locale: sourceLocale,
       title: 'Test page',
-      auth: { user: null },
+      auth: { user },
       navigation: {
         repositories: false,
         applications: false,
@@ -60,15 +61,15 @@ function pageWith(errors: Errors, flash: Page['flash'] = {}): Page {
 
 /**
  * Renders something as the only page of the app, for what it sends to the server to go through Inertia. The page may
- * come with what the server refused, as once it redirected back to it.
+ * come with what the server refused, as once it redirected back to it. A guest sees it, unless there is a user.
  */
-export function renderInApp(children: ReactNode, { errors = {} }: { errors?: Errors } = {}) {
+export function renderInApp(children: ReactNode, { errors = {}, user }: { errors?: Errors; user?: AuthUser } = {}) {
   shown = children;
 
   return render(
     <I18nProvider i18n={i18n}>
       <AriaI18nProvider locale={i18n.locale}>
-        <App initialPage={pageWith(errors)} initialComponent={Test} resolveComponent={() => Test} />
+        <App initialPage={pageWith(errors, {}, user)} initialComponent={Test} resolveComponent={() => Test} />
       </AriaI18nProvider>
     </I18nProvider>,
   );

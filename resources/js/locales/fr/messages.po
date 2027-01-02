@@ -3109,6 +3109,11 @@ msgstr "Aucun accès"
 msgid "No account matches."
 msgstr "Aucun compte ne correspond."
 
+#. On a repository's start page, under the link to sign in; the link leads to the sign-up page and back
+#: resources/js/pages/Applications/Create.tsx
+msgid "No account yet? <0>Create one</0>, then start your application."
+msgstr "Pas encore de compte ? <0>Créez-en un</0>, puis commencez votre dossier."
+
 #: resources/js/pages/Sessions/Create.tsx
 msgid "No account yet? <0>Sign up</0>"
 msgstr "Pas encore de compte ? <0>Créer un compte</0>"
@@ -4447,6 +4452,11 @@ msgstr "Se connecter"
 #: resources/js/pages/Error.tsx
 msgid "Sign in to see this page."
 msgstr "Connectez-vous pour voir cette page."
+
+#. Link on a repository's start page, shown to visitors who are not signed in, leading to the sign-in page and back
+#: resources/js/pages/Applications/Create.tsx
+msgid "Sign in to start an application"
+msgstr "Se connecter pour commencer un dossier"
 
 #. Button on the sign-in page; signs in with a passkey instead of an email address and password
 #: resources/js/components/PasskeySignIn.tsx

@@ -77,7 +77,7 @@ impl ApplicationPolicy {
             )));
         }
 
-        RepositoryPolicy::apply(user, &repository).await
+        RepositoryPolicy::apply(Some(user), &repository).await
     }
 
     /// An owner submits a draft, as long as its repository still accepts it.

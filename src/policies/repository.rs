@@ -25,12 +25,16 @@ impl RepositoryPolicy {
 
     /// Anyone applies to a repository that has been published. A draft is for its own people to
     /// try out: the members of its organization and of its teams. To anyone else, it isn't there yet.
-    pub async fn apply(user: &User, repository: &Repository) -> laravel::Result<Access> {
+    /// A guest sees what there is to apply to, and signs in to start.
+    pub async fn apply(user: Option<&User>, repository: &Repository) -> laravel::Result<Access> {
         if repository.state != RepositoryState::Draft {
             return Ok(Access::allow());
         }
 
-        Self::own_people_only(user, repository).await
+        match user {
+            Some(user) => Self::own_people_only(user, repository).await,
+            None => Ok(Access::deny_as_not_found()),
+        }
     }
 
     /// What the publications of a repository changed of its form is for those who build the form
