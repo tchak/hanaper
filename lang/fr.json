@@ -347,6 +347,7 @@
     "Someone gave the password of your :app account, then entered one wrong authentication code after another. Nobody can sign in to it with the password until :held_until. A passkey still signs in.": "Quelqu’un a donné le mot de passe de votre compte :app, puis a saisi plusieurs codes d’authentification erronés à la suite. Personne ne peut s’y connecter avec le mot de passe avant le :held_until. Une clé d’accès permet toujours de se connecter.",
     "Someone you chose no longer owns the application. Choose again who to keep.": "L’une des personnes choisies n’est plus titulaire du dossier. Choisissez à nouveau qui garder.",
     "State": "État",
+    "Statistics of :name": "Statistiques de :name",
     "submission": "dépôt",
     "Submission to :name": "Dépôt pour :name",
     "Submitted": "Déposé",

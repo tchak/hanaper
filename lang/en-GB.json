@@ -330,6 +330,7 @@
     "Someone gave the password of your :app account, then entered one wrong authentication code after another. Nobody can sign in to it with the password until :held_until. A passkey still signs in.": "",
     "Someone you chose no longer owns the application. Choose again who to keep.": "",
     "State": "",
+    "Statistics of :name": "",
     "submission": "",
     "Submission to :name": "",
     "Submitted": "",

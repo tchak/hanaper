@@ -60,6 +60,7 @@ mod repository_reviewers;
 mod repository_revisions;
 mod repository_routing;
 mod repository_states;
+mod repository_statistics;
 mod repository_submission;
 mod repository_teams;
 mod repository_views;

@@ -67,12 +67,77 @@ async fn guests_sign_in_before_starting(app: Application) -> laravel::Result<()>
 
     app.get(start(&repository))
         .await
-        .assert_redirect_to_route(sessions::create, ());
+        .assert_ok()
+        .assert_inertia()
+        .component("Applications/Create")
+        .equals("auth.user", ())
+        .equals("repository.name", repository.name.as_str());
     app.post(start(&repository))
         .await
         .assert_redirect_to_route(sessions::create, ());
 
     app.assert_database_count("applications", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_in_leads_back_to_the_start_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let code = user.two_factor.as_ref().expect("the user has it on").current_code();
+    let repository = Repository::factory().published().create().await?;
+    let page = format!("{}?answers%5Br574%5D=Paris", start(&repository));
+
+    let guest = app.get(&page).await;
+    let challenged = app
+        .post("/signin")
+        .with_cookies_from(&guest)
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await;
+
+    app.post("/signin/two-factor")
+        .with_cookies_from(&challenged)
+        .form([("code", code.as_str())])
+        .await
+        .assert_redirect_to(&page);
+
+    Ok(())
+}
+
+/// Whether there is a draft is for its own people to know.
+#[laravel::test]
+async fn a_guest_signs_in_to_see_what_a_draft_or_an_unknown_link_leads_to(app: Application) -> laravel::Result<()> {
+    let user = User::factory().without_two_factor().create().await?;
+    let draft = Repository::factory().create().await?;
+
+    for page in [start(&draft), "/start/nowhere".to_owned()] {
+        let guest = app.get(&page).await;
+        guest.assert_redirect_to_route(sessions::create, ());
+
+        app.post("/signin")
+            .with_cookies_from(&guest)
+            .form([("email", user.email.as_str()), ("password", "password")])
+            .await
+            .assert_redirect_to(&page);
+        app.get(&page).acting_as(&user).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_closed_start_page_is_not_where_signing_in_leads(app: Application) -> laravel::Result<()> {
+    let user = User::factory().without_two_factor().create().await?;
+    let closed = Repository::factory().closed().create().await?;
+
+    let guest = app.get(start(&closed)).await;
+    guest.assert_ok();
+
+    app.post("/signin")
+        .with_cookies_from(&guest)
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to_route(applications::index, ());
 
     Ok(())
 }

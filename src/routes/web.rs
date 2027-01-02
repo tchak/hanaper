@@ -19,6 +19,10 @@ const MAX_ANSWER: usize = 512 * 1024;
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
 
+    // What there is to apply to is for anyone to see, and starting an application takes an account.
+    route.get("/start/{path}", applications::create);
+    route.get("/start/{path}/statistics", applications::statistics::show);
+
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/signup", registrations::create);
         // Each sign-up hashes a password and writes to an address nobody has confirmed, so an
@@ -163,7 +167,6 @@ pub fn routes(route: &mut Router) {
 
         // Applicants fill in a draft before they confirm their email address, which they have to do to
         // submit it: the reviewers get to know who applied.
-        route.get("/start/{path}", applications::create);
         route
             .post("/start/{path}", applications::store)
             .middleware(throttle_starts());
