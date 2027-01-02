@@ -10,6 +10,7 @@ const startPage = (
     title="Apply to Grants"
     accepts_applications
     is_filled_in
+    statistics_url="/start/grants/statistics"
     repository={{ name: 'Grants', description: null, closes_at: null, accepts_drafts_once_closed: false }}
   />
 );

@@ -37,6 +37,15 @@ impl RepositoryPolicy {
         }
     }
 
+    /// The statistics are for anyone. A draft has none: its applications are only tests.
+    pub fn view_statistics(_user: Option<&User>, repository: &Repository) -> Access {
+        if repository.takes_tests() {
+            Access::deny_as_not_found()
+        } else {
+            Access::allow()
+        }
+    }
+
     /// What the publications of a repository changed of its form is for those who build the form
     /// and for those who review what is answered to it. It tells of the nodes for the reviewers,
     /// so it isn't for applicants.

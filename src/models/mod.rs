@@ -20,6 +20,7 @@ mod repository;
 mod repository_duplicate;
 mod repository_label;
 mod repository_path;
+mod repository_statistics;
 mod repository_view;
 pub mod retention;
 mod routing_rule;
@@ -67,6 +68,7 @@ pub use repository::{
 pub use repository_duplicate::{Copied, Duplicate};
 pub use repository_label::{ApplicationLabel, LabelColor, RepositoryLabel, RepositoryLabelFactory};
 pub use repository_path::{RepositoryPath, RepositoryPathState, Slug, Untaken};
+pub use repository_statistics::{Decisions, RepositoryStatistics};
 pub use repository_view::{RepositoryView, ViewColumn, ViewColumns};
 pub use routing_rule::{RoutingRule, RoutingRuleRefused};
 pub use schema::Schema;

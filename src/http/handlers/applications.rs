@@ -8,6 +8,7 @@ pub mod owners;
 pub mod ownerships;
 pub mod pdf;
 pub mod rows;
+pub mod statistics;
 pub mod submission;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -428,6 +429,10 @@ pub async fn create(
             accepts_applications => repository.accepts_applications(),
             // Whether the link has answers that the form takes.
             is_filled_in,
+            // Where its statistics are, which a draft has none of.
+            statistics_url => (!repository.takes_tests())
+                .then(|| route!(statistics::show, &path.slug))
+                .transpose()?,
             repository => json!({
                 "name": repository.name,
                 "description": repository.description,

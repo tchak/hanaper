@@ -16,6 +16,8 @@ interface Props {
   accepts_applications: boolean;
   /** Whether the start link has answers to fill in the form with. */
   is_filled_in: boolean;
+  /** Null for a draft, which has none. */
+  statistics_url: string | null;
   repository: {
     name: string;
     description: string | null;
@@ -26,7 +28,7 @@ interface Props {
   };
 }
 
-export default function Create({ title, accepts_applications, is_filled_in, repository }: Props) {
+export default function Create({ title, accepts_applications, is_filled_in, statistics_url, repository }: Props) {
   const { description } = repository;
   // The application starts from the link as it is, with the answers it has.
   const { url, props } = usePage<SharedProps>();
@@ -50,6 +52,13 @@ export default function Create({ title, accepts_applications, is_filled_in, repo
               </Trans>
             )}
           </p>
+        )}
+        {statistics_url && (
+          <Link href={statistics_url} className="self-start text-sm">
+            <Trans comment="Link on a repository's start page to its statistics: how long a decision takes, and how applications end">
+              See how long a decision takes, and how applications end
+            </Trans>
+          </Link>
         )}
       </div>
 
